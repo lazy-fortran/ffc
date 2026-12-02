@@ -228,7 +228,8 @@ contains
         ! target is safe to lower here.  In particular, do not infer an ABI
         ! from the first assignment when the pointer is unresolved or can be
         ! rebound through control flow.
-        if (.not. context%symbols(idx)%is_dummy_argument) then
+        if (.not. context%symbols(idx)%is_dummy_argument .and. &
+            proc_pointer_interface_function(arena, node%name) <= 0) then
             if (.not. proc_pointer_f64_target_is_stable(arena, node%name, &
                                                         context)) then
                 error_msg = 'procedure pointer call result is unsupported or '// &
@@ -248,7 +249,7 @@ contains
             allocate (copyback_indices(0))
         end if
         if (.not. emit_f64_indirect_call(context%session, callee_ptr, args, &
-                                         value, error_msg)) return
+                value, error_msg, proc_pointer_has_c_abi(arena, node%name))) return
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
     end subroutine lower_f64_proc_ptr_call
 
@@ -453,8 +454,9 @@ contains
         end if
         call resolve_proc_pointer_callee_name(arena, node%name, callee_name)
         if (.not. context%symbols(idx)%is_dummy_argument .and. &
-            contained_function_kind(context, callee_name) /= VALUE_F32 .and. &
-            contained_function_kind(context, callee_name) /= VALUE_PROC_PTR) then
+            proc_pointer_result_kind(arena, context, node%name) /= VALUE_F32 .and. &
+            proc_pointer_result_kind(arena, context, node%name) /= VALUE_PROC_PTR) &
+            then
             error_msg = 'procedure pointer call result is unsupported or ambiguous: '// &
                         trim(node%name)
             return
@@ -471,7 +473,7 @@ contains
             allocate (copyback_indices(0))
         end if
         if (.not. emit_f32_indirect_call(context%session, callee_ptr, args, &
-                                         value, error_msg)) return
+                value, error_msg, proc_pointer_has_c_abi(arena, node%name))) return
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
     end subroutine lower_f32_proc_ptr_call
 

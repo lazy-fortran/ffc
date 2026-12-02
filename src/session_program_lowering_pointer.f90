@@ -1918,6 +1918,18 @@ contains
         character(len=:), allocatable :: lhs_name, rhs_name, err
 
         callee_name = trim(ptr_name)
+        ! PROCEDURE(iface) fixes the interface of every call (F2018 15.4.3.6),
+        ! whatever target the pointer holds at run time.
+        n = proc_pointer_interface_function(arena, ptr_name)
+        if (n > 0) then
+            select type (fn => arena%entries(n)%node)
+            type is (function_def_node)
+                callee_name = trim(fn%name)
+            type is (subroutine_def_node)
+                callee_name = trim(fn%name)
+            end select
+            return
+        end if
         do n = 1, arena%size
             if (.not. node_exists(arena, n)) cycle
             select type (pnode => arena%entries(n)%node)
@@ -1935,6 +1947,93 @@ contains
             end select
         end do
     end subroutine resolve_proc_pointer_callee_name
+
+    module function proc_pointer_interface_function(arena, ptr_name) &
+            result(fn_index)
+        ! Node of the interface body named in procedure(iface), pointer ::
+        ! ptr_name, or 0 when the pointer has no named interface body.
+        type(ast_arena_t), intent(in) :: arena
+        character(len=*), intent(in) :: ptr_name
+        integer :: fn_index
+        integer :: n, open_paren, close_paren
+        character(len=:), allocatable :: iface
+
+        fn_index = 0
+        iface = ''
+        do n = 1, arena%size
+            if (.not. node_exists(arena, n)) cycle
+            select type (decl => arena%entries(n)%node)
+            type is (declaration_node)
+                if (.not. decl%is_pointer) cycle
+                if (.not. allocated(decl%type_name)) cycle
+                if (.not. declaration_declares_name(decl, &
+                    lowercase_text(trim(ptr_name)))) cycle
+                open_paren = index(decl%type_name, '(')
+                close_paren = index(decl%type_name, ')', back=.true.)
+                if (open_paren <= 0 .or. close_paren <= open_paren + 1) cycle
+                if (lowercase_text(trim(adjustl(decl%type_name(1:open_paren - 1)))) &
+                    /= 'procedure') cycle
+                iface = trim(adjustl(decl%type_name(open_paren + 1:close_paren - 1)))
+                exit
+            end select
+        end do
+        if (len(iface) == 0) return
+        do n = 1, arena%size
+            if (.not. node_exists(arena, n)) cycle
+            select type (proc => arena%entries(n)%node)
+            type is (function_def_node)
+                if (same_name(proc%name, iface)) fn_index = n
+            type is (subroutine_def_node)
+                if (same_name(proc%name, iface)) fn_index = n
+            end select
+            if (fn_index > 0) return
+        end do
+    end function proc_pointer_interface_function
+
+    module function proc_pointer_has_c_abi(arena, ptr_name) result(c_abi)
+        ! A pointer whose interface has BIND(C) calls its target with the C
+        ! calling convention.
+        type(ast_arena_t), intent(in) :: arena
+        character(len=*), intent(in) :: ptr_name
+        logical :: c_abi
+        integer :: fn_index
+
+        c_abi = .false.
+        fn_index = proc_pointer_interface_function(arena, ptr_name)
+        if (fn_index <= 0) return
+        select type (proc => arena%entries(fn_index)%node)
+        type is (function_def_node)
+            c_abi = has_bind_c(proc%bind_c_clause)
+        type is (subroutine_def_node)
+            c_abi = has_bind_c(proc%bind_c_clause)
+        end select
+    end function proc_pointer_has_c_abi
+
+    module function proc_pointer_result_kind(arena, context, ptr_name) &
+            result(value_kind)
+        ! Result kind of a call through a procedure pointer: from its declared
+        ! interface, else from the procedure its assignments name.
+        type(ast_arena_t), intent(in) :: arena
+        type(lowering_context_t), intent(in) :: context
+        character(len=*), intent(in) :: ptr_name
+        integer :: value_kind
+        integer :: fn_index, derived_index
+        character(len=:), allocatable :: callee_name, kind_error
+
+        value_kind = 0
+        fn_index = proc_pointer_interface_function(arena, ptr_name)
+        if (fn_index > 0) then
+            select type (fn => arena%entries(fn_index)%node)
+            type is (function_def_node)
+                call function_value_kind(fn, context, value_kind, derived_index, &
+                                         kind_error, fn_index)
+                if (len_trim(kind_error) > 0) value_kind = 0
+            end select
+            return
+        end if
+        call resolve_proc_pointer_callee_name(arena, ptr_name, callee_name)
+        value_kind = contained_function_kind(context, callee_name)
+    end function proc_pointer_result_kind
 
     subroutine lower_i32_proc_ptr_call(arena, node, context, value, error_msg)
         ! Indirect integer function call through a procedure pointer.
@@ -1963,7 +2062,7 @@ contains
             allocate (copyback_indices(0))
         end if
         if (.not. emit_i32_indirect_call(context%session, callee_ptr, args, &
-                                         value, error_msg)) return
+                value, error_msg, proc_pointer_has_c_abi(arena, node%name))) return
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
     end subroutine lower_i32_proc_ptr_call
 
@@ -1995,7 +2094,7 @@ contains
                                     error_msg)
         if (len_trim(error_msg) > 0) return
         if (.not. emit_void_indirect_call(context%session, callee_ptr, args, &
-                                          error_msg)) return
+                error_msg, proc_pointer_has_c_abi(arena, name))) return
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
     end subroutine lower_void_proc_ptr_call
 

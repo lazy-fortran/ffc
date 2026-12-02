@@ -1374,7 +1374,7 @@ contains
     end function emit_call_void
 
     logical function emit_i32_indirect_call(session, callee_ptr, args, result, &
-            error_msg)
+            error_msg, c_abi)
         ! Indirect i32 call: callee_ptr is a loaded function pointer (ptr vreg).
         ! First operand of LR_OP_CALL is the ptr vreg, not a global symbol.
         type(liric_session_t), intent(inout) :: session
@@ -1382,6 +1382,8 @@ contains
         type(lr_operand_desc_t), intent(in) :: args(:)
         type(lr_operand_desc_t), intent(out) :: result
         character(len=:), allocatable, intent(out) :: error_msg
+        ! A BIND(C) interface makes the target a C function.
+        logical, intent(in), optional :: c_abi
         type(lr_operand_desc_t), target :: operands(9)
         type(lr_inst_desc_t) :: inst
         type(lr_error_t) :: error
@@ -1409,6 +1411,9 @@ contains
         inst%icmp_pred = 0_c_int
         inst%fcmp_pred = 0_c_int
         inst%call_external_abi = c_false
+        if (present(c_abi)) then
+            if (c_abi) inst%call_external_abi = c_true
+        end if
         inst%call_vararg = c_false
         inst%call_fixed_args = 0_c_int32_t
         call clear_liric_error(error)
@@ -1420,13 +1425,15 @@ contains
     end function emit_i32_indirect_call
 
     logical function emit_f32_indirect_call(session, callee_ptr, args, result, &
-            error_msg)
+            error_msg, c_abi)
         ! Indirect f32 call: callee_ptr is a loaded function pointer (ptr vreg).
         type(liric_session_t), intent(inout) :: session
         type(lr_operand_desc_t), intent(in) :: callee_ptr
         type(lr_operand_desc_t), intent(in) :: args(:)
         type(lr_operand_desc_t), intent(out) :: result
         character(len=:), allocatable, intent(out) :: error_msg
+        ! A BIND(C) interface makes the target a C function.
+        logical, intent(in), optional :: c_abi
         type(lr_operand_desc_t), target :: operands(9)
         type(lr_inst_desc_t) :: inst
         type(lr_error_t) :: error
@@ -1454,6 +1461,9 @@ contains
         inst%icmp_pred = 0_c_int
         inst%fcmp_pred = 0_c_int
         inst%call_external_abi = c_false
+        if (present(c_abi)) then
+            if (c_abi) inst%call_external_abi = c_true
+        end if
         inst%call_vararg = c_false
         inst%call_fixed_args = 0_c_int32_t
         call clear_liric_error(error)
@@ -1465,13 +1475,15 @@ contains
     end function emit_f32_indirect_call
 
     logical function emit_f64_indirect_call(session, callee_ptr, args, result, &
-            error_msg)
+            error_msg, c_abi)
         ! Indirect f64 call: callee_ptr is a loaded function pointer (ptr vreg).
         type(liric_session_t), intent(inout) :: session
         type(lr_operand_desc_t), intent(in) :: callee_ptr
         type(lr_operand_desc_t), intent(in) :: args(:)
         type(lr_operand_desc_t), intent(out) :: result
         character(len=:), allocatable, intent(out) :: error_msg
+        ! A BIND(C) interface makes the target a C function.
+        logical, intent(in), optional :: c_abi
         type(lr_operand_desc_t), target :: operands(9)
         type(lr_inst_desc_t) :: inst
         type(lr_error_t) :: error
@@ -1499,6 +1511,9 @@ contains
         inst%icmp_pred = 0_c_int
         inst%fcmp_pred = 0_c_int
         inst%call_external_abi = c_false
+        if (present(c_abi)) then
+            if (c_abi) inst%call_external_abi = c_true
+        end if
         inst%call_vararg = c_false
         inst%call_fixed_args = 0_c_int32_t
         call clear_liric_error(error)
@@ -1509,12 +1524,14 @@ contains
         emit_f64_indirect_call = .true.
     end function emit_f64_indirect_call
 
-    logical function emit_void_indirect_call(session, callee_ptr, args, error_msg)
+    logical function emit_void_indirect_call(session, callee_ptr, args, error_msg, c_abi)
         ! Indirect void call: callee_ptr is a loaded function pointer (ptr vreg).
         type(liric_session_t), intent(inout) :: session
         type(lr_operand_desc_t), intent(in) :: callee_ptr
         type(lr_operand_desc_t), intent(in) :: args(:)
         character(len=:), allocatable, intent(out) :: error_msg
+        ! A BIND(C) interface makes the target a C function.
+        logical, intent(in), optional :: c_abi
         type(lr_operand_desc_t), target :: operands(9)
         type(lr_inst_desc_t) :: inst
         type(lr_error_t) :: error
@@ -1542,6 +1559,9 @@ contains
         inst%icmp_pred = 0_c_int
         inst%fcmp_pred = 0_c_int
         inst%call_external_abi = c_false
+        if (present(c_abi)) then
+            if (c_abi) inst%call_external_abi = c_true
+        end if
         inst%call_vararg = c_false
         inst%call_fixed_args = 0_c_int32_t
         call clear_liric_error(error)
