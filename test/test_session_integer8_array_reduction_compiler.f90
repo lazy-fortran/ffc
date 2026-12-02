@@ -17,9 +17,13 @@ subroutine case_test_session_integer8_array_reduction_compiler()
     character(len=*), parameter :: source = &
         'program main'//new_line('a')// &
         '  integer(8) :: a(4)'//new_line('a')// &
+        '  integer :: b(3)'//new_line('a')// &
         '  a = [1_8, 4_8, 2_8, 3_8]'//new_line('a')// &
+        '  b = [5, 2, 7]'//new_line('a')// &
         '  if (maxval(a) /= 4_8) error stop 1'//new_line('a')// &
         '  if (minval(a) /= 1_8) error stop 2'//new_line('a')// &
+        '  if (maxval(b) + 1_8 /= 8_8) error stop 3'//new_line('a')// &
+        '  if (minval(b) /= 2_8) error stop 4'//new_line('a')// &
         'end program main'
 
     if (.not. expect_exit_status(source, 0, &
