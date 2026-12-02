@@ -37,7 +37,7 @@ contains
             '   F  FF'//new_line('a')
 
         test_mixed_fields = expect_output(source, expected, &
-            '/var'//scratch_path('ffc_boz_mixed'))
+            scratch_path('ffc_boz_mixed'))
     end function test_mixed_fields
 
     logical function test_zero_and_overflow()
@@ -53,7 +53,7 @@ contains
             '   0000F'//new_line('a')
 
         test_zero_and_overflow = expect_output(source, expected, &
-            '/var'//scratch_path('ffc_boz_zero_overflow'))
+            scratch_path('ffc_boz_zero_overflow'))
     end function test_zero_and_overflow
 
     logical function test_negative_storage_width()
@@ -75,7 +75,7 @@ contains
             '11111111 377 ****'//new_line('a')
 
         test_negative_storage_width = expect_output(source, expected, &
-            '/var'//scratch_path('ffc_boz_negative_kinds'))
+            scratch_path('ffc_boz_negative_kinds'))
     end function test_negative_storage_width
 
     logical function test_wide_expression()
@@ -91,7 +91,7 @@ contains
             'FFFFFFFFFFFFFFFFFF'//new_line('a')
 
         test_wide_expression = expect_output(source, expected, &
-            '/var'//scratch_path('ffc_boz_wide_expression'))
+            scratch_path('ffc_boz_wide_expression'))
     end function test_wide_expression
 
 end subroutine case_test_session_boz_output_compiler

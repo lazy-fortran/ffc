@@ -22,7 +22,7 @@ subroutine case_test_session_merge_reduction_oracle_compiler()
 
     call system_clock(clock)
     write (suffix, '(I0)') clock
-    work = '/var'//scratch_path('ffc_merge_reduction_oracle_')//trim(suffix)
+    work = scratch_path('ffc_merge_reduction_oracle_')//trim(suffix)
     call execute_command_line('mkdir -p '//work)
     passed = .true.
     do case_index = 1, 10

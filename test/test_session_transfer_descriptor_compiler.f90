@@ -22,7 +22,7 @@ subroutine case_test_session_transfer_descriptor_compiler()
 
     call system_clock(clock)
     write (suffix, '(I0)') clock
-    work = '/var'//scratch_path('ffc_transfer_descriptor_')//trim(suffix)
+    work = scratch_path('ffc_transfer_descriptor_')//trim(suffix)
     call execute_command_line('mkdir -p '//work)
     passed = .true.
     do case_index = 1, 8
