@@ -107,6 +107,21 @@ subroutine case_test_session_integer_kind_i8_i16_compiler()
         'end subroutine show', &
         'kinds_in_procedures')) all_passed = .false.
 
+    ! Contained integer(1)/(2) function results print at their own width,
+    ! also inside an expression.
+    if (.not. matches_gfortran( &
+        'program main'//new_line('a')// &
+        '  print *, f1(), f2(), f1() + f1()'//new_line('a')// &
+        'contains'//new_line('a')// &
+        '  integer(1) function f1()'//new_line('a')// &
+        '    f1 = -5_1'//new_line('a')// &
+        '  end function f1'//new_line('a')// &
+        '  integer(2) function f2()'//new_line('a')// &
+        '    f2 = 1000_2'//new_line('a')// &
+        '  end function f2'//new_line('a')// &
+        'end program main', &
+        'narrow_function_results')) all_passed = .false.
+
     if (.not. all_passed) stop 1
     print *, 'PASS: integer(1)/integer(2) lower through direct LIRIC session'
 
