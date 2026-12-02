@@ -521,7 +521,7 @@ contains
                     return
                 end if
             end if
-            if (is_i64_minmax_call(arena, node_index, context) .or. &
+            if (is_i64_intrinsic_call(arena, node_index, context) .or. &
                 operand_has_value_kind(arena, node_index, context, VALUE_I64)) then
                 call lower_i64_expression(arena, node_index, context, value, &
                                           error_msg)

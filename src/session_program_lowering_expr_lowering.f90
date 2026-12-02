@@ -563,9 +563,14 @@ contains
         if (.not. allocated(node%arg_indices)) return
         if (size(node%arg_indices) < 1) return
         select case (lowercase_text(trim(node%name)))
+        case ('ishft', 'ishftc', 'ibset', 'ibclr', 'ibits', 'shiftl', &
+                'shiftr', 'shifta', 'bit_size')
+            ! The kind of I alone (16.9).
+            kind = integer_operand_kind(arena, node%arg_indices(1), context)
+        case ('popcnt', 'poppar', 'leadz', 'trailz')
+            kind = VALUE_I32
         case ('mod', 'modulo', 'abs', 'iabs', 'min', 'max', 'min0', 'max0', &
-                'sign', 'isign', 'dim', 'idim', 'iand', 'ior', 'ieor', 'not', &
-                'ishft', 'ibset', 'ibclr', 'ibits')
+                'sign', 'isign', 'dim', 'idim', 'iand', 'ior', 'ieor', 'not')
             do i = 1, size(node%arg_indices)
                 arg_kind = integer_operand_kind(arena, node%arg_indices(i), context)
                 if (arg_kind <= 0) then
@@ -1533,6 +1538,11 @@ contains
                 matches = contained_function_kind(context, node%name) == want_kind
                 return
             end if
+            if (want_kind == VALUE_I64 .and. &
+                is_i64_intrinsic_call(arena, node_index, context)) then
+                matches = .true.
+                return
+            end if
             if (is_c_sizeof_call(node, context)) then
                 matches = want_kind == VALUE_I64
                 return
@@ -1568,33 +1578,22 @@ contains
             operand_has_value_kind(arena, bin_right, context, VALUE_I64)
     end function is_i64_binary_op
 
-    logical function is_i64_minmax_call(arena, node_index, context)
-        ! MAX/MIN return the widest integer kind of their arguments. Detect an
-        ! integer(8) actual so print lowering selects the i64 expression path.
+    logical function is_i64_intrinsic_call(arena, node_index, context)
+        ! An integer intrinsic with an integer(8) result, such as iand(k, k)
+        ! or max(k, 1), so print lowering selects the i64 expression path.
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         type(lowering_context_t), intent(in) :: context
-        integer :: i
 
-        is_i64_minmax_call = .false.
+        is_i64_intrinsic_call = .false.
         if (.not. node_exists(arena, node_index)) return
         select type (node => arena%entries(node_index)%node)
         type is (call_or_subscript_node)
-            if (node%base_expr_index > 0 .or. &
-                is_contained_function_reference(node, context)) return
-            if (.not. allocated(node%name) .or. &
-                (.not. same_name(node%name, 'max') .and. &
-                 .not. same_name(node%name, 'min'))) return
-            if (.not. allocated(node%arg_indices)) return
-            do i = 1, size(node%arg_indices)
-                if (operand_has_value_kind(arena, node%arg_indices(i), context, &
-                                           VALUE_I64)) then
-                    is_i64_minmax_call = .true.
-                    return
-                end if
-            end do
+            if (.not. is_i64_capable_intrinsic(node, context)) return
+            is_i64_intrinsic_call = &
+                integer_operand_kind(arena, node_index, context) == VALUE_I64
         end select
-    end function is_i64_minmax_call
+    end function is_i64_intrinsic_call
 
     logical function is_c_sizeof_call(node, context)
         type(call_or_subscript_node), intent(in) :: node
@@ -1606,6 +1605,28 @@ contains
         if (is_contained_function_reference(node, context)) return
         is_c_sizeof_call = external_procedure_index(context, node%name) <= 0
     end function is_c_sizeof_call
+
+    ! Integer intrinsics whose integer(8) result lower_int_intrinsic_call
+    ! computes at 64 bits.
+    logical function is_i64_capable_intrinsic(node, context) result(capable)
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+
+        capable = .false.
+        if (node%base_expr_index > 0 .or. .not. allocated(node%name)) return
+        if (is_contained_function_reference(node, context)) return
+        if (external_procedure_index(context, node%name) > 0) return
+        select case (i32_intrinsic_id(node%name))
+        case (I32_INTRINSIC_ABS, I32_INTRINSIC_IABS, I32_INTRINSIC_MIN, &
+                I32_INTRINSIC_MAX, I32_INTRINSIC_MOD, I32_INTRINSIC_MODULO, &
+                I32_INTRINSIC_SIGN, I32_INTRINSIC_DIM, I32_INTRINSIC_IAND, &
+                I32_INTRINSIC_IOR, I32_INTRINSIC_IEOR, I32_INTRINSIC_NOT, &
+                I32_INTRINSIC_ISHFT, I32_INTRINSIC_ISHFTC, I32_INTRINSIC_IBITS, &
+                I32_INTRINSIC_IBSET, I32_INTRINSIC_IBCLR, I32_INTRINSIC_BIT_SIZE, &
+                I32_INTRINSIC_BIT_MODEL)
+            capable = .true.
+        end select
+    end function is_i64_capable_intrinsic
 
     recursive subroutine lower_i64_expression(arena, node_index, context, &
                                                value, error_msg)
@@ -1739,16 +1760,10 @@ contains
                                                       context, value, error_msg)
                     return
                 end if
-                if (.not. is_contained_function_reference(node, context) .and. &
-                    same_name(node%name, 'max')) then
-                    call lower_i64_minmax_intrinsic(arena, node, LR_CMP_SGE, &
-                                                    context, value, error_msg)
-                    return
-                end if
-                if (.not. is_contained_function_reference(node, context) .and. &
-                    same_name(node%name, 'min')) then
-                    call lower_i64_minmax_intrinsic(arena, node, LR_CMP_SLE, &
-                                                    context, value, error_msg)
+                if (is_i64_capable_intrinsic(node, context)) then
+                    call lower_int_intrinsic_call(arena, node, &
+                        i32_intrinsic_id(node%name), VALUE_I64, context, value, &
+                        error_msg)
                     return
                 end if
                 ext_idx = external_procedure_index(context, node%name)
