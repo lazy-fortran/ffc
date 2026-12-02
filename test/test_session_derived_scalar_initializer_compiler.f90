@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_scalar_initializer_compiler
 end module ffc_case_test_session_derived_scalar_initializer_compiler
 
 subroutine case_test_session_derived_scalar_initializer_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
 
         test_constructor_initializer = expect_output( &
             source, '           3   2.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_derived_init_ctor_test')
+            scratch_path('ffc_session_derived_init_ctor_test'))
     end function test_constructor_initializer
 
     logical function test_constructor_initializer_with_default()
@@ -62,7 +62,7 @@ contains
 
         test_constructor_initializer_with_default = expect_output( &
             source, '           4           9'//new_line('a'), &
-            '/tmp/ffc_session_derived_init_default_test')
+            scratch_path('ffc_session_derived_init_default_test'))
     end function test_constructor_initializer_with_default
 
     logical function test_local_real_logical_defaults()
@@ -80,7 +80,7 @@ contains
 
         test_local_real_logical_defaults = expect_output( &
             source, ' T   1.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_derived_local_default_test')
+            scratch_path('ffc_session_derived_local_default_test'))
     end function test_local_real_logical_defaults
 
     logical function test_nested_constructor_initializer()
@@ -100,7 +100,7 @@ contains
 
         test_nested_constructor_initializer = expect_output( &
             source, '           2'//new_line('a'), &
-            '/tmp/ffc_session_derived_init_nested_test')
+            scratch_path('ffc_session_derived_init_nested_test'))
     end function test_nested_constructor_initializer
 
     logical function test_program_derived_parameter()
@@ -118,7 +118,7 @@ contains
 
         test_program_derived_parameter = expect_output( &
             source, '           2           3'//new_line('a'), &
-            '/tmp/ffc_session_derived_prog_param_test')
+            scratch_path('ffc_session_derived_prog_param_test'))
     end function test_program_derived_parameter
 
 end subroutine case_test_session_derived_scalar_initializer_compiler

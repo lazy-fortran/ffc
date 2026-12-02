@@ -10,7 +10,7 @@ module ffc_case_test_session_do_while_conditional_stop_compiler
 end module ffc_case_test_session_do_while_conditional_stop_compiler
 
 subroutine case_test_session_do_while_conditional_stop_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -49,7 +49,7 @@ contains
 
         test_do_while_conditional_error_stop = expect_exit_status( &
             source, 1, &
-            '/tmp/ffc_session_do_while_cond_stop_test')
+            scratch_path('ffc_session_do_while_cond_stop_test'))
     end function test_do_while_conditional_error_stop
 
     logical function test_do_while_conditional_stop_carries_counter()
@@ -66,7 +66,7 @@ contains
 
         test_do_while_conditional_stop_carries_counter = expect_exit_status( &
             source, 4, &
-            '/tmp/ffc_session_do_while_cond_carry_test')
+            scratch_path('ffc_session_do_while_cond_carry_test'))
     end function test_do_while_conditional_stop_carries_counter
 
 end subroutine case_test_session_do_while_conditional_stop_compiler

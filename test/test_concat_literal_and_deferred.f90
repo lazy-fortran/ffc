@@ -10,7 +10,7 @@ module ffc_case_test_concat_literal_and_deferred
 end module ffc_case_test_concat_literal_and_deferred
 
 subroutine case_test_concat_literal_and_deferred()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -39,7 +39,7 @@ contains
 
         test_var_then_literal = expect_output( &
             source, ' hi!'//new_line('a'), &
-            '/tmp/ffc_var_then_literal_test')
+            scratch_path('ffc_var_then_literal_test'))
     end function test_var_then_literal
 
     logical function test_literal_then_var()
@@ -54,7 +54,7 @@ contains
 
         test_literal_then_var = expect_output( &
             source, ' hello world'//new_line('a'), &
-            '/tmp/ffc_literal_then_var_test')
+            scratch_path('ffc_literal_then_var_test'))
     end function test_literal_then_var
 
 end subroutine case_test_concat_literal_and_deferred

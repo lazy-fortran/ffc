@@ -18,7 +18,7 @@ subroutine case_test_session_spec_expression_scope_compiler()
     ! rather than a diagnostic: the array or string simply gets the wrong
     ! width. Each expectation below is an exact width that differs from the
     ! width the shadowed outer constant would give (#329).
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -55,7 +55,7 @@ contains
 
         test_block_shadowed_character_length = expect_output( &
             source, '           6'//new_line('a'), &
-            '/tmp/ffc_spec_expr_block_char_len_test')
+            scratch_path('ffc_spec_expr_block_char_len_test'))
     end function test_block_shadowed_character_length
 
     logical function test_later_declared_character_length()
@@ -72,7 +72,7 @@ contains
 
         test_later_declared_character_length = expect_output( &
             source, '           4'//new_line('a'), &
-            '/tmp/ffc_spec_expr_later_char_len_test')
+            scratch_path('ffc_spec_expr_later_char_len_test'))
     end function test_later_declared_character_length
 
     logical function test_block_shadowed_array_bound()
@@ -96,7 +96,7 @@ contains
         test_block_shadowed_array_bound = expect_output( &
             source, '           7'//new_line('a')// &
             '           3'//new_line('a'), &
-            '/tmp/ffc_spec_expr_block_array_bound_test')
+            scratch_path('ffc_spec_expr_block_array_bound_test'))
     end function test_block_shadowed_array_bound
 
     logical function test_later_declared_array_bound()
@@ -110,7 +110,7 @@ contains
 
         test_later_declared_array_bound = expect_output( &
             source, '           4'//new_line('a'), &
-            '/tmp/ffc_spec_expr_later_array_bound_test')
+            scratch_path('ffc_spec_expr_later_array_bound_test'))
     end function test_later_declared_array_bound
 
 end subroutine case_test_session_spec_expression_scope_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_integer_intrinsic_compiler
 end module ffc_case_test_session_integer_intrinsic_compiler
 
 subroutine case_test_session_integer_intrinsic_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
         expect_error_contains, expect_output_matches_gfortran
     implicit none
     save
@@ -67,7 +67,7 @@ contains
 
         test_integer_intrinsic_values = expect_exit_status( &
             source, 7, &
-            '/tmp/ffc_session_integer_intrinsic_test')
+            scratch_path('ffc_session_integer_intrinsic_test'))
     end function test_integer_intrinsic_values
 
     logical function test_integer_mod_intrinsic()
@@ -83,7 +83,7 @@ contains
 
         test_integer_mod_intrinsic = expect_exit_status( &
             source, 1, &
-            '/tmp/ffc_session_integer_mod_test')
+            scratch_path('ffc_session_integer_mod_test'))
     end function test_integer_mod_intrinsic
 
     logical function test_integer_iand_intrinsic()
@@ -96,7 +96,7 @@ contains
 
         test_integer_iand_intrinsic = expect_exit_status( &
             source, 8, &
-            '/tmp/ffc_session_integer_iand_test')
+            scratch_path('ffc_session_integer_iand_test'))
     end function test_integer_iand_intrinsic
 
     logical function test_integer_ior_intrinsic()
@@ -109,7 +109,7 @@ contains
 
         test_integer_ior_intrinsic = expect_exit_status( &
             source, 14, &
-            '/tmp/ffc_session_integer_ior_test')
+            scratch_path('ffc_session_integer_ior_test'))
     end function test_integer_ior_intrinsic
 
     logical function test_integer_ieor_intrinsic()
@@ -122,7 +122,7 @@ contains
 
         test_integer_ieor_intrinsic = expect_exit_status( &
             source, 6, &
-            '/tmp/ffc_session_integer_ieor_test')
+            scratch_path('ffc_session_integer_ieor_test'))
     end function test_integer_ieor_intrinsic
 
     logical function test_integer_not_intrinsic()
@@ -136,7 +136,7 @@ contains
         ! not(0) == -1, abs(-1) == 1
         test_integer_not_intrinsic = expect_exit_status( &
             source, 1, &
-            '/tmp/ffc_session_integer_not_test')
+            scratch_path('ffc_session_integer_not_test'))
     end function test_integer_not_intrinsic
 
     logical function test_integer_ishft_left_literal()
@@ -149,7 +149,7 @@ contains
 
         test_integer_ishft_left_literal = expect_exit_status( &
             source, 16, &
-            '/tmp/ffc_session_integer_ishft_left_test')
+            scratch_path('ffc_session_integer_ishft_left_test'))
     end function test_integer_ishft_left_literal
 
     logical function test_integer_ishft_right_literal()
@@ -162,7 +162,7 @@ contains
 
         test_integer_ishft_right_literal = expect_exit_status( &
             source, 1, &
-            '/tmp/ffc_session_integer_ishft_right_test')
+            scratch_path('ffc_session_integer_ishft_right_test'))
     end function test_integer_ishft_right_literal
 
     logical function test_integer_ishftc_rotates()
@@ -176,7 +176,7 @@ contains
         ! 3 (0b11) rotated left by 2 within 32 bits == 12 (0b1100)
         test_integer_ishftc_rotates = expect_exit_status( &
             source, 12, &
-            '/tmp/ffc_session_integer_ishftc_test')
+            scratch_path('ffc_session_integer_ishftc_test'))
     end function test_integer_ishftc_rotates
 
     logical function test_integer_sign_positive()
@@ -189,7 +189,7 @@ contains
 
         test_integer_sign_positive = expect_exit_status( &
             source, 7, &
-            '/tmp/ffc_session_integer_sign_pos_test')
+            scratch_path('ffc_session_integer_sign_pos_test'))
     end function test_integer_sign_positive
 
     logical function test_integer_sign_negative()
@@ -203,7 +203,7 @@ contains
         ! sign(7, -3) == -7; abs gives 7 (stop needs a non-negative code)
         test_integer_sign_negative = expect_exit_status( &
             source, 7, &
-            '/tmp/ffc_session_integer_sign_neg_test')
+            scratch_path('ffc_session_integer_sign_neg_test'))
     end function test_integer_sign_negative
 
     logical function test_integer_sign_zero_sign()
@@ -217,7 +217,7 @@ contains
         ! Fortran: a zero second argument is treated as a positive sign
         test_integer_sign_zero_sign = expect_exit_status( &
             source, 7, &
-            '/tmp/ffc_session_integer_sign_zero_test')
+            scratch_path('ffc_session_integer_sign_zero_test'))
     end function test_integer_sign_zero_sign
 
     logical function test_int_truncates_toward_zero()
@@ -231,7 +231,7 @@ contains
         ! int(5.7) == 5, int(-5.7) == -5, difference == 10
         test_int_truncates_toward_zero = expect_exit_status( &
             source, 10, &
-            '/tmp/ffc_session_int_trunc_test')
+            scratch_path('ffc_session_int_trunc_test'))
     end function test_int_truncates_toward_zero
 
     logical function test_nint_rounds_half_away()
@@ -245,7 +245,7 @@ contains
         ! nint(2.5) == 3, nint(-2.5) == -3, difference == 6
         test_nint_rounds_half_away = expect_exit_status( &
             source, 6, &
-            '/tmp/ffc_session_nint_test')
+            scratch_path('ffc_session_nint_test'))
     end function test_nint_rounds_half_away
 
     logical function test_floor_negative()
@@ -259,7 +259,7 @@ contains
         ! floor(-1.5) == -2, abs == 2
         test_floor_negative = expect_exit_status( &
             source, 2, &
-            '/tmp/ffc_session_floor_test')
+            scratch_path('ffc_session_floor_test'))
     end function test_floor_negative
 
     logical function test_floor_kind_argument()
@@ -276,7 +276,7 @@ contains
 
         ! The optional KIND selects i64 only for KIND=8; default/KIND=4 stays i32.
         test_floor_kind_argument = expect_exit_status( &
-            source, 4, '/tmp/ffc_session_floor_kind_test')
+            source, 4, scratch_path('ffc_session_floor_kind_test'))
     end function test_floor_kind_argument
 
     logical function test_ceiling_positive()
@@ -289,7 +289,7 @@ contains
 
         test_ceiling_positive = expect_exit_status( &
             source, 2, &
-            '/tmp/ffc_session_ceiling_test')
+            scratch_path('ffc_session_ceiling_test'))
     end function test_ceiling_positive
 
     logical function test_real_intrinsic_values()
@@ -304,7 +304,7 @@ contains
 
         test_real_intrinsic_values = expect_output( &
             source, '   8.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_real_intrinsic_test')
+            scratch_path('ffc_session_real_intrinsic_test'))
     end function test_real_intrinsic_values
 
     logical function test_real_conversion_intrinsic()
@@ -319,7 +319,7 @@ contains
 
         test_real_conversion_intrinsic = expect_output( &
             source, '   5.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_real_conversion_test')
+            scratch_path('ffc_session_real_conversion_test'))
     end function test_real_conversion_intrinsic
 
     logical function test_unsupported_intrinsic_diagnostic()
@@ -331,7 +331,7 @@ contains
 
         test_unsupported_intrinsic_diagnostic = expect_error_contains( &
             source, 'unsupported', &
-            '/tmp/ffc_session_unsupported_intrinsic_test')
+            scratch_path('ffc_session_unsupported_intrinsic_test'))
     end function test_unsupported_intrinsic_diagnostic
 
     logical function test_real_modulo_sign_of_divisor()
@@ -344,7 +344,7 @@ contains
             'end program main'
 
         test_real_modulo_sign_of_divisor = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_real_modulo_test')
+            source, 0, scratch_path('ffc_session_real_modulo_test'))
     end function test_real_modulo_sign_of_divisor
 
     logical function test_double_remainder_matches_gfortran()
@@ -374,7 +374,7 @@ contains
 
         test_user_function_shadowing = expect_exit_status( &
             source, 5, &
-            '/tmp/ffc_session_intrinsic_shadow_test')
+            scratch_path('ffc_session_intrinsic_shadow_test'))
     end function test_user_function_shadowing
 
     logical function test_integer_modulo_positive()
@@ -387,7 +387,7 @@ contains
             'end program main'
 
         test_integer_modulo_positive = expect_exit_status( &
-            source, 1, '/tmp/ffc_session_integer_modulo_pos_test')
+            source, 1, scratch_path('ffc_session_integer_modulo_pos_test'))
     end function test_integer_modulo_positive
 
     logical function test_integer_modulo_negative_divisor()
@@ -400,7 +400,7 @@ contains
             'end program main'
 
         test_integer_modulo_negative_divisor = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_integer_modulo_neg_test')
+            source, 2, scratch_path('ffc_session_integer_modulo_neg_test'))
     end function test_integer_modulo_negative_divisor
 
     logical function test_integer_dim_positive()
@@ -413,7 +413,7 @@ contains
             'end program main'
 
         test_integer_dim_positive = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_integer_dim_pos_test')
+            source, 3, scratch_path('ffc_session_integer_dim_pos_test'))
     end function test_integer_dim_positive
 
     logical function test_integer_dim_zero()
@@ -426,7 +426,7 @@ contains
             'end program main'
 
         test_integer_dim_zero = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_integer_dim_zero_test')
+            source, 0, scratch_path('ffc_session_integer_dim_zero_test'))
     end function test_integer_dim_zero
 
     ! F2018 16.9: counts, shifts and masks at the bit width of each kind.

@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_automatic_scope_compiler
 end module ffc_case_test_session_reject_automatic_scope_compiler
 
 subroutine case_test_session_reject_automatic_scope_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -47,7 +47,7 @@ contains
 
         test_main_scope_call_bound_rejected = expect_error_contains( &
             source, 'array with nonconstant bounds', &
-            '/tmp/ffc_session_nonconst_bound_reject')
+            scratch_path('ffc_session_nonconst_bound_reject'))
     end function test_main_scope_call_bound_rejected
 
     logical function test_class_scalar_rejected()
@@ -63,7 +63,7 @@ contains
 
         test_class_scalar_rejected = expect_error_contains( &
             source, 'must be dummy, allocatable or pointer', &
-            '/tmp/ffc_session_class_scalar_reject')
+            scratch_path('ffc_session_class_scalar_reject'))
     end function test_class_scalar_rejected
 
     logical function test_result_rank_mismatch_rejected()
@@ -89,7 +89,7 @@ contains
 
         test_result_rank_mismatch_rejected = expect_error_contains( &
             source, 'rank mismatch in function result', &
-            '/tmp/ffc_session_result_rank_reject')
+            scratch_path('ffc_session_result_rank_reject'))
     end function test_result_rank_mismatch_rejected
 
     logical function test_procedure_local_automatic_accepted()
@@ -108,7 +108,7 @@ contains
             'end program main'
 
         test_procedure_local_automatic_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_proc_automatic_accept')
+            source, 0, scratch_path('ffc_session_proc_automatic_accept'))
     end function test_procedure_local_automatic_accepted
 
     logical function test_parameter_bound_accepted()
@@ -124,7 +124,7 @@ contains
             'end program main'
 
         test_parameter_bound_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_parameter_bound_accept')
+            source, 0, scratch_path('ffc_session_parameter_bound_accept'))
     end function test_parameter_bound_accepted
 
 end subroutine case_test_session_reject_automatic_scope_compiler

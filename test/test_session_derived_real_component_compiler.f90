@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_real_component_compiler
 end module ffc_case_test_session_derived_real_component_compiler
 
 subroutine case_test_session_derived_real_component_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -47,7 +47,7 @@ contains
         test_real32_components_print = expect_output( &
             source, '   3.00000000    '//new_line('a')// &
             '   5.00000000    '//new_line('a'), &
-            '/tmp/ffc_derived_real32_component_test')
+            scratch_path('ffc_derived_real32_component_test'))
     end function test_real32_components_print
 
     logical function test_real64_components_print()
@@ -70,7 +70,7 @@ contains
         test_real64_components_print = expect_output( &
             source, '   10.000000000000000     '//new_line('a')// &
             '   4.0000000000000000     '//new_line('a'), &
-            '/tmp/ffc_derived_real64_component_test')
+            scratch_path('ffc_derived_real64_component_test'))
     end function test_real64_components_print
 
     logical function test_logical_component_print()
@@ -87,7 +87,7 @@ contains
 
         test_logical_component_print = expect_output( &
             source, ' T'//new_line('a'), &
-            '/tmp/ffc_derived_logical_component_test')
+            scratch_path('ffc_derived_logical_component_test'))
     end function test_logical_component_print
 
     logical function test_mixed_components_print()
@@ -109,7 +109,7 @@ contains
         test_mixed_components_print = expect_output( &
             source, '          42'//new_line('a')// &
             '   1.50000000    '//new_line('a'), &
-            '/tmp/ffc_derived_mixed_component_test')
+            scratch_path('ffc_derived_mixed_component_test'))
     end function test_mixed_components_print
 
 end subroutine case_test_session_derived_real_component_compiler

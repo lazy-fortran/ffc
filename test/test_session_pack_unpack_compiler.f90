@@ -10,7 +10,7 @@ module ffc_case_test_session_pack_unpack_compiler
 end module ffc_case_test_session_pack_unpack_compiler
 
 subroutine case_test_session_pack_unpack_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -43,7 +43,7 @@ contains
 
         test_pack_logical_mask = expect_output( &
             source, '           1           3           5'//new_line('a'), &
-            '/tmp/ffc_pack_logical')
+            scratch_path('ffc_pack_logical'))
     end function test_pack_logical_mask
 
     logical function test_pack_comparison_mask()
@@ -57,7 +57,7 @@ contains
 
         test_pack_comparison_mask = expect_output( &
             source, '           3           4           5'//new_line('a'), &
-            '/tmp/ffc_pack_cmp')
+            scratch_path('ffc_pack_cmp'))
     end function test_pack_comparison_mask
 
     logical function test_pack_real_array()
@@ -74,7 +74,7 @@ contains
         test_pack_real_array = expect_output( &
             source, &
             '   1.50000000       3.50000000       4.50000000    '// &
-            new_line('a'), '/tmp/ffc_pack_real')
+            new_line('a'), scratch_path('ffc_pack_real'))
     end function test_pack_real_array
 
     logical function test_unpack_array_field()
@@ -92,7 +92,7 @@ contains
         test_unpack_array_field = expect_output( &
             source, &
             '          10           0          20           0          30'// &
-            new_line('a'), '/tmp/ffc_unpack_array')
+            new_line('a'), scratch_path('ffc_unpack_array'))
     end function test_unpack_array_field
 
     logical function test_unpack_scalar_field()
@@ -109,7 +109,7 @@ contains
         test_unpack_scalar_field = expect_output( &
             source, &
             '           9           7           9           8'// &
-            new_line('a'), '/tmp/ffc_unpack_scalar')
+            new_line('a'), scratch_path('ffc_unpack_scalar'))
     end function test_unpack_scalar_field
 
 end subroutine case_test_session_pack_unpack_compiler

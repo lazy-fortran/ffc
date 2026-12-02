@@ -13,7 +13,7 @@ subroutine case_test_session_optional_scalar_kinds_compiler()
     ! OPTIONAL scalar dummies of every supported kind share one presence ABI:
     ! the dummy's reference pointer is null when absent, and an absent dummy is
     ! never dereferenced -- not even by the procedure prologue that binds it.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -40,7 +40,7 @@ contains
         character(len=*), intent(in) :: tag
 
         run_case = expect_exit_status(body, expected, &
-                                      '/tmp/ffc_optional_kind_'//tag)
+                                      scratch_path('ffc_optional_kind_')//tag)
     end function run_case
 
     logical function test_integer_kinds()

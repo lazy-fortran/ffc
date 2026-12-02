@@ -10,7 +10,7 @@ module ffc_case_test_session_module_visibility_compiler
 end module ffc_case_test_session_module_visibility_compiler
 
 subroutine case_test_session_module_visibility_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_error_contains, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -48,7 +48,7 @@ contains
 
         test_private_constant_not_visible_outside_module = &
             expect_error_contains(source, 'hidden', &
-            '/tmp/ffc_session_vis_private_list_test')
+            scratch_path('ffc_session_vis_private_list_test'))
     end function test_private_constant_not_visible_outside_module
 
     logical function test_public_constant_visible_through_default_private_module()
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_public_constant_visible_through_default_private_module = &
-            expect_exit_status(source, 9, '/tmp/ffc_session_vis_default_test')
+            expect_exit_status(source, 9, scratch_path('ffc_session_vis_default_test'))
     end function test_public_constant_visible_through_default_private_module
 
     logical function test_attribute_form_private_on_decl()
@@ -84,7 +84,7 @@ contains
 
         test_attribute_form_private_on_decl = &
             expect_error_contains(source, 'hidden', &
-            '/tmp/ffc_session_vis_attr_test')
+            scratch_path('ffc_session_vis_attr_test'))
     end function test_attribute_form_private_on_decl
 
     logical function test_private_state_used_by_module_procedures()

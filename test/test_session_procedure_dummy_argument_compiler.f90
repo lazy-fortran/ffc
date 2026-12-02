@@ -19,7 +19,7 @@ subroutine case_test_session_procedure_dummy_argument_compiler()
     !
     ! Every case runs the linked program and checks its exit status, so a wrong
     ! callee address or a wrong argument ABI fails rather than merely compiling.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -77,7 +77,7 @@ contains
             'end program main'
 
         test_pure_formal_interfaces = expect_exit_status( &
-            source, 0, '/tmp/ffc_proc_dummy_pure_formal')
+            source, 0, scratch_path('ffc_proc_dummy_pure_formal'))
     end function test_pure_formal_interfaces
 
     logical function test_issue_2950_shape()
@@ -111,7 +111,7 @@ contains
             'end program main'
 
         test_issue_2950_shape = expect_exit_status( &
-            source, 0, '/tmp/ffc_proc_dummy_issue_2950')
+            source, 0, scratch_path('ffc_proc_dummy_issue_2950'))
     end function test_issue_2950_shape
 
     function apply_source(expected_for_intrinsic) result(source)
@@ -158,20 +158,20 @@ contains
     logical function test_real_function_dummy()
         ! Contained real function passed through a procedure dummy.
         test_real_function_dummy = expect_exit_status( &
-            apply_source('4.0d0'), 0, '/tmp/ffc_proc_dummy_real')
+            apply_source('4.0d0'), 0, scratch_path('ffc_proc_dummy_real'))
     end function test_real_function_dummy
 
     logical function test_second_function_actual()
         ! A second contained function uses the same indirect-call ABI.
         test_second_function_actual = expect_exit_status( &
-            apply_source('4.0d0'), 0, '/tmp/ffc_proc_dummy_intrinsic')
+            apply_source('4.0d0'), 0, scratch_path('ffc_proc_dummy_intrinsic'))
     end function test_second_function_actual
 
     logical function test_wrong_result_is_observed()
         ! Negative control: with the intrinsic's expected value falsified the
         ! program must fail, so a passing case is not vacuous.
         test_wrong_result_is_observed = expect_exit_status( &
-            apply_source('5.0d0'), 1, '/tmp/ffc_proc_dummy_negative')
+            apply_source('5.0d0'), 1, scratch_path('ffc_proc_dummy_negative'))
     end function test_wrong_result_is_observed
 
     logical function test_subroutine_dummy()
@@ -202,7 +202,7 @@ contains
             'end program main'
 
         test_subroutine_dummy = expect_exit_status( &
-            source, 0, '/tmp/ffc_proc_dummy_subroutine')
+            source, 0, scratch_path('ffc_proc_dummy_subroutine'))
     end function test_subroutine_dummy
 
     logical function test_argument_less_function_dummy()
@@ -230,7 +230,7 @@ contains
             'end program main'
 
         test_argument_less_function_dummy = expect_exit_status( &
-            source, 0, '/tmp/ffc_proc_dummy_argless')
+            source, 0, scratch_path('ffc_proc_dummy_argless'))
     end function test_argument_less_function_dummy
 
 end subroutine case_test_session_procedure_dummy_argument_compiler

@@ -10,6 +10,7 @@ module ffc_case_test_session_multi_value_print_compiler
 end module ffc_case_test_session_multi_value_print_compiler
 
 subroutine case_test_session_multi_value_print_compiler()
+    use ffc_test_support, only: scratch_path
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, &
         compile_frontend_from_string, INPUT_MODE_STANDARD
@@ -21,12 +22,9 @@ subroutine case_test_session_multi_value_print_compiler()
     type(compiler_frontend_result_t) :: frontend_result
     character(len=:), allocatable :: error_msg
     character(len=256) :: output_line
-    character(len=*), parameter :: exe_path = &
-        '/tmp/ffc_session_multi_value_print_test'
-    character(len=*), parameter :: out_path = &
-        '/tmp/ffc_session_multi_value_print_test.out'
-    character(len=*), parameter :: ref_path = &
-        '/tmp/ffc_session_multi_value_print_test.ref'
+    character(len=:), allocatable :: exe_path
+    character(len=:), allocatable :: out_path
+    character(len=:), allocatable :: ref_path
     integer :: exit_stat
     integer :: io_stat
     integer :: unit
@@ -35,8 +33,12 @@ subroutine case_test_session_multi_value_print_compiler()
         '  print *, 1, 2, 3'//new_line('a')// &
         '  print *, 7, "hello"'//new_line('a')// &
         'end program main'
-    character(len=*), parameter :: src_path = &
-        '/tmp/ffc_multi_value_print_src.f90'
+    character(len=:), allocatable :: src_path
+
+    exe_path = scratch_path('ffc_session_multi_value_print_test')
+    out_path = scratch_path('ffc_session_multi_value_print_test.out')
+    ref_path = scratch_path('ffc_session_multi_value_print_test.ref')
+    src_path = scratch_path('ffc_multi_value_print_src.f90')
 
     print *, '=== direct session multi-value print compiler test ==='
 
@@ -72,7 +74,7 @@ subroutine case_test_session_multi_value_print_compiler()
         stop 1
     end if
 
-    call execute_command_line('gfortran -w '//src_path//' -o '//ref_path, &
+    call execute_command_line('gfortran -ffree-line-length-none -w '//src_path//' -o '//ref_path, &
         exitstat=exit_stat)
     if (exit_stat /= 0) then
         print *, 'FAIL: gfortran failed to compile ffc output'
@@ -132,20 +134,19 @@ contains
         character(len=:), allocatable, intent(out) :: out_path
         logical, intent(in) :: is_first
         integer :: io_stat
-        character(len=256) :: cmd
-        character(len=64) :: norm_path
+        character(len=:), allocatable :: cmd
+        character(len=:), allocatable :: norm_path
 
         if (is_first) then
-            norm_path = '/tmp/ffc_norm_a'
+            norm_path = scratch_path('ffc_norm_a')
         else
-            norm_path = '/tmp/ffc_norm_b'
+            norm_path = scratch_path('ffc_norm_b')
         end if
 
         cmd = 'sed "s/^[[:space:]]*//;s/[[:space:]]*$//;s/[[:space:]]\{1,\}/ /g" '// &
             in_path//' > '//norm_path//' 2>/dev/null'
         call execute_command_line(cmd, exitstat=io_stat)
-        allocate (character(len=len_trim(norm_path)) :: out_path)
-        out_path = trim(norm_path)
+        out_path = norm_path
     end subroutine normalize_file
 
     subroutine dump_file(path)

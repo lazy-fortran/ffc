@@ -10,7 +10,7 @@ module ffc_case_test_session_unit_boundary_diagnostics
 end module ffc_case_test_session_unit_boundary_diagnostics
 
 subroutine case_test_session_unit_boundary_diagnostics()
-    use ffc_test_support, only: expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, &
         expect_cli_no_error, &
         expect_no_error
     implicit none
@@ -38,7 +38,7 @@ contains
 
         ! USE of intrinsic module should be silently ignored (no error)
         test_use_intrinsic_module_no_error = expect_no_error( &
-            source, '/tmp/ffc_session_use_intrinsic_test')
+            source, scratch_path('ffc_session_use_intrinsic_test'))
     end function test_use_intrinsic_module_no_error
 
     logical function test_explicit_interface_call_runs()
@@ -62,7 +62,7 @@ contains
             'end subroutine bump'
 
         test_explicit_interface_call_runs = expect_exit_status( &
-            source, 4, '/tmp/ffc_session_interface_block_test')
+            source, 4, scratch_path('ffc_session_interface_block_test'))
     end function test_explicit_interface_call_runs
 
     logical function test_cli_explicit_interface_no_error()
@@ -84,7 +84,7 @@ contains
             'end subroutine bump'
 
         test_cli_explicit_interface_no_error = expect_cli_no_error( &
-            source, '/tmp/ffc_cli_interface_block_test')
+            source, scratch_path('ffc_cli_interface_block_test'))
     end function test_cli_explicit_interface_no_error
 
 end subroutine case_test_session_unit_boundary_diagnostics

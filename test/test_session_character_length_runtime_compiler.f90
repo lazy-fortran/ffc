@@ -10,7 +10,7 @@ module ffc_case_test_session_character_length_runtime_compiler
 end module ffc_case_test_session_character_length_runtime_compiler
 
 subroutine case_test_session_character_length_runtime_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
 
         test_local_length_from_assumed_length_dummy = expect_output( &
             source, '           5'//new_line('a'), &
-            '/tmp/ffc_session_char_runtime_len_test')
+            scratch_path('ffc_session_char_runtime_len_test'))
     end function test_local_length_from_assumed_length_dummy
 
     logical function test_local_length_tracks_different_call_sites()
@@ -65,7 +65,7 @@ contains
         test_local_length_tracks_different_call_sites = expect_output( &
             source, '           2'//new_line('a')// &
             '           6'//new_line('a'), &
-            '/tmp/ffc_session_char_runtime_len_sites_test')
+            scratch_path('ffc_session_char_runtime_len_sites_test'))
     end function test_local_length_tracks_different_call_sites
 
 end subroutine case_test_session_character_length_runtime_compiler

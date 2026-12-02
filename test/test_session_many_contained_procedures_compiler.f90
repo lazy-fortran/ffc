@@ -10,7 +10,7 @@ module ffc_case_test_session_many_contained_procedures_compiler
 end module ffc_case_test_session_many_contained_procedures_compiler
 
 subroutine case_test_session_many_contained_procedures_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -40,7 +40,7 @@ subroutine case_test_session_many_contained_procedures_compiler()
         '    stop 42'//new_line('a')// &
         '  end subroutine'//new_line('a')// &
         'end program main', 42, &
-        '/tmp/ffc_session_many_contained_procedures_test')) stop 1
+        scratch_path('ffc_session_many_contained_procedures_test'))) stop 1
 
     print *, 'PASS: many contained procedures lower without a capacity crash'
 

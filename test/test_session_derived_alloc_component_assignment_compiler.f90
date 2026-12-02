@@ -16,7 +16,7 @@ subroutine case_test_session_derived_alloc_component_assignment_compiler()
     ! scalar allocatable component, a rank-1 allocatable array component, an
     ! unallocated component (which stays unallocated in the destination), and a
     ! generic function result assigned into a declared variable.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -55,7 +55,7 @@ contains
 
         test_scalar_component_deep_copy = expect_output( &
             source, '           5'//new_line('a')//'           7'//new_line('a'), &
-            '/tmp/ffc_derived_assign_scalar')
+            scratch_path('ffc_derived_assign_scalar'))
     end function test_scalar_component_deep_copy
 
     logical function test_array_component_deep_copy()
@@ -83,7 +83,7 @@ contains
             source, &
             '           1           2           3'//new_line('a')// &
             '          99'//new_line('a'), &
-            '/tmp/ffc_derived_assign_array')
+            scratch_path('ffc_derived_assign_array'))
     end function test_array_component_deep_copy
 
     logical function test_unallocated_component_stays_unallocated()
@@ -108,7 +108,7 @@ contains
 
         test_unallocated_component_stays_unallocated = expect_output( &
             source, '          11           4           6'//new_line('a'), &
-            '/tmp/ffc_derived_assign_unalloc')
+            scratch_path('ffc_derived_assign_unalloc'))
     end function test_unallocated_component_stays_unallocated
 
     logical function test_function_result_assignment()
@@ -136,7 +136,7 @@ contains
 
         test_function_result_assignment = expect_output( &
             source, '           4           5'//new_line('a'), &
-            '/tmp/ffc_derived_assign_result')
+            scratch_path('ffc_derived_assign_result'))
     end function test_function_result_assignment
 
 end subroutine case_test_session_derived_alloc_component_assignment_compiler

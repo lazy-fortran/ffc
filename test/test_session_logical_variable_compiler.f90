@@ -10,7 +10,7 @@ module ffc_case_test_session_logical_variable_compiler
 end module ffc_case_test_session_logical_variable_compiler
 
 subroutine case_test_session_logical_variable_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -26,7 +26,7 @@ subroutine case_test_session_logical_variable_compiler()
         '    print *, .false.'//new_line('a')// &
         '  end if'//new_line('a')// &
         'end program main', ' T'//new_line('a'), &
-        '/tmp/ffc_session_logical_var_test')) stop 1
+        scratch_path('ffc_session_logical_var_test'))) stop 1
 
     print *, 'PASS: logical variables lower through direct LIRIC session'
 end subroutine case_test_session_logical_variable_compiler

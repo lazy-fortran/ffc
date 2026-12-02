@@ -10,7 +10,7 @@ module ffc_case_test_session_use_module_constants_compiler
 end module ffc_case_test_session_use_module_constants_compiler
 
 subroutine case_test_session_use_module_constants_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
     implicit none
     save
 
@@ -39,7 +39,7 @@ contains
             'end program main'
 
         test_module_parameter_used_in_stop = expect_exit_status( &
-            source, 80, '/tmp/ffc_session_module_const_stop_test')
+            source, 80, scratch_path('ffc_session_module_const_stop_test'))
     end function test_module_parameter_used_in_stop
 
     logical function test_module_parameter_in_arithmetic()
@@ -55,7 +55,7 @@ contains
             'end program main'
 
         test_module_parameter_in_arithmetic = expect_exit_status( &
-            source, 10, '/tmp/ffc_session_module_const_arith_test')
+            source, 10, scratch_path('ffc_session_module_const_arith_test'))
     end function test_module_parameter_in_arithmetic
 
     logical function test_module_parameter_real_still_diagnosed()
@@ -70,7 +70,7 @@ contains
 
         test_module_parameter_real_still_diagnosed = expect_error_contains( &
             source, 'integer expression used non-integer identifier', &
-            '/tmp/ffc_session_module_const_real_test')
+            scratch_path('ffc_session_module_const_real_test'))
     end function test_module_parameter_real_still_diagnosed
 
 end subroutine case_test_session_use_module_constants_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_save_module_shadow_compiler
 end module ffc_case_test_session_save_module_shadow_compiler
 
 subroutine case_test_session_save_module_shadow_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status, &
         expect_output
     implicit none
     save
@@ -38,7 +38,7 @@ subroutine case_test_session_save_module_shadow_compiler()
         '    call bump(6.0)'//new_line('a')// &
         '    call bump(7.0)'//new_line('a')// &
         'end program', 0, &
-        '/tmp/ffc_session_save_module_shadow_test')) stop 1
+        scratch_path('ffc_session_save_module_shadow_test'))) stop 1
 
     ! The first contained procedure reads the program's host variable. The
     ! sibling declares a distinct local with the same spelling; FortFront's
@@ -60,7 +60,7 @@ subroutine case_test_session_save_module_shadow_compiler()
         '    end subroutine shadow_local'//new_line('a')// &
         'end program p', &
         '           3'//new_line('a')//'           7'//new_line('a'), &
-        '/tmp/ffc_session_host_assoc_shadow')) stop 1
+        scratch_path('ffc_session_host_assoc_shadow'))) stop 1
 
     ! An internal procedure may not synthesize a symbol for an unresolved
     ! reference: retain the frontend's undeclared-name diagnostic.
@@ -72,7 +72,7 @@ subroutine case_test_session_save_module_shadow_compiler()
         '        print *, absent_name'//new_line('a')// &
         '    end subroutine bad'//new_line('a')// &
         'end program p', 'not declared', &
-        '/tmp/ffc_session_host_assoc_missing')) stop 1
+        scratch_path('ffc_session_host_assoc_missing'))) stop 1
 
     print *, 'PASS: saved local and host association bindings are distinct'
 end subroutine case_test_session_save_module_shadow_compiler

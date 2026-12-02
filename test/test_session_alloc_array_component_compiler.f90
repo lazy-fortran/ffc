@@ -17,7 +17,7 @@ subroutine case_test_session_alloc_array_component_compiler()
     ! descriptor (data pointer + i64 extent) starts null and returns to null
     ! after deallocate. Covers a type mixing a scalar field with two allocatable
     ! array components so the inline slot layout is exercised.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -59,7 +59,7 @@ contains
 
         test_integer_fill_sum = expect_output( &
             source, '          60'//new_line('a'), &
-            '/tmp/ffc_alloc_array_comp_sum')
+            scratch_path('ffc_alloc_array_comp_sum'))
     end function test_integer_fill_sum
 
     logical function test_mixed_components()
@@ -96,7 +96,7 @@ contains
         test_mixed_components = expect_output( &
             source, &
             '           9           7'//new_line('a'), &
-            '/tmp/ffc_alloc_array_comp_mixed')
+            scratch_path('ffc_alloc_array_comp_mixed'))
     end function test_mixed_components
 
     logical function test_lifecycle_exit_status()
@@ -119,7 +119,7 @@ contains
             'end program main'
 
         test_lifecycle_exit_status = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_array_comp_life')
+            source, 0, scratch_path('ffc_alloc_array_comp_life'))
     end function test_lifecycle_exit_status
 
 end subroutine case_test_session_alloc_array_component_compiler

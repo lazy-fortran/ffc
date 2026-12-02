@@ -10,7 +10,7 @@ module ffc_case_6e8d070f64b5971041a2c0b3
 end module ffc_case_6e8d070f64b5971041a2c0b3
 
 subroutine case_6e8d070f64b5971041a2c0b3()
-    use ffc_test_support, only: expect_output, expect_output_matches_gfortran
+    use ffc_test_support, only: scratch_path, expect_output, expect_output_matches_gfortran
     implicit none
     save
 
@@ -51,7 +51,7 @@ contains
             '         110         230         210'//new_line('a')
 
         test_rank2_expected = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_derived_component_rank2')
+            scratch_path('ffc_session_assumed_shape_derived_component_rank2'))
     end function test_rank2_expected
 
     logical function test_rank3_matches_gfortran()

@@ -10,20 +10,30 @@ module ffc_case_test_session_imported_module_kind_compiler
 end module ffc_case_test_session_imported_module_kind_compiler
 
 subroutine case_test_session_imported_module_kind_compiler()
+    use ffc_test_support, only: scratch_path
     ! A module kind parameter must be available while its derived types are
     ! laid out, so a separately compiled user can import both the parameter and
     ! the type. Compare the complete two-object behavior against gfortran.
     implicit none
     save
 
-    character(len=*), parameter :: root = '/tmp/ffc_imported_module_kind'
-    character(len=*), parameter :: module_source = root//'/module.f90'
-    character(len=*), parameter :: child_source = root//'/child.f90'
-    character(len=*), parameter :: module_object = root//'/module.o'
-    character(len=*), parameter :: ffc_executable = root//'/child.ffc'
-    character(len=*), parameter :: gfortran_executable = root//'/child.gf'
-    character(len=*), parameter :: ffc_output = root//'/child.ffc.out'
-    character(len=*), parameter :: gfortran_output = root//'/child.gf.out'
+    character(len=:), allocatable :: root
+    character(len=:), allocatable :: module_source
+    character(len=:), allocatable :: child_source
+    character(len=:), allocatable :: module_object
+    character(len=:), allocatable :: ffc_executable
+    character(len=:), allocatable :: gfortran_executable
+    character(len=:), allocatable :: ffc_output
+    character(len=:), allocatable :: gfortran_output
+
+    root = scratch_path('ffc_imported_module_kind')
+    module_source = root//'/module.f90'
+    child_source = root//'/child.f90'
+    module_object = root//'/module.o'
+    ffc_executable = root//'/child.ffc'
+    gfortran_executable = root//'/child.gf'
+    ffc_output = root//'/child.ffc.out'
+    gfortran_output = root//'/child.gf.out'
 
     print *, '=== imported module kind parameter regression ==='
     call execute_command_line('rm -rf '//root)
@@ -90,7 +100,7 @@ contains
             return
         end if
 
-        call execute_command_line('gfortran -w -J '//root//' '//module_source// &
+        call execute_command_line('gfortran -ffree-line-length-none -w -J '//root//' '//module_source// &
             ' '//child_source//' -o '//gfortran_executable, &
             exitstat=exit_stat, cmdstat=cmd_stat)
         if (cmd_stat /= 0 .or. exit_stat /= 0) then

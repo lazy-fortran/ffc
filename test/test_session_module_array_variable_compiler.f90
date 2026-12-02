@@ -10,7 +10,7 @@ module ffc_case_test_session_module_array_variable_compiler
 end module ffc_case_test_session_module_array_variable_compiler
 
 subroutine case_test_session_module_array_variable_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -52,7 +52,7 @@ contains
             'end program main'
 
         test_fixed_size_element_rw = expect_exit_status( &
-            source, 17, '/tmp/ffc_session_modarr_rw')
+            source, 17, scratch_path('ffc_session_modarr_rw'))
     end function test_fixed_size_element_rw
 
     logical function test_fixed_size_rank2_numeric_logical()
@@ -77,7 +77,7 @@ contains
             'end program main'
 
         test_fixed_size_rank2_numeric_logical = expect_exit_status( &
-            source, 21, '/tmp/ffc_session_modarr_rank2')
+            source, 21, scratch_path('ffc_session_modarr_rank2'))
     end function test_fixed_size_rank2_numeric_logical
 
     logical function test_fixed_size_rank3_numeric_logical()
@@ -122,7 +122,7 @@ contains
             'end program main'
 
         test_parameter_sized_size_inquiry = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_modarr_size')
+            source, 3, scratch_path('ffc_session_modarr_size'))
     end function test_parameter_sized_size_inquiry
 
     logical function test_zero_size_module_array()
@@ -136,7 +136,7 @@ contains
             'end program main'
 
         test_zero_size_module_array = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_modarr_zero_size')
+            source, 0, scratch_path('ffc_session_modarr_zero_size'))
     end function test_zero_size_module_array
 
     logical function test_constructor_initializer()
@@ -152,7 +152,7 @@ contains
             'end program main'
 
         test_constructor_initializer = expect_exit_status( &
-            source, 15, '/tmp/ffc_session_modarr_init')
+            source, 15, scratch_path('ffc_session_modarr_init'))
     end function test_constructor_initializer
 
     logical function test_host_association_fill()
@@ -176,7 +176,7 @@ contains
             'end program main'
 
         test_host_association_fill = expect_exit_status( &
-            source, 30, '/tmp/ffc_session_modarr_host')
+            source, 30, scratch_path('ffc_session_modarr_host'))
     end function test_host_association_fill
 
     logical function test_contained_function_shadows_module_array()
@@ -203,7 +203,7 @@ contains
             'end program main'
 
         test_contained_function_shadows_module_array = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_modarr_fn_shadow')
+            source, 0, scratch_path('ffc_session_modarr_fn_shadow'))
     end function test_contained_function_shadows_module_array
 
     logical function test_real_whole_array()
@@ -219,7 +219,7 @@ contains
             'end program main'
 
         test_real_whole_array = expect_output( &
-            source, '  6.00'//new_line('a'), '/tmp/ffc_session_modarr_real')
+            source, '  6.00'//new_line('a'), scratch_path('ffc_session_modarr_real'))
     end function test_real_whole_array
 
     logical function test_only_clause_import()
@@ -235,7 +235,7 @@ contains
             'end program main'
 
         test_only_clause_import = expect_exit_status( &
-            source, 17, '/tmp/ffc_session_modarr_only')
+            source, 17, scratch_path('ffc_session_modarr_only'))
     end function test_only_clause_import
 
 end subroutine case_test_session_module_array_variable_compiler

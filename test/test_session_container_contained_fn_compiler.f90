@@ -10,7 +10,7 @@ module ffc_case_test_session_container_contained_fn_compiler
 end module ffc_case_test_session_container_contained_fn_compiler
 
 subroutine case_test_session_container_contained_fn_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_real_contained_function = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_container_real_fn_test')
+            source, 7, scratch_path('ffc_session_container_real_fn_test'))
     end function test_real_contained_function
 
     logical function test_logical_contained_function()
@@ -68,7 +68,7 @@ contains
             'end program main'
 
         test_logical_contained_function = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_container_logical_fn_test')
+            source, 5, scratch_path('ffc_session_container_logical_fn_test'))
     end function test_logical_contained_function
 
 end subroutine case_test_session_container_contained_fn_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_purity_01_compiler
 end module ffc_case_test_session_reject_purity_01_compiler
 
 subroutine case_test_session_reject_purity_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_no_error
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_no_error
     implicit none
     save
 
@@ -52,7 +52,7 @@ contains
             '  procedure(x), pointer :: xx2'//nl// &
             'end program main'
         test_elemental_proc_pointer_rejected = expect_error_contains(source, &
-            'shall not be elemental', '/tmp/ffc_pure578_pp')
+            'shall not be elemental', scratch_path('ffc_pure578_pp'))
     end function test_elemental_proc_pointer_rejected
 
     logical function test_elemental_intrinsic_pointer_rejected()
@@ -63,7 +63,7 @@ contains
             '  procedure(sin), pointer :: foo'//nl// &
             'end program main'
         test_elemental_intrinsic_pointer_rejected = expect_error_contains( &
-            source, 'shall not be elemental', '/tmp/ffc_pure578_ip')
+            source, 'shall not be elemental', scratch_path('ffc_pure578_ip'))
     end function test_elemental_intrinsic_pointer_rejected
 
     logical function test_elemental_dummy_procedure_rejected()
@@ -77,7 +77,7 @@ contains
             '  end subroutine sub5'//nl// &
             'end program main'
         test_elemental_dummy_procedure_rejected = expect_error_contains( &
-            source, 'shall not be elemental', '/tmp/ffc_pure578_dp')
+            source, 'shall not be elemental', scratch_path('ffc_pure578_dp'))
     end function test_elemental_dummy_procedure_rejected
 
     logical function test_elemental_dummy_interface_rejected()
@@ -94,7 +94,7 @@ contains
             '  end subroutine sub3'//nl// &
             'end program main'
         test_elemental_dummy_interface_rejected = expect_error_contains( &
-            source, 'shall not be elemental', '/tmp/ffc_pure578_di')
+            source, 'shall not be elemental', scratch_path('ffc_pure578_di'))
     end function test_elemental_dummy_interface_rejected
 
     logical function test_pure_volatile_rejected()
@@ -109,7 +109,7 @@ contains
             '  end subroutine bah'//nl// &
             'end program main'
         test_pure_volatile_rejected = expect_error_contains(source, &
-            'cannot be specified in a PURE', '/tmp/ffc_pure578_vol')
+            'cannot be specified in a PURE', scratch_path('ffc_pure578_vol'))
     end function test_pure_volatile_rejected
 
     logical function test_pure_save_rejected()
@@ -124,7 +124,7 @@ contains
             '  end subroutine bah'//nl// &
             'end program main'
         test_pure_save_rejected = expect_error_contains(source, &
-            'cannot be specified in a PURE', '/tmp/ffc_pure578_save')
+            'cannot be specified in a PURE', scratch_path('ffc_pure578_save'))
     end function test_pure_save_rejected
 
     logical function test_pure_block_save_rejected()
@@ -141,7 +141,7 @@ contains
             '  end subroutine bah'//nl// &
             'end program main'
         test_pure_block_save_rejected = expect_error_contains(source, &
-            'cannot be specified in a PURE', '/tmp/ffc_pure578_blk')
+            'cannot be specified in a PURE', scratch_path('ffc_pure578_blk'))
     end function test_pure_block_save_rejected
 
     logical function test_plain_proc_pointer_accepted()
@@ -157,7 +157,7 @@ contains
             '  print *, 1'//nl// &
             'end program main'
         test_plain_proc_pointer_accepted = expect_no_error(source, &
-            '/tmp/ffc_pure578_ok_pp')
+            scratch_path('ffc_pure578_ok_pp'))
     end function test_plain_proc_pointer_accepted
 
     logical function test_plain_dummy_procedure_accepted()
@@ -175,7 +175,7 @@ contains
             '  end subroutine sub'//nl// &
             'end program main'
         test_plain_dummy_procedure_accepted = expect_no_error(source, &
-            '/tmp/ffc_pure578_ok_dp')
+            scratch_path('ffc_pure578_ok_dp'))
     end function test_plain_dummy_procedure_accepted
 
     logical function test_elemental_external_accepted()
@@ -194,7 +194,7 @@ contains
             '  print *, 1'//nl// &
             'end program main'
         test_elemental_external_accepted = expect_no_error(source, &
-            '/tmp/ffc_pure578_ok_ext')
+            scratch_path('ffc_pure578_ok_ext'))
     end function test_elemental_external_accepted
 
     logical function test_impure_volatile_accepted()
@@ -210,7 +210,7 @@ contains
             '  end subroutine bar'//nl// &
             'end program main'
         test_impure_volatile_accepted = expect_no_error(source, &
-            '/tmp/ffc_pure578_ok_vol')
+            scratch_path('ffc_pure578_ok_vol'))
     end function test_impure_volatile_accepted
 
     logical function test_impure_save_accepted()
@@ -226,7 +226,7 @@ contains
             '  end subroutine bar'//nl// &
             'end program main'
         test_impure_save_accepted = expect_no_error(source, &
-            '/tmp/ffc_pure578_ok_save')
+            scratch_path('ffc_pure578_ok_save'))
     end function test_impure_save_accepted
 
     logical function test_pure_plain_local_accepted()
@@ -243,7 +243,7 @@ contains
             '  end function twice'//nl// &
             'end program main'
         test_pure_plain_local_accepted = expect_no_error(source, &
-            '/tmp/ffc_pure578_ok_pure')
+            scratch_path('ffc_pure578_ok_pure'))
     end function test_pure_plain_local_accepted
 
     logical function test_elemental_pointer_component_accepted()
@@ -268,7 +268,7 @@ contains
             '  print *, 1'//nl// &
             'end program main'
         test_elemental_pointer_component_accepted = expect_no_error(source, &
-            '/tmp/ffc_pure578_ok_comp')
+            scratch_path('ffc_pure578_ok_comp'))
     end function test_elemental_pointer_component_accepted
 
 end subroutine case_test_session_reject_purity_01_compiler

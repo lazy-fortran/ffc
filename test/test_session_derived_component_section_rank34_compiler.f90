@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_component_section_rank34_compiler
 end module ffc_case_test_session_derived_component_section_rank34_compiler
 
 subroutine case_test_session_derived_component_section_rank34_compiler()
-    use ffc_test_support, only: expect_output, expect_output_matches_gfortran
+    use ffc_test_support, only: scratch_path, expect_output, expect_output_matches_gfortran
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
 
         test_rank3_expected = expect_output(source, &
             '           7           7'//new_line('a'), &
-            '/tmp/ffc_derived_component_section_rank3')
+            scratch_path('ffc_derived_component_section_rank3'))
     end function test_rank3_expected
 
     logical function test_rank4_matches_gfortran()

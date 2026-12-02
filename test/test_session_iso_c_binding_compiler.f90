@@ -10,7 +10,7 @@ module ffc_case_test_session_iso_c_binding_compiler
 end module ffc_case_test_session_iso_c_binding_compiler
 
 subroutine case_test_session_iso_c_binding_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_error_contains, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains, &
         expect_exe_has_symbol
     implicit none
     save
@@ -58,7 +58,7 @@ contains
             'end program main'
 
         test_use_iso_c_binding_alone_compiles = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_iso_c_c_int32_test')
+            source, 7, scratch_path('ffc_session_iso_c_c_int32_test'))
     end function test_use_iso_c_binding_alone_compiles
 
     logical function test_use_iso_c_binding_intrinsic_form()
@@ -71,7 +71,7 @@ contains
             'end program main'
 
         test_use_iso_c_binding_intrinsic_form = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_iso_c_intrinsic_test')
+            source, 7, scratch_path('ffc_session_iso_c_intrinsic_test'))
     end function test_use_iso_c_binding_intrinsic_form
 
     logical function test_c_int_kind_used_in_declaration()
@@ -84,7 +84,7 @@ contains
             'end program main'
 
         test_c_int_kind_used_in_declaration = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_iso_c_c_int_test')
+            source, 5, scratch_path('ffc_session_iso_c_c_int_test'))
     end function test_c_int_kind_used_in_declaration
 
     logical function test_c_ptr_declaration_and_null_init()
@@ -97,7 +97,7 @@ contains
             'end program main'
 
         test_c_ptr_declaration_and_null_init = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_c_ptr_null_test')
+            source, 0, scratch_path('ffc_session_c_ptr_null_test'))
     end function test_c_ptr_declaration_and_null_init
 
     logical function test_c_ptr_assignment_from_other_c_ptr()
@@ -111,7 +111,7 @@ contains
             'end program main'
 
         test_c_ptr_assignment_from_other_c_ptr = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_c_ptr_copy_test')
+            source, 0, scratch_path('ffc_session_c_ptr_copy_test'))
     end function test_c_ptr_assignment_from_other_c_ptr
 
     logical function test_bind_c_derived_type_with_int_and_ptr()
@@ -129,7 +129,7 @@ contains
             'end program main'
 
         test_bind_c_derived_type_with_int_and_ptr = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_bind_c_pair_test')
+            source, 42, scratch_path('ffc_session_bind_c_pair_test'))
     end function test_bind_c_derived_type_with_int_and_ptr
 
     logical function test_bind_c_derived_type_rejects_deferred_character()
@@ -145,7 +145,7 @@ contains
 
         test_bind_c_derived_type_rejects_deferred_character = &
             expect_error_contains(source, 'component', &
-            '/tmp/ffc_session_bind_c_bad_test')
+            scratch_path('ffc_session_bind_c_bad_test'))
     end function test_bind_c_derived_type_rejects_deferred_character
 
     logical function test_interface_bind_c_integer_function_compiles()
@@ -165,7 +165,7 @@ contains
             'end program main'
 
         test_interface_bind_c_integer_function_compiles = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_iface_bindc_test')
+            source, 0, scratch_path('ffc_session_iface_bindc_test'))
     end function test_interface_bind_c_integer_function_compiles
 
     logical function test_non_bind_c_interface_lowers()
@@ -182,7 +182,7 @@ contains
             'end program main'
 
         test_non_bind_c_interface_lowers = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_iface_plain_test')
+            source, 0, scratch_path('ffc_session_iface_plain_test'))
     end function test_non_bind_c_interface_lowers
 
     logical function test_call_bind_c_integer_function()
@@ -205,7 +205,7 @@ contains
 
         ! abs(-3) + abs(10) = 13
         test_call_bind_c_integer_function = expect_exit_status( &
-            source, 13, '/tmp/ffc_session_call_bindc_test')
+            source, 13, scratch_path('ffc_session_call_bindc_test'))
     end function test_call_bind_c_integer_function
 
     logical function test_call_external_void_subroutine_with_c_ptr()
@@ -225,7 +225,7 @@ contains
             'end program main'
 
         test_call_external_void_subroutine_with_c_ptr = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_extern_void_test')
+            source, 0, scratch_path('ffc_session_extern_void_test'))
     end function test_call_external_void_subroutine_with_c_ptr
 
     logical function test_internal_function_bind_c_emits_named_symbol()
@@ -245,7 +245,7 @@ contains
             'end program main'
 
         test_internal_function_bind_c_emits_named_symbol = &
-            expect_exe_has_symbol(source, '/tmp/ffc_session_bindc_sym_test', &
+            expect_exe_has_symbol(source, scratch_path('ffc_session_bindc_sym_test'), &
             'my_add')
     end function test_internal_function_bind_c_emits_named_symbol
 
@@ -265,7 +265,7 @@ contains
             'end program main'
 
         test_internal_bind_c_function_is_callable = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_bindc_call_test')
+            source, 5, scratch_path('ffc_session_bindc_call_test'))
     end function test_internal_bind_c_function_is_callable
 
     logical function test_c_loc_of_integer_round_trip_with_c_associated()
@@ -285,7 +285,7 @@ contains
             'end program main'
 
         test_c_loc_of_integer_round_trip_with_c_associated = &
-            expect_exit_status(source, 1, '/tmp/ffc_session_c_loc_test')
+            expect_exit_status(source, 1, scratch_path('ffc_session_c_loc_test'))
     end function test_c_loc_of_integer_round_trip_with_c_associated
 
     logical function test_c_associated_on_null_returns_false()
@@ -303,7 +303,7 @@ contains
             'end program main'
 
         test_c_associated_on_null_returns_false = &
-            expect_exit_status(source, 2, '/tmp/ffc_session_c_assoc_null_test')
+            expect_exit_status(source, 2, scratch_path('ffc_session_c_assoc_null_test'))
     end function test_c_associated_on_null_returns_false
 
     logical function test_c_f_pointer_assigns_storage()
@@ -324,7 +324,7 @@ contains
             'end program main'
 
         test_c_f_pointer_assigns_storage = &
-            expect_exit_status(source, 3, '/tmp/ffc_session_c_f_pointer_test')
+            expect_exit_status(source, 3, scratch_path('ffc_session_c_f_pointer_test'))
     end function test_c_f_pointer_assigns_storage
 
     logical function test_interface_bind_c_with_import_compiles()
@@ -347,7 +347,7 @@ contains
             'end program main'
 
         test_interface_bind_c_with_import_compiles = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_iface_import_test')
+            source, 0, scratch_path('ffc_session_iface_import_test'))
     end function test_interface_bind_c_with_import_compiles
 
 end subroutine case_test_session_iso_c_binding_compiler

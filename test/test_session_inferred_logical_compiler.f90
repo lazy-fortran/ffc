@@ -10,7 +10,7 @@ module ffc_case_test_session_inferred_logical_compiler
 end module ffc_case_test_session_inferred_logical_compiler
 
 subroutine case_test_session_inferred_logical_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     use fortfront_compiler, only: INPUT_MODE_LAZY
     implicit none
     save
@@ -25,7 +25,7 @@ subroutine case_test_session_inferred_logical_compiler()
         'if (flag) stop 1'//new_line('a')// &
         'stop 0'//new_line('a')// &
         'end program main', 1, &
-        '/tmp/ffc_session_inferred_logical')) stop 1
+        scratch_path('ffc_session_inferred_logical'))) stop 1
 
     ! Lazy Fortran accepts bare true/false literals. They must enter the same
     ! typed logical lowering path as their standard .true./.false. spellings.
@@ -34,14 +34,14 @@ subroutine case_test_session_inferred_logical_compiler()
         'flag = true'//new_line('a')// &
         'if (.not. flag) stop 1'//new_line('a')// &
         'stop 0'//new_line('a')// &
-        'end program main', 0, '/tmp/ffc_session_lazy_true', INPUT_MODE_LAZY)) &
+        'end program main', 0, scratch_path('ffc_session_lazy_true'), INPUT_MODE_LAZY)) &
         stop 1
     if (.not. expect_exit_status( &
         'program main'//new_line('a')// &
         'flag = false'//new_line('a')// &
         'if (flag) stop 1'//new_line('a')// &
         'stop 0'//new_line('a')// &
-        'end program main', 0, '/tmp/ffc_session_lazy_false', INPUT_MODE_LAZY)) &
+        'end program main', 0, scratch_path('ffc_session_lazy_false'), INPUT_MODE_LAZY)) &
         stop 1
 
     print *, 'PASS: inferred logical variables lower through direct LIRIC session'

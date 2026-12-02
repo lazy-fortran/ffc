@@ -1,5 +1,5 @@
 module diagnostic_gfortran_oracle
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     implicit none
     private
     public :: matches_gfortran
@@ -13,7 +13,7 @@ contains
         integer :: unit, status
 
         ok = .false.
-        base = '/var/tmp/ffc_diagnostic_oracle_'//trim(stem)
+        base = '/var'//scratch_path('ffc_diagnostic_oracle_')//trim(stem)
         source_path = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gfortran'
@@ -40,7 +40,7 @@ contains
         end if
         ! GNU mode is intentional: main-program RETURN and real subscripts
         ! are supported extensions whose behavior needs an independent oracle.
-        if (.not. run_checked('gfortran -w '//source_path//' -o '//ref// &
+        if (.not. run_checked('gfortran -ffree-line-length-none -w '//source_path//' -o '//ref// &
             ' > '//base//'.reference.log 2>&1', &
             stem//' reference compile')) return
         if (.not. run_checked(exe//' > '//base//'.ffc.out 2>&1', &

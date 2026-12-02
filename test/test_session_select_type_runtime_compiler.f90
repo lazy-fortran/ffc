@@ -14,7 +14,7 @@ subroutine case_test_session_select_type_runtime_compiler()
     ! dynamic type identity carried by the class descriptor (#419): the same
     ! construct, compiled once, picks a different arm for a base actual and for
     ! an extension actual.
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -86,7 +86,7 @@ contains
 
         test_type_is_picks_exact_dynamic_type = expect_output(source, &
             '           1'//new_line('a')//'           2'//new_line('a'), &
-            '/tmp/ffc_st_runtime_type_is')
+            scratch_path('ffc_st_runtime_type_is'))
     end function test_type_is_picks_exact_dynamic_type
 
     logical function test_class_is_matches_extension()
@@ -117,7 +117,7 @@ contains
             'end program main'
 
         test_class_is_matches_extension = expect_output(source, &
-            '           4'//new_line('a'), '/tmp/ffc_st_runtime_class_is')
+            '           4'//new_line('a'), scratch_path('ffc_st_runtime_class_is'))
     end function test_class_is_matches_extension
 
     logical function test_class_default_when_no_guard_matches()
@@ -148,7 +148,7 @@ contains
             'end program main'
 
         test_class_default_when_no_guard_matches = expect_output(source, &
-            '           9'//new_line('a'), '/tmp/ffc_st_runtime_default')
+            '           9'//new_line('a'), scratch_path('ffc_st_runtime_default'))
     end function test_class_default_when_no_guard_matches
 
     logical function test_most_specific_class_is_wins()
@@ -181,7 +181,7 @@ contains
             'end program main'
 
         test_most_specific_class_is_wins = expect_output(source, &
-            '           2'//new_line('a'), '/tmp/ffc_st_runtime_specific')
+            '           2'//new_line('a'), scratch_path('ffc_st_runtime_specific'))
     end function test_most_specific_class_is_wins
 
     logical function test_arm_reads_narrowed_components()
@@ -213,7 +213,7 @@ contains
             'end program main'
 
         test_arm_reads_narrowed_components = expect_output(source, &
-            '          35'//new_line('a'), '/tmp/ffc_st_runtime_narrowed')
+            '          35'//new_line('a'), scratch_path('ffc_st_runtime_narrowed'))
     end function test_arm_reads_narrowed_components
 
     logical function test_duplicate_type_is_guard_is_rejected()
@@ -243,7 +243,7 @@ contains
             'end program main'
 
         test_duplicate_type_is_guard_is_rejected = expect_error_contains( &
-            source, 'duplicate', '/tmp/ffc_st_runtime_dup')
+            source, 'duplicate', scratch_path('ffc_st_runtime_dup'))
     end function test_duplicate_type_is_guard_is_rejected
 
     logical function test_impossible_guard_is_rejected()
@@ -277,7 +277,7 @@ contains
             'end program main'
 
         test_impossible_guard_is_rejected = expect_error_contains(source, &
-            'cannot match', '/tmp/ffc_st_runtime_impossible')
+            'cannot match', scratch_path('ffc_st_runtime_impossible'))
     end function test_impossible_guard_is_rejected
 
 end subroutine case_test_session_select_type_runtime_compiler

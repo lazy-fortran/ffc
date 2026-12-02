@@ -10,6 +10,7 @@ module ffc_case_test_session_array_function_rank34_compiler
 end module ffc_case_test_session_array_function_rank34_compiler
 
 subroutine case_test_session_array_function_rank34_compiler()
+    use ffc_test_support, only: scratch_path
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
@@ -85,7 +86,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_arrfn_rank34_'//trim(stem)
+        base = scratch_path('ffc_arrfn_rank34_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -112,7 +113,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

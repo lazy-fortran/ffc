@@ -12,7 +12,7 @@ end module ffc_case_7f5152b0a55651ce7b58b5e4
 subroutine case_7f5152b0a55651ce7b58b5e4()
     ! The executable checks both the runtime LEN and every returned byte;
     ! expect_no_leaks independently checks the descriptor's ownership.
-    use ffc_test_support, only: expect_exit_status, expect_no_leaks
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_no_leaks
     implicit none
     save
 
@@ -37,7 +37,7 @@ subroutine case_7f5152b0a55651ce7b58b5e4()
 
     all_passed = .true.
     if (.not. expect_exit_status(source, 0, &
-            '/tmp/ffc_runtime_length_expression_result_exit')) all_passed = .false.
+            scratch_path('ffc_runtime_length_expression_result_exit'))) all_passed = .false.
     if (.not. expect_no_leaks(source, &
             'runtime_length_expression_result_leak')) all_passed = .false.
 

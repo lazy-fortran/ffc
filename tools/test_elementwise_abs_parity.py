@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "bin" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/ewabs")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/ewabs")
 REPORT = WORK / "report.tsv"
 ENV = dict(os.environ)
 ENV["LD_LIBRARY_PATH"] = str(ROOT / "build" / "fo" / "lib") + os.pathsep + ENV.get("LD_LIBRARY_PATH", "")

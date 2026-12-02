@@ -10,7 +10,7 @@ module ffc_case_test_session_type_intrinsic_spec_compiler
 end module ffc_case_test_session_type_intrinsic_spec_compiler
 
 subroutine case_test_session_type_intrinsic_spec_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -40,7 +40,7 @@ contains
             'end program main'
 
         test_type_integer_scalar = expect_exit_status( &
-            source, 25, '/tmp/ffc_session_type_integer_test')
+            source, 25, scratch_path('ffc_session_type_integer_test'))
     end function test_type_integer_scalar
 
     logical function test_type_real_scalar()
@@ -53,7 +53,7 @@ contains
 
         test_type_real_scalar = expect_output( &
             source, '   3.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_type_real_test')
+            scratch_path('ffc_session_type_real_test'))
     end function test_type_real_scalar
 
     logical function test_type_logical_scalar()
@@ -66,7 +66,7 @@ contains
 
         test_type_logical_scalar = expect_output( &
             source, ' T'//new_line('a'), &
-            '/tmp/ffc_session_type_logical_test')
+            scratch_path('ffc_session_type_logical_test'))
     end function test_type_logical_scalar
 
     logical function test_type_character_scalar()
@@ -79,7 +79,7 @@ contains
 
         test_type_character_scalar = expect_output( &
             source, ' abcd'//new_line('a'), &
-            '/tmp/ffc_session_type_character_test')
+            scratch_path('ffc_session_type_character_test'))
     end function test_type_character_scalar
 
     logical function test_type_real_kind_selector()
@@ -93,7 +93,7 @@ contains
 
         test_type_real_kind_selector = expect_output( &
             source, '   1.25000000    '//new_line('a'), &
-            '/tmp/ffc_session_type_real_kind_test')
+            scratch_path('ffc_session_type_real_kind_test'))
     end function test_type_real_kind_selector
 
 end subroutine case_test_session_type_intrinsic_spec_compiler

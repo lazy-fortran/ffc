@@ -8,7 +8,7 @@ Numeric regression rows pin MOD signs, integer rounding, integer(8) output,
 overflow wraparound, and real rounding alongside the new expression paths.
 
 Build the compiler first with ``fo exec ffc --help``, then run this script.
-FFC may override the compiler command; WORK selects the /var/tmp evidence folder.
+FFC may override the compiler command; WORK selects the evidence folder.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FFC = shlex.split(os.environ.get("FFC", "fo exec --no-build ffc"))
 RUNS = max(20, int(os.environ.get("RUNS", "20")))
-WORK = Path(os.environ.get("WORK", "/var/tmp/ffc-goal/perf/mask"))
+WORK = Path(os.environ.get("WORK", f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/mask"))
 REPORT = WORK / "report.tsv"
 
 DECL = ("integer :: a(5)\n  integer :: b(5)\n  real :: r(4)\n  logical :: lm(5)\n  lm = [.true.,.true.,.false.,.true.,.true.]\n"

@@ -21,7 +21,7 @@ import os
 
 FFC = pathlib.Path(os.environ.get(
     "FFC", str(pathlib.Path(__file__).resolve().parents[1] / "build/fo/app/ffc")))
-WORK = pathlib.Path(os.environ.get("CS_CONCAT_WORK", "/var/tmp/ffc-goal/perf/cssub"))
+WORK = pathlib.Path(os.environ.get("CS_CONCAT_WORK", f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/cssub"))
 WORK.mkdir(parents=True, exist_ok=True)
 
 # (name, declarations, body) - each body is a print item under test.

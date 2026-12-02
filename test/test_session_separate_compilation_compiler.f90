@@ -10,6 +10,7 @@ module ffc_case_test_session_separate_compilation_compiler
 end module ffc_case_test_session_separate_compilation_compiler
 
 subroutine case_test_session_separate_compilation_compiler()
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -34,11 +35,17 @@ contains
         ! (its print is not clobbered by the main's colliding .ffc.str globals),
         ! and a real module variable plus real-argument subroutines round-trip
         ! through the .fmod so the value survives the call boundary.
-        character(len=*), parameter :: m_src = '/tmp/ffc_sep2_m.f90'
-        character(len=*), parameter :: main_src = '/tmp/ffc_sep2_main.f90'
-        character(len=*), parameter :: m_obj = '/tmp/ffc_sep2_m.o'
-        character(len=*), parameter :: main_exe = '/tmp/ffc_sep2_main'
-        character(len=*), parameter :: out_file = '/tmp/ffc_sep2_out.txt'
+        character(len=:), allocatable :: m_src
+        character(len=:), allocatable :: main_src
+        character(len=:), allocatable :: m_obj
+        character(len=:), allocatable :: main_exe
+        character(len=:), allocatable :: out_file
+
+        m_src = scratch_path('ffc_sep2_m.f90')
+        main_src = scratch_path('ffc_sep2_main.f90')
+        m_obj = scratch_path('ffc_sep2_m.o')
+        main_exe = scratch_path('ffc_sep2_main')
+        out_file = scratch_path('ffc_sep2_out.txt')
 
         ok = .false.
         if (.not. write_file(m_src, &
@@ -73,7 +80,7 @@ contains
             'end program main')) return
 
         if (.not. build_and_run(m_src, main_src, m_obj, main_exe, out_file, &
-            '/tmp/ffc_sep_state.fmod')) return
+            scratch_path('ffc_sep_state.fmod'))) return
         if (.not. file_contains(out_file, 'MODULE_STORE')) then
             print *, 'FAIL: module print string was clobbered (string collision)'
             return
@@ -97,11 +104,17 @@ contains
         ! #284: a single source defining two modules and no program compiles to
         ! one object (with a .fmod per module beside it); a program using one of
         ! them links and runs.
-        character(len=*), parameter :: m_src = '/tmp/ffc_sep3_m.f90'
-        character(len=*), parameter :: main_src = '/tmp/ffc_sep3_main.f90'
-        character(len=*), parameter :: m_obj = '/tmp/ffc_sep3_m.o'
-        character(len=*), parameter :: main_exe = '/tmp/ffc_sep3_main'
-        character(len=*), parameter :: out_file = '/tmp/ffc_sep3_out.txt'
+        character(len=:), allocatable :: m_src
+        character(len=:), allocatable :: main_src
+        character(len=:), allocatable :: m_obj
+        character(len=:), allocatable :: main_exe
+        character(len=:), allocatable :: out_file
+
+        m_src = scratch_path('ffc_sep3_m.f90')
+        main_src = scratch_path('ffc_sep3_main.f90')
+        m_obj = scratch_path('ffc_sep3_m.o')
+        main_exe = scratch_path('ffc_sep3_main')
+        out_file = scratch_path('ffc_sep3_out.txt')
 
         ok = .false.
         if (.not. write_file(m_src, &
@@ -121,7 +134,7 @@ contains
             'end program main')) return
 
         if (.not. build_and_run(m_src, main_src, m_obj, main_exe, out_file, &
-            '/tmp/ffc_box_a.fmod /tmp/ffc_box_b.fmod')) return
+            scratch_path('ffc_box_a.fmod')//' '//scratch_path('ffc_box_b.fmod'))) return
         ok = .true.
     end function test_two_module_container_object_links
 
@@ -129,11 +142,17 @@ contains
         ! A module whose only exports are contained procedures (no module-level
         ! declaration part) must still emit a .fmod so a separately compiled
         ! program that USEs it resolves the module and links the procedure.
-        character(len=*), parameter :: m_src = '/tmp/ffc_sep4_m.f90'
-        character(len=*), parameter :: main_src = '/tmp/ffc_sep4_main.f90'
-        character(len=*), parameter :: m_obj = '/tmp/ffc_sep4_m.o'
-        character(len=*), parameter :: main_exe = '/tmp/ffc_sep4_main'
-        character(len=*), parameter :: out_file = '/tmp/ffc_sep4_out.txt'
+        character(len=:), allocatable :: m_src
+        character(len=:), allocatable :: main_src
+        character(len=:), allocatable :: m_obj
+        character(len=:), allocatable :: main_exe
+        character(len=:), allocatable :: out_file
+
+        m_src = scratch_path('ffc_sep4_m.f90')
+        main_src = scratch_path('ffc_sep4_main.f90')
+        m_obj = scratch_path('ffc_sep4_m.o')
+        main_exe = scratch_path('ffc_sep4_main')
+        out_file = scratch_path('ffc_sep4_out.txt')
 
         ok = .false.
         if (.not. write_file(m_src, &
@@ -154,7 +173,7 @@ contains
             'end program main')) return
 
         if (.not. build_and_run(m_src, main_src, m_obj, main_exe, out_file, &
-            '/tmp/ffc_only_procs.fmod')) return
+            scratch_path('ffc_only_procs.fmod'))) return
         if (.not. file_contains(out_file, 'OK')) then
             print *, 'FAIL: procedures-only module did not round-trip'
             return
@@ -216,11 +235,16 @@ contains
     end function file_contains
 
     logical function test_two_file_module_and_main_links_and_runs() result(ok)
-        character(len=*), parameter :: m_src = '/tmp/ffc_sep_m.f90'
-        character(len=*), parameter :: main_src = '/tmp/ffc_sep_main.f90'
-        character(len=*), parameter :: m_obj = '/tmp/ffc_sep_m.o'
-        character(len=*), parameter :: main_exe = '/tmp/ffc_sep_main'
+        character(len=:), allocatable :: m_src
+        character(len=:), allocatable :: main_src
+        character(len=:), allocatable :: m_obj
+        character(len=:), allocatable :: main_exe
         integer :: exit_stat, cmd_stat
+
+        m_src = scratch_path('ffc_sep_m.f90')
+        main_src = scratch_path('ffc_sep_main.f90')
+        m_obj = scratch_path('ffc_sep_m.o')
+        main_exe = scratch_path('ffc_sep_main')
 
         ok = .false.
         if (.not. write_file(m_src, &
@@ -234,7 +258,7 @@ contains
             '  stop answer'//new_line('a')// &
             'end program main')) return
 
-        call execute_command_line('rm -f '//m_obj//' /tmp/ffc_sep_mod.fmod '// &
+        call execute_command_line('rm -f '//m_obj//' '//scratch_path('ffc_sep_mod.fmod')//' '// &
             main_exe)
 
         ! Compile the module (emits the object and its .fmod), then compile the
@@ -256,7 +280,7 @@ contains
 
         call execute_command_line(main_exe, exitstat=exit_stat, cmdstat=cmd_stat)
         call execute_command_line('rm -f '//m_src//' '//main_src//' '//m_obj// &
-            ' /tmp/ffc_sep_mod.fmod '//main_exe)
+            ' '//scratch_path('ffc_sep_mod.fmod')//' '//main_exe)
         if (cmd_stat /= 0) then
             print *, 'FAIL: could not run the linked program'
             return
@@ -291,11 +315,11 @@ contains
         ! separately compiled module, which dispatches type-bound calls and
         ! selects on their dynamic type. Both units must agree on the type
         ! identities. The expected output is gfortran's.
-        character(len=*), parameter :: m_src = '/tmp/ffc_sep5_m.f90'
-        character(len=*), parameter :: main_src = '/tmp/ffc_sep5_main.f90'
-        character(len=*), parameter :: m_obj = '/tmp/ffc_sep5_m.o'
-        character(len=*), parameter :: main_exe = '/tmp/ffc_sep5_main'
-        character(len=*), parameter :: out_file = '/tmp/ffc_sep5_out.txt'
+        character(len=:), allocatable :: m_src
+        character(len=:), allocatable :: main_src
+        character(len=:), allocatable :: m_obj
+        character(len=:), allocatable :: main_exe
+        character(len=:), allocatable :: out_file
         character(len=*), parameter :: expected = &
             ' animal           4'//new_line('a') // &
             ' walks on           4'//new_line('a') // &
@@ -306,6 +330,12 @@ contains
             ' tweet           2'//new_line('a') // &
             ' walks on           2'//new_line('a')
         character(len=:), allocatable :: actual
+
+        m_src = scratch_path('ffc_sep5_m.f90')
+        main_src = scratch_path('ffc_sep5_main.f90')
+        m_obj = scratch_path('ffc_sep5_m.o')
+        main_exe = scratch_path('ffc_sep5_main')
+        out_file = scratch_path('ffc_sep5_out.txt')
 
         ok = .false.
         if (.not. write_file(m_src, &
@@ -362,7 +392,7 @@ contains
             '  call x%walk()'//new_line('a')// &
             'end program main')) return
         if (.not. build_and_run(m_src, main_src, m_obj, main_exe, out_file, &
-            '/tmp/ffc_sep_zoo.fmod')) return
+            scratch_path('ffc_sep_zoo.fmod'))) return
         actual = read_whole_file(out_file)
         if (actual /= expected) then
             print *, 'FAIL: polymorphic dispatch across units printed:'

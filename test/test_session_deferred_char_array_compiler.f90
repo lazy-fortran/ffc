@@ -10,7 +10,7 @@ module ffc_case_test_session_deferred_char_array_compiler
 end module ffc_case_test_session_deferred_char_array_compiler
 
 subroutine case_test_session_deferred_char_array_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -57,7 +57,7 @@ contains
             '           2           4 [cdef]'//new_line('a')// &
             '           3           4 [gh  ]'//new_line('a')// &
             '           3'//new_line('a'), &
-            '/tmp/ffc_session_deferred_char_array_len_test')
+            scratch_path('ffc_session_deferred_char_array_len_test'))
     end function test_deferred_elements_report_allocated_length
 
     logical function test_conforming_whole_array_assignment()
@@ -76,7 +76,7 @@ contains
 
         test_conforming_whole_array_assignment = expect_output( &
             source, ' [applemangopeach]'//new_line('a'), &
-            '/tmp/ffc_session_char_array_whole_assign_test')
+            scratch_path('ffc_session_char_array_whole_assign_test'))
     end function test_conforming_whole_array_assignment
 
     logical function test_nonconformable_assignment_reports_shape()
@@ -96,7 +96,7 @@ contains
 
         test_nonconformable_assignment_reports_shape = expect_error_contains( &
             source, 'conforming shapes', &
-            '/tmp/ffc_session_char_array_nonconform_test')
+            scratch_path('ffc_session_char_array_nonconform_test'))
     end function test_nonconformable_assignment_reports_shape
 
     logical function test_declare_allocate_assign_print()
@@ -112,7 +112,7 @@ contains
 
         test_declare_allocate_assign_print = expect_output( &
             source, ' mango'//new_line('a'), &
-            '/tmp/ffc_session_deferred_char_array_assign_test')
+            scratch_path('ffc_session_deferred_char_array_assign_test'))
     end function test_declare_allocate_assign_print
 
     logical function test_element_read_and_whole_print()
@@ -130,7 +130,7 @@ contains
 
         test_element_read_and_whole_print = expect_output( &
             source, ' applemangopeach'//new_line('a'), &
-            '/tmp/ffc_session_deferred_char_array_read_test')
+            scratch_path('ffc_session_deferred_char_array_read_test'))
     end function test_element_read_and_whole_print
 
     logical function test_allocated_and_deallocate()
@@ -147,7 +147,7 @@ contains
 
         test_allocated_and_deallocate = expect_output( &
             source, ' OK'//new_line('a'), &
-            '/tmp/ffc_session_deferred_char_array_alloc_test')
+            scratch_path('ffc_session_deferred_char_array_alloc_test'))
     end function test_allocated_and_deallocate
 
 end subroutine case_test_session_deferred_char_array_compiler

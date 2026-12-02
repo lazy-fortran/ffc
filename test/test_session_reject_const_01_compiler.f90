@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_const_01_compiler
 end module ffc_case_test_session_reject_const_01_compiler
 
 subroutine case_test_session_reject_const_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -49,7 +49,7 @@ contains
 
         test_variable_in_initializer_rejected = expect_error_contains( &
             source, 'does not reduce to a constant expression', &
-            '/tmp/ffc_reject_const_01_variable')
+            scratch_path('ffc_reject_const_01_variable'))
     end function test_variable_in_initializer_rejected
 
     logical function test_function_in_initializer_rejected()
@@ -68,7 +68,7 @@ contains
 
         test_function_in_initializer_rejected = expect_error_contains( &
             source, "function reference 'seed' is not a constant expression", &
-            '/tmp/ffc_reject_const_01_function')
+            scratch_path('ffc_reject_const_01_function'))
     end function test_function_in_initializer_rejected
 
     logical function test_named_constant_inquiry_accepted()
@@ -80,7 +80,7 @@ contains
             'end program main'
 
         test_named_constant_inquiry_accepted = expect_exit_status( &
-            source, 2, '/tmp/ffc_reject_const_01_named')
+            source, 2, scratch_path('ffc_reject_const_01_named'))
     end function test_named_constant_inquiry_accepted
 
     ! Rule 2: the shape of an assumed-shape dummy is not a constant.
@@ -100,7 +100,7 @@ contains
 
         test_assumed_shape_inquiry_rejected = expect_error_contains( &
             source, 'assumed-shape array', &
-            '/tmp/ffc_reject_const_01_assumed')
+            scratch_path('ffc_reject_const_01_assumed'))
     end function test_assumed_shape_inquiry_rejected
 
     logical function test_fixed_shape_inquiry_accepted()
@@ -113,7 +113,7 @@ contains
             'end program main'
 
         test_fixed_shape_inquiry_accepted = expect_exit_status( &
-            source, 4, '/tmp/ffc_reject_const_01_fixed')
+            source, 4, scratch_path('ffc_reject_const_01_fixed'))
     end function test_fixed_shape_inquiry_accepted
 
     ! Rule 3: an array-constructor implied-do may only use its own index.
@@ -127,7 +127,7 @@ contains
 
         test_implied_do_variable_rejected = expect_error_contains( &
             source, 'does not reduce to a constant expression', &
-            '/tmp/ffc_reject_const_01_impliedvar')
+            scratch_path('ffc_reject_const_01_impliedvar'))
     end function test_implied_do_variable_rejected
 
     logical function test_implied_do_index_accepted()
@@ -139,7 +139,7 @@ contains
             'end program main'
 
         test_implied_do_index_accepted = expect_exit_status( &
-            source, 3, '/tmp/ffc_reject_const_01_impliedidx')
+            source, 3, scratch_path('ffc_reject_const_01_impliedidx'))
     end function test_implied_do_index_accepted
 
     ! Rule 4: a folded integer constant must stay inside its kind range.
@@ -152,7 +152,7 @@ contains
 
         test_integer_bound_overflow_rejected = expect_error_contains( &
             source, 'arithmetic overflow in constant expression', &
-            '/tmp/ffc_reject_const_01_intovf')
+            scratch_path('ffc_reject_const_01_intovf'))
     end function test_integer_bound_overflow_rejected
 
     logical function test_in_range_bound_accepted()
@@ -163,7 +163,7 @@ contains
             'end program main'
 
         test_in_range_bound_accepted = expect_exit_status( &
-            source, 4, '/tmp/ffc_reject_const_01_intok')
+            source, 4, scratch_path('ffc_reject_const_01_intok'))
     end function test_in_range_bound_accepted
 
     ! Rule 5: a constant REAL() conversion must fit the requested kind.
@@ -175,7 +175,7 @@ contains
 
         test_real_conversion_overflow_rejected = expect_error_contains( &
             source, 'arithmetic overflow in constant expression', &
-            '/tmp/ffc_reject_const_01_realovf')
+            scratch_path('ffc_reject_const_01_realovf'))
     end function test_real_conversion_overflow_rejected
 
     logical function test_in_range_real_conversion_accepted()
@@ -185,7 +185,7 @@ contains
             'end program main'
 
         test_in_range_real_conversion_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_const_01_realok')
+            source, 0, scratch_path('ffc_reject_const_01_realok'))
     end function test_in_range_real_conversion_accepted
 
     ! Rule 6: ASYNCHRONOUS= on a transfer statement is an init expression.
@@ -199,7 +199,7 @@ contains
 
         test_variable_asynchronous_rejected = expect_error_contains( &
             source, 'does not reduce to a constant expression', &
-            '/tmp/ffc_reject_const_01_async')
+            scratch_path('ffc_reject_const_01_async'))
     end function test_variable_asynchronous_rejected
 
     logical function test_constant_asynchronous_accepted()
@@ -209,7 +209,7 @@ contains
             'end program main'
 
         test_constant_asynchronous_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_const_01_asyncok')
+            source, 0, scratch_path('ffc_reject_const_01_asyncok'))
     end function test_constant_asynchronous_accepted
 
 end subroutine case_test_session_reject_const_01_compiler

@@ -14,7 +14,7 @@ subroutine case_test_session_multi_allocate_compiler()
     !   allocate(a(N), b(N), c(N), stat=ierr)
     !   deallocate(a, b, c)
     !   allocate(m(P,Q)); m = scalar   (rank-2 whole-array broadcast)
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -49,7 +49,7 @@ contains
             'end program main'
 
         test_multi_var_allocate = expect_exit_status( &
-            source, 22, '/tmp/ffc_multi_alloc')
+            source, 22, scratch_path('ffc_multi_alloc'))
     end function test_multi_var_allocate
 
     logical function test_multi_var_deallocate()
@@ -66,7 +66,7 @@ contains
             'end program main'
 
         test_multi_var_deallocate = expect_exit_status( &
-            source, 8, '/tmp/ffc_multi_dealloc')
+            source, 8, scratch_path('ffc_multi_dealloc'))
     end function test_multi_var_deallocate
 
     logical function test_rank2_broadcast()
@@ -81,7 +81,7 @@ contains
             'end program main'
 
         test_rank2_broadcast = expect_exit_status( &
-            source, 18, '/tmp/ffc_rank2_broadcast')
+            source, 18, scratch_path('ffc_rank2_broadcast'))
     end function test_rank2_broadcast
 
     logical function test_distinct_extents()
@@ -97,7 +97,7 @@ contains
             'end program main'
 
         test_distinct_extents = expect_exit_status( &
-            source, 121, '/tmp/ffc_multi_alloc_extents')
+            source, 121, scratch_path('ffc_multi_alloc_extents'))
     end function test_distinct_extents
 
     logical function test_module_allocatable_multi()
@@ -126,7 +126,7 @@ contains
             'end program main'
 
         test_module_allocatable_multi = expect_exit_status( &
-            source, 121, '/tmp/ffc_module_multi_alloc')
+            source, 121, scratch_path('ffc_module_multi_alloc'))
     end function test_module_allocatable_multi
 
 end subroutine case_test_session_multi_allocate_compiler

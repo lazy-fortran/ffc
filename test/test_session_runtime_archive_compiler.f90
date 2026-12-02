@@ -24,6 +24,7 @@ module ffc_case_test_session_runtime_archive_compiler
 end module ffc_case_test_session_runtime_archive_compiler
 
 subroutine case_test_session_runtime_archive_compiler()
+    use ffc_test_support, only: scratch_path
     use liric_session_bindings, only: liric_session_t, liric_session_create, &
         destroy, lr_session_config_t, lr_operand_desc_t, emit_i32_call, &
         emit_ret_i32_operand, begin_i32_main, finish_and_emit_exe
@@ -34,9 +35,12 @@ subroutine case_test_session_runtime_archive_compiler()
     implicit none
     save
 
-    character(len=*), parameter :: build_dir = '/tmp/ffc_runtime_376_build'
-    character(len=*), parameter :: artifact_root = build_dir//'/artifacts'
+    character(len=:), allocatable :: build_dir
+    character(len=:), allocatable :: artifact_root
     integer :: failures
+
+    build_dir = scratch_path('ffc_runtime_376_build')
+    artifact_root = build_dir//'/artifacts'
 
     failures = 0
 
@@ -98,13 +102,13 @@ contains
         call run('rm -rf '//build_dir, stat)
         call run('cmake -S runtime -B '//build_dir// &
                  ' -DLIRIC_BUILD_DIR="${LIRIC_BUILD_DIR:-${LIBRARY_PATH}}"'// &
-                 ' > /tmp/ffc_runtime_376_cfg.log 2>&1 && cmake --build '// &
-                 build_dir//' -j 3 > /tmp/ffc_runtime_376_build.log 2>&1', &
+                 ' > '//scratch_path('ffc_runtime_376_cfg.log')//' 2>&1 && cmake --build '// &
+                 build_dir//' -j 3 > '//scratch_path('ffc_runtime_376_build.log')//' 2>&1', &
                  stat)
         if (stat /= 0) then
             print *, 'FAIL: could not build runtime archives'
-            call run('cat /tmp/ffc_runtime_376_cfg.log '// &
-                     '/tmp/ffc_runtime_376_build.log', stat)
+            call run('cat '//scratch_path('ffc_runtime_376_cfg.log')//' '// &
+                     scratch_path('ffc_runtime_376_build.log'), stat)
             nfail = nfail + 1
         end if
     end subroutine build_archives
@@ -120,8 +124,10 @@ contains
         type(lr_operand_desc_t) :: args(0)
         type(lr_operand_desc_t) :: probe_result
         character(len=:), allocatable :: error_msg
-        character(len=*), parameter :: exe = '/tmp/ffc_runtime_376_probe'
+        character(len=:), allocatable :: exe
         integer :: stat
+
+        exe = scratch_path('ffc_runtime_376_probe')
 
         config = lr_session_config_t()
         config%backend = backend
@@ -193,7 +199,7 @@ contains
             nfail = nfail + 1
             return
         end if
-        if (install_runtime_archive(session, '/tmp/ffc_runtime_376_absent', &
+        if (install_runtime_archive(session, scratch_path('ffc_runtime_376_absent'), &
                                     LR_SESSION_BACKEND_ISEL, 'host', &
                                     error_msg)) then
             print *, 'FAIL: missing archive was accepted'
@@ -213,10 +219,12 @@ contains
         type(liric_session_t) :: session
         type(lr_session_config_t) :: config
         character(len=:), allocatable :: error_msg
-        character(len=*), parameter :: bad_root = '/tmp/ffc_runtime_376_bad'
+        character(len=:), allocatable :: bad_root
         integer :: stat
 
         ! Stage an isel archive whose header records the llvm backend (3).
+        bad_root = scratch_path('ffc_runtime_376_bad')
+
         call run('rm -rf '//bad_root//' && mkdir -p '//bad_root//'/host', stat)
         call run('cp '//artifact_root//'/host/ffc-runtime-v2-isel.lrarch '// &
                  bad_root//'/host/ffc-runtime-v2-isel.lrarch && '// &

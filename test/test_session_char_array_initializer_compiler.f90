@@ -10,7 +10,7 @@ module ffc_case_test_session_char_array_initializer_compiler
 end module ffc_case_test_session_char_array_initializer_compiler
 
 subroutine case_test_session_char_array_initializer_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -39,7 +39,7 @@ contains
 
         test_constructor_elements_print = expect_output( &
             source, ' sngldblextenquad'//new_line('a'), &
-            '/tmp/ffc_char_arr_init_print')
+            scratch_path('ffc_char_arr_init_print'))
     end function test_constructor_elements_print
 
     logical function test_padding_and_len_trim()
@@ -55,7 +55,7 @@ contains
             'end program main'
 
         test_padding_and_len_trim = expect_exit_status( &
-            source, 0, '/tmp/ffc_char_arr_init_pad')
+            source, 0, scratch_path('ffc_char_arr_init_pad'))
     end function test_padding_and_len_trim
 
     logical function test_scalar_broadcast_initializer()
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_scalar_broadcast_initializer = expect_exit_status( &
-            source, 0, '/tmp/ffc_char_arr_init_bcast')
+            source, 0, scratch_path('ffc_char_arr_init_bcast'))
     end function test_scalar_broadcast_initializer
 
     logical function test_parameter_array_initializer()
@@ -80,7 +80,7 @@ contains
             'end program main'
 
         test_parameter_array_initializer = expect_exit_status( &
-            source, 0, '/tmp/ffc_char_arr_init_param')
+            source, 0, scratch_path('ffc_char_arr_init_param'))
     end function test_parameter_array_initializer
 
 end subroutine case_test_session_char_array_initializer_compiler

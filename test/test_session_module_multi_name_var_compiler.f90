@@ -10,7 +10,7 @@ module ffc_case_test_session_module_multi_name_var_compiler
 end module ffc_case_test_session_module_multi_name_var_compiler
 
 subroutine case_test_session_module_multi_name_var_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -37,7 +37,7 @@ subroutine case_test_session_module_multi_name_var_compiler()
         '    if (j /= 7) error stop'//new_line('a')// &
         '    if (i + j /= 10) error stop'//new_line('a')// &
         'end program', 0, &
-        '/tmp/ffc_session_module_multi_name_var_test')) stop 1
+        scratch_path('ffc_session_module_multi_name_var_test'))) stop 1
 
     print *, 'PASS: multi-name module variables emit and import per name'
 end subroutine case_test_session_module_multi_name_var_compiler

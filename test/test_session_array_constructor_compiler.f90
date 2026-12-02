@@ -10,6 +10,7 @@ module ffc_case_test_session_array_constructor_compiler
 end module ffc_case_test_session_array_constructor_compiler
 
 subroutine case_test_session_array_constructor_compiler()
+    use ffc_test_support, only: scratch_path
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, &
         compile_frontend_from_string, INPUT_MODE_STANDARD
@@ -189,7 +190,7 @@ contains
         character(len=:), allocatable :: error_msg, exe
 
         rejects = .false.
-        exe = '/tmp/ffc_ctor_'//stem//'.ffc'
+        exe = scratch_path('ffc_ctor_')//stem//'.ffc'
         options = compiler_frontend_options_t()
         options%run_semantics = .true.
         options%input_mode = INPUT_MODE_STANDARD
@@ -218,7 +219,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_ctor_'//stem
+        base = scratch_path('ffc_ctor_')//stem
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -245,7 +246,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', stem, ']: gfortran rejected source'

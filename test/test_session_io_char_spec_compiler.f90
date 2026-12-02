@@ -10,7 +10,7 @@ module ffc_case_test_session_io_char_spec_compiler
 end module ffc_case_test_session_io_char_spec_compiler
 
 subroutine case_test_session_io_char_spec_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -40,7 +40,7 @@ contains
             'end program main'
 
         test_write_advance_real_rejected = expect_error_contains( &
-            source, 'must be of type CHARACTER', '/tmp/ffc_io_advance_real')
+            source, 'must be of type CHARACTER', scratch_path('ffc_io_advance_real'))
     end function test_write_advance_real_rejected
 
     logical function test_open_status_integer_rejected()
@@ -51,7 +51,7 @@ contains
             'end program main'
 
         test_open_status_integer_rejected = expect_error_contains( &
-            source, 'must be of type CHARACTER', '/tmp/ffc_io_status_int')
+            source, 'must be of type CHARACTER', scratch_path('ffc_io_status_int'))
     end function test_open_status_integer_rejected
 
     logical function test_open_access_logical_rejected()
@@ -62,7 +62,7 @@ contains
             'end program main'
 
         test_open_access_logical_rejected = expect_error_contains( &
-            source, 'must be of type CHARACTER', '/tmp/ffc_io_access_logical')
+            source, 'must be of type CHARACTER', scratch_path('ffc_io_access_logical'))
     end function test_open_access_logical_rejected
 
     logical function test_close_status_integer_rejected()
@@ -74,7 +74,7 @@ contains
             'end program main'
 
         test_close_status_integer_rejected = expect_error_contains( &
-            source, 'must be of type CHARACTER', '/tmp/ffc_io_close_status_int')
+            source, 'must be of type CHARACTER', scratch_path('ffc_io_close_status_int'))
     end function test_close_status_integer_rejected
 
     logical function test_open_access_real_variable_rejected()
@@ -87,7 +87,7 @@ contains
             'end program main'
 
         test_open_access_real_variable_rejected = expect_error_contains( &
-            source, 'must be of type CHARACTER', '/tmp/ffc_io_access_realvar')
+            source, 'must be of type CHARACTER', scratch_path('ffc_io_access_realvar'))
     end function test_open_access_real_variable_rejected
 
     logical function test_valid_advance_still_runs()
@@ -99,7 +99,7 @@ contains
             'end program main'
 
         test_valid_advance_still_runs = expect_exit_status( &
-            source, 3, '/tmp/ffc_io_advance_valid')
+            source, 3, scratch_path('ffc_io_advance_valid'))
     end function test_valid_advance_still_runs
 
     logical function test_valid_open_specs_still_run()
@@ -113,7 +113,7 @@ contains
             'end program main'
 
         test_valid_open_specs_still_run = expect_exit_status( &
-            source, 4, '/tmp/ffc_io_open_valid')
+            source, 4, scratch_path('ffc_io_open_valid'))
     end function test_valid_open_specs_still_run
 
     logical function test_valid_char_variable_spec_runs()
@@ -129,7 +129,7 @@ contains
             'end program main'
 
         test_valid_char_variable_spec_runs = expect_exit_status( &
-            source, 5, '/tmp/ffc_io_charvar_valid')
+            source, 5, scratch_path('ffc_io_charvar_valid'))
     end function test_valid_char_variable_spec_runs
 
 end subroutine case_test_session_io_char_spec_compiler

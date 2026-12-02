@@ -13,7 +13,7 @@ subroutine case_test_session_reject_storage_01_compiler()
     ! #392: storage-association restrictions on COMMON, EQUIVALENCE, SAVE and
     ! BLOCK DATA. Each invalid form is rejected with its own source
     ! diagnostic, while the corrected neighbour still compiles and runs.
-    use ffc_test_support, only: expect_cli_error_contains, expect_cli_no_error, &
+    use ffc_test_support, only: scratch_path, expect_cli_error_contains, expect_cli_no_error, &
         expect_exit_status
     implicit none
     save
@@ -55,7 +55,7 @@ contains
 
         test_common_nonsequence_derived_rejected = expect_cli_error_contains( &
             source, 'has neither the SEQUENCE nor the BIND(C) attribute', &
-            '/tmp/ffc_session_reject_storage01_nonseq')
+            scratch_path('ffc_session_reject_storage01_nonseq'))
     end function test_common_nonsequence_derived_rejected
 
     logical function test_common_ultimate_allocatable_rejected()
@@ -76,7 +76,7 @@ contains
 
         test_common_ultimate_allocatable_rejected = expect_cli_error_contains( &
             source, 'has an ultimate component that is allocatable', &
-            '/tmp/ffc_session_reject_storage01_alloc')
+            scratch_path('ffc_session_reject_storage01_alloc'))
     end function test_common_ultimate_allocatable_rejected
 
     logical function test_block_save_common_rejected()
@@ -92,7 +92,7 @@ contains
 
         test_block_save_common_rejected = expect_cli_error_contains( &
             source, 'not allowed in a BLOCK construct', &
-            '/tmp/ffc_session_reject_storage01_blocksave')
+            scratch_path('ffc_session_reject_storage01_blocksave'))
     end function test_block_save_common_rejected
 
     logical function test_equivalence_bind_c_rejected()
@@ -110,7 +110,7 @@ contains
 
         test_equivalence_bind_c_rejected = expect_cli_error_contains( &
             source, 'conflicts with BIND(C) attribute', &
-            '/tmp/ffc_session_reject_storage01_equiv')
+            scratch_path('ffc_session_reject_storage01_equiv'))
     end function test_equivalence_bind_c_rejected
 
     logical function test_common_program_unit_name_rejected()
@@ -126,7 +126,7 @@ contains
 
         test_common_program_unit_name_rejected = expect_cli_error_contains( &
             source, 'cannot appear in a COMMON block', &
-            '/tmp/ffc_session_reject_storage01_unitname')
+            scratch_path('ffc_session_reject_storage01_unitname'))
     end function test_common_program_unit_name_rejected
 
     logical function test_common_save_conflict_rejected()
@@ -139,7 +139,7 @@ contains
 
         test_common_save_conflict_rejected = expect_cli_error_contains( &
             source, 'conflicts with SAVE attribute', &
-            '/tmp/ffc_session_reject_storage01_savecommon')
+            scratch_path('ffc_session_reject_storage01_savecommon'))
     end function test_common_save_conflict_rejected
 
     logical function test_block_data_object_not_in_common_rejected()
@@ -154,7 +154,7 @@ contains
 
         test_block_data_object_not_in_common_rejected = expect_cli_error_contains( &
             source, 'must be in COMMON', &
-            '/tmp/ffc_session_reject_storage01_blockdata')
+            scratch_path('ffc_session_reject_storage01_blockdata'))
     end function test_block_data_object_not_in_common_rejected
 
     logical function test_sequence_common_accepted()
@@ -178,7 +178,7 @@ contains
 
         test_sequence_common_accepted = expect_cli_error_contains( &
             source, 'unsupported scalar type', &
-            '/tmp/ffc_session_storage01_seq_ok')
+            scratch_path('ffc_session_storage01_seq_ok'))
     end function test_sequence_common_accepted
 
     logical function test_block_save_local_accepted()
@@ -196,9 +196,9 @@ contains
             'end program main'
 
         test_block_save_local_accepted = expect_cli_no_error( &
-            source, '/tmp/ffc_session_storage01_blocksave_ok_cli')
+            source, scratch_path('ffc_session_storage01_blocksave_ok_cli'))
         if (.not. expect_exit_status(source, 7, &
-                                     '/tmp/ffc_session_storage01_blocksave_ok')) &
+                                     scratch_path('ffc_session_storage01_blocksave_ok'))) &
             test_block_save_local_accepted = .false.
     end function test_block_save_local_accepted
 
@@ -214,9 +214,9 @@ contains
             'end program main'
 
         test_equivalence_without_bind_c_accepted = expect_cli_no_error( &
-            source, '/tmp/ffc_session_storage01_equiv_ok_cli')
+            source, scratch_path('ffc_session_storage01_equiv_ok_cli'))
         if (.not. expect_exit_status(source, 9, &
-                                     '/tmp/ffc_session_storage01_equiv_ok')) &
+                                     scratch_path('ffc_session_storage01_equiv_ok'))) &
             test_equivalence_without_bind_c_accepted = .false.
     end function test_equivalence_without_bind_c_accepted
 
@@ -235,9 +235,9 @@ contains
             'end program p'
 
         test_distinct_common_name_accepted = expect_cli_no_error( &
-            source, '/tmp/ffc_session_storage01_unitname_ok_cli')
+            source, scratch_path('ffc_session_storage01_unitname_ok_cli'))
         if (.not. expect_exit_status(source, 4, &
-                                     '/tmp/ffc_session_storage01_unitname_ok')) &
+                                     scratch_path('ffc_session_storage01_unitname_ok'))) &
             test_distinct_common_name_accepted = .false.
     end function test_distinct_common_name_accepted
 
@@ -252,9 +252,9 @@ contains
             'end program main'
 
         test_common_without_save_accepted = expect_cli_no_error( &
-            source, '/tmp/ffc_session_storage01_save_ok_cli')
+            source, scratch_path('ffc_session_storage01_save_ok_cli'))
         if (.not. expect_exit_status(source, 6, &
-                                     '/tmp/ffc_session_storage01_save_ok')) &
+                                     scratch_path('ffc_session_storage01_save_ok'))) &
             test_common_without_save_accepted = .false.
     end function test_common_without_save_accepted
 
@@ -273,9 +273,9 @@ contains
             'end program main'
 
         test_block_data_common_object_accepted = expect_cli_no_error( &
-            source, '/tmp/ffc_session_storage01_blockdata_ok_cli')
+            source, scratch_path('ffc_session_storage01_blockdata_ok_cli'))
         if (.not. expect_exit_status(source, 1, &
-                                     '/tmp/ffc_session_storage01_blockdata_ok')) &
+                                     scratch_path('ffc_session_storage01_blockdata_ok'))) &
             test_block_data_common_object_accepted = .false.
     end function test_block_data_common_object_accepted
 

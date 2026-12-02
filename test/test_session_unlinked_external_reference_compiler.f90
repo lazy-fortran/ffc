@@ -10,6 +10,7 @@ module ffc_case_test_session_unlinked_external_reference_compiler
 end module ffc_case_test_session_unlinked_external_reference_compiler
 
 subroutine case_test_session_unlinked_external_reference_compiler()
+    use ffc_test_support, only: scratch_path
     ! #585: gfortran.dg/pr118640.f90 shape. A procedure-only unit whose
     ! specification part declares an interface for a name that is NOT one of
     ! its dummy arguments references an external procedure the linker resolves.
@@ -75,9 +76,12 @@ contains
 
     logical function test_compile_only_unit_accepts_undefined_external() &
         result(ok)
-        character(len=*), parameter :: src = '/tmp/ffc_ext585_caller.f90'
-        character(len=*), parameter :: obj = '/tmp/ffc_ext585_caller.o'
+        character(len=:), allocatable :: src
+        character(len=:), allocatable :: obj
         integer :: exit_stat, cmd_stat
+
+        src = scratch_path('ffc_ext585_caller.f90')
+        obj = scratch_path('ffc_ext585_caller.o')
 
         ok = .false.
         if (.not. write_file(src, caller_source())) return
@@ -91,13 +95,20 @@ contains
     end function test_compile_only_unit_accepts_undefined_external
 
     logical function test_external_call_links_and_runs() result(ok)
-        character(len=*), parameter :: caller = '/tmp/ffc_ext585_caller.f90'
-        character(len=*), parameter :: defsrc = '/tmp/ffc_ext585_def.f90'
-        character(len=*), parameter :: drvsrc = '/tmp/ffc_ext585_drv.f90'
-        character(len=*), parameter :: cobj = '/tmp/ffc_ext585_caller.o'
-        character(len=*), parameter :: dobj = '/tmp/ffc_ext585_def.o'
-        character(len=*), parameter :: exe = '/tmp/ffc_ext585_drv'
+        character(len=:), allocatable :: caller
+        character(len=:), allocatable :: defsrc
+        character(len=:), allocatable :: drvsrc
+        character(len=:), allocatable :: cobj
+        character(len=:), allocatable :: dobj
+        character(len=:), allocatable :: exe
         integer :: exit_stat, cmd_stat
+
+        caller = scratch_path('ffc_ext585_caller.f90')
+        defsrc = scratch_path('ffc_ext585_def.f90')
+        drvsrc = scratch_path('ffc_ext585_drv.f90')
+        cobj = scratch_path('ffc_ext585_caller.o')
+        dobj = scratch_path('ffc_ext585_def.o')
+        exe = scratch_path('ffc_ext585_drv')
 
         ok = .false.
         if (.not. write_file(caller, caller_source())) return
@@ -141,10 +152,14 @@ contains
     logical function test_missing_definition_fails_to_link() result(ok)
         ! Negative control: leaving the external undefined must still fail the
         ! link, so the accepting compile above is not silently dropping a call.
-        character(len=*), parameter :: cobj = '/tmp/ffc_ext585_caller.o'
-        character(len=*), parameter :: drvsrc = '/tmp/ffc_ext585_drv.f90'
-        character(len=*), parameter :: exe = '/tmp/ffc_ext585_bad'
+        character(len=:), allocatable :: cobj
+        character(len=:), allocatable :: drvsrc
+        character(len=:), allocatable :: exe
         integer :: exit_stat, cmd_stat
+
+        cobj = scratch_path('ffc_ext585_caller.o')
+        drvsrc = scratch_path('ffc_ext585_drv.f90')
+        exe = scratch_path('ffc_ext585_bad')
 
         ok = .false.
         if (.not. write_file(drvsrc, driver_source())) return
@@ -158,7 +173,7 @@ contains
             print *, 'FAIL: link succeeded without a definition for qux'
             return
         end if
-        call execute_command_line('rm -f /tmp/ffc_ext585_*')
+        call execute_command_line('rm -f '//scratch_path('ffc_ext585_')//'*')
         ok = .true.
     end function test_missing_definition_fails_to_link
 

@@ -10,7 +10,7 @@ module ffc_case_test_session_where_compiler
 end module ffc_case_test_session_where_compiler
 
 subroutine case_test_session_where_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -65,7 +65,7 @@ contains
             'end program main'
 
         ok = expect_output(source, i12([10, 0, 30, 0, 50]), &
-            '/tmp/ffc_where_masked_test')
+            scratch_path('ffc_where_masked_test'))
     end function test_where_masked_assignment
 
     logical function test_where_rank2_masked_assignment() result(ok)
@@ -85,7 +85,7 @@ contains
             'end program main'
 
         ok = expect_output(source, i12([-1, -2, 30, 40, 50, 60]), &
-            '/tmp/ffc_where_rank2_masked_test')
+            scratch_path('ffc_where_rank2_masked_test'))
     end function test_where_rank2_masked_assignment
 
     logical function test_where_elsewhere() result(ok)
@@ -105,7 +105,7 @@ contains
             'end program main'
 
         ok = expect_output(source, i12([1, 2, 30, 40]), &
-            '/tmp/ffc_where_elsewhere_test')
+            scratch_path('ffc_where_elsewhere_test'))
     end function test_where_elsewhere
 
     logical function test_where_mask_evaluated_once() result(ok)
@@ -127,7 +127,7 @@ contains
             'end program main'
 
         ok = expect_output(source, i12([10, 20, 30, 1, 2, 3])// &
-            i12([0, 0, 0, 1, 2, 3]), '/tmp/ffc_where_mask_once_test')
+            i12([0, 0, 0, 1, 2, 3]), scratch_path('ffc_where_mask_once_test'))
     end function test_where_mask_evaluated_once
 
     logical function test_where_masked_and_nested_elsewhere() result(ok)
@@ -157,7 +157,7 @@ contains
             'end program main'
 
         ok = expect_output(source, i12([3, 3, 2, 2, 1, 1])// &
-            i12([3, 7, 8, 8, 8, 8]), '/tmp/ffc_where_masked_elsewhere_test')
+            i12([3, 7, 8, 8, 8, 8]), scratch_path('ffc_where_masked_elsewhere_test'))
     end function test_where_masked_and_nested_elsewhere
 
     logical function test_where_overlapping_section() result(ok)
@@ -176,7 +176,7 @@ contains
             'end program main'
 
         ok = expect_output(source, i12([4, 2, 2, 1]), &
-            '/tmp/ffc_where_overlapping_section_test')
+            scratch_path('ffc_where_overlapping_section_test'))
     end function test_where_overlapping_section
 
     logical function test_where_shape_mismatch_diagnostic() result(ok)
@@ -192,7 +192,7 @@ contains
             'end program main'
 
         ok = expect_error_contains(source, 'conforming shapes', &
-            '/tmp/ffc_where_shape_mismatch_test')
+            scratch_path('ffc_where_shape_mismatch_test'))
     end function test_where_shape_mismatch_diagnostic
 
     logical function test_where_array_mask_shape_mismatch_diagnostic() result(ok)
@@ -207,7 +207,7 @@ contains
             'end program main'
 
         ok = expect_error_contains(source, 'conforming shapes', &
-            '/tmp/ffc_where_array_mask_shape_mismatch_test')
+            scratch_path('ffc_where_array_mask_shape_mismatch_test'))
     end function test_where_array_mask_shape_mismatch_diagnostic
 
 end subroutine case_test_session_where_compiler

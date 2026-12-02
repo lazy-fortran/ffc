@@ -10,7 +10,7 @@ module ffc_case_test_session_if_merge_fixed_array_compiler
 end module ffc_case_test_session_if_merge_fixed_array_compiler
 
 subroutine case_test_session_if_merge_fixed_array_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -33,7 +33,7 @@ subroutine case_test_session_if_merge_fixed_array_compiler()
     print *, '=== if-merge fixed-size array compiler test ==='
 
     if (.not. expect_exit_status(source, 11, &
-        '/tmp/ffc_session_if_merge_array_test')) stop 1
+        scratch_path('ffc_session_if_merge_array_test'))) stop 1
 
     print *, 'PASS: fixed-size array survives IF merge through direct LIRIC session'
 end subroutine case_test_session_if_merge_fixed_array_compiler

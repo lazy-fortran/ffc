@@ -15,7 +15,7 @@ subroutine case_test_session_use_module_derived_type_compiler()
     ! slot offsets, nested type identity, fixed array shapes, and character
     ! lengths. The using unit sees only the .fmod artefact, so every one of
     ! those facts has to travel in it (#414).
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     use ffc_module_artefact, only: module_info_t, write_fmod
     implicit none
     save
@@ -37,7 +37,7 @@ subroutine case_test_session_use_module_derived_type_compiler()
         '  p%x = 7'//new_line('a')// &
         '  stop p%x'//new_line('a')// &
         'end program main', 7, &
-        '/tmp/ffc_session_use_module_derived_type_test')) all_passed = .false.
+        scratch_path('ffc_session_use_module_derived_type_test'))) all_passed = .false.
 
     if (.not. test_nested_derived_layout_round_trip()) all_passed = .false.
     if (.not. test_character_component_length_round_trip()) all_passed = .false.
@@ -351,7 +351,7 @@ contains
         call date_and_time(values=values)
         write (stamp, '(I0,A,I0)') values(6)*60000 + values(7)*1000 + &
             values(8), '_', values(5)
-        dir = '/tmp/ffc_'//tag//'_'//trim(stamp)
+        dir = scratch_path('ffc_')//tag//'_'//trim(stamp)
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
     end subroutine make_scratch_dir
 

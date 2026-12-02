@@ -10,7 +10,7 @@ module ffc_case_test_session_real_conversion_kind_compiler
 end module ffc_case_test_session_real_conversion_kind_compiler
 
 subroutine case_test_session_real_conversion_kind_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -40,7 +40,7 @@ contains
 
         test_real_of_integer_is_single = expect_output( &
             source, '   3.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_real_int_single_test')
+            scratch_path('ffc_session_real_int_single_test'))
     end function test_real_of_integer_is_single
 
     logical function test_real_of_double_is_single()
@@ -53,7 +53,7 @@ contains
 
         test_real_of_double_is_single = expect_output( &
             source, '   2.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_real_double_single_test')
+            scratch_path('ffc_session_real_double_single_test'))
     end function test_real_of_double_is_single
 
     logical function test_real_with_kind_eight_is_double()
@@ -66,7 +66,7 @@ contains
 
         test_real_with_kind_eight_is_double = expect_output( &
             source, '   3.0000000000000000     '//new_line('a'), &
-            '/tmp/ffc_session_real_kind8_double_test')
+            scratch_path('ffc_session_real_kind8_double_test'))
     end function test_real_with_kind_eight_is_double
 
     logical function test_real_of_complex_keeps_kind()
@@ -79,7 +79,7 @@ contains
 
         test_real_of_complex_keeps_kind = expect_output( &
             source, '   1.0000000000000000     '//new_line('a'), &
-            '/tmp/ffc_session_real_complex_double_test')
+            scratch_path('ffc_session_real_complex_double_test'))
     end function test_real_of_complex_keeps_kind
 
 end subroutine case_test_session_real_conversion_kind_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_array_section_copy_rank4_compiler
 end module ffc_case_test_session_array_section_copy_rank4_compiler
 
 subroutine case_test_session_array_section_copy_rank4_compiler()
-    use ffc_test_support, only: expect_output, expect_output_matches_gfortran
+    use ffc_test_support, only: scratch_path, expect_output, expect_output_matches_gfortran
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
 
         test_rank4_copy_expected = expect_output(source, &
             '         680          31          47           7           7'// &
-            new_line('a'), '/tmp/ffc_session_array_section_copy_rank4_expected')
+            new_line('a'), scratch_path('ffc_session_array_section_copy_rank4_expected'))
     end function test_rank4_copy_expected
 
     logical function test_rank4_copy_matches_gfortran()

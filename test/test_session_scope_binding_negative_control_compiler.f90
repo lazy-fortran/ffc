@@ -10,7 +10,7 @@ module ffc_case_test_session_scope_binding_negative_control_compiler
 end module ffc_case_test_session_scope_binding_negative_control_compiler
 
 subroutine case_test_session_scope_binding_negative_control_compiler()
-    use ffc_test_support, only: expect_cli_error_contains, expect_cli_no_error
+    use ffc_test_support, only: scratch_path, expect_cli_error_contains, expect_cli_no_error
     implicit none
     save
 
@@ -58,7 +58,7 @@ contains
 
         test_invalid_override_is_rejected = expect_cli_error_contains( &
             source, 'INTENT mismatch in argument', &
-            '/tmp/ffc_scope_binding_negative_control')
+            scratch_path('ffc_scope_binding_negative_control'))
     end function test_invalid_override_is_rejected
 
     logical function test_matching_override_is_accepted()
@@ -94,7 +94,7 @@ contains
             'end program binding_control'
 
         test_matching_override_is_accepted = expect_cli_no_error( &
-            source, '/tmp/ffc_scope_binding_valid_control')
+            source, scratch_path('ffc_scope_binding_valid_control'))
     end function test_matching_override_is_accepted
 
 end subroutine case_test_session_scope_binding_negative_control_compiler

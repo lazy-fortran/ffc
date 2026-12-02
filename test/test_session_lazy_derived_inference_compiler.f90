@@ -10,6 +10,7 @@ module ffc_case_test_session_lazy_derived_inference_compiler
 end module ffc_case_test_session_lazy_derived_inference_compiler
 
 subroutine case_test_session_lazy_derived_inference_compiler()
+    use ffc_test_support, only: scratch_path
     !! Lazy Fortran derived inference (#429). A bare `v = outer_t(...)` binding
     !! in a .lf source has no declaration: FortFront resolves the constructor's
     !! concrete derived type and hands ffc one binding-keyed symbol with the
@@ -132,9 +133,9 @@ contains
         integer :: exit_stat, cmd_stat
 
         ok = .false.
-        src_path = '/tmp/'//stem//'.lf'
-        exe_path = '/tmp/'//stem//'.exe'
-        out_path = '/tmp/'//stem//'.out'
+        src_path = scratch_path(stem//'.lf')
+        exe_path = scratch_path(stem//'.exe')
+        out_path = scratch_path(stem//'.out')
         call write_source(source, src_path, exe_path, out_path)
 
         call compile_source(src_path, exe_path, exit_stat, cmd_stat)
@@ -169,9 +170,9 @@ contains
         integer :: exit_stat, cmd_stat
 
         ok = .false.
-        src_path = '/tmp/'//stem//'.lf'
-        exe_path = '/tmp/'//stem//'.exe'
-        out_path = '/tmp/'//stem//'.out'
+        src_path = scratch_path(stem//'.lf')
+        exe_path = scratch_path(stem//'.exe')
+        out_path = scratch_path(stem//'.out')
         call write_source(source, src_path, exe_path, out_path)
 
         call compile_source(src_path, exe_path, exit_stat, cmd_stat)

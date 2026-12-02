@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_scalar_compiler
 end module ffc_case_test_session_pointer_scalar_compiler
 
 subroutine case_test_session_pointer_scalar_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -30,7 +30,7 @@ subroutine case_test_session_pointer_scalar_compiler()
         'if (associated(p)) stop 2'//new_line('a')// &
         'stop t'//new_line('a')// &
         'end program main', 42, &
-        '/tmp/ffc_session_pointer_scalar_test')) stop 1
+        scratch_path('ffc_session_pointer_scalar_test'))) stop 1
 
     ! A read through the pointer observes a later write to the target.
     if (.not. expect_exit_status( &
@@ -41,7 +41,7 @@ subroutine case_test_session_pointer_scalar_compiler()
         't = 9'//new_line('a')// &
         'stop p'//new_line('a')// &
         'end program main', 9, &
-        '/tmp/ffc_session_pointer_read_test')) stop 1
+        scratch_path('ffc_session_pointer_read_test'))) stop 1
 
     ! A bare POINTER statement uses the implicit integer type rule for iptr.
     if (.not. expect_exit_status( &
@@ -53,7 +53,7 @@ subroutine case_test_session_pointer_scalar_compiler()
         'iptr = 11'//new_line('a')// &
         'stop i'//new_line('a')// &
         'end program main', 11, &
-        '/tmp/ffc_session_pointer_statement_test')) stop 1
+        scratch_path('ffc_session_pointer_statement_test'))) stop 1
 
     ! A bare pointer still rejects association to a non-TARGET entity.
     if (.not. expect_error_contains( &
@@ -62,7 +62,7 @@ subroutine case_test_session_pointer_scalar_compiler()
         'pointer :: iptr'//new_line('a')// &
         'iptr => i'//new_line('a')// &
         'end program main', 'right of => is not a target or pointer', &
-        '/tmp/ffc_session_pointer_statement_negative')) stop 1
+        scratch_path('ffc_session_pointer_statement_negative'))) stop 1
 
     print *, 'PASS: scalar integer pointer/target, => , associated, nullify'
 end subroutine case_test_session_pointer_scalar_compiler

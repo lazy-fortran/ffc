@@ -10,6 +10,7 @@ module ffc_case_test_session_lazy_monomorph_compiler
 end module ffc_case_test_session_lazy_monomorph_compiler
 
 subroutine case_test_session_lazy_monomorph_compiler()
+    use ffc_test_support, only: scratch_path
     !! A Lazy procedure may leave its dummies untyped and take their types from
     !! use. When every call site agrees on one concrete type, FortFront resolves
     !! the dummies in place and one body lowers. When call sites disagree there
@@ -257,7 +258,7 @@ contains
         call date_and_time(values=values)
         write (stamp, '(I0,A,I0)') values(6)*60000 + values(7)*1000 + &
             values(8), '_', values(5)
-        dir = '/tmp/'//stem//'_'//trim(stamp)
+        dir = scratch_path(stem//'_'//trim(stamp))
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
     end subroutine scratch_dir
 

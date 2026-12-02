@@ -12,7 +12,7 @@ end module ffc_case_test_session_stop_message_compiler
 subroutine case_test_session_stop_message_compiler()
     ! gfortran writes a STOP banner to stderr: "STOP <message>" for a character
     ! message (exit 0) and "STOP <n>" for an integer stop code (exit n).
-    use ffc_test_support, only: expect_stderr_and_exit
+    use ffc_test_support, only: scratch_path, expect_stderr_and_exit
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
 
         test_stop_message = expect_stderr_and_exit( &
             source, 'STOP Error: x is too large'//new_line('a'), 0, &
-            '/tmp/ffc_session_stop_message_test')
+            scratch_path('ffc_session_stop_message_test'))
     end function test_stop_message
 
     logical function test_stop_nonzero_code()
@@ -57,7 +57,7 @@ contains
 
         test_stop_nonzero_code = expect_stderr_and_exit( &
             source, 'STOP 99'//new_line('a'), 99, &
-            '/tmp/ffc_session_stop_message_nonzero_test')
+            scratch_path('ffc_session_stop_message_nonzero_test'))
     end function test_stop_nonzero_code
 
     logical function test_error_stop_message()
@@ -70,7 +70,7 @@ contains
 
         test_error_stop_message = expect_stderr_and_exit( &
             source, 'ERROR STOP hello'//new_line('a'), 1, &
-            '/tmp/ffc_session_error_stop_message_test')
+            scratch_path('ffc_session_error_stop_message_test'))
     end function test_error_stop_message
 
 end subroutine case_test_session_stop_message_compiler

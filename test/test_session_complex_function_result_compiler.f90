@@ -10,6 +10,7 @@ module ffc_case_test_session_complex_function_result_compiler
 end module ffc_case_test_session_complex_function_result_compiler
 
 subroutine case_test_session_complex_function_result_compiler()
+    use ffc_test_support, only: scratch_path
     ! Verify contained functions returning complex(4)/complex(8) lower through
     ! the sret result ABI and print byte-for-byte like gfortran (#266 E5).
     use session_program_lowering, only: lower_program_to_liric_exe
@@ -101,7 +102,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_cxfn_'//trim(stem)
+        base = scratch_path('ffc_cxfn_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -128,7 +129,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

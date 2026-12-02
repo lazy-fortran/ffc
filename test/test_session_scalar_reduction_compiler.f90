@@ -10,7 +10,7 @@ module ffc_case_test_session_scalar_reduction_compiler
 end module ffc_case_test_session_scalar_reduction_compiler
 
 subroutine case_test_session_scalar_reduction_compiler()
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
             'end program main'
 
         test_all_bare_logical_array = expect_output( &
-            source, ' T'//new_line('a'), '/tmp/ffc_all_bare')
+            source, ' T'//new_line('a'), scratch_path('ffc_all_bare'))
     end function test_all_bare_logical_array
 
     logical function test_any_bare_logical_array()
@@ -52,7 +52,7 @@ contains
             'end program main'
 
         test_any_bare_logical_array = expect_output( &
-            source, ' F'//new_line('a'), '/tmp/ffc_any_bare')
+            source, ' F'//new_line('a'), scratch_path('ffc_any_bare'))
     end function test_any_bare_logical_array
 
     logical function test_all_logical_constructor()
@@ -62,7 +62,7 @@ contains
             'end program main'
 
         test_all_logical_constructor = expect_output( &
-            source, ' F'//new_line('a'), '/tmp/ffc_all_ctor')
+            source, ' F'//new_line('a'), scratch_path('ffc_all_ctor'))
     end function test_all_logical_constructor
 
     logical function test_neqv_mask()
@@ -74,7 +74,7 @@ contains
             'end program main'
 
         test_neqv_mask = expect_output( &
-            source, ' F'//new_line('a'), '/tmp/ffc_neqv')
+            source, ' F'//new_line('a'), scratch_path('ffc_neqv'))
     end function test_neqv_mask
 
     logical function test_eqv_mask()
@@ -86,7 +86,7 @@ contains
             'end program main'
 
         test_eqv_mask = expect_output( &
-            source, ' T'//new_line('a'), '/tmp/ffc_eqv')
+            source, ' T'//new_line('a'), scratch_path('ffc_eqv'))
     end function test_eqv_mask
 
     logical function test_section_comparison()
@@ -98,7 +98,7 @@ contains
             'end program main'
 
         test_section_comparison = expect_output( &
-            source, ' T'//new_line('a'), '/tmp/ffc_sec_cmp')
+            source, ' T'//new_line('a'), scratch_path('ffc_sec_cmp'))
     end function test_section_comparison
 
     logical function test_count_section()
@@ -110,7 +110,7 @@ contains
             'end program main'
 
         test_count_section = expect_output( &
-            source, '           2'//new_line('a'), '/tmp/ffc_count_sec')
+            source, '           2'//new_line('a'), scratch_path('ffc_count_sec'))
     end function test_count_section
 
     logical function test_all_in_if_condition()
@@ -121,7 +121,7 @@ contains
             'end program main'
 
         test_all_in_if_condition = expect_exit_status( &
-            source, 0, '/tmp/ffc_all_if')
+            source, 0, scratch_path('ffc_all_if'))
     end function test_all_in_if_condition
 
 end subroutine case_test_session_scalar_reduction_compiler

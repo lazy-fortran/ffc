@@ -10,7 +10,7 @@ module ffc_case_test_session_real_pow_compiler
 end module ffc_case_test_session_real_pow_compiler
 
 subroutine case_test_session_real_pow_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
 
         test_real_pow_two_three = expect_output( &
             source, '   8.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_real_pow_two_three_test')
+            scratch_path('ffc_session_real_pow_two_three_test'))
     end function test_real_pow_two_three
 
     logical function test_real_pow_half()
@@ -51,7 +51,7 @@ contains
 
         test_real_pow_half = expect_output( &
             source, '   2.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_real_pow_half_test')
+            scratch_path('ffc_session_real_pow_half_test'))
     end function test_real_pow_half
 
     logical function test_real_pow_variable()
@@ -68,7 +68,7 @@ contains
 
         test_real_pow_variable = expect_output( &
             source, '   9.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_real_pow_variable_test')
+            scratch_path('ffc_session_real_pow_variable_test'))
     end function test_real_pow_variable
 
 end subroutine case_test_session_real_pow_compiler

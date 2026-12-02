@@ -10,7 +10,7 @@ module ffc_case_test_session_literal_kind_parameter_compiler
 end module ffc_case_test_session_literal_kind_parameter_compiler
 
 subroutine case_test_session_literal_kind_parameter_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -25,7 +25,7 @@ subroutine case_test_session_literal_kind_parameter_compiler()
         '  integer, parameter :: rk = 8'//new_line('a')// &
         '  print *, 1.0_rk'//new_line('a')// &
         'end program main', '   1.0000000000000000     '//new_line('a'), &
-        '/tmp/ffc_session_literal_kind_param_f64_test')) stop 1
+        scratch_path('ffc_session_literal_kind_param_f64_test'))) stop 1
 
     ! A kind parameter folding to 4 keeps the literal f32 (9 significant
     ! digits), matching gfortran even though "sp" is not a whitelisted name.
@@ -34,7 +34,7 @@ subroutine case_test_session_literal_kind_parameter_compiler()
         '  integer, parameter :: sp = 4'//new_line('a')// &
         '  print *, 1.5_sp'//new_line('a')// &
         'end program main', '   1.50000000    '//new_line('a'), &
-        '/tmp/ffc_session_literal_kind_param_f32_test')) stop 1
+        scratch_path('ffc_session_literal_kind_param_f32_test'))) stop 1
 
     ! A kind parameter derived via kind()/selected_real_kind() rather than a
     ! bare literal folds the same way.
@@ -43,7 +43,7 @@ subroutine case_test_session_literal_kind_parameter_compiler()
         '  integer, parameter :: dk = kind(0.d0)'//new_line('a')// &
         '  print *, 2.0_dk'//new_line('a')// &
         'end program main', '   2.0000000000000000     '//new_line('a'), &
-        '/tmp/ffc_session_literal_kind_param_kind_fn_test')) stop 1
+        scratch_path('ffc_session_literal_kind_param_kind_fn_test'))) stop 1
 
     print *, 'PASS: literal kind suffix naming a declared parameter '// &
         'resolves through direct LIRIC session'

@@ -10,7 +10,7 @@ module ffc_case_test_session_runtime_local_array_compiler
 end module ffc_case_test_session_runtime_local_array_compiler
 
 subroutine case_test_session_runtime_local_array_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -59,7 +59,7 @@ contains
             '          10          20          30          40'//new_line('a')
 
         test_integer_automatic_array = expect_output(source, expected, &
-            '/tmp/ffc_session_runtime_local_array_i')
+            scratch_path('ffc_session_runtime_local_array_i'))
     end function test_integer_automatic_array
 
     logical function test_real_broadcast_and_copy()
@@ -86,7 +86,7 @@ contains
             '   2.50000000       2.50000000       2.50000000    '//new_line('a')
 
         test_real_broadcast_and_copy = expect_output(source, expected, &
-            '/tmp/ffc_session_runtime_local_array_r')
+            scratch_path('ffc_session_runtime_local_array_r'))
     end function test_real_broadcast_and_copy
 
     logical function test_lower_bound_array()
@@ -115,7 +115,7 @@ contains
             '   0.0000000000000000        5.0000000000000000     '//new_line('a')
 
         test_lower_bound_array = expect_output(source, expected, &
-            '/tmp/ffc_session_runtime_local_array_lb')
+            scratch_path('ffc_session_runtime_local_array_lb'))
     end function test_lower_bound_array
 
     logical function test_entry_extent_survives_bound_mutation()
@@ -145,7 +145,7 @@ contains
             '           1           2'//new_line('a')
 
         test_entry_extent_survives_bound_mutation = expect_output(source, &
-            expected, '/tmp/ffc_session_runtime_local_array_entry')
+            expected, scratch_path('ffc_session_runtime_local_array_entry'))
     end function test_entry_extent_survives_bound_mutation
 
     logical function test_rank2_nonunit_lower_bounds()
@@ -179,7 +179,7 @@ contains
             '           2          34          13'//new_line('a')
 
         test_rank2_nonunit_lower_bounds = expect_output(source, expected, &
-            '/tmp/ffc_session_runtime_local_array_rank2_bounds')
+            scratch_path('ffc_session_runtime_local_array_rank2_bounds'))
     end function test_rank2_nonunit_lower_bounds
 
     logical function test_rank2_unit_bounds_column_major()
@@ -213,7 +213,7 @@ contains
             '          71          79'//new_line('a')
 
         test_rank2_unit_bounds_column_major = expect_output(source, expected, &
-            '/tmp/ffc_session_runtime_local_array_rank2_cm')
+            scratch_path('ffc_session_runtime_local_array_rank2_cm'))
     end function test_rank2_unit_bounds_column_major
 
 end subroutine case_test_session_runtime_local_array_compiler

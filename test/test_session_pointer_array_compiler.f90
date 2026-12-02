@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_array_compiler
 end module ffc_case_test_session_pointer_array_compiler
 
 subroutine case_test_session_pointer_array_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -30,7 +30,7 @@ subroutine case_test_session_pointer_array_compiler()
         'if (t(2) /= 99) stop 2'//new_line('a')// &
         'stop t(2)'//new_line('a')// &
         'end program main', 99, &
-        '/tmp/ffc_session_pointer_array_alias')) stop 1
+        scratch_path('ffc_session_pointer_array_alias'))) stop 1
 
     ! A read through the pointer observes a later write to the target element.
     if (.not. expect_exit_status( &
@@ -41,7 +41,7 @@ subroutine case_test_session_pointer_array_compiler()
         't(3) = 7'//new_line('a')// &
         'stop p(3)'//new_line('a')// &
         'end program main', 7, &
-        '/tmp/ffc_session_pointer_array_read')) stop 2
+        scratch_path('ffc_session_pointer_array_read'))) stop 2
 
     ! A real target array: pointer element arithmetic flows back to the target.
     if (.not. expect_exit_status( &
@@ -54,7 +54,7 @@ subroutine case_test_session_pointer_array_compiler()
         'if (abs(r(1) - 4.0) > 1.0e-6) stop 3'//new_line('a')// &
         'stop 0'//new_line('a')// &
         'end program main', 0, &
-        '/tmp/ffc_session_pointer_array_real')) stop 3
+        scratch_path('ffc_session_pointer_array_real'))) stop 3
 
     ! Whole-array print through the pointer prints the target's elements.
     if (.not. expect_output( &
@@ -66,7 +66,7 @@ subroutine case_test_session_pointer_array_compiler()
         'print *, p'//new_line('a')// &
         'end program main', &
         '           4           5           6'//new_line('a'), &
-        '/tmp/ffc_session_pointer_array_print')) stop 4
+        scratch_path('ffc_session_pointer_array_print'))) stop 4
 
     ! A pointer may designate a scalar component projected across a derived
     ! array. Its descriptor must retain the complete-instance byte stride, and
@@ -92,7 +92,7 @@ subroutine case_test_session_pointer_array_compiler()
         'q(1:3:2) = 999'//new_line('a')// &
         'end subroutine z'//new_line('a')// &
         'end program main', 0, &
-        '/tmp/ffc_session_pointer_array_derived_component')) stop 5
+        scratch_path('ffc_session_pointer_array_derived_component'))) stop 5
 
     print *, 'PASS: rank-1 integer/real pointer/target array, => , element access'
 end subroutine case_test_session_pointer_array_compiler

@@ -13,7 +13,7 @@ subroutine case_test_session_pause_compiler()
     ! #280: PAUSE writes a banner to stderr and waits on stdin. With no input
     ! (end-of-file) the job terminates with exit 0, suppressing later output,
     ! matching gfortran. Run each case with stdin from /dev/null.
-    use ffc_test_support, only: expect_eof_stderr_and_exit
+    use ffc_test_support, only: scratch_path, expect_eof_stderr_and_exit
     implicit none
     save
     logical :: all_passed
@@ -45,7 +45,7 @@ contains
         ! EOF on stdin ends the job after the banner; "after" is never printed.
         test_pause_with_message = expect_eof_stderr_and_exit( &
             source, 'PAUSE Debug pause'//new_line('a')// &
-            resume_line//new_line('a'), 0, '/tmp/ffc_pause_msg_test')
+            resume_line//new_line('a'), 0, scratch_path('ffc_pause_msg_test'))
     end function test_pause_with_message
 
     logical function test_pause_without_message()
@@ -57,7 +57,7 @@ contains
         ! gfortran prints "PAUSE " with a trailing space when there is no message.
         test_pause_without_message = expect_eof_stderr_and_exit( &
             source, 'PAUSE '//new_line('a')// &
-            resume_line//new_line('a'), 0, '/tmp/ffc_pause_nomsg_test')
+            resume_line//new_line('a'), 0, scratch_path('ffc_pause_nomsg_test'))
     end function test_pause_without_message
 
     logical function test_pause_terminates_before_later_output()
@@ -72,7 +72,7 @@ contains
         test_pause_terminates_before_later_output = expect_eof_stderr_and_exit( &
             source, 'PAUSE stop here'//new_line('a')// &
             resume_line//new_line('a')// &
-            ' before'//new_line('a'), 0, '/tmp/ffc_pause_order_test')
+            ' before'//new_line('a'), 0, scratch_path('ffc_pause_order_test'))
     end function test_pause_terminates_before_later_output
 
 end subroutine case_test_session_pause_compiler

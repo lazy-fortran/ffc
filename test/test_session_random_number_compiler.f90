@@ -16,7 +16,7 @@ subroutine case_test_session_random_number_compiler()
     ! "undefined symbol: random_number" (exit 127). The value is
     ! nondeterministic, so the oracles are observable invariants: the draw
     ! lies in [0,1), successive draws differ, and the argument round-trips.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -52,7 +52,7 @@ contains
             'end program main'
 
         test_draw_in_unit_interval = expect_output( &
-            source, ' INRANGE'//new_line('a'), '/tmp/ffc_random_number_range')
+            source, ' INRANGE'//new_line('a'), scratch_path('ffc_random_number_range'))
     end function test_draw_in_unit_interval
 
     logical function test_successive_draws_differ()
@@ -70,7 +70,7 @@ contains
             'end program main'
 
         test_successive_draws_differ = expect_output( &
-            source, ' DIFFER'//new_line('a'), '/tmp/ffc_random_number_differ')
+            source, ' DIFFER'//new_line('a'), scratch_path('ffc_random_number_differ'))
     end function test_successive_draws_differ
 
     logical function test_corpus_shape_runs()
@@ -88,7 +88,7 @@ contains
             'end program main'
 
         test_corpus_shape_runs = expect_exit_status( &
-            source, 0, '/tmp/ffc_random_number_corpus')
+            source, 0, scratch_path('ffc_random_number_corpus'))
     end function test_corpus_shape_runs
 
 end subroutine case_test_session_random_number_compiler

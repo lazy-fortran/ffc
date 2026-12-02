@@ -10,7 +10,7 @@ module ffc_case_test_session_c_pointer_compiler
 end module ffc_case_test_session_c_pointer_compiler
 
 subroutine case_test_session_c_pointer_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
             'end program main'
 
         test_scalar_round_trip_aliases_storage = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_c_pointer_scalar')
+            source, 11, scratch_path('ffc_session_c_pointer_scalar'))
     end function test_scalar_round_trip_aliases_storage
 
     logical function test_array_round_trip_with_shape()
@@ -66,7 +66,7 @@ contains
             'end program main'
 
         test_array_round_trip_with_shape = expect_exit_status( &
-            source, 8, '/tmp/ffc_session_c_pointer_array')
+            source, 8, scratch_path('ffc_session_c_pointer_array'))
     end function test_array_round_trip_with_shape
 
     logical function test_two_argument_c_associated_true()
@@ -87,7 +87,7 @@ contains
             'end program main'
 
         test_two_argument_c_associated_true = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_c_pointer_assoc2_true')
+            source, 5, scratch_path('ffc_session_c_pointer_assoc2_true'))
     end function test_two_argument_c_associated_true
 
     logical function test_two_argument_c_associated_false()
@@ -109,7 +109,7 @@ contains
             'end program main'
 
         test_two_argument_c_associated_false = expect_exit_status( &
-            source, 6, '/tmp/ffc_session_c_pointer_assoc2_false')
+            source, 6, scratch_path('ffc_session_c_pointer_assoc2_false'))
     end function test_two_argument_c_associated_false
 
     logical function test_shape_rank_mismatch_rejected()
@@ -127,7 +127,7 @@ contains
             'end program main'
 
         test_shape_rank_mismatch_rejected = expect_error_contains( &
-            source, 'SHAPE', '/tmp/ffc_session_c_pointer_shape_rank')
+            source, 'SHAPE', scratch_path('ffc_session_c_pointer_shape_rank'))
     end function test_shape_rank_mismatch_rejected
 
     logical function test_negative_extent_rejected()
@@ -145,7 +145,7 @@ contains
             'end program main'
 
         test_negative_extent_rejected = expect_error_contains( &
-            source, 'extent', '/tmp/ffc_session_c_pointer_negative_extent')
+            source, 'extent', scratch_path('ffc_session_c_pointer_negative_extent'))
     end function test_negative_extent_rejected
 
 end subroutine case_test_session_c_pointer_compiler

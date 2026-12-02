@@ -14,7 +14,7 @@ subroutine case_test_session_sum_expr_compiler()
     ! combination of arrays/sections (sum(a + b)), and a bare call to a
     ! contained function returning an allocatable array (sum(f())). Only the
     ! plain-identifier and bare-section arguments were previously supported.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -51,7 +51,7 @@ contains
             source, &
             '   21.0000000       21.0000000       21.0000000    '// &
             new_line('a'), &
-            '/tmp/ffc_sum_expr_real')
+            scratch_path('ffc_sum_expr_real'))
     end function test_real_binary_expr
 
     logical function test_integer_section_expr()
@@ -71,7 +71,7 @@ contains
 
         test_integer_section_expr = expect_output( &
             source, '          36          36'//new_line('a'), &
-            '/tmp/ffc_sum_expr_int')
+            scratch_path('ffc_sum_expr_int'))
     end function test_integer_section_expr
 
     logical function test_alloc_function_result()
@@ -97,7 +97,7 @@ contains
 
         test_alloc_function_result = expect_output( &
             source, '   2.00000000    '//new_line('a'), &
-            '/tmp/ffc_sum_expr_alloc')
+            scratch_path('ffc_sum_expr_alloc'))
     end function test_alloc_function_result
 
 end subroutine case_test_session_sum_expr_compiler

@@ -12,7 +12,7 @@ end module ffc_case_test_session_equivalence_compiler
 subroutine case_test_session_equivalence_compiler()
     ! #280 (issue_1745): EQUIVALENCE overlays the storage of its members. A write
     ! through one member is observable bit-for-bit through another.
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
     logical :: all_passed
@@ -50,7 +50,7 @@ contains
             'end program main'
         test_int_real_overlay = expect_output( &
             source, '          42'//new_line('a')// &
-            '   5.88545355E-44'//new_line('a'), '/tmp/ffc_equiv_ir_test')
+            '   5.88545355E-44'//new_line('a'), scratch_path('ffc_equiv_ir_test'))
     end function test_int_real_overlay
 
     logical function test_real_write_seen_as_int()
@@ -67,7 +67,7 @@ contains
             'end program main'
         ! 1.0 as IEEE-754 single precision is 0x3F800000 = 1065353216.
         test_real_write_seen_as_int = expect_output( &
-            source, '  1065353216'//new_line('a'), '/tmp/ffc_equiv_ri_test')
+            source, '  1065353216'//new_line('a'), scratch_path('ffc_equiv_ri_test'))
     end function test_real_write_seen_as_int
 
     logical function test_module_named_constant_subscript()
@@ -95,7 +95,7 @@ contains
         ! lands on element 3 only when np folds to 3.
         test_module_named_constant_subscript = expect_output( &
             source, '           0'//new_line('a')// &
-            '  1065353216'//new_line('a'), '/tmp/ffc_equiv_modparam_test')
+            '  1065353216'//new_line('a'), scratch_path('ffc_equiv_modparam_test'))
     end function test_module_named_constant_subscript
 
     logical function test_local_named_constant_subscript()
@@ -113,7 +113,7 @@ contains
             'end program main'
         test_local_named_constant_subscript = expect_output( &
             source, '  1065353216'//new_line('a'), &
-            '/tmp/ffc_equiv_localparam_test')
+            scratch_path('ffc_equiv_localparam_test'))
     end function test_local_named_constant_subscript
 
     logical function test_nonconstant_subscript_rejected()
@@ -131,7 +131,7 @@ contains
             '  print *, a(1)'//new_line('a')// &
             'end program main'
         test_nonconstant_subscript_rejected = expect_error_contains( &
-            source, 'EQUIVALENCE subscript', '/tmp/ffc_equiv_nonconst_test')
+            source, 'EQUIVALENCE subscript', scratch_path('ffc_equiv_nonconst_test'))
     end function test_nonconstant_subscript_rejected
 
 end subroutine case_test_session_equivalence_compiler

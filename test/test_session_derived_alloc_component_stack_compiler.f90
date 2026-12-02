@@ -15,7 +15,7 @@ subroutine case_test_session_derived_alloc_component_stack_compiler()
     ! auto-allocation, assignment from a whole plain-array variable,
     ! sum() over the whole component, and all()/any() of an elementwise
     ! comparison against a conforming array.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -50,7 +50,7 @@ contains
 
         test_constructor_autoalloc_sum = expect_output( &
             source, '           6'//new_line('a'), &
-            '/tmp/ffc_alloc_comp_stack_ctor')
+            scratch_path('ffc_alloc_comp_stack_ctor'))
     end function test_constructor_autoalloc_sum
 
     logical function test_plain_array_rhs()
@@ -72,7 +72,7 @@ contains
 
         test_plain_array_rhs = expect_output( &
             source, '           6'//new_line('a'), &
-            '/tmp/ffc_alloc_comp_stack_plain')
+            scratch_path('ffc_alloc_comp_stack_plain'))
     end function test_plain_array_rhs
 
     logical function test_all_any_mask()
@@ -91,7 +91,7 @@ contains
             'end program main'
 
         test_all_any_mask = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_comp_stack_mask')
+            source, 0, scratch_path('ffc_alloc_comp_stack_mask'))
     end function test_all_any_mask
 
 end subroutine case_test_session_derived_alloc_component_stack_compiler

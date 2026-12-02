@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_type_compiler
 end module ffc_case_test_session_derived_type_compiler
 
 subroutine case_test_session_derived_type_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -69,7 +69,7 @@ contains
 
         ! 10 + 4 = 14, proving `a` landed at the `other` (second) position.
         test_pass_name_routes_self_to_second_arg = expect_exit_status( &
-            source, 14, '/tmp/ffc_session_pass_name_test')
+            source, 14, scratch_path('ffc_session_pass_name_test'))
     end function test_pass_name_routes_self_to_second_arg
 
     logical function test_type_bound_subroutine_call()
@@ -93,7 +93,7 @@ contains
             'end program main'
 
         test_type_bound_subroutine_call = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_tbp_sub_test')
+            source, 3, scratch_path('ffc_session_tbp_sub_test'))
     end function test_type_bound_subroutine_call
 
     logical function test_type_bound_integer_function_call()
@@ -116,7 +116,7 @@ contains
             'end program main'
 
         test_type_bound_integer_function_call = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_tbp_fn_test')
+            source, 7, scratch_path('ffc_session_tbp_fn_test'))
     end function test_type_bound_integer_function_call
 
     logical function test_component_slots()
@@ -136,7 +136,7 @@ contains
             'end program main'
 
         test_component_slots = expect_output(source, '          20'//new_line('a'), &
-            '/tmp/ffc_session_derived_slots_test')
+            scratch_path('ffc_session_derived_slots_test'))
     end function test_component_slots
 
     logical function test_two_variables_do_not_alias()
@@ -158,7 +158,7 @@ contains
 
         test_two_variables_do_not_alias = expect_output( &
             source, '          16'//new_line('a'), &
-            '/tmp/ffc_session_derived_alias_test')
+            scratch_path('ffc_session_derived_alias_test'))
     end function test_two_variables_do_not_alias
 
     logical function test_component_stop_code()
@@ -174,7 +174,7 @@ contains
 
         test_component_stop_code = expect_exit_status( &
             source, 7, &
-            '/tmp/ffc_session_derived_stop_test')
+            scratch_path('ffc_session_derived_stop_test'))
     end function test_component_stop_code
 
     logical function test_real_component_diagnostic()
@@ -192,7 +192,7 @@ contains
 
         test_real_component_diagnostic = expect_output( &
             source, '   7.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_derived_real_test')
+            scratch_path('ffc_session_derived_real_test'))
     end function test_real_component_diagnostic
 
     logical function test_nested_component_access()
@@ -217,7 +217,7 @@ contains
 
         test_nested_component_access = expect_output( &
             source, '          49'//new_line('a'), &
-            '/tmp/ffc_session_derived_nested_test')
+            scratch_path('ffc_session_derived_nested_test'))
     end function test_nested_component_access
 
     logical function test_scalar_constructor()
@@ -234,7 +234,7 @@ contains
             'end program main'
 
         test_scalar_constructor = expect_exit_status( &
-            source, 4, '/tmp/ffc_session_derived_constructor_test')
+            source, 4, scratch_path('ffc_session_derived_constructor_test'))
     end function test_scalar_constructor
 
     logical function test_inheritance_parent_component()
@@ -257,7 +257,7 @@ contains
 
         test_inheritance_parent_component = expect_exit_status( &
             source, 9, &
-            '/tmp/ffc_session_derived_extends_test')
+            scratch_path('ffc_session_derived_extends_test'))
     end function test_inheritance_parent_component
 
     logical function test_type_bound_binding_compiles()
@@ -283,7 +283,7 @@ contains
 
         test_type_bound_binding_compiles = expect_exit_status( &
             source, 5, &
-            '/tmp/ffc_session_derived_bound_test')
+            scratch_path('ffc_session_derived_bound_test'))
     end function test_type_bound_binding_compiles
 
     logical function test_component_default_initialiser()
@@ -297,7 +297,7 @@ contains
             'end program main'
 
         test_component_default_initialiser = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_comp_default_test')
+            source, 5, scratch_path('ffc_session_comp_default_test'))
     end function test_component_default_initialiser
 
     logical function test_component_default_overridden()
@@ -314,7 +314,7 @@ contains
 
         ! x overridden to 1, y keeps its default 10 -> 11
         test_component_default_overridden = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_comp_default_over_test')
+            source, 11, scratch_path('ffc_session_comp_default_over_test'))
     end function test_component_default_overridden
 
     logical function test_array_component_assignment_and_read()
@@ -331,7 +331,7 @@ contains
             'end program main'
 
         test_array_component_assignment_and_read = expect_exit_status( &
-            source, 8, '/tmp/ffc_session_arraycomp_test')
+            source, 8, scratch_path('ffc_session_arraycomp_test'))
     end function test_array_component_assignment_and_read
 
     logical function test_array_component_with_parameter_size()
@@ -349,7 +349,7 @@ contains
             'end program main'
 
         test_array_component_with_parameter_size = expect_exit_status( &
-            source, 10, '/tmp/ffc_session_arraycomp_param_test')
+            source, 10, scratch_path('ffc_session_arraycomp_param_test'))
     end function test_array_component_with_parameter_size
 
     logical function test_array_component_mixed_with_scalar()
@@ -367,7 +367,7 @@ contains
             'end program main'
 
         test_array_component_mixed_with_scalar = expect_exit_status( &
-            source, 103, '/tmp/ffc_session_arraycomp_mixed_test')
+            source, 103, scratch_path('ffc_session_arraycomp_mixed_test'))
     end function test_array_component_mixed_with_scalar
 
     logical function test_function_returns_derived()
@@ -390,7 +390,7 @@ contains
             'end program main'
 
         test_function_returns_derived = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_derived_return_test')
+            source, 3, scratch_path('ffc_session_derived_return_test'))
     end function test_function_returns_derived
 
     logical function test_function_returns_derived_with_arg()
@@ -415,7 +415,7 @@ contains
 
         ! 5 + 10 -> 15
         test_function_returns_derived_with_arg = expect_exit_status( &
-            source, 15, '/tmp/ffc_session_derived_return_arg_test')
+            source, 15, scratch_path('ffc_session_derived_return_arg_test'))
     end function test_function_returns_derived_with_arg
 
     logical function test_generic_binding_dispatch()
@@ -447,7 +447,7 @@ contains
             'end program main'
 
         test_generic_binding_dispatch = expect_exit_status( &
-            source, 8, '/tmp/ffc_session_generic_bound_test')
+            source, 8, scratch_path('ffc_session_generic_bound_test'))
     end function test_generic_binding_dispatch
 
     logical function test_final_binding_ignored()
@@ -476,7 +476,7 @@ contains
             'end program main'
 
         test_final_binding_ignored = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_final_binding_test')
+            source, 42, scratch_path('ffc_session_final_binding_test'))
     end function test_final_binding_ignored
 
     logical function test_nested_component_default_propagates()
@@ -495,7 +495,7 @@ contains
             'end program main'
 
         test_nested_component_default_propagates = expect_exit_status( &
-            source, 44, '/tmp/ffc_session_nested_default_test')
+            source, 44, scratch_path('ffc_session_nested_default_test'))
     end function test_nested_component_default_propagates
 
     logical function test_nested_component_default_constructor()
@@ -515,7 +515,7 @@ contains
             'end program main'
 
         test_nested_component_default_constructor = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_nested_ctor_default_test')
+            source, 7, scratch_path('ffc_session_nested_ctor_default_test'))
     end function test_nested_component_default_constructor
 
 end subroutine case_test_session_derived_type_compiler

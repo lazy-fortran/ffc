@@ -10,7 +10,7 @@ module ffc_case_test_session_do_while_compiler
 end module ffc_case_test_session_do_while_compiler
 
 subroutine case_test_session_do_while_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
 
         test_do_while_counts_up_to_threshold = expect_exit_status( &
             source, 5, &
-            '/tmp/ffc_session_do_while_count_test')
+            scratch_path('ffc_session_do_while_count_test'))
     end function test_do_while_counts_up_to_threshold
 
     logical function test_do_while_zero_iterations()
@@ -62,7 +62,7 @@ contains
 
         test_do_while_zero_iterations = expect_exit_status( &
             source, 9, &
-            '/tmp/ffc_session_do_while_zero_test')
+            scratch_path('ffc_session_do_while_zero_test'))
     end function test_do_while_zero_iterations
 
     logical function test_do_while_logical_accumulator()
@@ -85,7 +85,7 @@ contains
 
         test_do_while_logical_accumulator = expect_exit_status( &
             source, 3, &
-            '/tmp/ffc_session_do_while_logical_test')
+            scratch_path('ffc_session_do_while_logical_test'))
     end function test_do_while_logical_accumulator
 
     logical function test_do_while_exit_preserves_body_values()
@@ -104,7 +104,7 @@ contains
 
         ! The EXIT path observes i=2 and total=1, not the loop-header values.
         test_do_while_exit_preserves_body_values = expect_exit_status( &
-            source, 21, '/tmp/ffc_session_do_while_exit_test')
+            source, 21, scratch_path('ffc_session_do_while_exit_test'))
     end function test_do_while_exit_preserves_body_values
 
     logical function test_do_while_cycle_reaches_latch()
@@ -122,7 +122,7 @@ contains
             'end program main'
 
         test_do_while_cycle_reaches_latch = expect_exit_status( &
-            source, 53, '/tmp/ffc_session_do_while_cycle_test')
+            source, 53, scratch_path('ffc_session_do_while_cycle_test'))
     end function test_do_while_cycle_reaches_latch
 
     logical function test_do_while_array_predicate()
@@ -157,7 +157,7 @@ contains
             'end program main'
 
         test_do_while_array_predicate = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_do_while_array_predicate_test')
+            source, 0, scratch_path('ffc_session_do_while_array_predicate_test'))
     end function test_do_while_array_predicate
 
     logical function test_do_while_xfail_fixture()
@@ -194,7 +194,7 @@ contains
             'end'
 
         test_do_while_xfail_fixture = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_do_while_xfail_fixture_test')
+            source, 0, scratch_path('ffc_session_do_while_xfail_fixture_test'))
     end function test_do_while_xfail_fixture
 
     logical function test_do_while_nested_return_fixture()
@@ -220,7 +220,7 @@ contains
             'end'
 
         test_do_while_nested_return_fixture = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_do_while_nested_return_test')
+            source, 0, scratch_path('ffc_session_do_while_nested_return_test'))
     end function test_do_while_nested_return_fixture
 
 end subroutine case_test_session_do_while_compiler

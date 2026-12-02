@@ -15,7 +15,7 @@ subroutine case_test_session_reject_result_01_compiler()
     ! func_assign.f90, func_result_7.f90, pr39695_2.f90 and pr39695_3.f90 and
     ! must be rejected with a source diagnostic; every corrected neighbour must
     ! still compile and run.
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -56,7 +56,7 @@ contains
             'end module mod'
 
         test_assign_to_interface_procedure_rejected = expect_error_contains( &
-            source, 'is not a variable', '/tmp/ffc_reject_result_iface_assign')
+            source, 'is not a variable', scratch_path('ffc_reject_result_iface_assign'))
     end function test_assign_to_interface_procedure_rejected
 
     logical function test_assign_to_sibling_procedure_rejected()
@@ -74,7 +74,7 @@ contains
             'end module mod'
 
         test_assign_to_sibling_procedure_rejected = expect_error_contains( &
-            source, 'is not a variable', '/tmp/ffc_reject_result_sibling_assign')
+            source, 'is not a variable', scratch_path('ffc_reject_result_sibling_assign'))
     end function test_assign_to_sibling_procedure_rejected
 
     logical function test_assign_to_entry_name_rejected()
@@ -95,7 +95,7 @@ contains
             'end module m2'
 
         test_assign_to_entry_name_rejected = expect_error_contains( &
-            source, 'is not a variable', '/tmp/ffc_reject_result_entry_assign')
+            source, 'is not a variable', scratch_path('ffc_reject_result_entry_assign'))
     end function test_assign_to_entry_name_rejected
 
     logical function test_entry_dummy_before_entry_rejected()
@@ -114,7 +114,7 @@ contains
 
         test_entry_dummy_before_entry_rejected = expect_error_contains( &
             source, 'before the ENTRY statement', &
-            '/tmp/ffc_reject_result_entry_dummy')
+            scratch_path('ffc_reject_result_entry_dummy'))
     end function test_entry_dummy_before_entry_rejected
 
     logical function test_self_named_interface_rejected()
@@ -129,7 +129,7 @@ contains
 
         test_self_named_interface_rejected = expect_error_contains( &
             source, 'outside its INTERFACE body', &
-            '/tmp/ffc_reject_result_self_iface')
+            scratch_path('ffc_reject_result_self_iface'))
     end function test_self_named_interface_rejected
 
     logical function test_function_name_attribute_rejected()
@@ -142,7 +142,7 @@ contains
 
         test_function_name_attribute_rejected = expect_error_contains( &
             source, 'cannot carry attributes', &
-            '/tmp/ffc_reject_result_name_attr')
+            scratch_path('ffc_reject_result_name_attr'))
     end function test_function_name_attribute_rejected
 
     logical function test_assign_to_own_result_accepted()
@@ -162,7 +162,7 @@ contains
             'end program main'
 
         test_assign_to_own_result_accepted = expect_exit_status( &
-            source, 7, '/tmp/ffc_reject_result_own_result_ok')
+            source, 7, scratch_path('ffc_reject_result_own_result_ok'))
     end function test_assign_to_own_result_accepted
 
     logical function test_foreign_interface_name_accepted()
@@ -183,7 +183,7 @@ contains
             'end program main'
 
         test_foreign_interface_name_accepted = expect_exit_status( &
-            source, 5, '/tmp/ffc_reject_result_foreign_iface_ok')
+            source, 5, scratch_path('ffc_reject_result_foreign_iface_ok'))
     end function test_foreign_interface_name_accepted
 
     logical function test_result_without_attributes_accepted()
@@ -200,7 +200,7 @@ contains
             'end program main'
 
         test_result_without_attributes_accepted = expect_exit_status( &
-            source, 6, '/tmp/ffc_reject_result_plain_result_ok')
+            source, 6, scratch_path('ffc_reject_result_plain_result_ok'))
     end function test_result_without_attributes_accepted
 
     logical function test_local_named_like_procedure_accepted()
@@ -222,7 +222,7 @@ contains
             'end program main'
 
         test_local_named_like_procedure_accepted = expect_exit_status( &
-            source, 9, '/tmp/ffc_reject_result_local_shadow_ok')
+            source, 9, scratch_path('ffc_reject_result_local_shadow_ok'))
     end function test_local_named_like_procedure_accepted
 
 end subroutine case_test_session_reject_result_01_compiler

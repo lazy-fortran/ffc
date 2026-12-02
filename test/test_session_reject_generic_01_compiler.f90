@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_generic_01_compiler
 end module ffc_case_test_session_reject_generic_01_compiler
 
 subroutine case_test_session_reject_generic_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -60,7 +60,7 @@ contains
 
         test_malformed_generic_binding = expect_error_contains( &
             source, 'malformed GENERIC binding', &
-            '/tmp/ffc_reject_generic_01_r1')
+            scratch_path('ffc_reject_generic_01_r1'))
     end function test_malformed_generic_binding
 
     logical function test_implicit_interface_ambiguity()
@@ -78,7 +78,7 @@ contains
 
         test_implicit_interface_ambiguity = expect_error_contains( &
             source, 'ambiguous interfaces', &
-            '/tmp/ffc_reject_generic_01_r2')
+            scratch_path('ffc_reject_generic_01_r2'))
     end function test_implicit_interface_ambiguity
 
     logical function test_module_procedure_target()
@@ -96,7 +96,7 @@ contains
 
         test_module_procedure_target = expect_error_contains( &
             source, 'is not a module procedure', &
-            '/tmp/ffc_reject_generic_01_r3')
+            scratch_path('ffc_reject_generic_01_r3'))
     end function test_module_procedure_target
 
     logical function test_generic_name_collision()
@@ -114,7 +114,7 @@ contains
 
         test_generic_name_collision = expect_error_contains( &
             source, 'already defined as a generic', &
-            '/tmp/ffc_reject_generic_01_r4')
+            scratch_path('ffc_reject_generic_01_r4'))
     end function test_generic_name_collision
 
     logical function test_use_shadows_program_unit()
@@ -137,7 +137,7 @@ contains
 
         test_use_shadows_program_unit = expect_error_contains( &
             source, 'name of the current program unit', &
-            '/tmp/ffc_reject_generic_01_r5')
+            scratch_path('ffc_reject_generic_01_r5'))
     end function test_use_shadows_program_unit
 
     logical function test_ambiguous_use_association()
@@ -168,7 +168,7 @@ contains
 
         test_ambiguous_use_association = expect_error_contains( &
             source, 'ambiguous reference', &
-            '/tmp/ffc_reject_generic_01_r6')
+            scratch_path('ffc_reject_generic_01_r6'))
     end function test_ambiguous_use_association
 
     logical function test_typebound_generic_inheritance()
@@ -207,7 +207,7 @@ contains
 
         test_typebound_generic_inheritance = expect_error_contains( &
             source, 'are ambiguous', &
-            '/tmp/ffc_reject_generic_01_r7')
+            scratch_path('ffc_reject_generic_01_r7'))
     end function test_typebound_generic_inheritance
 
     logical function test_intrinsic_assignment_redefinition()
@@ -229,7 +229,7 @@ contains
 
         test_intrinsic_assignment_redefinition = expect_error_contains( &
             source, 'redefine an INTRINSIC', &
-            '/tmp/ffc_reject_generic_01_r8')
+            scratch_path('ffc_reject_generic_01_r8'))
     end function test_intrinsic_assignment_redefinition
 
     logical function test_generic_call_without_specific()
@@ -253,7 +253,7 @@ contains
 
         test_generic_call_without_specific = expect_error_contains( &
             source, 'no specific subroutine', &
-            '/tmp/ffc_reject_generic_01_r9')
+            scratch_path('ffc_reject_generic_01_r9'))
     end function test_generic_call_without_specific
 
     logical function test_allocatable_pointer_ambiguity()
@@ -272,7 +272,7 @@ contains
 
         test_allocatable_pointer_ambiguity = expect_error_contains( &
             source, 'ambiguous interfaces', &
-            '/tmp/ffc_reject_generic_01_r10')
+            scratch_path('ffc_reject_generic_01_r10'))
     end function test_allocatable_pointer_ambiguity
 
     logical function test_unlimited_polymorphic_ambiguity()
@@ -297,7 +297,7 @@ contains
 
         test_unlimited_polymorphic_ambiguity = expect_error_contains( &
             source, 'ambiguous interfaces', &
-            '/tmp/ffc_reject_generic_01_r11')
+            scratch_path('ffc_reject_generic_01_r11'))
     end function test_unlimited_polymorphic_ambiguity
 
     logical function test_generic_identifier_accepted()
@@ -330,7 +330,7 @@ contains
             'end program main'
 
         test_generic_identifier_accepted = expect_exit_status( &
-            source, 3, '/tmp/ffc_reject_generic_01_wellformed')
+            source, 3, scratch_path('ffc_reject_generic_01_wellformed'))
     end function test_generic_identifier_accepted
 
     logical function test_distinguishable_implicit_interfaces()
@@ -349,7 +349,7 @@ contains
             'end program'
 
         test_distinguishable_implicit_interfaces = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_generic_01_n2')
+            source, 0, scratch_path('ffc_reject_generic_01_n2'))
     end function test_distinguishable_implicit_interfaces
 
     logical function test_module_procedure_accepted()
@@ -375,7 +375,7 @@ contains
             'end program'
 
         test_module_procedure_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_generic_01_n3')
+            source, 0, scratch_path('ffc_reject_generic_01_n3'))
     end function test_module_procedure_accepted
 
     logical function test_distinct_generic_and_specific()
@@ -401,7 +401,7 @@ contains
             'end program'
 
         test_distinct_generic_and_specific = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_generic_01_q4')
+            source, 0, scratch_path('ffc_reject_generic_01_q4'))
     end function test_distinct_generic_and_specific
 
     logical function test_use_without_shadowing()
@@ -433,7 +433,7 @@ contains
             'end program'
 
         test_use_without_shadowing = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_generic_01_q5')
+            source, 0, scratch_path('ffc_reject_generic_01_q5'))
     end function test_use_without_shadowing
 
     logical function test_unambiguous_use_association()
@@ -468,7 +468,7 @@ contains
             'end program'
 
         test_unambiguous_use_association = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_generic_01_n5')
+            source, 0, scratch_path('ffc_reject_generic_01_n5'))
     end function test_unambiguous_use_association
 
     logical function test_unrelated_derived_type_specifics()
@@ -510,7 +510,7 @@ contains
             'end program'
 
         test_unrelated_derived_type_specifics = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_generic_01_q7')
+            source, 0, scratch_path('ffc_reject_generic_01_q7'))
     end function test_unrelated_derived_type_specifics
 
     logical function test_derived_type_assignment_accepted()
@@ -542,7 +542,7 @@ contains
             'end program'
 
         test_derived_type_assignment_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_generic_01_n6')
+            source, 0, scratch_path('ffc_reject_generic_01_n6'))
     end function test_derived_type_assignment_accepted
 
     logical function test_generic_call_with_specific()
@@ -568,7 +568,7 @@ contains
             'end program'
 
         test_generic_call_with_specific = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_generic_01_n7')
+            source, 0, scratch_path('ffc_reject_generic_01_n7'))
     end function test_generic_call_with_specific
 
     logical function test_kind_distinguishable_specifics()
@@ -599,7 +599,7 @@ contains
             'end program'
 
         test_kind_distinguishable_specifics = expect_exit_status( &
-            source, 0, '/tmp/ffc_reject_generic_01_q10')
+            source, 0, scratch_path('ffc_reject_generic_01_q10'))
     end function test_kind_distinguishable_specifics
 
     logical function test_same_rank_array_specifics_ambiguous()
@@ -632,7 +632,7 @@ contains
 
         test_same_rank_array_specifics_ambiguous = expect_error_contains( &
             source, 'ambiguous interfaces', &
-            '/tmp/ffc_reject_generic_01_r595')
+            scratch_path('ffc_reject_generic_01_r595'))
     end function test_same_rank_array_specifics_ambiguous
 
 end subroutine case_test_session_reject_generic_01_compiler

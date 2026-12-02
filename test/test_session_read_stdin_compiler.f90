@@ -11,7 +11,7 @@ end module ffc_case_test_session_read_stdin_compiler
 
 subroutine case_test_session_read_stdin_compiler()
     ! read(*,*) var  reads list-directed input from stdin using scanf.
-    use ffc_test_support, only: expect_output_with_stdin
+    use ffc_test_support, only: scratch_path, expect_output_with_stdin
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
 
         test_read_integer_roundtrip = expect_output_with_stdin( &
             source, '17', '          17'//new_line('a'), &
-            '/tmp/ffc_read_stdin_int_test')
+            scratch_path('ffc_read_stdin_int_test'))
     end function test_read_integer_roundtrip
 
 end subroutine case_test_session_read_stdin_compiler

@@ -14,7 +14,7 @@ subroutine case_test_session_image_control_compiler()
     ! continues past each statement, STAT= becomes 0 and ERRMSG= keeps its
     ! value (Fortran 2023 11.7.11). Expected output from gfortran
     ! -fcoarray=single.
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -53,20 +53,20 @@ subroutine case_test_session_image_control_compiler()
         '           0'//nl// &
         '           0'//nl// &
         '           0'//nl, &
-        '/tmp/ffc_session_image_control_sync')) all_passed = .false.
+        scratch_path('ffc_session_image_control_sync'))) all_passed = .false.
 
     if (.not. expect_error_contains( &
         'program main'//nl// &
         '  sync images (1.5)'//nl// &
         'end program main', 'image set must be an integer', &
-        '/tmp/ffc_session_image_control_real_set')) all_passed = .false.
+        scratch_path('ffc_session_image_control_real_set'))) all_passed = .false.
 
     if (.not. expect_error_contains( &
         'program main'//nl// &
         '  real :: r'//nl// &
         '  sync all (stat=r)'//nl// &
         'end program main', 'STAT= variable must be a scalar default integer', &
-        '/tmp/ffc_session_image_control_real_stat')) all_passed = .false.
+        scratch_path('ffc_session_image_control_real_stat'))) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: single-image SYNC statements lower through direct LIRIC session'

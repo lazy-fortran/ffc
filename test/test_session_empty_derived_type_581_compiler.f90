@@ -10,6 +10,7 @@ module ffc_case_test_session_empty_derived_type_581_compiler
 end module ffc_case_test_session_empty_derived_type_581_compiler
 
 subroutine case_test_session_empty_derived_type_581_compiler()
+    use ffc_test_support, only: scratch_path
     !! The gfortran-dg witness is a valid empty BIND(C) module in the
     !! default language mode. Keep the neighbouring non-interoperable case
     !! rejected so this leaf does not relax BIND(C) component constraints.
@@ -73,7 +74,7 @@ contains
         logical :: gfortran_accepts, ffc_accepts
 
         compare_source_acceptance = .false.
-        base = '/tmp/ffc_581_'//trim(stem)
+        base = scratch_path('ffc_581_')//trim(stem)
         source_path = base//'.f90'
         gfortran_object = base//'.gfortran.o'
         ffc_exe = base//'.ffc.exe'
@@ -87,7 +88,7 @@ contains
         command_status = 1
         exit_status = 1
         call execute_command_line( &
-            'gfortran -w -c '//source_path//' -o '//gfortran_object// &
+            'gfortran -ffree-line-length-none -w -c '//source_path//' -o '//gfortran_object// &
             ' >/dev/null 2>&1', exitstat=exit_status, cmdstat=command_status)
         gfortran_accepts = .false.
         if (command_status == 0) gfortran_accepts = exit_status == 0
@@ -106,8 +107,8 @@ contains
         end if
 
         call execute_command_line('rm -f '//source_path//' '// &
-            gfortran_object//' '//ffc_exe//' /tmp/stuff.mod '// &
-            '/tmp/stuff.fmod')
+            gfortran_object//' '//ffc_exe//' '//scratch_path('stuff.mod')//' '// &
+            scratch_path('stuff.fmod'))
         if (gfortran_accepts .neqv. ffc_accepts) then
             print *, 'FAIL[', trim(stem), ']: ffc/gfortran acceptance differs'
             return

@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_boz_01_compiler
 end module ffc_case_test_session_reject_boz_01_compiler
 
 subroutine case_test_session_reject_boz_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -43,7 +43,7 @@ contains
 
         test_boz_to_class_star_rejected = expect_error_contains( &
             source, 'BOZ literal constant', &
-            '/tmp/ffc_session_boz01_class_reject')
+            scratch_path('ffc_session_boz01_class_reject'))
     end function test_boz_to_class_star_rejected
 
     logical function test_boz_associate_selector_rejected()
@@ -57,7 +57,7 @@ contains
 
         test_boz_associate_selector_rejected = expect_error_contains( &
             source, 'BOZ literal constant', &
-            '/tmp/ffc_session_boz01_assoc_reject')
+            scratch_path('ffc_session_boz01_assoc_reject'))
     end function test_boz_associate_selector_rejected
 
     logical function test_boz_structure_constructor_rejected()
@@ -74,7 +74,7 @@ contains
 
         test_boz_structure_constructor_rejected = expect_error_contains( &
             source, 'BOZ literal constant', &
-            '/tmp/ffc_session_boz01_ctor_reject')
+            scratch_path('ffc_session_boz01_ctor_reject'))
     end function test_boz_structure_constructor_rejected
 
     logical function test_boz_integer_assignment_accepted()
@@ -89,7 +89,7 @@ contains
             'end'
 
         test_boz_integer_assignment_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_boz01_class_accept')
+            source, 0, scratch_path('ffc_session_boz01_class_accept'))
     end function test_boz_integer_assignment_accepted
 
     logical function test_associate_integer_selector_accepted()
@@ -103,7 +103,7 @@ contains
             'end'
 
         test_associate_integer_selector_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_boz01_assoc_accept')
+            source, 0, scratch_path('ffc_session_boz01_assoc_accept'))
     end function test_associate_integer_selector_accepted
 
     logical function test_data_integer_component_accepted()
@@ -121,7 +121,7 @@ contains
             'end'
 
         test_data_integer_component_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_boz01_ctor_accept')
+            source, 0, scratch_path('ffc_session_boz01_ctor_accept'))
     end function test_data_integer_component_accepted
 
 end subroutine case_test_session_reject_boz_01_compiler

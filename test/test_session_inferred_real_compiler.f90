@@ -10,7 +10,7 @@ module ffc_case_test_session_inferred_real_compiler
 end module ffc_case_test_session_inferred_real_compiler
 
 subroutine case_test_session_inferred_real_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -25,7 +25,7 @@ subroutine case_test_session_inferred_real_compiler()
         'z = x + y'//new_line('a')// &
         'stop int(z)'//new_line('a')// &
         'end program main', 5, &
-        '/tmp/ffc_session_inferred_real')) stop 1
+        scratch_path('ffc_session_inferred_real'))) stop 1
 
     print *, 'PASS: inferred real variables lower through direct LIRIC session'
 end subroutine case_test_session_inferred_real_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_derived_01_compiler
 end module ffc_case_test_session_reject_derived_01_compiler
 
 subroutine case_test_session_reject_derived_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_empty_bind_c_type_accepted = expect_exit_status( &
-            source, 3, '/tmp/ffc_reject_derived_01_bindc')
+            source, 3, scratch_path('ffc_reject_derived_01_bindc'))
     end function test_empty_bind_c_type_accepted
 
     logical function test_bind_c_type_with_component_accepted()
@@ -64,7 +64,7 @@ contains
             'end program main'
 
         test_bind_c_type_with_component_accepted = expect_exit_status( &
-            source, 5, '/tmp/ffc_reject_derived_01_bindc_ok')
+            source, 5, scratch_path('ffc_reject_derived_01_bindc_ok'))
     end function test_bind_c_type_with_component_accepted
 
     logical function test_assumed_size_default_init_rejected()
@@ -84,7 +84,7 @@ contains
 
         test_assumed_size_default_init_rejected = expect_error_contains( &
             source, 'cannot have a default initializer', &
-            '/tmp/ffc_reject_derived_01_assumed')
+            scratch_path('ffc_reject_derived_01_assumed'))
     end function test_assumed_size_default_init_rejected
 
     logical function test_explicit_shape_default_init_accepted()
@@ -107,7 +107,7 @@ contains
             'end program main'
 
         test_explicit_shape_default_init_accepted = expect_exit_status( &
-            source, 7, '/tmp/ffc_reject_derived_01_assumed_ok')
+            source, 7, scratch_path('ffc_reject_derived_01_assumed_ok'))
     end function test_explicit_shape_default_init_accepted
 
     logical function test_mangled_type_guard_rejected()
@@ -130,7 +130,7 @@ contains
 
         test_mangled_type_guard_rejected = expect_error_contains( &
             source, 'mangled derived type definition', &
-            '/tmp/ffc_reject_derived_01_typeis')
+            scratch_path('ffc_reject_derived_01_typeis'))
     end function test_mangled_type_guard_rejected
 
     logical function test_spaced_type_guard_accepted()
@@ -154,7 +154,7 @@ contains
             'end program main'
 
         test_spaced_type_guard_accepted = expect_exit_status( &
-            source, 4, '/tmp/ffc_reject_derived_01_typeis_ok')
+            source, 4, scratch_path('ffc_reject_derived_01_typeis_ok'))
     end function test_spaced_type_guard_accepted
 
     logical function test_private_component_rejected()
@@ -175,7 +175,7 @@ contains
 
         test_private_component_rejected = expect_error_contains( &
             source, 'is a PRIVATE component', &
-            '/tmp/ffc_reject_derived_01_private')
+            scratch_path('ffc_reject_derived_01_private'))
     end function test_private_component_rejected
 
     logical function test_public_component_accepted()
@@ -196,7 +196,7 @@ contains
             'end program main'
 
         test_public_component_accepted = expect_exit_status( &
-            source, 5, '/tmp/ffc_reject_derived_01_private_ok')
+            source, 5, scratch_path('ffc_reject_derived_01_private_ok'))
     end function test_public_component_accepted
 
     logical function test_data_allocatable_component_rejected()
@@ -211,7 +211,7 @@ contains
 
         test_data_allocatable_component_rejected = expect_error_contains( &
             source, 'cannot appear in a DATA statement', &
-            '/tmp/ffc_reject_derived_01_data')
+            scratch_path('ffc_reject_derived_01_data'))
     end function test_data_allocatable_component_rejected
 
     logical function test_data_plain_component_accepted()
@@ -227,7 +227,7 @@ contains
             'end program main'
 
         test_data_plain_component_accepted = expect_exit_status( &
-            source, 6, '/tmp/ffc_reject_derived_01_data_ok')
+            source, 6, scratch_path('ffc_reject_derived_01_data_ok'))
     end function test_data_plain_component_accepted
 
     logical function test_class_function_result_rejected()
@@ -244,7 +244,7 @@ contains
 
         test_class_function_result_rejected = expect_error_contains( &
             source, 'must be dummy, allocatable or pointer', &
-            '/tmp/ffc_reject_derived_01_class')
+            scratch_path('ffc_reject_derived_01_class'))
     end function test_class_function_result_rejected
 
     logical function test_allocatable_class_result_accepted()
@@ -264,7 +264,7 @@ contains
             'end program main'
 
         test_allocatable_class_result_accepted = expect_exit_status( &
-            source, 9, '/tmp/ffc_reject_derived_01_class_ok')
+            source, 9, scratch_path('ffc_reject_derived_01_class_ok'))
     end function test_allocatable_class_result_accepted
 
 end subroutine case_test_session_reject_derived_01_compiler

@@ -14,7 +14,7 @@ subroutine case_test_session_runtime_format_compiler()
     ! character variables, nonadvancing output, character array elements under
     ! A editing, F editing into an internal file, G editing and unlimited
     ! format items. Expected output matches gfortran byte for byte.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
         test_format_statement = expect_output(source, &
             '   5 items  6'//new_line('a')// &
             '  -5 items  0'//new_line('a'), &
-            '/tmp/ffc_runtime_format_label_test')
+            scratch_path('ffc_runtime_format_label_test'))
     end function test_format_statement
 
     logical function test_variable_format_and_advance()
@@ -64,7 +64,7 @@ contains
         test_variable_format_and_advance = expect_output(source, &
             'k= 42'//new_line('a')// &
             '1 2 3 end'//new_line('a'), &
-            '/tmp/ffc_runtime_format_advance_test')
+            scratch_path('ffc_runtime_format_advance_test'))
     end function test_variable_format_and_advance
 
     logical function test_descriptors()
@@ -87,7 +87,7 @@ contains
             '   3.142  12    |'//new_line('a')// &
             '  0.5000    |  0.1235E+07|'//new_line('a')// &
             '1,22,333'//new_line('a'), &
-            '/tmp/ffc_runtime_format_descriptors_test')
+            scratch_path('ffc_runtime_format_descriptors_test'))
     end function test_descriptors
 
 end subroutine case_test_session_runtime_format_compiler

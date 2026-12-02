@@ -10,7 +10,7 @@ module ffc_case_test_session_whole_array_compare_compiler
 end module ffc_case_test_session_whole_array_compare_compiler
 
 subroutine case_test_session_whole_array_compare_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -57,7 +57,7 @@ contains
             'end program main'
 
         test_integer_relational_masks = expect_exit_status( &
-            source, 0, '/tmp/ffc_whole_array_compare_int')
+            source, 0, scratch_path('ffc_whole_array_compare_int'))
     end function test_integer_relational_masks
 
     logical function test_real_relational_masks()
@@ -76,7 +76,7 @@ contains
             'end program main'
 
         test_real_relational_masks = expect_exit_status( &
-            source, 0, '/tmp/ffc_whole_array_compare_real')
+            source, 0, scratch_path('ffc_whole_array_compare_real'))
     end function test_real_relational_masks
 
     logical function test_not_equal_mask()
@@ -92,7 +92,7 @@ contains
             'end program main'
 
         test_not_equal_mask = expect_exit_status( &
-            source, 0, '/tmp/ffc_whole_array_compare_ne')
+            source, 0, scratch_path('ffc_whole_array_compare_ne'))
     end function test_not_equal_mask
 
 end subroutine case_test_session_whole_array_compare_compiler

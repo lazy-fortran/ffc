@@ -20,6 +20,7 @@ is out of scope per the plan boundary (#417).
 Run:  python3 tools/test_derived_type_access_parity.py
 """
 from __future__ import annotations
+import os
 
 import hashlib
 import subprocess
@@ -28,8 +29,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/dtype")
-REPORT = Path("/var/tmp/ffc-goal/perf/dtype/report.tsv")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/dtype")
+REPORT = WORK / "report.tsv"
 
 DT = ("  type :: pt\n    integer :: x\n    integer :: y\n  end type pt\n")
 NESTED = (

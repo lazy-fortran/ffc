@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_array_rank2_compiler
 end module ffc_case_test_session_pointer_array_rank2_compiler
 
 subroutine case_test_session_pointer_array_rank2_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status, expect_output
     implicit none
     save
 
@@ -26,7 +26,7 @@ subroutine case_test_session_pointer_array_rank2_compiler()
         'p(2, 3) = 99'//new_line('a')// &
         'stop t(2, 3)'//new_line('a')// &
         'end program main', 99, &
-        '/tmp/ffc_session_pointer_array_rank2_alias')) stop 1
+        scratch_path('ffc_session_pointer_array_rank2_alias'))) stop 1
 
     ! lbound/ubound on a rank-2 real pointer array report the aliased target's
     ! per-dimension bounds.
@@ -39,7 +39,7 @@ subroutine case_test_session_pointer_array_rank2_compiler()
         'if (lbound(q, 2) /= 1 .or. ubound(q, 2) /= 3) stop 2'//new_line('a')// &
         'stop 0'//new_line('a')// &
         'end program main', 0, &
-        '/tmp/ffc_session_pointer_array_rank2_bounds')) stop 2
+        scratch_path('ffc_session_pointer_array_rank2_bounds'))) stop 2
 
     ! A contiguous rank-2 section keeps the complete first dimension.  The
     ! pointer gets the section shape and writes through it reach the target in
@@ -59,7 +59,7 @@ subroutine case_test_session_pointer_array_rank2_compiler()
         'if (t(2, 2) /= 99) stop 6'//new_line('a')// &
         'stop 0'//new_line('a')// &
         'end program main', 0, &
-        '/tmp/ffc_session_pointer_array_rank2_section')) stop 3
+        scratch_path('ffc_session_pointer_array_rank2_section'))) stop 3
 
     ! A rank-2 section with a non-unit stride is not contiguous and must remain
     ! a diagnosed unsupported association rather than an incorrect descriptor.
@@ -69,7 +69,7 @@ subroutine case_test_session_pointer_array_rank2_compiler()
         'integer, pointer :: p(:, :)'//new_line('a')// &
         'p => t(:, 1:4:2)'//new_line('a')// &
         'end program main', 'rank-2 pointer sections must be contiguous', &
-        '/tmp/ffc_session_pointer_array_rank2_noncontiguous')) stop 4
+        scratch_path('ffc_session_pointer_array_rank2_noncontiguous'))) stop 4
 
     ! Rank-3 whole-array association adopts all three target dimensions.
     if (.not. expect_exit_status( &
@@ -83,7 +83,7 @@ subroutine case_test_session_pointer_array_rank2_compiler()
         'p(2, 3, 4) = 77'//new_line('a')// &
         'stop t(2, 3, 4)'//new_line('a')// &
         'end program main', 77, &
-        '/tmp/ffc_session_pointer_array_rank3_alias')) stop 5
+        scratch_path('ffc_session_pointer_array_rank3_alias'))) stop 5
 
     ! A contiguous rank-3 section may shorten a trailing dimension while
     ! retaining all dimensions in the descriptor view.
@@ -102,7 +102,7 @@ subroutine case_test_session_pointer_array_rank2_compiler()
         'p(1, 1, 2) = 99'//new_line('a')// &
         'stop t(1, 1, 3)'//new_line('a')// &
         'end program main', 99, &
-        '/tmp/ffc_session_pointer_array_rank3_section')) stop 6
+        scratch_path('ffc_session_pointer_array_rank3_section'))) stop 6
 
     ! A rank-3 section with a non-unit stride remains unsupported.
     if (.not. expect_error_contains( &
@@ -111,7 +111,7 @@ subroutine case_test_session_pointer_array_rank2_compiler()
         'integer, pointer :: p(:, :, :)'//new_line('a')// &
         'p => t(:, :, 1:4:2)'//new_line('a')// &
         'end program main', 'rank-3 pointer sections must be contiguous', &
-        '/tmp/ffc_session_pointer_array_rank3_noncontiguous')) stop 7
+        scratch_path('ffc_session_pointer_array_rank3_noncontiguous'))) stop 7
 
     ! A rank-1 complex(4) target array: p => t aliases the re/im storage, and
     ! element writes through the pointer flow back to the target.
@@ -128,7 +128,7 @@ subroutine case_test_session_pointer_array_rank2_compiler()
         'end program main', &
         '             (1.00000000,2.00000000)'//new_line('a')// &
         '             (9.00000000,8.00000000)'//new_line('a'), &
-        '/tmp/ffc_session_pointer_array_complex')) stop 8
+        scratch_path('ffc_session_pointer_array_complex'))) stop 8
 
     print *, 'PASS: rank-2/rank-3 and complex pointer/target array, => , element access'
 end subroutine case_test_session_pointer_array_rank2_compiler

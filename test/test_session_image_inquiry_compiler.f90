@@ -13,7 +13,7 @@ subroutine case_test_session_image_inquiry_compiler()
     ! THIS_IMAGE() and NUM_IMAGES() of the single image are 1 in integer,
     ! real, array, format, condition and argument contexts. Expected output
     ! from gfortran -fcoarray=single.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -48,7 +48,7 @@ subroutine case_test_session_image_inquiry_compiler()
         '           1           1           1           1           2           1'//nl// &
         'image 1 of 1'//nl// &
         ' k=           1'//nl, &
-        '/tmp/ffc_session_image_inquiry')) all_passed = .false.
+        scratch_path('ffc_session_image_inquiry'))) all_passed = .false.
 
     ! The coercion of an intrinsic integer result in a REAL expression is
     ! shared with SIZE.
@@ -60,7 +60,7 @@ subroutine case_test_session_image_inquiry_compiler()
         '  print *, r'//nl// &
         'end program main', &
         '   7.50000000    '//nl, &
-        '/tmp/ffc_session_image_inquiry_size')) all_passed = .false.
+        scratch_path('ffc_session_image_inquiry_size'))) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: single-image THIS_IMAGE and NUM_IMAGES lower through direct LIRIC session'

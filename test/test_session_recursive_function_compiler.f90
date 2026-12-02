@@ -10,7 +10,7 @@ module ffc_case_test_session_recursive_function_compiler
 end module ffc_case_test_session_recursive_function_compiler
 
 subroutine case_test_session_recursive_function_compiler()
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
 
         test_recursive_and_pure_output = expect_output( &
             source, '120'//new_line('a')//'21'//new_line('a'), &
-            '/tmp/ffc_session_recursive_function_test')
+            scratch_path('ffc_session_recursive_function_test'))
     end function test_recursive_and_pure_output
 
     logical function test_recursive_module_function()
@@ -77,7 +77,7 @@ contains
         ! A bare module lowers but has no entry point; a successful compile is the
         ! pass condition, so reuse expect_exit_status with the no-main exit code 0.
         test_recursive_module_function = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_recursive_module_test')
+            source, 0, scratch_path('ffc_session_recursive_module_test'))
     end function test_recursive_module_function
 
 end subroutine case_test_session_recursive_function_compiler

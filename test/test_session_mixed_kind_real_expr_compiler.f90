@@ -10,7 +10,7 @@ module ffc_case_test_session_mixed_kind_real_expr_compiler
 end module ffc_case_test_session_mixed_kind_real_expr_compiler
 
 subroutine case_test_session_mixed_kind_real_expr_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -46,7 +46,7 @@ subroutine case_test_session_mixed_kind_real_expr_compiler()
     print *, '=== mixed-kind real expression compiler test ==='
 
     if (.not. expect_output(source, expected, &
-        '/tmp/ffc_session_mixed_kind_real_expr_test')) stop 1
+        scratch_path('ffc_session_mixed_kind_real_expr_test'))) stop 1
 
     print *, 'PASS: mixed f32/f64 arithmetic lowers at real(8) precision'
 end subroutine case_test_session_mixed_kind_real_expr_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_module_constant_scope_compiler
 end module ffc_case_test_session_module_constant_scope_compiler
 
 subroutine case_test_session_module_constant_scope_compiler()
-    use ffc_test_support, only: expect_output, expect_object_exists
+    use ffc_test_support, only: scratch_path, expect_output, expect_object_exists
     implicit none
     save
 
@@ -31,7 +31,7 @@ subroutine case_test_session_module_constant_scope_compiler()
         '    call show()'//new_line('a')// &
         'end program main', &
         '           7'//new_line('a'), &
-        '/tmp/ffc_modconst_int_test')) stop 1
+        scratch_path('ffc_modconst_int_test'))) stop 1
     print *, 'PASS: module integer parameter visible in module procedure'
 
     ! A module enumerator is visible inside a module procedure (#1826).
@@ -50,7 +50,7 @@ subroutine case_test_session_module_constant_scope_compiler()
         '    call report()'//new_line('a')// &
         'end program main', &
         '           1           3'//new_line('a'), &
-        '/tmp/ffc_modconst_enum_test')) stop 1
+        scratch_path('ffc_modconst_enum_test'))) stop 1
     print *, 'PASS: module enumerator visible in module procedure'
 
     ! Real, logical, and character module parameters bind inside a module
@@ -66,7 +66,7 @@ subroutine case_test_session_module_constant_scope_compiler()
         '        if (FLAG) print *, SCALE, TAG'//new_line('a')// &
         '    end subroutine doit'//new_line('a')// &
         'end module m', &
-        '/tmp/ffc_modconst_mixed_test.o')) stop 1
+        scratch_path('ffc_modconst_mixed_test.o'))) stop 1
     print *, 'PASS: real/logical/character parameters bind in module procedure'
 
     print *, 'PASS: module named constants host-associate into procedures'

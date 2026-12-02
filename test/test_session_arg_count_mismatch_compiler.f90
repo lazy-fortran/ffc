@@ -10,7 +10,7 @@ module ffc_case_test_session_arg_count_mismatch_compiler
 end module ffc_case_test_session_arg_count_mismatch_compiler
 
 subroutine case_test_session_arg_count_mismatch_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
 
         test_too_many_actuals_rejected = expect_error_contains( &
             source, 'More actual than formal arguments', &
-            '/tmp/ffc_session_argc_excess')
+            scratch_path('ffc_session_argc_excess'))
     end function test_too_many_actuals_rejected
 
     logical function test_exact_count_accepted()
@@ -61,7 +61,7 @@ contains
             'end program p'
 
         test_exact_count_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_argc_exact')
+            source, 0, scratch_path('ffc_session_argc_exact'))
     end function test_exact_count_accepted
 
     logical function test_optional_omission_accepted()
@@ -84,7 +84,7 @@ contains
             'end program p'
 
         test_optional_omission_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_argc_optional')
+            source, 0, scratch_path('ffc_session_argc_optional'))
     end function test_optional_omission_accepted
 
 end subroutine case_test_session_arg_count_mismatch_compiler

@@ -17,7 +17,7 @@ subroutine case_test_session_namelist_module_compiler()
     ! records carry the witness payload; formatted character output and an
     ! explicit IOSTAT declaration keep this test independent of unrelated
     ! list-directed character-write and implicit-name paths.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -49,6 +49,6 @@ subroutine case_test_session_namelist_module_compiler()
         '  close (10)'//new_line('a')// &
         'end program namelist_use'
 
-    if (.not. expect_output(source, '', '/tmp/ffc_namelist_module_scalar')) &
+    if (.not. expect_output(source, '', scratch_path('ffc_namelist_module_scalar'))) &
         stop 1
 end subroutine case_test_session_namelist_module_compiler

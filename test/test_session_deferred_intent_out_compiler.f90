@@ -10,7 +10,7 @@ module ffc_case_test_session_deferred_intent_out_compiler
 end module ffc_case_test_session_deferred_intent_out_compiler
 
 subroutine case_test_session_deferred_intent_out_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
             'end program main'
 
         test_alloc_intent_out_returns_string = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_alloc_intent_out_test')
+            source, 5, scratch_path('ffc_session_alloc_intent_out_test'))
     end function test_alloc_intent_out_returns_string
 
     logical function test_alloc_intent_out_length_via_caller()
@@ -63,7 +63,7 @@ contains
             'end program main'
 
         test_alloc_intent_out_length_via_caller = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_alloc_intent_out_concat_test')
+            source, 5, scratch_path('ffc_session_alloc_intent_out_concat_test'))
     end function test_alloc_intent_out_length_via_caller
 
 end subroutine case_test_session_deferred_intent_out_compiler

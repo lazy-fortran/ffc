@@ -10,7 +10,7 @@ module ffc_case_test_session_goto_compiler
 end module ffc_case_test_session_goto_compiler
 
 subroutine case_test_session_goto_compiler()
-    use ffc_test_support, only: expect_output, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status, &
         expect_eof_stderr_and_exit
     implicit none
     save
@@ -29,7 +29,7 @@ subroutine case_test_session_goto_compiler()
         '    print *, i'//new_line('a')// &
         'end program main', &
         '           0'//new_line('a'), &
-        '/tmp/ffc_session_goto_forward_test')) stop 1
+        scratch_path('ffc_session_goto_forward_test'))) stop 1
     print *, 'PASS: forward goto skips statements'
 
     ! Backward goto drives a counting loop to completion.
@@ -42,7 +42,7 @@ subroutine case_test_session_goto_compiler()
         '    if (i < 3) goto 10'//new_line('a')// &
         '    stop i'//new_line('a')// &
         'end program main', 3, &
-        '/tmp/ffc_session_goto_backward_test')) stop 1
+        scratch_path('ffc_session_goto_backward_test'))) stop 1
     print *, 'PASS: backward goto loops until the condition fails'
 
     ! Computed goto branches to the selector-th label (1-based).
@@ -60,7 +60,7 @@ subroutine case_test_session_goto_compiler()
         '999 continue'//new_line('a')// &
         'end program main', &
         ' two'//new_line('a'), &
-        '/tmp/ffc_session_computed_goto_test')) stop 1
+        scratch_path('ffc_session_computed_goto_test'))) stop 1
     print *, 'PASS: computed goto selects the second label'
 
     ! Out-of-range selector falls through to the next statement.
@@ -78,7 +78,7 @@ subroutine case_test_session_goto_compiler()
         '999 continue'//new_line('a')// &
         'end program main', &
         ' fell through'//new_line('a'), &
-        '/tmp/ffc_session_computed_goto_oob_test')) stop 1
+        scratch_path('ffc_session_computed_goto_oob_test'))) stop 1
     print *, 'PASS: out-of-range computed goto falls through'
 
     ! A GOTO inside a DO body targets a labeled statement of that body.
@@ -95,7 +95,7 @@ subroutine case_test_session_goto_compiler()
         '    print *, s'//new_line('a')// &
         'end program main', &
         '         408'//new_line('a'), &
-        '/tmp/ffc_session_goto_do_body_test')) stop 1
+        scratch_path('ffc_session_goto_do_body_test'))) stop 1
     print *, 'PASS: goto targets a label inside a DO body'
 
     ! A GOTO leaves a nested loop and keeps real values from the last pass.
@@ -114,7 +114,7 @@ subroutine case_test_session_goto_compiler()
         '50  print *, i, j, x'//new_line('a')// &
         'end program main', &
         '           2           7   8.50000000    '//new_line('a'), &
-        '/tmp/ffc_session_goto_loop_exit_test')) stop 1
+        scratch_path('ffc_session_goto_loop_exit_test'))) stop 1
     print *, 'PASS: goto leaves nested loops with real state intact'
 
     ! Labels and GOTO work in subroutine and function bodies.
@@ -142,7 +142,7 @@ subroutine case_test_session_goto_compiler()
         'end program main', &
         '           6          -1'//new_line('a')// &
         '   22.5000000    '//new_line('a'), &
-        '/tmp/ffc_session_goto_procedure_test')) stop 1
+        scratch_path('ffc_session_goto_procedure_test'))) stop 1
     print *, 'PASS: goto lowers inside procedure bodies'
 
     ! A main program followed by an external subroutine keeps its labels.
@@ -160,7 +160,7 @@ subroutine case_test_session_goto_compiler()
         '    print *, k'//new_line('a')// &
         'end subroutine show', &
         '           3'//new_line('a'), &
-        '/tmp/ffc_session_goto_program_first_test')) stop 1
+        scratch_path('ffc_session_goto_program_first_test'))) stop 1
     print *, 'PASS: goto in a main program placed before a subroutine'
 
     ! PAUSE writes its banner to stderr and waits on stdin; end-of-input ends
@@ -175,7 +175,7 @@ subroutine case_test_session_goto_compiler()
         'PAUSE halt'//new_line('a')// &
         'To resume execution, type go.  Other input will terminate the job.'// &
         new_line('a')//' before'//new_line('a'), 0, &
-        '/tmp/ffc_session_pause_test')) stop 1
+        scratch_path('ffc_session_pause_test'))) stop 1
     print *, 'PASS: pause halts on end-of-input'
 
     print *, 'PASS: goto and pause lower through direct LIRIC session'

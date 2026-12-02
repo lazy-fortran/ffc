@@ -18,7 +18,7 @@ subroutine case_test_session_derived_alloc_array_dummy_compiler()
     ! reaches its heap elements through the same data pointer. Negative cases
     ! keep the compiler honest: a type mismatch, a rank mismatch, and a write
     ! through an INTENT(IN) dummy are all diagnosed instead of lowered.
-    use ffc_test_support, only: expect_output, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status, &
                                 expect_error_contains
     implicit none
     save
@@ -69,7 +69,7 @@ contains
 
         test_assumed_shape_rank1 = expect_output( &
             source, '           3        6600'//new_line('a'), &
-            '/tmp/ffc_derived_alloc_arrayarg_as1')
+            scratch_path('ffc_derived_alloc_arrayarg_as1'))
     end function test_assumed_shape_rank1
 
     logical function test_explicit_shape_rank1()
@@ -99,7 +99,7 @@ contains
             'end program main'
 
         test_explicit_shape_rank1 = expect_exit_status( &
-            source, 0, '/tmp/ffc_derived_alloc_arrayarg_es1')
+            source, 0, scratch_path('ffc_derived_alloc_arrayarg_es1'))
     end function test_explicit_shape_rank1
 
     logical function test_assumed_shape_rank2()
@@ -134,7 +134,7 @@ contains
 
         test_assumed_shape_rank2 = expect_output( &
             source, '           6          42'//new_line('a'), &
-            '/tmp/ffc_derived_alloc_arrayarg_as2')
+            scratch_path('ffc_derived_alloc_arrayarg_as2'))
     end function test_assumed_shape_rank2
 
     logical function test_reject_type_mismatch()
@@ -159,7 +159,7 @@ contains
 
         test_reject_type_mismatch = expect_error_contains( &
             source, 'Type mismatch in argument to show', &
-            '/tmp/ffc_derived_alloc_arrayarg_type')
+            scratch_path('ffc_derived_alloc_arrayarg_type'))
     end function test_reject_type_mismatch
 
     logical function test_reject_rank_mismatch()
@@ -180,7 +180,7 @@ contains
 
         test_reject_rank_mismatch = expect_error_contains( &
             source, 'assumed-shape derived array', &
-            '/tmp/ffc_derived_alloc_arrayarg_rank')
+            scratch_path('ffc_derived_alloc_arrayarg_rank'))
     end function test_reject_rank_mismatch
 
     logical function test_reject_intent_in_mutation()
@@ -203,7 +203,7 @@ contains
 
         test_reject_intent_in_mutation = expect_error_contains( &
             source, 'INTENT(IN) dummy argument ''arr''', &
-            '/tmp/ffc_derived_alloc_arrayarg_intent')
+            scratch_path('ffc_derived_alloc_arrayarg_intent'))
     end function test_reject_intent_in_mutation
 
 end subroutine case_test_session_derived_alloc_array_dummy_compiler

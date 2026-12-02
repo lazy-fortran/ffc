@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_bit_intrinsic_range_compiler
 end module ffc_case_test_session_reject_bit_intrinsic_range_compiler
 
 subroutine case_test_session_reject_bit_intrinsic_range_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_no_error
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_no_error
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
             'end program main'
 
         test_btest_negative_pos_rejected = expect_error_contains( &
-            source, 'must be nonnegative', '/tmp/ffc_session_btest_neg_reject')
+            source, 'must be nonnegative', scratch_path('ffc_session_btest_neg_reject'))
     end function test_btest_negative_pos_rejected
 
     logical function test_ibits_negative_len_rejected()
@@ -54,7 +54,7 @@ contains
             'end program main'
 
         test_ibits_negative_len_rejected = expect_error_contains( &
-            source, 'must be nonnegative', '/tmp/ffc_session_ibits_neg_reject')
+            source, 'must be nonnegative', scratch_path('ffc_session_ibits_neg_reject'))
     end function test_ibits_negative_len_rejected
 
     logical function test_mvbits_negative_frompos_rejected()
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_mvbits_negative_frompos_rejected = expect_error_contains( &
-            source, 'must be nonnegative', '/tmp/ffc_session_mvbits_neg_reject')
+            source, 'must be nonnegative', scratch_path('ffc_session_mvbits_neg_reject'))
     end function test_mvbits_negative_frompos_rejected
 
     logical function test_valid_bit_intrinsics_accepted()
@@ -83,7 +83,7 @@ contains
             'end program main'
 
         test_valid_bit_intrinsics_accepted = expect_no_error( &
-            source, '/tmp/ffc_session_bit_intrinsic_accept')
+            source, scratch_path('ffc_session_bit_intrinsic_accept'))
     end function test_valid_bit_intrinsics_accepted
 
 end subroutine case_test_session_reject_bit_intrinsic_range_compiler

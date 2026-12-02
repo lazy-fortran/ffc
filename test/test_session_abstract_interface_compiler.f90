@@ -10,7 +10,7 @@ module ffc_case_test_session_abstract_interface_compiler
 end module ffc_case_test_session_abstract_interface_compiler
 
 subroutine case_test_session_abstract_interface_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
             'end program main'
 
         test_abstract_interface_is_noop = expect_exit_status( &
-            source, 5, '/tmp/ffc_abstract_interface_noop_test')
+            source, 5, scratch_path('ffc_abstract_interface_noop_test'))
     end function test_abstract_interface_is_noop
 
     logical function test_explicit_interface_subroutine_call()
@@ -69,7 +69,7 @@ contains
             'end subroutine setup'
 
         test_explicit_interface_subroutine_call = expect_exit_status( &
-            source, 4, '/tmp/ffc_explicit_interface_sub_test')
+            source, 4, scratch_path('ffc_explicit_interface_sub_test'))
     end function test_explicit_interface_subroutine_call
 
     logical function test_explicit_interface_function_decl()
@@ -86,7 +86,7 @@ contains
             'end program main'
 
         test_explicit_interface_function_decl = expect_exit_status( &
-            source, 0, '/tmp/ffc_explicit_interface_func_test')
+            source, 0, scratch_path('ffc_explicit_interface_func_test'))
     end function test_explicit_interface_function_decl
 
 end subroutine case_test_session_abstract_interface_compiler

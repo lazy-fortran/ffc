@@ -6,6 +6,7 @@ reference compiler's exit status and stdout byte for byte. Build once with
 ``fo build`` before running. Use --work-dir to retain isolated evidence.
 """
 from __future__ import annotations
+import os
 
 import argparse
 import hashlib
@@ -140,7 +141,7 @@ def main() -> int:
     status, _ = run(compiler + ["--version"])
     if status != 0:
         parser.error("ffc must be built first with fo build")
-    work = args.work_dir or Path(tempfile.mkdtemp(prefix="ffc-nscoll-", dir="/var/tmp"))
+    work = args.work_dir or Path(tempfile.mkdtemp(prefix="ffc-nscoll-", dir=os.environ.get("TMPDIR", "/tmp")))
     work = work.expanduser().resolve()
     work.mkdir(parents=True, exist_ok=True)
     report = work / "report.tsv"

@@ -17,7 +17,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FFC="${FFC:-$ROOT/build/fo/bin/ffc}"
-WORK="$(mktemp -d /tmp/ffc-data-seen-cap.XXXXXX)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/ffc-data-seen-cap.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 fail=0
 cases=0

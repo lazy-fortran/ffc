@@ -10,14 +10,17 @@ module ffc_case_test_session_include_compiler
 end module ffc_case_test_session_include_compiler
 
 subroutine case_test_session_include_compiler()
+    use ffc_test_support, only: scratch_path
     ! Behavioural coverage for Fortran INCLUDE line expansion (F2018 6.4.2).
     ! Every case drives the ffc CLI on real files on disk and checks observable
     ! program output or the emitted diagnostic.
     implicit none
     save
 
-    character(len=*), parameter :: WORK = '/tmp/ffc_include_test'
+    character(len=:), allocatable :: WORK
     logical :: ok
+
+    WORK = scratch_path('ffc_include_test')
 
     print *, '=== direct session include compiler test ==='
 

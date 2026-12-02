@@ -10,7 +10,7 @@ module ffc_case_test_session_array_shift_intrinsics_compiler
 end module ffc_case_test_session_array_shift_intrinsics_compiler
 
 subroutine case_test_session_array_shift_intrinsics_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -54,7 +54,7 @@ contains
             '           4'//new_line('a')// &
             '           1'//new_line('a')// &
             '           2'//new_line('a'), &
-            '/tmp/ffc_session_shift_over_test')
+            scratch_path('ffc_session_shift_over_test'))
     end function test_cshift_oversized_shift
 
     ! An explicit dim=1 on a rank-1 array is the intrinsic default.
@@ -74,7 +74,7 @@ contains
             source, '           9'//new_line('a')// &
             '           7'//new_line('a')// &
             '           8'//new_line('a'), &
-            '/tmp/ffc_session_shift_dim1_test')
+            scratch_path('ffc_session_shift_dim1_test'))
     end function test_cshift_explicit_dim_one
 
     ! cshift along dim=2 rotates whole columns of a rank-2 array.
@@ -103,7 +103,7 @@ contains
             '          23'//new_line('a')// &
             '          11'//new_line('a')// &
             '          21'//new_line('a'), &
-            '/tmp/ffc_session_shift_r2dim2_test')
+            scratch_path('ffc_session_shift_r2dim2_test'))
     end function test_cshift_rank2_dim_two
 
     ! A rank-reduced (rank-1) shift gives each column its own rotation.
@@ -132,7 +132,7 @@ contains
             '          23'//new_line('a')// &
             '          21'//new_line('a')// &
             '          22'//new_line('a'), &
-            '/tmp/ffc_session_shift_vecshift_test')
+            scratch_path('ffc_session_shift_vecshift_test'))
     end function test_cshift_rank2_vector_shift
 
     ! eoshift fills the vacated positions from a scalar boundary.
@@ -153,7 +153,7 @@ contains
             '           4'//new_line('a')// &
             '          -9'//new_line('a')// &
             '          -9'//new_line('a'), &
-            '/tmp/ffc_session_shift_bnd_test')
+            scratch_path('ffc_session_shift_bnd_test'))
     end function test_eoshift_scalar_boundary
 
     ! A real boundary fills a real array on a negative shift.
@@ -173,7 +173,7 @@ contains
             source, '   5.50000000    '//new_line('a')// &
             '   1.00000000    '//new_line('a')// &
             '   2.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_shift_realbnd_test')
+            scratch_path('ffc_session_shift_realbnd_test'))
     end function test_eoshift_real_boundary
 
     ! eoshift along dim=2 with a boundary fills whole vacated columns.
@@ -200,7 +200,7 @@ contains
             '          22'//new_line('a')// &
             '           7'//new_line('a')// &
             '           7'//new_line('a'), &
-            '/tmp/ffc_session_shift_r2bnd_test')
+            scratch_path('ffc_session_shift_r2bnd_test'))
     end function test_eoshift_rank2_dim_two_boundary
 
     ! dim must lie within 1..rank of the source array.
@@ -214,7 +214,7 @@ contains
             '  print *, r(1, 1)'//new_line('a')// &
             'end program main'
         test_invalid_dim_rejected = expect_error_contains( &
-            source, 'dim', '/tmp/ffc_session_shift_baddim_test')
+            source, 'dim', scratch_path('ffc_session_shift_baddim_test'))
     end function test_invalid_dim_rejected
 
     ! A rank-reduced shift must conform to the remaining extent.
@@ -228,7 +228,7 @@ contains
             '  print *, r(1, 1)'//new_line('a')// &
             'end program main'
         test_nonconformable_shift_rejected = expect_error_contains( &
-            source, 'shift', '/tmp/ffc_session_shift_badshift_test')
+            source, 'shift', scratch_path('ffc_session_shift_badshift_test'))
     end function test_nonconformable_shift_rejected
 
     ! A rank-1 boundary is not conformable with a rank-1 eoshift source.
@@ -242,7 +242,7 @@ contains
             '  print *, r(1)'//new_line('a')// &
             'end program main'
         test_nonconformable_boundary_rejected = expect_error_contains( &
-            source, 'boundary', '/tmp/ffc_session_shift_badbnd_test')
+            source, 'boundary', scratch_path('ffc_session_shift_badbnd_test'))
     end function test_nonconformable_boundary_rejected
 
 end subroutine case_test_session_array_shift_intrinsics_compiler

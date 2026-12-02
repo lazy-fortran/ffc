@@ -11,7 +11,7 @@ end module ffc_case_test_session_write_stdout_compiler
 
 subroutine case_test_session_write_stdout_compiler()
     ! write(*,*) and write(*,'(fmt)') are aliases for print * and print '(fmt)'.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -40,7 +40,7 @@ contains
             'end program main'
 
         test_write_star_star_integer = expect_output(source, &
-            '           7'//new_line('a'), '/tmp/ffc_write_star_star_test')
+            '           7'//new_line('a'), scratch_path('ffc_write_star_star_test'))
     end function test_write_star_star_integer
 
     logical function test_write_star_fmt_integer()
@@ -53,7 +53,7 @@ contains
             'end program main'
 
         test_write_star_fmt_integer = expect_output(source, &
-            '42'//new_line('a'), '/tmp/ffc_write_star_fmt_test')
+            '42'//new_line('a'), scratch_path('ffc_write_star_fmt_test'))
     end function test_write_star_fmt_integer
 
     logical function test_write_6_star_integer()
@@ -66,7 +66,7 @@ contains
             'end program main'
 
         test_write_6_star_integer = expect_output(source, &
-            '          99'//new_line('a'), '/tmp/ffc_write_6_star_test')
+            '          99'//new_line('a'), scratch_path('ffc_write_6_star_test'))
     end function test_write_6_star_integer
 
     logical function test_write_output_unit_fmt_integer()
@@ -82,7 +82,7 @@ contains
             'end program main'
 
         test_write_output_unit_fmt_integer = expect_output(source, &
-            '5'//new_line('a'), '/tmp/ffc_write_output_unit_test')
+            '5'//new_line('a'), scratch_path('ffc_write_output_unit_test'))
     end function test_write_output_unit_fmt_integer
 
 end subroutine case_test_session_write_stdout_compiler

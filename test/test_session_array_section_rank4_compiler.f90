@@ -10,7 +10,7 @@ module ffc_case_test_session_array_section_rank4_compiler
 end module ffc_case_test_session_array_section_rank4_compiler
 
 subroutine case_test_session_array_section_rank4_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_output, &
                                 expect_output_matches_gfortran
     implicit none
     save
@@ -43,7 +43,7 @@ contains
 
         test_rank4_scalar_broadcast_expected = expect_output( &
             source, '          64           1           7'//new_line('a'), &
-            '/tmp/ffc_session_array_section_rank4_broadcast_test')
+            scratch_path('ffc_session_array_section_rank4_broadcast_test'))
     end function test_rank4_scalar_broadcast_expected
 
     logical function test_rank4_conformable_copy_matches_gfortran()
@@ -73,7 +73,7 @@ contains
 
         test_rank5_section_rejected = expect_error_contains( &
             source, 'most rank-4 array sections', &
-            '/tmp/ffc_session_array_section_rank5_test')
+            scratch_path('ffc_session_array_section_rank5_test'))
     end function test_rank5_section_rejected
 
 end subroutine case_test_session_array_section_rank4_compiler

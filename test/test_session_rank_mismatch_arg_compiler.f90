@@ -10,7 +10,7 @@ module ffc_case_test_session_rank_mismatch_arg_compiler
 end module ffc_case_test_session_rank_mismatch_arg_compiler
 
 subroutine case_test_session_rank_mismatch_arg_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -55,7 +55,7 @@ contains
             'end program p'
 
         test_scalar_var_to_array_dummy_rejected = expect_error_contains( &
-            source, 'Rank mismatch in argument', '/tmp/ffc_session_rank_scalar')
+            source, 'Rank mismatch in argument', scratch_path('ffc_session_rank_scalar'))
     end function test_scalar_var_to_array_dummy_rejected
 
     logical function test_literal_to_array_dummy_rejected()
@@ -72,7 +72,7 @@ contains
             'end program p'
 
         test_literal_to_array_dummy_rejected = expect_error_contains( &
-            source, 'Rank mismatch in argument', '/tmp/ffc_session_rank_literal')
+            source, 'Rank mismatch in argument', scratch_path('ffc_session_rank_literal'))
     end function test_literal_to_array_dummy_rejected
 
     logical function test_array_to_array_dummy_accepted()
@@ -92,7 +92,7 @@ contains
             'end program p'
 
         test_array_to_array_dummy_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_rank_array_ok')
+            source, 0, scratch_path('ffc_session_rank_array_ok'))
     end function test_array_to_array_dummy_accepted
 
     logical function test_short_whole_array_to_explicit_shape_rejected()
@@ -108,7 +108,7 @@ contains
             'end program p'
 
         test_short_whole_array_to_explicit_shape_rejected = expect_error_contains( &
-            source, 'contains too few elements', '/tmp/ffc_session_arg_short_array')
+            source, 'contains too few elements', scratch_path('ffc_session_arg_short_array'))
     end function test_short_whole_array_to_explicit_shape_rejected
 
     logical function test_short_old_style_multi_array_rejected()
@@ -126,7 +126,7 @@ contains
 
         test_short_old_style_multi_array_rejected = expect_error_contains( &
             source, 'contains too few elements', &
-            '/tmp/ffc_session_arg_short_old_multi')
+            scratch_path('ffc_session_arg_short_old_multi'))
     end function test_short_old_style_multi_array_rejected
 
     logical function test_short_explicit_interface_array_rejected()
@@ -144,7 +144,7 @@ contains
 
         test_short_explicit_interface_array_rejected = expect_error_contains( &
             source, 'contains too few elements', &
-            '/tmp/ffc_session_arg_short_interface')
+            scratch_path('ffc_session_arg_short_interface'))
     end function test_short_explicit_interface_array_rejected
 
     logical function test_short_dimension_attribute_dummy_rejected()
@@ -162,7 +162,7 @@ contains
 
         test_short_dimension_attribute_dummy_rejected = expect_error_contains( &
             source, 'contains too few elements', &
-            '/tmp/ffc_session_arg_short_dimension_attr')
+            scratch_path('ffc_session_arg_short_dimension_attr'))
     end function test_short_dimension_attribute_dummy_rejected
 
     logical function test_short_section_to_explicit_shape_rejected()
@@ -178,7 +178,7 @@ contains
             'end program p'
 
         test_short_section_to_explicit_shape_rejected = expect_error_contains( &
-            source, 'contains too few elements', '/tmp/ffc_session_arg_short_section')
+            source, 'contains too few elements', scratch_path('ffc_session_arg_short_section'))
     end function test_short_section_to_explicit_shape_rejected
 
     logical function test_short_array_element_to_explicit_shape_rejected()
@@ -194,7 +194,7 @@ contains
             'end program p'
 
         test_short_array_element_to_explicit_shape_rejected = expect_error_contains( &
-            source, 'contains too few elements', '/tmp/ffc_session_arg_short_element')
+            source, 'contains too few elements', scratch_path('ffc_session_arg_short_element'))
     end function test_short_array_element_to_explicit_shape_rejected
 
     logical function test_short_reshape_to_explicit_shape_rejected()
@@ -210,7 +210,7 @@ contains
             'end program p'
 
         test_short_reshape_to_explicit_shape_rejected = expect_error_contains( &
-            source, 'contains too few elements', '/tmp/ffc_session_arg_short_reshape')
+            source, 'contains too few elements', scratch_path('ffc_session_arg_short_reshape'))
     end function test_short_reshape_to_explicit_shape_rejected
 
     logical function test_array_element_with_enough_storage_accepted()
@@ -228,7 +228,7 @@ contains
             'end program p'
 
         test_array_element_with_enough_storage_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_arg_element_ok')
+            source, 0, scratch_path('ffc_session_arg_element_ok'))
     end function test_array_element_with_enough_storage_accepted
 
     logical function test_scalar_to_scalar_dummy_accepted()
@@ -247,7 +247,7 @@ contains
             'end program p'
 
         test_scalar_to_scalar_dummy_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_rank_scalar_ok')
+            source, 0, scratch_path('ffc_session_rank_scalar_ok'))
     end function test_scalar_to_scalar_dummy_accepted
 
     logical function test_scalar_to_assumed_rank_accepted()
@@ -265,7 +265,7 @@ contains
             'end program p'
 
         test_scalar_to_assumed_rank_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_rank_assumed')
+            source, 0, scratch_path('ffc_session_rank_assumed'))
     end function test_scalar_to_assumed_rank_accepted
 
 end subroutine case_test_session_rank_mismatch_arg_compiler

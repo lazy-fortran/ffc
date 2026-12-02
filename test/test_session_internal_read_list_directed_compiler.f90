@@ -12,7 +12,7 @@ end module ffc_case_test_session_internal_read_list_directed_compiler
 subroutine case_test_session_internal_read_list_directed_compiler()
     ! List-directed internal read: read (buf, *) value parses an integer,
     ! real, or character scalar from a character variable.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
             'end program main'
 
         test_list_directed_integer = expect_output( &
-            source, '          42'//new_line('a'), '/tmp/ffc_ilread_i_test')
+            source, '          42'//new_line('a'), scratch_path('ffc_ilread_i_test'))
     end function test_list_directed_integer
 
     logical function test_list_directed_real()
@@ -55,7 +55,7 @@ contains
             'end program main'
 
         test_list_directed_real = expect_output( &
-            source, '   2.50000000    '//new_line('a'), '/tmp/ffc_ilread_r_test')
+            source, '   2.50000000    '//new_line('a'), scratch_path('ffc_ilread_r_test'))
     end function test_list_directed_real
 
     logical function test_list_directed_character()
@@ -69,7 +69,7 @@ contains
             'end program main'
 
         test_list_directed_character = expect_output( &
-            source, '[ab  ]'//new_line('a'), '/tmp/ffc_ilread_c_test')
+            source, '[ab  ]'//new_line('a'), scratch_path('ffc_ilread_c_test'))
     end function test_list_directed_character
 
 end subroutine case_test_session_internal_read_list_directed_compiler

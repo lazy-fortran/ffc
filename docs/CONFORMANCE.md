@@ -781,7 +781,7 @@ scripts/benchmark_large_translation_unit.sh \
     --baseline-dir /path/to/baseline-ffc \
     --candidate-dir /path/to/candidate-ffc \
     --source /path/to/fortfront/examples/f90/benchmark_5000_lines.f90 \
-    --report "${FFC_BENCH_TMPDIR:-/var/tmp/ert}/ffc-large-unit.md"
+    --report "${FFC_BENCH_TMPDIR:-${TMPDIR:-/tmp}}/ffc-large-unit.md"
 ```
 
 Build both worktrees with `fo build` first. The script keeps the fixture at
@@ -796,7 +796,7 @@ remains identifiable. The default blocking gates reject a candidate whose
 median wall time or peak RSS is more than 10% above the baseline; override
 those predeclared limits with `--max-wall-regression-pct` and
 `--max-rss-regression-pct` (or `FFC_BENCH_MAX_*` environment variables) only
-with a recorded reason. Scratch data defaults to `/var/tmp/ert` and can be
+with a recorded reason. Scratch data defaults to `${TMPDIR:-/tmp}` and can be
 relocated with `FFC_BENCH_TMPDIR`.
 
 The focused behavioral/resource test uses a 5,000-line synthetic fixture and a

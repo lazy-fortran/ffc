@@ -13,7 +13,7 @@ subroutine case_test_session_internal_write_compiler()
     ! Internal write: write (buf, fmt) value into a fixed-length character
     ! variable. Output is checked by printing the buffer with '(A)' and
     ! comparing the exact bytes.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -42,7 +42,7 @@ contains
             'end program main'
 
         test_internal_write_integer_with_i0 = expect_output(source, &
-            '42                  '//new_line('a'), '/tmp/ffc_iwrite_i0_test')
+            '42                  '//new_line('a'), scratch_path('ffc_iwrite_i0_test'))
     end function test_internal_write_integer_with_i0
 
     logical function test_internal_write_integer_with_i5()
@@ -54,7 +54,7 @@ contains
             'end program main'
 
         test_internal_write_integer_with_i5 = expect_output(source, &
-            '   42               '//new_line('a'), '/tmp/ffc_iwrite_i5_test')
+            '   42               '//new_line('a'), scratch_path('ffc_iwrite_i5_test'))
     end function test_internal_write_integer_with_i5
 
     logical function test_internal_write_string_with_a()
@@ -66,7 +66,7 @@ contains
             'end program main'
 
         test_internal_write_string_with_a = expect_output(source, &
-            'hello               '//new_line('a'), '/tmp/ffc_iwrite_a_test')
+            'hello               '//new_line('a'), scratch_path('ffc_iwrite_a_test'))
     end function test_internal_write_string_with_a
 
 end subroutine case_test_session_internal_write_compiler

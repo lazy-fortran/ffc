@@ -10,7 +10,7 @@ module ffc_case_test_session_assumed_rank_select_rank2_compiler
 end module ffc_case_test_session_assumed_rank_select_rank2_compiler
 
 subroutine case_test_session_assumed_rank_select_rank2_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -36,7 +36,7 @@ subroutine case_test_session_assumed_rank_select_rank2_compiler()
 
     print *, '=== direct session assumed-rank rank-2 SELECT RANK test ==='
     if (.not. expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_rank_select_rank2')) then
+            scratch_path('ffc_session_assumed_rank_select_rank2'))) then
         print *, 'FAIL: ffc rank-2 behavioral case'
         stop 1
     end if
@@ -53,20 +53,21 @@ subroutine case_test_session_assumed_rank_select_rank2_compiler()
 contains
 
     logical function test_gfortran_oracle()
-        character(len=*), parameter :: src_path = &
-            '/tmp/ffc_assumed_rank_select_rank2_oracle.f90'
-        character(len=*), parameter :: exe_path = &
-            '/tmp/ffc_assumed_rank_select_rank2_oracle'
-        character(len=*), parameter :: out_path = &
-            '/tmp/ffc_assumed_rank_select_rank2_oracle.out'
+        character(len=:), allocatable :: src_path
+        character(len=:), allocatable :: exe_path
+        character(len=:), allocatable :: out_path
         character(len=:), allocatable :: actual
         integer :: unit, cmd_stat, exit_stat
+
+        src_path = scratch_path('ffc_assumed_rank_select_rank2_oracle.f90')
+        exe_path = scratch_path('ffc_assumed_rank_select_rank2_oracle')
+        out_path = scratch_path('ffc_assumed_rank_select_rank2_oracle.out')
 
         test_gfortran_oracle = .false.
         open (newunit=unit, file=src_path, status='replace', action='write')
         write (unit, '(a)') source
         close (unit)
-        call execute_command_line('gfortran -std=f2018 '//src_path//' -o '//exe_path, &
+        call execute_command_line('gfortran -ffree-line-length-none -std=f2018 '//src_path//' -o '//exe_path, &
             exitstat=exit_stat, cmdstat=cmd_stat)
         if (cmd_stat /= 0 .or. exit_stat /= 0) return
         call execute_command_line(exe_path//' | tr -s " " > '//out_path, &
@@ -121,11 +122,11 @@ contains
 
         test_refusals = .true.
         if (.not. expect_output(rank_default, '          -1'//new_line('a'), &
-                '/tmp/ffc_assumed_rank_rank2_default_pass')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank2_default_pass'))) test_refusals = .false.
         if (.not. expect_error_contains(rank_star, 'RANK (*) is refused', &
-                '/tmp/ffc_assumed_rank_rank2_star_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank2_star_reject'))) test_refusals = .false.
         if (.not. expect_output(rank_one, '', &
-                '/tmp/ffc_assumed_rank_rank2_actual_noop')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank2_actual_noop'))) test_refusals = .false.
     end function test_refusals
 
     subroutine read_text(path, text)

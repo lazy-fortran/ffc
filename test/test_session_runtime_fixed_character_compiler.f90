@@ -13,7 +13,7 @@ subroutine case_test_session_runtime_fixed_character_compiler()
     ! A character(len=len(dummy)) local is automatic fixed-width storage, not an
     ! allocatable deferred-length value: its width is captured at declaration and
     ! every later assignment must pad or truncate to that same width.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
             ' [abcdef]           6'//new_line('a')// &
             ' [xy]           2'//new_line('a')// &
             ' [ab]           2'//new_line('a'), &
-            '/tmp/ffc_runtime_fixed_char_assignment')
+            scratch_path('ffc_runtime_fixed_char_assignment'))
     end function test_runtime_width_pads_and_truncates
 
     logical function test_runtime_width_initializer_is_fixed()
@@ -72,7 +72,7 @@ contains
         test_runtime_width_initializer_is_fixed = expect_output( &
             source, ' [xy    ]           6'//new_line('a')// &
             ' [xy]           2'//new_line('a'), &
-            '/tmp/ffc_runtime_fixed_char_initializer')
+            scratch_path('ffc_runtime_fixed_char_initializer'))
     end function test_runtime_width_initializer_is_fixed
 
     logical function test_runtime_width_survives_if_merge()
@@ -102,7 +102,7 @@ contains
         test_runtime_width_survives_if_merge = expect_output( &
             source, ' [Q     ]           6'//new_line('a')// &
             ' [Q ]           2'//new_line('a'), &
-            '/tmp/ffc_runtime_fixed_char_if_merge')
+            scratch_path('ffc_runtime_fixed_char_if_merge'))
     end function test_runtime_width_survives_if_merge
 
     logical function test_runtime_width_function_result_is_fixed()
@@ -123,7 +123,7 @@ contains
 
         test_runtime_width_function_result_is_fixed = expect_output( &
             source, ' [xy    ]'//new_line('a')//' [xy]'//new_line('a'), &
-            '/tmp/ffc_runtime_fixed_char_function_result')
+            scratch_path('ffc_runtime_fixed_char_function_result'))
     end function test_runtime_width_function_result_is_fixed
 
 end subroutine case_test_session_runtime_fixed_character_compiler

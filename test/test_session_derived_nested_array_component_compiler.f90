@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_nested_array_component_compiler
 end module ffc_case_test_session_derived_nested_array_component_compiler
 
 subroutine case_test_session_derived_nested_array_component_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
 
         test_fixed_derived_array_scalar_field = expect_output( &
             source, '          60'//new_line('a'), &
-            '/tmp/ffc_session_derived_nested_arr_field')
+            scratch_path('ffc_session_derived_nested_arr_field'))
     end function test_fixed_derived_array_scalar_field
 
     logical function test_fixed_derived_array_default()
@@ -73,7 +73,7 @@ contains
 
         test_fixed_derived_array_default = expect_output( &
             source, '          21'//new_line('a'), &
-            '/tmp/ffc_session_derived_nested_arr_default')
+            scratch_path('ffc_session_derived_nested_arr_default'))
     end function test_fixed_derived_array_default
 
     logical function test_nested_fixed_derived_arrays_alloc_leaf()
@@ -101,7 +101,7 @@ contains
 
         test_nested_fixed_derived_arrays_alloc_leaf = expect_output( &
             source, '          50'//new_line('a'), &
-            '/tmp/ffc_session_derived_nested_arr_leaf')
+            scratch_path('ffc_session_derived_nested_arr_leaf'))
     end function test_nested_fixed_derived_arrays_alloc_leaf
 
 end subroutine case_test_session_derived_nested_array_component_compiler

@@ -14,7 +14,7 @@ subroutine case_test_session_select_type_trailing_compiler()
     ! select type whose arms reassign an SSA scalar that a trailing statement
     ! reads back. The trailing print must execute as a sibling of the construct
     ! and see the value the chosen arm wrote.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -51,7 +51,7 @@ contains
             'end program main'
 
         test_type_is_integer_then_print = expect_output( &
-            source, '           1'//nl, '/tmp/ffc_select_type_trailing_int')
+            source, '           1'//nl, scratch_path('ffc_select_type_trailing_int'))
     end function test_type_is_integer_then_print
 
     logical function test_class_default_then_print()
@@ -73,7 +73,7 @@ contains
             'end program main'
 
         test_class_default_then_print = expect_output( &
-            source, '           2'//nl, '/tmp/ffc_select_type_trailing_def')
+            source, '           2'//nl, scratch_path('ffc_select_type_trailing_def'))
     end function test_class_default_then_print
 
 end subroutine case_test_session_select_type_trailing_compiler

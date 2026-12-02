@@ -12,7 +12,7 @@ end module ffc_case_test_session_scratch_unit_compiler
 subroutine case_test_session_scratch_unit_compiler()
     ! OPEN with status='scratch' (no file=) round-trips through a tmpfile()
     ! handle: WRITE, REWIND, READ back, and a redundant CLOSE must not abort.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
             'end program main'
 
         test_scratch_roundtrip = expect_output(source, &
-            repeat(' ', 9)//'123'//new_line('a'), '/tmp/ffc_scratch_roundtrip')
+            repeat(' ', 9)//'123'//new_line('a'), scratch_path('ffc_scratch_roundtrip'))
     end function test_scratch_roundtrip
 
     logical function test_double_close_is_noop()
@@ -60,7 +60,7 @@ contains
             'end program main'
 
         test_double_close_is_noop = expect_exit_status(source, 0, &
-            '/tmp/ffc_scratch_double_close')
+            scratch_path('ffc_scratch_double_close'))
     end function test_double_close_is_noop
 
 end subroutine case_test_session_scratch_unit_compiler

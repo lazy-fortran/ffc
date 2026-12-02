@@ -10,7 +10,7 @@ module ffc_case_test_session_case_overlap_compiler
 end module ffc_case_test_session_case_overlap_compiler
 
 subroutine case_test_session_case_overlap_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -43,7 +43,7 @@ contains
             'end program main'
 
         test_overlapping_range_and_label = expect_error_contains( &
-            source, 'overlaps', '/tmp/ffc_case_overlap_range_label')
+            source, 'overlaps', scratch_path('ffc_case_overlap_range_label'))
     end function test_overlapping_range_and_label
 
     logical function test_overlapping_two_ranges()
@@ -60,7 +60,7 @@ contains
             'end program main'
 
         test_overlapping_two_ranges = expect_error_contains( &
-            source, 'overlaps', '/tmp/ffc_case_overlap_two_ranges')
+            source, 'overlaps', scratch_path('ffc_case_overlap_two_ranges'))
     end function test_overlapping_two_ranges
 
     logical function test_overlapping_open_ended()
@@ -77,7 +77,7 @@ contains
             'end program main'
 
         test_overlapping_open_ended = expect_error_contains( &
-            source, 'overlaps', '/tmp/ffc_case_overlap_open_ended')
+            source, 'overlaps', scratch_path('ffc_case_overlap_open_ended'))
     end function test_overlapping_open_ended
 
     logical function test_non_overlapping_still_compiles()
@@ -96,7 +96,7 @@ contains
             'end program main'
 
         test_non_overlapping_still_compiles = expect_exit_status( &
-            source, 22, '/tmp/ffc_case_overlap_valid')
+            source, 22, scratch_path('ffc_case_overlap_valid'))
     end function test_non_overlapping_still_compiles
 
 end subroutine case_test_session_case_overlap_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_intent_in_target_arg_compiler
 end module ffc_case_test_session_pointer_intent_in_target_arg_compiler
 
 subroutine case_test_session_pointer_intent_in_target_arg_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -30,7 +30,7 @@ subroutine case_test_session_pointer_intent_in_target_arg_compiler()
         'stop p'//new_line('a')// &
         'end subroutine show'//new_line('a')// &
         'end program main', 42, &
-        '/tmp/ffc_pointer_intent_in_target_arg')) stop 1
+        scratch_path('ffc_pointer_intent_in_target_arg'))) stop 1
 
     ! Same rule for a derived-type TARGET actual (lfortran class_22.f90).
     if (.not. expect_exit_status( &
@@ -47,7 +47,7 @@ subroutine case_test_session_pointer_intent_in_target_arg_compiler()
         'stop p%value'//new_line('a')// &
         'end subroutine expect_pointer'//new_line('a')// &
         'end program main', 50, &
-        '/tmp/ffc_pointer_intent_in_target_derived')) stop 1
+        scratch_path('ffc_pointer_intent_in_target_derived'))) stop 1
 
     ! Negative control: without the TARGET attribute the actual still cannot
     ! associate with a POINTER dummy.
@@ -62,7 +62,7 @@ subroutine case_test_session_pointer_intent_in_target_arg_compiler()
         'stop p'//new_line('a')// &
         'end subroutine show'//new_line('a')// &
         'end program main', 'must be a pointer', &
-        '/tmp/ffc_pointer_intent_in_no_target')) stop 1
+        scratch_path('ffc_pointer_intent_in_no_target'))) stop 1
 
     ! Negative control: INTENT(OUT)/INTENT(INOUT) POINTER dummies still
     ! require a pointer actual, TARGET attribute notwithstanding.
@@ -77,7 +77,7 @@ subroutine case_test_session_pointer_intent_in_target_arg_compiler()
         'nullify(p)'//new_line('a')// &
         'end subroutine reset'//new_line('a')// &
         'end program main', 'must be a pointer', &
-        '/tmp/ffc_pointer_intent_inout_target')) stop 1
+        scratch_path('ffc_pointer_intent_inout_target'))) stop 1
 
     print *, 'PASS: TARGET actual accepted for INTENT(IN) POINTER dummy'
 end subroutine case_test_session_pointer_intent_in_target_arg_compiler

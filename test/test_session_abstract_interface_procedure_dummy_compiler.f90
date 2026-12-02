@@ -12,7 +12,7 @@ end module ffc_case_2b23d77d694bf09939b9d7c7
 subroutine case_test_session_abstract_interface_procedure_dummy_compiler()
     ! A PROCEDURE(interface) dummy names an ABSTRACT INTERFACE declared in the
     ! host scope. Its callable address must survive the dummy boundary.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -39,6 +39,6 @@ subroutine case_test_session_abstract_interface_procedure_dummy_compiler()
         'end program main'
 
     if (.not. expect_exit_status(source, 0, &
-            '/tmp/ffc_abstract_interface_procedure_dummy')) stop 1
+            scratch_path('ffc_abstract_interface_procedure_dummy'))) stop 1
     print *, 'PASS: abstract-interface procedure dummy calls run correctly'
 end subroutine case_test_session_abstract_interface_procedure_dummy_compiler

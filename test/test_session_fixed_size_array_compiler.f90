@@ -10,7 +10,7 @@ module ffc_case_test_session_fixed_size_array_compiler
 end module ffc_case_test_session_fixed_size_array_compiler
 
 subroutine case_test_session_fixed_size_array_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -50,7 +50,7 @@ contains
             'end program main'
 
         test_array_constructor_literal = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_array_ctor_lit_test')
+            source, 2, scratch_path('ffc_session_array_ctor_lit_test'))
     end function test_array_constructor_literal
 
     logical function test_array_of_derived_assign_and_read()
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_array_of_derived_assign_and_read = expect_exit_status( &
-            source, 15, '/tmp/ffc_session_array_of_derived_test')
+            source, 15, scratch_path('ffc_session_array_of_derived_test'))
     end function test_array_of_derived_assign_and_read
 
     logical function test_array_constructor_runtime()
@@ -82,7 +82,7 @@ contains
 
         ! [5, 10, 6] -> 21
         test_array_constructor_runtime = expect_exit_status( &
-            source, 21, '/tmp/ffc_session_array_ctor_rt_test')
+            source, 21, scratch_path('ffc_session_array_ctor_rt_test'))
     end function test_array_constructor_runtime
 
     logical function test_simple_array()
@@ -95,7 +95,7 @@ contains
             'end program main'
 
         test_simple_array = expect_output(source, '           9'//new_line('a'), &
-            '/tmp/ffc_session_array_simple_test')
+            scratch_path('ffc_session_array_simple_test'))
     end function test_simple_array
 
     logical function test_array_parameter_bound()
@@ -111,7 +111,7 @@ contains
 
         test_array_parameter_bound = expect_output( &
             source, '           9'//new_line('a'), &
-            '/tmp/ffc_session_array_param_bound_test')
+            scratch_path('ffc_session_array_param_bound_test'))
     end function test_array_parameter_bound
 
     logical function test_array_explicit_bounds()
@@ -125,7 +125,7 @@ contains
 
         test_array_explicit_bounds = expect_output( &
             source, '           9'//new_line('a'), &
-            '/tmp/ffc_session_array_explicit_bounds_test')
+            scratch_path('ffc_session_array_explicit_bounds_test'))
     end function test_array_explicit_bounds
 
     logical function test_zero_size_array_inquiry()
@@ -137,7 +137,7 @@ contains
             'end program main'
 
         test_zero_size_array_inquiry = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_array_zero_size')
+            source, 0, scratch_path('ffc_session_array_zero_size'))
     end function test_zero_size_array_inquiry
 
     logical function test_array_negative_lower_bound()
@@ -154,7 +154,7 @@ contains
 
         test_array_negative_lower_bound = expect_output( &
             source, '          15'//new_line('a'), &
-            '/tmp/ffc_session_array_neg_lower_test')
+            scratch_path('ffc_session_array_neg_lower_test'))
     end function test_array_negative_lower_bound
 
     logical function test_array_with_loop()
@@ -172,7 +172,7 @@ contains
             'end program main'
 
         test_array_with_loop = expect_output(source, '          15'//new_line('a'), &
-            '/tmp/ffc_session_array_loop_test')
+            scratch_path('ffc_session_array_loop_test'))
     end function test_array_with_loop
 
     logical function test_array_variable_subscript()
@@ -188,7 +188,7 @@ contains
             'end program main'
 
         test_array_variable_subscript = expect_output(source, '          20'//new_line('a'), &
-            '/tmp/ffc_session_array_var_test')
+            scratch_path('ffc_session_array_var_test'))
     end function test_array_variable_subscript
 
     logical function test_array_element_argument()
@@ -207,7 +207,7 @@ contains
 
         test_array_element_argument = expect_output( &
             source, '           5'//new_line('a'), &
-            '/tmp/ffc_session_array_element_arg_test')
+            scratch_path('ffc_session_array_element_arg_test'))
     end function test_array_element_argument
 
     logical function test_array_stop_code()
@@ -219,7 +219,7 @@ contains
             'end program main'
 
         test_array_stop_code = expect_exit_status(source, 7, &
-            '/tmp/ffc_session_array_stop_test')
+            scratch_path('ffc_session_array_stop_test'))
     end function test_array_stop_code
 
     logical function test_array_in_contained_subroutine()
@@ -237,7 +237,7 @@ contains
 
         test_array_in_contained_subroutine = expect_output( &
             source, '           9'//new_line('a'), &
-            '/tmp/ffc_session_array_subroutine_test')
+            scratch_path('ffc_session_array_subroutine_test'))
     end function test_array_in_contained_subroutine
 
     logical function test_array_in_contained_function()
@@ -255,7 +255,7 @@ contains
 
         test_array_in_contained_function = expect_output( &
             source, '           9'//new_line('a'), &
-            '/tmp/ffc_session_array_function_test')
+            scratch_path('ffc_session_array_function_test'))
     end function test_array_in_contained_function
 
     logical function test_array_inline_literal_initializer()
@@ -273,7 +273,7 @@ contains
             '           0           2           0           4           0'// &
             '           6           0           8           0          10'// &
             new_line('a'), &
-            '/tmp/ffc_session_array_inline_literal_test')
+            scratch_path('ffc_session_array_inline_literal_test'))
     end function test_array_inline_literal_initializer
 
     logical function test_array_inline_scalar_initializer()
@@ -284,7 +284,7 @@ contains
 
         test_array_inline_scalar_initializer = expect_output( &
             source, '          14'//new_line('a'), &
-            '/tmp/ffc_session_array_inline_scalar_test')
+            scratch_path('ffc_session_array_inline_scalar_test'))
     end function test_array_inline_scalar_initializer
 
 end subroutine case_test_session_fixed_size_array_compiler

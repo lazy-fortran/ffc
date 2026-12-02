@@ -10,6 +10,7 @@ module ffc_case_test_session_empty_print_compiler
 end module ffc_case_test_session_empty_print_compiler
 
 subroutine case_test_session_empty_print_compiler()
+    use ffc_test_support, only: scratch_path
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, &
         compile_frontend_from_string, INPUT_MODE_STANDARD
@@ -21,12 +22,9 @@ subroutine case_test_session_empty_print_compiler()
     type(compiler_frontend_result_t) :: frontend_result
     character(len=:), allocatable :: error_msg
     character(len=256) :: output_line
-    character(len=*), parameter :: exe_path = &
-        '/tmp/ffc_session_empty_print_test'
-    character(len=*), parameter :: out_path = &
-        '/tmp/ffc_session_empty_print_test.out'
-    character(len=*), parameter :: ref_path = &
-        '/tmp/ffc_session_empty_print_test.ref'
+    character(len=:), allocatable :: exe_path
+    character(len=:), allocatable :: out_path
+    character(len=:), allocatable :: ref_path
     integer :: exit_stat
     integer :: unit
     character(len=*), parameter :: source = &
@@ -36,8 +34,12 @@ subroutine case_test_session_empty_print_compiler()
         '  write (*, *)'//new_line('a')// &
         '  print *, "after"'//new_line('a')// &
         'end program main'
-    character(len=*), parameter :: src_path = &
-        '/tmp/ffc_empty_print_src.f90'
+    character(len=:), allocatable :: src_path
+
+    exe_path = scratch_path('ffc_session_empty_print_test')
+    out_path = scratch_path('ffc_session_empty_print_test.out')
+    ref_path = scratch_path('ffc_session_empty_print_test.ref')
+    src_path = scratch_path('ffc_empty_print_src.f90')
 
     print *, '=== direct session empty print compiler test ==='
 
@@ -81,7 +83,7 @@ subroutine case_test_session_empty_print_compiler()
         stop 1
     end if
 
-    call execute_command_line('gfortran -w '//src_path//' -o '//ref_path, &
+    call execute_command_line('gfortran -ffree-line-length-none -w '//src_path//' -o '//ref_path, &
         exitstat=exit_stat)
     if (exit_stat /= 0) then
         print *, 'FAIL: gfortran failed to compile source'

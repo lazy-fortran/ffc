@@ -10,7 +10,7 @@ module ffc_case_test_session_class_allocatable_source_compiler
 end module ffc_case_test_session_class_allocatable_source_compiler
 
 subroutine case_test_session_class_allocatable_source_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains, &
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains, &
         expect_exit_status
     implicit none
     save
@@ -55,7 +55,7 @@ contains
             'end program main'
 
         test_allocate_from_mold = expect_exit_status(source, 0, &
-            '/tmp/ffc_class_alloc_mold')
+            scratch_path('ffc_class_alloc_mold'))
     end function test_allocate_from_mold
 
     character(len=:) function hierarchy() result(text)
@@ -106,7 +106,7 @@ contains
             'end program main'
 
         test_allocate_from_base_source = expect_output(source, &
-            '          41'//new_line('a'), '/tmp/ffc_class_alloc_base')
+            '          41'//new_line('a'), scratch_path('ffc_class_alloc_base'))
     end function test_allocate_from_base_source
 
     logical function test_allocate_from_extension_source()
@@ -135,7 +135,7 @@ contains
             'end program main'
 
         test_allocate_from_extension_source = expect_output(source, &
-            '          57'//new_line('a'), '/tmp/ffc_class_alloc_ext')
+            '          57'//new_line('a'), scratch_path('ffc_class_alloc_ext'))
     end function test_allocate_from_extension_source
 
     logical function test_extension_storage_is_exact()
@@ -165,7 +165,7 @@ contains
 
         test_extension_storage_is_exact = expect_output(source, &
             '        3099'//new_line('a')//'           3'//new_line('a'), &
-            '/tmp/ffc_class_alloc_exact')
+            scratch_path('ffc_class_alloc_exact'))
     end function test_extension_storage_is_exact
 
     logical function test_dynamic_source_propagates_identity()
@@ -202,7 +202,7 @@ contains
 
         test_dynamic_source_propagates_identity = expect_output(source, &
             '        1001'//new_line('a')//'        2002'//new_line('a'), &
-            '/tmp/ffc_class_alloc_dynsrc')
+            scratch_path('ffc_class_alloc_dynsrc'))
     end function test_dynamic_source_propagates_identity
 
     logical function test_typebound_dispatch_through_allocatable()
@@ -226,7 +226,7 @@ contains
             'end program main'
 
         test_typebound_dispatch_through_allocatable = expect_output(source, &
-            '         200'//new_line('a'), '/tmp/ffc_class_alloc_dispatch')
+            '         200'//new_line('a'), scratch_path('ffc_class_alloc_dispatch'))
     end function test_typebound_dispatch_through_allocatable
 
     logical function test_reallocate_changes_dynamic_type()
@@ -256,7 +256,7 @@ contains
 
         test_reallocate_changes_dynamic_type = expect_output(source, &
             '         200'//new_line('a')//'         100'//new_line('a')// &
-            '           8'//new_line('a'), '/tmp/ffc_class_alloc_realloc')
+            '           8'//new_line('a'), scratch_path('ffc_class_alloc_realloc'))
     end function test_reallocate_changes_dynamic_type
 
     logical function test_final_runs_once_on_deallocate()
@@ -298,7 +298,7 @@ contains
         test_final_runs_once_on_deallocate = expect_output(source, &
             '         777'//new_line('a')//'           5'//new_line('a')// &
             '         777'//new_line('a')//'           6'//new_line('a'), &
-            '/tmp/ffc_class_alloc_final')
+            scratch_path('ffc_class_alloc_final'))
     end function test_final_runs_once_on_deallocate
 
     logical function test_incompatible_source_is_rejected()
@@ -319,7 +319,7 @@ contains
             'end program main'
 
         test_incompatible_source_is_rejected = expect_error_contains(source, &
-            'not type compatible', '/tmp/ffc_class_alloc_badsource')
+            'not type compatible', scratch_path('ffc_class_alloc_badsource'))
     end function test_incompatible_source_is_rejected
 
     logical function test_double_deallocate_is_rejected()
@@ -341,7 +341,7 @@ contains
             'end program main'
 
         test_double_deallocate_is_rejected = expect_error_contains(source, &
-            'not currently allocated', '/tmp/ffc_class_alloc_doublefree')
+            'not currently allocated', scratch_path('ffc_class_alloc_doublefree'))
     end function test_double_deallocate_is_rejected
 
 end subroutine case_test_session_class_allocatable_source_compiler

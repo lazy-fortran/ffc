@@ -10,7 +10,7 @@ module ffc_case_test_session_const_fold_compiler
 end module ffc_case_test_session_const_fold_compiler
 
 subroutine case_test_session_const_fold_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
             'end program main'
 
         test_iso_c_binding_kind_value = expect_exit_status( &
-            source, 1, '/tmp/ffc_session_const_fold_c_bool')
+            source, 1, scratch_path('ffc_session_const_fold_c_bool'))
     end function test_iso_c_binding_kind_value
 
     ! kind() of an integer literal with a numeric kind suffix reports that
@@ -60,7 +60,7 @@ contains
 
         test_suffixed_literal_kind = expect_output( &
             source, '           8           4'//new_line('a'), &
-            '/tmp/ffc_session_const_fold_kind_suffix')
+            scratch_path('ffc_session_const_fold_kind_suffix'))
     end function test_suffixed_literal_kind
 
     ! min/max fold over two or more compile-time integer arguments.
@@ -74,7 +74,7 @@ contains
 
         test_min_max_fold = expect_output( &
             source, '           1           3'//new_line('a'), &
-            '/tmp/ffc_session_const_fold_min_max')
+            scratch_path('ffc_session_const_fold_min_max'))
     end function test_min_max_fold
 
     ! int() of an already-integer compile-time expression is a pass-through.
@@ -88,7 +88,7 @@ contains
 
         test_int_fold = expect_output( &
             source, '           7'//new_line('a'), &
-            '/tmp/ffc_session_const_fold_int')
+            scratch_path('ffc_session_const_fold_int'))
     end function test_int_fold
 
     ! huge() folds to the largest representable value of its argument's
@@ -110,7 +110,7 @@ contains
             source, &
             '  2147483647'//new_line('a')// &
             '         127       32767'//new_line('a'), &
-            '/tmp/ffc_session_const_fold_huge')
+            scratch_path('ffc_session_const_fold_huge'))
     end function test_huge_fold
 
     ! precision()/range()/bit_size() fold to gfortran's kind-derived values.
@@ -125,7 +125,7 @@ contains
 
         test_precision_range_bit_size_fold = expect_output( &
             source, '          15          18          32'//new_line('a'), &
-            '/tmp/ffc_session_const_fold_prb')
+            scratch_path('ffc_session_const_fold_prb'))
     end function test_precision_range_bit_size_fold
 
     ! selected_char_kind() folds to the kind number of a recognized charset
@@ -142,7 +142,7 @@ contains
 
         test_selected_char_kind_fold = expect_output( &
             source, '           1          -1'//new_line('a'), &
-            '/tmp/ffc_session_const_fold_sck')
+            scratch_path('ffc_session_const_fold_sck'))
     end function test_selected_char_kind_fold
 
 end subroutine case_test_session_const_fold_compiler

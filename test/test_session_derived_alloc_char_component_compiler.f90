@@ -16,7 +16,7 @@ subroutine case_test_session_derived_alloc_char_component_compiler()
     ! the RHS length and deep-copies the bytes, whole-derived assignment leaves
     ! the destination independent of the source, and deallocate frees the owned
     ! data exactly once and restores the unallocated state.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -58,7 +58,7 @@ contains
 
         test_assign_lengths = expect_output( &
             source, ' ab|seventy'//new_line('a')//' abcde'//new_line('a'), &
-            '/tmp/ffc_derived_alloc_char_lengths')
+            scratch_path('ffc_derived_alloc_char_lengths'))
     end function test_assign_lengths
 
     logical function test_copy_independence()
@@ -82,7 +82,7 @@ contains
 
         test_copy_independence = expect_output( &
             source, ' ab|seventy'//new_line('a'), &
-            '/tmp/ffc_derived_alloc_char_copy')
+            scratch_path('ffc_derived_alloc_char_copy'))
     end function test_copy_independence
 
     logical function test_deallocate_lifecycle()
@@ -107,7 +107,7 @@ contains
 
         test_deallocate_lifecycle = expect_output( &
             source, ' again'//new_line('a'), &
-            '/tmp/ffc_derived_alloc_char_dealloc')
+            scratch_path('ffc_derived_alloc_char_dealloc'))
     end function test_deallocate_lifecycle
 
 end subroutine case_test_session_derived_alloc_char_component_compiler

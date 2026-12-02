@@ -10,6 +10,7 @@ module ffc_case_test_session_real_list_directed_compiler
 end module ffc_case_test_session_real_list_directed_compiler
 
 subroutine case_test_session_real_list_directed_compiler()
+    use ffc_test_support, only: scratch_path
     ! gfortran-exact list-directed real(8) output: fixed form, exponential
     ! form, the F/E boundary, multi-item records, and non-finite values.
     ! Each program is compiled by ffc and by gfortran and the stdout is
@@ -75,7 +76,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_'//stem
+        base = scratch_path('ffc_')//stem
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -102,7 +103,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', stem, ']: gfortran rejected source'

@@ -12,7 +12,7 @@ end module ffc_case_test_session_accept_reject_false_01_compiler
 subroutine case_test_session_accept_reject_false_01_compiler()
     !! Valid programs that ffc used to reject with a spurious semantic error
     !! (lazy-fortran/ffc#581). gfortran compiles and runs all of them.
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
             'end program main'
 
         test_block_data_equivalenced_into_common = expect_exit_status( &
-            source, 4, '/tmp/ffc_accept_581_blockdata')
+            source, 4, scratch_path('ffc_accept_581_blockdata'))
     end function test_block_data_equivalenced_into_common
 
     logical function test_block_data_local_data_object_rejected()
@@ -73,7 +73,7 @@ contains
             'end program main'
 
         test_block_data_local_data_object_rejected = expect_error_contains( &
-            source, 'must be in COMMON', '/tmp/ffc_accept_581_blockdata_neg')
+            source, 'must be in COMMON', scratch_path('ffc_accept_581_blockdata_neg'))
     end function test_block_data_local_data_object_rejected
 
     logical function test_empty_bind_c_type_accepted()
@@ -91,7 +91,7 @@ contains
             'end program main'
 
         test_empty_bind_c_type_accepted = expect_exit_status( &
-            source, 5, '/tmp/ffc_accept_581_bindc')
+            source, 5, scratch_path('ffc_accept_581_bindc'))
     end function test_empty_bind_c_type_accepted
 
     logical function test_continued_format_statement_accepted()
@@ -107,7 +107,7 @@ contains
             'end program main'
 
         test_continued_format_statement_accepted = expect_exit_status( &
-            source, 6, '/tmp/ffc_accept_581_format')
+            source, 6, scratch_path('ffc_accept_581_format'))
     end function test_continued_format_statement_accepted
 
     logical function test_unbalanced_format_still_rejected()
@@ -122,7 +122,7 @@ contains
             'end program main'
 
         test_unbalanced_format_still_rejected = expect_error_contains( &
-            source, 'unbalanced parenthes', '/tmp/ffc_accept_581_format_neg')
+            source, 'unbalanced parenthes', scratch_path('ffc_accept_581_format_neg'))
     end function test_unbalanced_format_still_rejected
 
 end subroutine case_test_session_accept_reject_false_01_compiler

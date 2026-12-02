@@ -10,7 +10,7 @@ module ffc_case_test_session_use_empty_module_compiler
 end module ffc_case_test_session_use_empty_module_compiler
 
 subroutine case_test_session_use_empty_module_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
             'end program main'
 
         test_use_empty_module_compiles = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_use_empty_module_test')
+            source, 7, scratch_path('ffc_session_use_empty_module_test'))
     end function test_use_empty_module_compiles
 
 end subroutine case_test_session_use_empty_module_compiler

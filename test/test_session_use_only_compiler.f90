@@ -10,7 +10,7 @@ module ffc_case_test_session_use_only_compiler
 end module ffc_case_test_session_use_only_compiler
 
 subroutine case_test_session_use_only_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
     implicit none
     save
 
@@ -47,7 +47,7 @@ contains
             'end program main'
 
         test_use_only_admits_listed_constant = expect_exit_status( &
-            source, 1, '/tmp/ffc_session_use_only_admit_test')
+            source, 1, scratch_path('ffc_session_use_only_admit_test'))
     end function test_use_only_admits_listed_constant
 
     logical function test_use_only_filters_to_one_constant()
@@ -63,7 +63,7 @@ contains
             'end program main'
 
         test_use_only_filters_to_one_constant = expect_error_contains( &
-            source, 'B', '/tmp/ffc_session_use_only_filter_test')
+            source, 'B', scratch_path('ffc_session_use_only_filter_test'))
     end function test_use_only_filters_to_one_constant
 
     logical function test_use_only_rejects_unknown_name()
@@ -78,7 +78,7 @@ contains
 
         test_use_only_rejects_unknown_name = expect_error_contains( &
             source, 'not exported by module', &
-            '/tmp/ffc_session_use_only_unknown_test')
+            scratch_path('ffc_session_use_only_unknown_test'))
     end function test_use_only_rejects_unknown_name
 
     logical function test_use_only_rename()
@@ -92,7 +92,7 @@ contains
             'end program main'
 
         test_use_only_rename = expect_exit_status( &
-            source, 80, '/tmp/ffc_session_use_rename_test')
+            source, 80, scratch_path('ffc_session_use_rename_test'))
     end function test_use_only_rename
 
     logical function test_use_only_rename_hides_original()
@@ -107,7 +107,7 @@ contains
             'end program main'
 
         test_use_only_rename_hides_original = expect_error_contains( &
-            source, 'WIDTH', '/tmp/ffc_session_use_rename_hide_test')
+            source, 'WIDTH', scratch_path('ffc_session_use_rename_hide_test'))
     end function test_use_only_rename_hides_original
 
     logical function test_use_only_admits_module_function()
@@ -127,7 +127,7 @@ contains
             'end program main'
 
         test_use_only_admits_module_function = expect_exit_status( &
-            source, 25, '/tmp/ffc_session_use_only_function_test')
+            source, 25, scratch_path('ffc_session_use_only_function_test'))
     end function test_use_only_admits_module_function
 
     logical function test_use_only_admits_module_subroutine()
@@ -146,7 +146,7 @@ contains
             'end program main'
 
         test_use_only_admits_module_subroutine = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_use_only_subroutine_test')
+            source, 7, scratch_path('ffc_session_use_only_subroutine_test'))
     end function test_use_only_admits_module_subroutine
 
     logical function test_use_rename_module_variable()
@@ -164,7 +164,7 @@ contains
             'end program main'
 
         test_use_rename_module_variable = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_use_rename_var_test')
+            source, 42, scratch_path('ffc_session_use_rename_var_test'))
     end function test_use_rename_module_variable
 
     logical function test_use_rename_module_function()
@@ -185,7 +185,7 @@ contains
             'end program main'
 
         test_use_rename_module_function = expect_exit_status( &
-            source, 36, '/tmp/ffc_session_use_rename_fn_test')
+            source, 36, scratch_path('ffc_session_use_rename_fn_test'))
     end function test_use_rename_module_function
 
     logical function test_use_rename_module_subroutine()
@@ -205,7 +205,7 @@ contains
             'end program main'
 
         test_use_rename_module_subroutine = expect_exit_status( &
-            source, 9, '/tmp/ffc_session_use_rename_sub_test')
+            source, 9, scratch_path('ffc_session_use_rename_sub_test'))
     end function test_use_rename_module_subroutine
 
 end subroutine case_test_session_use_only_compiler

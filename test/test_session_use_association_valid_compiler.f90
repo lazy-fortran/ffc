@@ -11,7 +11,7 @@ end module ffc_case_test_session_use_association_valid_compiler
 
 subroutine case_test_session_use_association_valid_compiler()
     !! Valid USE associations must not be reported as ambiguous (#587).
-    use ffc_test_support, only: expect_error_absent
+    use ffc_test_support, only: scratch_path, expect_error_absent
     implicit none
     save
 
@@ -62,7 +62,7 @@ contains
 
         test_generic_extends_module_procedure = expect_error_absent( &
             source, 'ambiguous reference', &
-            '/tmp/ffc_use_assoc_valid_1')
+            scratch_path('ffc_use_assoc_valid_1'))
     end function test_generic_extends_module_procedure
 
     logical function test_local_interface_is_not_export()
@@ -103,7 +103,7 @@ contains
 
         test_local_interface_is_not_export = expect_error_absent( &
             source, 'ambiguous reference', &
-            '/tmp/ffc_use_assoc_valid_2')
+            scratch_path('ffc_use_assoc_valid_2'))
     end function test_local_interface_is_not_export
 
     logical function test_typebound_component_reference()
@@ -152,7 +152,7 @@ contains
 
         test_typebound_component_reference = expect_error_absent( &
             source, 'ambiguous reference', &
-            '/tmp/ffc_use_assoc_valid_3')
+            scratch_path('ffc_use_assoc_valid_3'))
     end function test_typebound_component_reference
 
     logical function test_renamed_use_of_own_name()
@@ -179,7 +179,7 @@ contains
 
         test_renamed_use_of_own_name = expect_error_absent( &
             source, 'name of the current program unit', &
-            '/tmp/ffc_use_assoc_valid_4')
+            scratch_path('ffc_use_assoc_valid_4'))
     end function test_renamed_use_of_own_name
 
 end subroutine case_test_session_use_association_valid_compiler

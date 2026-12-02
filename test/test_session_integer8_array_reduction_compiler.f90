@@ -10,7 +10,7 @@ module ffc_case_test_session_integer8_array_reduction_compiler
 end module ffc_case_test_session_integer8_array_reduction_compiler
 
 subroutine case_test_session_integer8_array_reduction_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -23,6 +23,6 @@ subroutine case_test_session_integer8_array_reduction_compiler()
         'end program main'
 
     if (.not. expect_exit_status(source, 0, &
-        '/tmp/ffc_session_integer8_reduction_test')) stop 1
+        scratch_path('ffc_session_integer8_reduction_test'))) stop 1
     print *, 'PASS: integer(8) array maxval/minval lower through direct LIRIC'
 end subroutine case_test_session_integer8_array_reduction_compiler

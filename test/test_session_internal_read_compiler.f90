@@ -12,7 +12,7 @@ end module ffc_case_test_session_internal_read_compiler
 subroutine case_test_session_internal_read_compiler()
     ! Internal read: read (buf, fmt) value parses an integer from a character
     ! variable. The parsed value is returned as the process exit status.
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
             'end program main'
 
         test_internal_read_from_padded_string = expect_exit_status( &
-            source, 42, '/tmp/ffc_iread_i5_test')
+            source, 42, scratch_path('ffc_iread_i5_test'))
     end function test_internal_read_from_padded_string
 
     logical function test_internal_read_from_minimal_string()
@@ -55,7 +55,7 @@ contains
             'end program main'
 
         test_internal_read_from_minimal_string = expect_exit_status( &
-            source, 42, '/tmp/ffc_iread_i0_test')
+            source, 42, scratch_path('ffc_iread_i0_test'))
     end function test_internal_read_from_minimal_string
 
     logical function test_internal_read_real()
@@ -71,7 +71,7 @@ contains
             'end program main'
 
         test_internal_read_real = expect_output(source, &
-            '  1.50  123.45'//new_line('a'), '/tmp/ffc_iread_real_test')
+            '  1.50  123.45'//new_line('a'), scratch_path('ffc_iread_real_test'))
     end function test_internal_read_real
 
 end subroutine case_test_session_internal_read_compiler

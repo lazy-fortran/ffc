@@ -20,7 +20,7 @@ set -uo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 PROJECT_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
-if [ -n "${TMPDIR-}" ]; then TMP_ROOT=$TMPDIR; else TMP_ROOT=/var/tmp/ert; fi
+if [ -n "${TMPDIR-}" ]; then TMP_ROOT=$TMPDIR; else TMP_ROOT=/tmp; fi
 GFORTRAN=${FFC_GFORTRAN_ORACLE-}
 [ -n "$GFORTRAN" ] || GFORTRAN=gfortran
 JOBS=${FFC_REJECTION_GATE_JOBS-}

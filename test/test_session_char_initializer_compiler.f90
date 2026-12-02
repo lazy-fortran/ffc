@@ -10,7 +10,7 @@ module ffc_case_test_session_char_initializer_compiler
 end module ffc_case_test_session_char_initializer_compiler
 
 subroutine case_test_session_char_initializer_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
             'end program main'
 
         test_len_trim_of_initialized = expect_exit_status( &
-            source, 5, '/tmp/ffc_char_init_len_trim')
+            source, 5, scratch_path('ffc_char_init_len_trim'))
     end function test_len_trim_of_initialized
 
     logical function test_trim_of_initialized_prints()
@@ -49,7 +49,7 @@ contains
             'end program main'
 
         test_trim_of_initialized_prints = expect_output( &
-            source, ' hello'//new_line('a'), '/tmp/ffc_char_init_trim')
+            source, ' hello'//new_line('a'), scratch_path('ffc_char_init_trim'))
     end function test_trim_of_initialized_prints
 
     logical function test_concat_literal_then_trim()
@@ -60,7 +60,7 @@ contains
             'end program main'
 
         test_concat_literal_then_trim = expect_output( &
-            source, ' [hi'//new_line('a'), '/tmp/ffc_char_concat_lit_trim')
+            source, ' [hi'//new_line('a'), scratch_path('ffc_char_concat_lit_trim'))
     end function test_concat_literal_then_trim
 
     logical function test_concat_trim_then_literal()
@@ -71,7 +71,7 @@ contains
             'end program main'
 
         test_concat_trim_then_literal = expect_output( &
-            source, ' hi]'//new_line('a'), '/tmp/ffc_char_concat_trim_lit')
+            source, ' hi]'//new_line('a'), scratch_path('ffc_char_concat_trim_lit'))
     end function test_concat_trim_then_literal
 
     logical function test_concat_two_trims()
@@ -82,7 +82,7 @@ contains
             'end program main'
 
         test_concat_two_trims = expect_output( &
-            source, ' abcd'//new_line('a'), '/tmp/ffc_char_concat_two_trims')
+            source, ' abcd'//new_line('a'), scratch_path('ffc_char_concat_two_trims'))
     end function test_concat_two_trims
 
 end subroutine case_test_session_char_initializer_compiler

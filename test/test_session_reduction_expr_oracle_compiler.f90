@@ -13,7 +13,7 @@ subroutine case_test_session_reduction_expr_oracle_compiler()
     ! Differential oracle for an allocatable-array function result used as a
     ! reduction argument.  The function mutates host state, so evaluating the
     ! reduction expression more than once changes the observable result.
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     implicit none
     save
 
@@ -46,11 +46,11 @@ contains
         integer :: unit, ffc_status, gfortran_status, command_status
 
         matches_gfortran = .false.
-        source_path = '/tmp/ffc_reduction_expr_oracle.f90'
-        ffc_exe = '/tmp/ffc_reduction_expr_oracle.ffc'
-        gfortran_exe = '/tmp/ffc_reduction_expr_oracle.gfortran'
-        ffc_out = '/tmp/ffc_reduction_expr_oracle.ffc.out'
-        gfortran_out = '/tmp/ffc_reduction_expr_oracle.gfortran.out'
+        source_path = scratch_path('ffc_reduction_expr_oracle.f90')
+        ffc_exe = scratch_path('ffc_reduction_expr_oracle.ffc')
+        gfortran_exe = scratch_path('ffc_reduction_expr_oracle.gfortran')
+        ffc_out = scratch_path('ffc_reduction_expr_oracle.ffc.out')
+        gfortran_out = scratch_path('ffc_reduction_expr_oracle.gfortran.out')
 
         call compile_to_exe(program_source, ffc_exe, error_msg)
         if (len_trim(error_msg) > 0) then
@@ -62,7 +62,7 @@ contains
         open (newunit=unit, file=source_path, status='replace', action='write')
         write (unit, '(A)') program_source
         close (unit)
-        call execute_command_line('gfortran -w '//source_path//' -o '// &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//source_path//' -o '// &
             gfortran_exe, exitstat=gfortran_status, &
             cmdstat=command_status)
         if (command_status /= 0 .or. gfortran_status /= 0) then
@@ -98,7 +98,7 @@ contains
     end function matches_gfortran
 
     subroutine cleanup()
-        call execute_command_line('rm -f /tmp/ffc_reduction_expr_oracle.*')
+        call execute_command_line('rm -f '//scratch_path('ffc_reduction_expr_oracle.')//'*')
     end subroutine cleanup
 
 end subroutine case_test_session_reduction_expr_oracle_compiler

@@ -13,7 +13,7 @@ subroutine case_test_session_allocate_mold_source_compiler()
     ! ALLOCATE with MOLD= and SOURCE= on intrinsic allocatable arrays (#2820).
     ! MOLD copies the source's shape (contents are undefined). SOURCE copies
     ! both shape and element values.
-    use ffc_test_support, only: expect_exit_status, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -47,7 +47,7 @@ contains
             'end program main'
 
         test_mold_copies_shape = expect_exit_status( &
-            source, 3, '/tmp/ffc_alloc_mold_shape')
+            source, 3, scratch_path('ffc_alloc_mold_shape'))
     end function test_mold_copies_shape
 
     logical function test_source_copies_values()
@@ -62,7 +62,7 @@ contains
             'end program main'
 
         test_source_copies_values = expect_exit_status( &
-            source, 6, '/tmp/ffc_alloc_source_values')
+            source, 6, scratch_path('ffc_alloc_source_values'))
     end function test_source_copies_values
 
     logical function test_rank2_mold_copies_shape()
@@ -76,7 +76,7 @@ contains
             'end program main'
 
         test_rank2_mold_copies_shape = expect_exit_status( &
-            source, 6, '/tmp/ffc_alloc_mold_rank2_shape')
+            source, 6, scratch_path('ffc_alloc_mold_rank2_shape'))
     end function test_rank2_mold_copies_shape
 
     logical function test_rank2_source_copies_values()
@@ -92,7 +92,7 @@ contains
             'end program main'
 
         test_rank2_source_copies_values = expect_exit_status( &
-            source, 129, '/tmp/ffc_alloc_source_rank2_values')
+            source, 129, scratch_path('ffc_alloc_source_rank2_values'))
     end function test_rank2_source_copies_values
 
     logical function test_rank3_mold_source_matches_gfortran()
@@ -184,7 +184,7 @@ contains
 
         test_issue_2820_roundtrip = expect_output( &
             source, '           3           1           1           1'// &
-            new_line('a'), '/tmp/ffc_alloc_mold_source_roundtrip')
+            new_line('a'), scratch_path('ffc_alloc_mold_source_roundtrip'))
     end function test_issue_2820_roundtrip
 
 end subroutine case_test_session_allocate_mold_source_compiler

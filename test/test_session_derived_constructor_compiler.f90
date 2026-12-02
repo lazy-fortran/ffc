@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_constructor_compiler
 end module ffc_case_test_session_derived_constructor_compiler
 
 subroutine case_test_session_derived_constructor_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
         expect_error_contains
     implicit none
     save
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_positional_multi_component = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_ctor_positional')
+            source, 7, scratch_path('ffc_session_ctor_positional'))
     end function test_positional_multi_component
 
     logical function test_real_component_constructor()
@@ -66,7 +66,7 @@ contains
 
         test_real_component_constructor = expect_output( &
             source, '   1.50000000       2.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_ctor_real')
+            scratch_path('ffc_session_ctor_real'))
     end function test_real_component_constructor
 
     logical function test_logical_and_double_constructor()
@@ -87,7 +87,7 @@ contains
             'end program main'
 
         test_logical_and_double_constructor = expect_exit_status( &
-            source, 9, '/tmp/ffc_session_ctor_logical_double')
+            source, 9, scratch_path('ffc_session_ctor_logical_double'))
     end function test_logical_and_double_constructor
 
     logical function test_omitted_default_component()
@@ -105,7 +105,7 @@ contains
             'end program main'
 
         test_omitted_default_component = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_ctor_default')
+            source, 7, scratch_path('ffc_session_ctor_default'))
     end function test_omitted_default_component
 
     logical function test_whole_derived_copy()
@@ -124,7 +124,7 @@ contains
             'end program main'
 
         test_whole_derived_copy = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_derived_copy')
+            source, 11, scratch_path('ffc_session_derived_copy'))
     end function test_whole_derived_copy
 
     logical function test_inherited_component_constructor()
@@ -151,7 +151,7 @@ contains
             'end program main'
 
         test_inherited_component_constructor = expect_exit_status( &
-            source, 4, '/tmp/ffc_session_ctor_inherited')
+            source, 4, scratch_path('ffc_session_ctor_inherited'))
     end function test_inherited_component_constructor
 
     logical function test_nested_constructor()
@@ -172,7 +172,7 @@ contains
             'end program main'
 
         test_nested_constructor = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_ctor_nested')
+            source, 2, scratch_path('ffc_session_ctor_nested'))
     end function test_nested_constructor
 
     logical function test_interface_constructor_unsupported()
@@ -204,7 +204,7 @@ contains
 
         test_interface_constructor_unsupported = expect_error_contains( &
             source, 'Derived type ''twoint'' is not accessible', &
-            '/tmp/ffc_session_ctor_interface')
+            scratch_path('ffc_session_ctor_interface'))
     end function test_interface_constructor_unsupported
 
 end subroutine case_test_session_derived_constructor_compiler

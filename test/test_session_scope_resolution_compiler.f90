@@ -10,7 +10,7 @@ module ffc_case_test_session_scope_resolution_compiler
 end module ffc_case_test_session_scope_resolution_compiler
 
 subroutine case_test_session_scope_resolution_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status, &
         expect_output
     implicit none
     save
@@ -63,7 +63,7 @@ contains
 
         test_host_variable_bound_shadows_unrelated_module = expect_output( &
             source, '           4'//new_line('a'), &
-            '/tmp/ffc_session_scope_host_bound_test')
+            scratch_path('ffc_session_scope_host_bound_test'))
     end function test_host_variable_bound_shadows_unrelated_module
 
     logical function test_host_kind_parameter_shadows_unrelated_module()
@@ -84,7 +84,7 @@ contains
 
         test_host_kind_parameter_shadows_unrelated_module = expect_output( &
             source, '   1.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_scope_host_kind_test')
+            scratch_path('ffc_session_scope_host_kind_test'))
     end function test_host_kind_parameter_shadows_unrelated_module
 
     logical function test_function_header_kind_parameter_shadows_dp()
@@ -101,7 +101,7 @@ contains
 
         test_function_header_kind_parameter_shadows_dp = expect_output( &
             source, '   1.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_scope_function_header_kind_test')
+            scratch_path('ffc_session_scope_function_header_kind_test'))
     end function test_function_header_kind_parameter_shadows_dp
 
     logical function test_function_result_kind_parameter_shadows_dp()
@@ -119,7 +119,7 @@ contains
 
         test_function_result_kind_parameter_shadows_dp = expect_output( &
             source, '   1.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_scope_function_result_kind_test')
+            scratch_path('ffc_session_scope_function_result_kind_test'))
     end function test_function_result_kind_parameter_shadows_dp
 
     logical function test_allocatable_kind_parameter_shadows_dp()
@@ -135,7 +135,7 @@ contains
 
         test_allocatable_kind_parameter_shadows_dp = expect_output( &
             source, '   1.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_scope_allocatable_kind_test')
+            scratch_path('ffc_session_scope_allocatable_kind_test'))
     end function test_allocatable_kind_parameter_shadows_dp
 
     logical function test_pointer_target_array_kind_parameter_shadows_dp()
@@ -150,7 +150,7 @@ contains
 
         test_pointer_target_array_kind_parameter_shadows_dp = expect_output( &
             source, '   1.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_scope_pointer_target_kind_test')
+            scratch_path('ffc_session_scope_pointer_target_kind_test'))
     end function test_pointer_target_array_kind_parameter_shadows_dp
 
     logical function test_binding_identity_spans_block_shadow_and_host()
@@ -186,7 +186,7 @@ contains
 
         test_binding_identity_spans_block_shadow_and_host = expect_output( &
             source, '           4           2           1'//new_line('a'), &
-            '/tmp/ffc_session_scope_binding_identity_test')
+            scratch_path('ffc_session_scope_binding_identity_test'))
     end function test_binding_identity_spans_block_shadow_and_host
 
     logical function test_same_unit_procedure_shadows_use_associated_name()
@@ -222,7 +222,7 @@ contains
             'end program scope_lookup_main'
 
         test_same_unit_procedure_shadows_use_associated_name = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_scope_use_shadow_test')
+            source, 0, scratch_path('ffc_session_scope_use_shadow_test'))
     end function test_same_unit_procedure_shadows_use_associated_name
 
     logical function test_unresolved_binding_is_not_synthesized_from_text()
@@ -245,7 +245,7 @@ contains
         test_unresolved_binding_is_not_synthesized_from_text = &
             expect_error_contains(source, &
             'Name ''token'' is not declared', &
-            '/tmp/ffc_session_scope_unresolved_binding_test')
+            scratch_path('ffc_session_scope_unresolved_binding_test'))
     end function test_unresolved_binding_is_not_synthesized_from_text
 
 end subroutine case_test_session_scope_resolution_compiler

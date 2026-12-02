@@ -16,7 +16,7 @@ subroutine case_test_session_namelist_compiler()
     ! exact bytes ffc emits; the file case writes the group to a file unit, then
     ! reads the records back so the test asserts file content without comparing
     ! gfortran's namelist spacing.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
             'end program main'
 
         test_namelist_declaration_is_noop = expect_output(source, &
-            '   285.500000    '//new_line('a'), '/tmp/ffc_nml_noop')
+            '   285.500000    '//new_line('a'), scratch_path('ffc_nml_noop'))
     end function test_namelist_declaration_is_noop
 
     ! WRITE(*, nml=group): banner, member lines, closing slash to stdout.
@@ -65,14 +65,16 @@ contains
             '&NM'//new_line('a')// &
             ' A=         42,'//new_line('a')// &
             ' C=T,'//new_line('a')// &
-            ' /'//new_line('a'), '/tmp/ffc_nml_stdout')
+            ' /'//new_line('a'), scratch_path('ffc_nml_stdout'))
     end function test_namelist_write_stdout
 
     ! WRITE(unit, nml=group) to a file unit must lower and run without crashing
     ! (the group goes to the file, not stdout). This mirrors the corpus case
     ! issue_2065, whose only compared output is the trailing print.
     logical function test_namelist_write_file()
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  integer :: x, y'//new_line('a')// &
             '  real :: z'//new_line('a')// &
@@ -80,7 +82,7 @@ contains
             '  x = 10'//new_line('a')// &
             '  y = 20'//new_line('a')// &
             '  z = 3.14'//new_line('a')// &
-            '  open(unit=10, file=''/tmp/ffc_nml_file.dat'', status=''replace'')'// &
+            '  open(unit=10, file='''//scratch_path('ffc_nml_file.dat')//''', status=''replace'')'// &
             new_line('a')// &
             '  write(10, nml=input_data)'//new_line('a')// &
             '  close(10)'//new_line('a')// &
@@ -89,7 +91,7 @@ contains
 
         test_namelist_write_file = expect_output(source, &
             ' Written:          10          20   3.14000010    '// &
-            new_line('a'), '/tmp/ffc_nml_file')
+            new_line('a'), scratch_path('ffc_nml_file'))
     end function test_namelist_write_file
 
 end subroutine case_test_session_namelist_compiler

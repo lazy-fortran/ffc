@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-WORK=$(mktemp -d /var/tmp/ffc_rejection_gate_test_XXXXXX)
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/ffc_rejection_gate_test_XXXXXX")
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 CORPUS="$WORK/corpus"

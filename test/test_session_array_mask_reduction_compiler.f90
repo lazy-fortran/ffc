@@ -10,7 +10,7 @@ module ffc_case_test_session_array_mask_reduction_compiler
 end module ffc_case_test_session_array_mask_reduction_compiler
 
 subroutine case_test_session_array_mask_reduction_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_output, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -49,7 +49,7 @@ contains
             'end program main'
 
         test_array_vs_scalar = expect_output( &
-            source, ' ok'//new_line('a'), '/tmp/ffc_mask_scalar')
+            source, ' ok'//new_line('a'), scratch_path('ffc_mask_scalar'))
     end function test_array_vs_scalar
 
     logical function test_array_vs_array()
@@ -65,7 +65,7 @@ contains
             'end program main'
 
         test_array_vs_array = expect_output( &
-            source, ' ok'//new_line('a'), '/tmp/ffc_mask_array')
+            source, ' ok'//new_line('a'), scratch_path('ffc_mask_array'))
     end function test_array_vs_array
 
     logical function test_array_vs_constructor()
@@ -78,7 +78,7 @@ contains
             'end program main'
 
         test_array_vs_constructor = expect_output( &
-            source, ' ok'//new_line('a'), '/tmp/ffc_mask_ctor')
+            source, ' ok'//new_line('a'), scratch_path('ffc_mask_ctor'))
     end function test_array_vs_constructor
 
     logical function test_logical_constructor_equivalence()
@@ -110,7 +110,7 @@ contains
             'end program main'
 
         test_real_and_allocatable = expect_output( &
-            source, ' ok'//new_line('a'), '/tmp/ffc_mask_real_alloc')
+            source, ' ok'//new_line('a'), scratch_path('ffc_mask_real_alloc'))
     end function test_real_and_allocatable
 
     logical function test_elemental_abs_mask()
@@ -131,7 +131,7 @@ contains
 
         test_elemental_abs_mask = expect_output( &
             source, ' values exceed tolerance'//new_line('a'), &
-            '/tmp/ffc_mask_elemental_abs')
+            scratch_path('ffc_mask_elemental_abs'))
     end function test_elemental_abs_mask
 
     logical function test_complex_allocatable_abs_mask()
@@ -150,7 +150,7 @@ contains
             'end program main'
 
         test_complex_allocatable_abs_mask = expect_output( &
-            source, ' ok'//new_line('a'), '/tmp/ffc_mask_complex_alloc')
+            source, ' ok'//new_line('a'), scratch_path('ffc_mask_complex_alloc'))
     end function test_complex_allocatable_abs_mask
 
     logical function test_user_elemental_abs_mask()
@@ -168,7 +168,7 @@ contains
             'end program main'
 
         test_user_elemental_abs_mask = expect_error_contains( &
-            source, 'AST node is not an identifier', '/tmp/ffc_mask_user_abs')
+            source, 'AST node is not an identifier', scratch_path('ffc_mask_user_abs'))
     end function test_user_elemental_abs_mask
 
     logical function test_runtime_comparison_mask()
@@ -184,7 +184,7 @@ contains
             'end program main'
 
         test_runtime_comparison_mask = expect_output( &
-            source, ' ok'//new_line('a'), '/tmp/ffc_mask_runtime_comparison')
+            source, ' ok'//new_line('a'), scratch_path('ffc_mask_runtime_comparison'))
     end function test_runtime_comparison_mask
 
     logical function test_runtime_rank2_comparison_mask()
@@ -204,7 +204,7 @@ contains
             'end program main'
 
         test_runtime_rank2_comparison_mask = expect_output( &
-            source, ' ok'//new_line('a'), '/tmp/ffc_mask_runtime_rank2')
+            source, ' ok'//new_line('a'), scratch_path('ffc_mask_runtime_rank2'))
     end function test_runtime_rank2_comparison_mask
 
     logical function test_runtime_rank3_comparison_mask()
@@ -224,7 +224,7 @@ contains
             'end program main'
 
         test_runtime_rank3_comparison_mask = expect_output( &
-            source, ' ok'//new_line('a'), '/tmp/ffc_mask_runtime_rank3')
+            source, ' ok'//new_line('a'), scratch_path('ffc_mask_runtime_rank3'))
     end function test_runtime_rank3_comparison_mask
 
     logical function test_runtime_rank4_comparison_mask()

@@ -18,7 +18,7 @@ subroutine case_test_session_alloc_derived_array_component_compiler()
     ! stack (obj%z(i)%arr(j)) reaching deeper heap elements. Element storage is
     ! zero-initialised so nested allocatable component descriptors start
     ! unallocated. Covers the allocate_34 nesting shape from the lfortran corpus.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -62,7 +62,7 @@ contains
 
         test_element_read_write = expect_output( &
             source, '         100'//new_line('a'), &
-            '/tmp/ffc_alloc_derived_arr_rw')
+            scratch_path('ffc_alloc_derived_arr_rw'))
     end function test_element_read_write
 
     logical function test_lifecycle_exit_status()
@@ -91,7 +91,7 @@ contains
             'end program main'
 
         test_lifecycle_exit_status = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_derived_arr_life')
+            source, 0, scratch_path('ffc_alloc_derived_arr_life'))
     end function test_lifecycle_exit_status
 
     logical function test_nested_allocatable_stack()
@@ -123,7 +123,7 @@ contains
             'end program main'
 
         test_nested_allocatable_stack = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_derived_arr_nested')
+            source, 0, scratch_path('ffc_alloc_derived_arr_nested'))
     end function test_nested_allocatable_stack
 
 end subroutine case_test_session_alloc_derived_array_component_compiler

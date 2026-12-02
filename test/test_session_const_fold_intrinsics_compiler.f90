@@ -10,7 +10,7 @@ module ffc_case_test_session_const_fold_intrinsics_compiler
 end module ffc_case_test_session_const_fold_intrinsics_compiler
 
 subroutine case_test_session_const_fold_intrinsics_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -52,7 +52,7 @@ contains
             new_line('a')
 
         test_arith_bound_folds = expect_output(source, expected, &
-            '/tmp/ffc_session_const_fold_arith')
+            scratch_path('ffc_session_const_fold_arith'))
     end function test_arith_bound_folds
 
     logical function test_bit_op_bound_folds()
@@ -76,7 +76,7 @@ contains
             '           8           8           4           5'//new_line('a')
 
         test_bit_op_bound_folds = expect_output(source, expected, &
-            '/tmp/ffc_session_const_fold_bits')
+            scratch_path('ffc_session_const_fold_bits'))
     end function test_bit_op_bound_folds
 
     logical function test_ibits_scalar_kind8_fold()
@@ -93,7 +93,7 @@ contains
             '           2                    2'//new_line('a')
 
         test_ibits_scalar_kind8_fold = expect_output(source, expected, &
-            '/tmp/ffc_session_const_fold_ibits')
+            scratch_path('ffc_session_const_fold_ibits'))
     end function test_ibits_scalar_kind8_fold
 
     logical function test_merge_scalar_mask_bound()
@@ -111,7 +111,7 @@ contains
             '           3           7'//new_line('a')
 
         test_merge_scalar_mask_bound = expect_output(source, expected, &
-            '/tmp/ffc_session_const_fold_merge')
+            scratch_path('ffc_session_const_fold_merge'))
     end function test_merge_scalar_mask_bound
 
     logical function test_kind_inquiry_folds()
@@ -132,7 +132,7 @@ contains
             new_line('a')
 
         test_kind_inquiry_folds = expect_output(source, expected, &
-            '/tmp/ffc_session_const_fold_kind')
+            scratch_path('ffc_session_const_fold_kind'))
     end function test_kind_inquiry_folds
 
     logical function test_param_array_index_bound()
@@ -148,7 +148,7 @@ contains
             '           3           4'//new_line('a')
 
         test_param_array_index_bound = expect_output(source, expected, &
-            '/tmp/ffc_session_const_fold_param_arr')
+            scratch_path('ffc_session_const_fold_param_arr'))
     end function test_param_array_index_bound
 
     logical function test_product_dot_product_folds()
@@ -167,7 +167,7 @@ contains
             '          24           6           6'//new_line('a')
 
         test_product_dot_product_folds = expect_output(source, expected, &
-            '/tmp/ffc_session_const_fold_product')
+            scratch_path('ffc_session_const_fold_product'))
     end function test_product_dot_product_folds
 
     logical function test_array_reduction_folds()
@@ -186,7 +186,7 @@ contains
             '           9           5           2'//new_line('a')
 
         test_array_reduction_folds = expect_output(source, expected, &
-            '/tmp/ffc_session_const_fold_reduction')
+            scratch_path('ffc_session_const_fold_reduction'))
     end function test_array_reduction_folds
 
 end subroutine case_test_session_const_fold_intrinsics_compiler

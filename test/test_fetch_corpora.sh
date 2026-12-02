@@ -7,7 +7,7 @@ FETCH="$PROJECT_DIR/scripts/fetch_corpora.sh"
 SOURCE="${FFC_LFORTRAN_DIR:-$(dirname "$PROJECT_DIR")/lfortran}"
 PIN=$("$FETCH" --print-pins | sed -n 's/^lfortran_sha=//p')
 EXPECTED_URL="https://github.com/lfortran/lfortran"
-WORK=$(mktemp -d /tmp/ffc_fetch_test_XXXXXX)
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/ffc_fetch_test_XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
 make_checkout() {

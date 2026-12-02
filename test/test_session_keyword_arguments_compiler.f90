@@ -14,7 +14,7 @@ subroutine case_test_session_keyword_arguments_compiler()
     ! dummy names, so the caller may reorder or omit optional actuals. The
     ! oracle is the compiled program's exit status (and the compiler's
     ! diagnostic for invalid keyword usage).
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
     implicit none
     save
 
@@ -55,7 +55,7 @@ contains
             'end program main'
 
         test_reordered_keywords = expect_exit_status( &
-            source, 7, '/tmp/ffc_keyword_reorder_test')
+            source, 7, scratch_path('ffc_keyword_reorder_test'))
     end function test_reordered_keywords
 
     logical function test_positional_then_keyword()
@@ -74,7 +74,7 @@ contains
             'end program main'
 
         test_positional_then_keyword = expect_exit_status( &
-            source, 124, '/tmp/ffc_keyword_mixed_test')
+            source, 124, scratch_path('ffc_keyword_mixed_test'))
     end function test_positional_then_keyword
 
     logical function test_function_keywords()
@@ -93,7 +93,7 @@ contains
             'end program main'
 
         test_function_keywords = expect_exit_status( &
-            source, 8, '/tmp/ffc_keyword_function_test')
+            source, 8, scratch_path('ffc_keyword_function_test'))
     end function test_function_keywords
 
     logical function test_module_procedure_keywords()
@@ -116,7 +116,7 @@ contains
             'end program main'
 
         test_module_procedure_keywords = expect_exit_status( &
-            source, 13, '/tmp/ffc_keyword_module_test')
+            source, 13, scratch_path('ffc_keyword_module_test'))
     end function test_module_procedure_keywords
 
     logical function test_keyword_skips_optional()
@@ -136,7 +136,7 @@ contains
             'end program main'
 
         test_keyword_skips_optional = expect_exit_status( &
-            source, 7, '/tmp/ffc_keyword_optional_test')
+            source, 7, scratch_path('ffc_keyword_optional_test'))
     end function test_keyword_skips_optional
 
     logical function test_unknown_keyword_rejected()
@@ -152,7 +152,7 @@ contains
             'end program main'
 
         test_unknown_keyword_rejected = expect_error_contains( &
-            source, 'no dummy argument', '/tmp/ffc_keyword_unknown_test')
+            source, 'no dummy argument', scratch_path('ffc_keyword_unknown_test'))
     end function test_unknown_keyword_rejected
 
     logical function test_duplicate_keyword_rejected()
@@ -168,7 +168,7 @@ contains
             'end program main'
 
         test_duplicate_keyword_rejected = expect_error_contains( &
-            source, 'supplied more than once', '/tmp/ffc_keyword_dup_test')
+            source, 'supplied more than once', scratch_path('ffc_keyword_dup_test'))
     end function test_duplicate_keyword_rejected
 
     logical function test_positional_after_keyword_rejected()
@@ -184,7 +184,7 @@ contains
             'end program main'
 
         test_positional_after_keyword_rejected = expect_error_contains( &
-            source, 'after a keyword argument', '/tmp/ffc_keyword_order_test')
+            source, 'after a keyword argument', scratch_path('ffc_keyword_order_test'))
     end function test_positional_after_keyword_rejected
 
     logical function test_keyword_over_positional_rejected()
@@ -201,18 +201,24 @@ contains
             'end program main'
 
         test_keyword_over_positional_rejected = expect_error_contains( &
-            source, 'supplied more than once', '/tmp/ffc_keyword_clash_test')
+            source, 'supplied more than once', scratch_path('ffc_keyword_clash_test'))
     end function test_keyword_over_positional_rejected
 
     logical function test_separate_file_keywords() result(ok)
         ! A separately compiled module procedure carries its dummy names in the
         ! .fmod, so the using program may reorder its actuals by keyword.
-        character(len=*), parameter :: m_src = '/tmp/ffc_kw_sep_m.f90'
-        character(len=*), parameter :: main_src = '/tmp/ffc_kw_sep_main.f90'
-        character(len=*), parameter :: m_obj = '/tmp/ffc_kw_sep_m.o'
-        character(len=*), parameter :: main_exe = '/tmp/ffc_kw_sep_main'
-        character(len=*), parameter :: fmod = '/tmp/ffc_kw_sep_state.fmod'
+        character(len=:), allocatable :: m_src
+        character(len=:), allocatable :: main_src
+        character(len=:), allocatable :: m_obj
+        character(len=:), allocatable :: main_exe
+        character(len=:), allocatable :: fmod
         integer :: exit_stat, cmd_stat
+
+        m_src = scratch_path('ffc_kw_sep_m.f90')
+        main_src = scratch_path('ffc_kw_sep_main.f90')
+        m_obj = scratch_path('ffc_kw_sep_m.o')
+        main_exe = scratch_path('ffc_kw_sep_main')
+        fmod = scratch_path('ffc_kw_sep_state.fmod')
 
         ok = .false.
         if (.not. write_file(m_src, &

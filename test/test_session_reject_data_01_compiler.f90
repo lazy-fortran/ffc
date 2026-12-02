@@ -16,7 +16,7 @@ subroutine case_test_session_reject_data_01_compiler()
     ! constant expression of the object's type class. Each invalid form is
     ! rejected with its own diagnostic while the corrected neighbour compiles
     ! and runs.
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -54,7 +54,7 @@ contains
 
         test_parameter_object_rejected = expect_error_contains( &
             source, 'shall not appear in a DATA statement', &
-            '/tmp/ffc_data01_param_object')
+            scratch_path('ffc_data01_param_object'))
     end function test_parameter_object_rejected
 
     logical function test_pointer_object_rejected()
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_pointer_object_rejected = expect_error_contains( &
-            source, 'POINTER attribute', '/tmp/ffc_data01_pointer_object')
+            source, 'POINTER attribute', scratch_path('ffc_data01_pointer_object'))
     end function test_pointer_object_rejected
 
     logical function test_initialized_object_rejected()
@@ -80,7 +80,7 @@ contains
             'end program main'
 
         test_initialized_object_rejected = expect_error_contains( &
-            source, 'already is initialized', '/tmp/ffc_data01_initialized')
+            source, 'already is initialized', scratch_path('ffc_data01_initialized'))
     end function test_initialized_object_rejected
 
     logical function test_variable_value_rejected()
@@ -95,7 +95,7 @@ contains
 
         test_variable_value_rejected = expect_error_contains( &
             source, 'must be a PARAMETER in DATA statement', &
-            '/tmp/ffc_data01_variable_value')
+            scratch_path('ffc_data01_variable_value'))
     end function test_variable_value_rejected
 
     logical function test_type_mismatch_rejected()
@@ -111,7 +111,7 @@ contains
 
         test_type_mismatch_rejected = expect_error_contains( &
             source, 'incompatible types in DATA statement', &
-            '/tmp/ffc_data01_type_mismatch')
+            scratch_path('ffc_data01_type_mismatch'))
     end function test_type_mismatch_rejected
 
     logical function test_nonconstant_initializer_rejected()
@@ -128,7 +128,7 @@ contains
 
         test_nonconstant_initializer_rejected = expect_error_contains( &
             source, 'invalid initializer in DATA statement', &
-            '/tmp/ffc_data01_invalid_initializer')
+            scratch_path('ffc_data01_invalid_initializer'))
     end function test_nonconstant_initializer_rejected
 
     logical function test_variable_subscript_value_rejected()
@@ -143,7 +143,7 @@ contains
 
         test_variable_subscript_value_rejected = expect_error_contains( &
             source, 'must be a PARAMETER in DATA statement', &
-            '/tmp/ffc_data01_variable_subscript')
+            scratch_path('ffc_data01_variable_subscript'))
     end function test_variable_subscript_value_rejected
 
     logical function test_old_style_init_rejected()
@@ -156,7 +156,7 @@ contains
 
         test_old_style_init_rejected = expect_error_contains( &
             source, 'old-style slashed initialization', &
-            '/tmp/ffc_data01_old_style')
+            scratch_path('ffc_data01_old_style'))
     end function test_old_style_init_rejected
 
     logical function test_valid_data_statement_accepted()
@@ -172,7 +172,7 @@ contains
             'end program main'
 
         test_valid_data_statement_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_data01_valid_data')
+            source, 0, scratch_path('ffc_data01_valid_data'))
     end function test_valid_data_statement_accepted
 
     logical function test_valid_section_data_accepted()
@@ -188,7 +188,7 @@ contains
             'end program main'
 
         test_valid_section_data_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_data01_valid_section')
+            source, 0, scratch_path('ffc_data01_valid_section'))
     end function test_valid_section_data_accepted
 
 end subroutine case_test_session_reject_data_01_compiler

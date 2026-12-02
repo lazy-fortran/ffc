@@ -15,7 +15,7 @@ subroutine case_test_session_data_statement_compiler()
     ! position. Covers scalar and array initialisation, an executable
     ! assignment overriding DATA regardless of source order, a real array
     ! implied-do, and a hexadecimal BOZ constant.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -51,7 +51,7 @@ contains
 
         test_scalar_init = expect_output( &
             source, '          10          20'//new_line('a'), &
-            '/tmp/ffc_data_scalar')
+            scratch_path('ffc_data_scalar'))
     end function test_scalar_init
 
     logical function test_array_init()
@@ -65,7 +65,7 @@ contains
 
         test_array_init = expect_output( &
             source, '           1           2           3'//new_line('a'), &
-            '/tmp/ffc_data_array')
+            scratch_path('ffc_data_array'))
     end function test_array_init
 
     logical function test_assignment_overrides_data()
@@ -81,7 +81,7 @@ contains
 
         test_assignment_overrides_data = expect_output( &
             source, '           7           7'//new_line('a'), &
-            '/tmp/ffc_data_override')
+            scratch_path('ffc_data_override'))
     end function test_assignment_overrides_data
 
     logical function test_real_array_implied_do()
@@ -100,7 +100,7 @@ contains
             source, &
             '   1.00000000       3.00000000       2.00000000       4.00000000    '// &
             new_line('a'), &
-            '/tmp/ffc_data_implied_do')
+            scratch_path('ffc_data_implied_do'))
     end function test_real_array_implied_do
 
     logical function test_boz_constant()
@@ -114,7 +114,7 @@ contains
 
         test_boz_constant = expect_output( &
             source, '          16'//new_line('a'), &
-            '/tmp/ffc_data_boz')
+            scratch_path('ffc_data_boz'))
     end function test_boz_constant
 
     logical function test_strided_section_init()
@@ -132,7 +132,7 @@ contains
             source, &
             '           1           7           2           8           3'// &
             new_line('a'), &
-            '/tmp/ffc_data_section_stride')
+            scratch_path('ffc_data_section_stride'))
     end function test_strided_section_init
 
     logical function test_rank_two_section_and_repeat()
@@ -152,7 +152,7 @@ contains
             source, &
             '          10          20          30'//new_line('a')// &
             '   1.50000000       1.50000000    '//new_line('a'), &
-            '/tmp/ffc_data_section_rank2')
+            scratch_path('ffc_data_section_rank2'))
     end function test_rank_two_section_and_repeat
 
     logical function test_repeated_value_init()
@@ -167,7 +167,7 @@ contains
         test_repeated_value_init = expect_output( &
             source, &
             '           3           3           3           3'//new_line('a'), &
-            '/tmp/ffc_data_repeat')
+            scratch_path('ffc_data_repeat'))
     end function test_repeated_value_init
 
     logical function test_nested_derived_constructor()
@@ -189,7 +189,7 @@ contains
 
         test_nested_derived_constructor = expect_output( &
             source, '           3           4'//new_line('a'), &
-            '/tmp/ffc_data_derived_ctor')
+            scratch_path('ffc_data_derived_ctor'))
     end function test_nested_derived_constructor
 
     logical function test_empty_derived_constructor_data()
@@ -208,7 +208,7 @@ contains
 
         test_empty_derived_constructor_data = expect_output( &
             source, '          17'//new_line('a'), &
-            '/tmp/ffc_data_empty_derived')
+            scratch_path('ffc_data_empty_derived'))
     end function test_empty_derived_constructor_data
 
 end subroutine case_test_session_data_statement_compiler

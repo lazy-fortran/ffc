@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_associated2_compiler
 end module ffc_case_test_session_pointer_associated2_compiler
 
 subroutine case_test_session_pointer_associated2_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -30,7 +30,7 @@ subroutine case_test_session_pointer_associated2_compiler()
         'if (associated(p, u)) stop 2'//new_line('a')// &
         'stop 0'//new_line('a')// &
         'end program main', 0, &
-        '/tmp/ffc_associated2_test')) stop 1
+        scratch_path('ffc_associated2_test'))) stop 1
 
     print *, 'PASS: two-argument associated(p, t)'
 end subroutine case_test_session_pointer_associated2_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_huge_intrinsic_compiler
 end module ffc_case_test_session_huge_intrinsic_compiler
 
 subroutine case_test_session_huge_intrinsic_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_no_error, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_no_error, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_repeat_huge_count_compiles = expect_no_error( &
-            source, '/tmp/ffc_huge_repeat_compile')
+            source, scratch_path('ffc_huge_repeat_compile'))
     end function test_repeat_huge_count_compiles
 
     logical function test_real_huge_count_is_rejected()
@@ -59,7 +59,7 @@ contains
 
         test_real_huge_count_is_rejected = expect_error_contains( &
             source, 'HUGE argument must be INTEGER', &
-            '/tmp/ffc_huge_repeat_real_count')
+            scratch_path('ffc_huge_repeat_real_count'))
     end function test_real_huge_count_is_rejected
 
     logical function test_wide_huge_count_is_rejected()
@@ -70,7 +70,7 @@ contains
 
         test_wide_huge_count_is_rejected = expect_error_contains( &
             source, 'HUGE result exceeds INTEGER(4)', &
-            '/tmp/ffc_huge_repeat_wide_count')
+            scratch_path('ffc_huge_repeat_wide_count'))
     end function test_wide_huge_count_is_rejected
 
     logical function test_huge_arity_is_rejected()
@@ -81,7 +81,7 @@ contains
 
         test_huge_arity_is_rejected = expect_error_contains( &
             source, 'huge requires one argument', &
-            '/tmp/ffc_huge_wrong_arity')
+            scratch_path('ffc_huge_wrong_arity'))
     end function test_huge_arity_is_rejected
 
 end subroutine case_test_session_huge_intrinsic_compiler

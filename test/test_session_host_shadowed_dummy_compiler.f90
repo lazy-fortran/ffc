@@ -13,7 +13,7 @@ subroutine case_test_session_host_shadowed_dummy_compiler()
     !! A contained procedure whose scalar dummy shadows a host array must keep
     !! the host array's declaration intact, however deeply the dummy is used
     !! inside nested ASSOCIATE constructs (#584).
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -55,7 +55,7 @@ contains
 
         test_nested_associate_shadowing_dummy = expect_output( &
             source, '   5.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_host_shadow_nested')
+            scratch_path('ffc_session_host_shadow_nested'))
     end function test_nested_associate_shadowing_dummy
 
     logical function test_single_associate_shadowing_dummy()
@@ -77,7 +77,7 @@ contains
 
         test_single_associate_shadowing_dummy = expect_output( &
             source, '   3.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_host_shadow_single')
+            scratch_path('ffc_session_host_shadow_single'))
     end function test_single_associate_shadowing_dummy
 
 end subroutine case_test_session_host_shadowed_dummy_compiler

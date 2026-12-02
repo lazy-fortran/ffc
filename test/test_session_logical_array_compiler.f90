@@ -14,7 +14,7 @@ subroutine case_test_session_logical_array_compiler()
     ! declaration, element write/read, scalar broadcast, whole-array copy, and
     ! rank-2 element access. Logical occupies an i32 slot, so element storage
     ! mirrors integer arrays while list-directed print formats T/F.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
             'end program main'
 
         test_element_write_and_print = expect_output( &
-            source, ' T F T'//new_line('a'), '/tmp/ffc_logical_arr_elem')
+            source, ' T F T'//new_line('a'), scratch_path('ffc_logical_arr_elem'))
     end function test_element_write_and_print
 
     logical function test_broadcast_and_copy()
@@ -59,7 +59,7 @@ contains
             'end program main'
 
         test_broadcast_and_copy = expect_output( &
-            source, ' T T T'//new_line('a'), '/tmp/ffc_logical_arr_copy')
+            source, ' T T T'//new_line('a'), scratch_path('ffc_logical_arr_copy'))
     end function test_broadcast_and_copy
 
     logical function test_rank2_elements()
@@ -82,7 +82,7 @@ contains
         test_rank2_elements = expect_output( &
             source, ' T'//new_line('a')//' F'//new_line('a')// &
             ' F'//new_line('a')//' T'//new_line('a'), &
-            '/tmp/ffc_logical_arr_rank2')
+            scratch_path('ffc_logical_arr_rank2'))
     end function test_rank2_elements
 
 end subroutine case_test_session_logical_array_compiler

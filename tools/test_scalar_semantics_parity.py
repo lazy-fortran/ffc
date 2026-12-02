@@ -26,6 +26,7 @@ stays visible without turning the guard red; deleting them would hide #761.
 Run:  python3 tools/test_scalar_semantics_parity.py
 """
 from __future__ import annotations
+import os
 
 import hashlib
 import subprocess
@@ -34,8 +35,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/scalsem")
-REPORT = Path("/var/tmp/ffc-goal/perf/scalsem/report.tsv")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/scalsem")
+REPORT = WORK / "report.tsv"
 
 DECL = {
     "int": "integer :: i, j\n  integer :: ia(4)",

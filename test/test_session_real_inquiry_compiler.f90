@@ -10,7 +10,7 @@ module ffc_case_test_session_real_inquiry_compiler
 end module ffc_case_test_session_real_inquiry_compiler
 
 subroutine case_test_session_real_inquiry_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
             'end program main'
 
         test_tiny_f32_expression = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_tiny_f32_expr_test')
+            source, 0, scratch_path('ffc_session_tiny_f32_expr_test'))
     end function test_tiny_f32_expression
 
     logical function test_huge_f32_comparison()
@@ -54,7 +54,7 @@ contains
             'end program main'
 
         test_huge_f32_comparison = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_huge_f32_cmp_test')
+            source, 0, scratch_path('ffc_session_huge_f32_cmp_test'))
     end function test_huge_f32_comparison
 
     logical function test_epsilon_f64_expression()
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_epsilon_f64_expression = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_epsilon_f64_expr_test')
+            source, 0, scratch_path('ffc_session_epsilon_f64_expr_test'))
     end function test_epsilon_f64_expression
 
     logical function test_tiny_f64_variable_arg()
@@ -81,7 +81,7 @@ contains
             'end program main'
 
         test_tiny_f64_variable_arg = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_tiny_f64_var_test')
+            source, 0, scratch_path('ffc_session_tiny_f64_var_test'))
     end function test_tiny_f64_variable_arg
 
     logical function test_epsilon_f32_print()
@@ -92,7 +92,7 @@ contains
 
         test_epsilon_f32_print = expect_output( &
             source, '   1.19209290E-07'//new_line('a'), &
-            '/tmp/ffc_session_epsilon_f32_print_test')
+            scratch_path('ffc_session_epsilon_f32_print_test'))
     end function test_epsilon_f32_print
 
 end subroutine case_test_session_real_inquiry_compiler

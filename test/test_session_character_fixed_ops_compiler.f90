@@ -14,7 +14,7 @@ subroutine case_test_session_character_fixed_ops_compiler()
     ! padding/truncation, fixed-length dummy arguments, lexical comparisons,
     ! SELECT CASE character ranges, and named constants with a declared
     ! length or a concatenation of earlier named constants.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
 
         test_assignment_pads_shorter_source = expect_output( &
             source, ' [hi    ]'//new_line('a'), &
-            '/tmp/ffc_session_char_fixed_ops_pad_test')
+            scratch_path('ffc_session_char_fixed_ops_pad_test'))
     end function test_assignment_pads_shorter_source
 
     logical function test_assignment_truncates_longer_source()
@@ -63,7 +63,7 @@ contains
 
         test_assignment_truncates_longer_source = expect_output( &
             source, ' [hel]'//new_line('a'), &
-            '/tmp/ffc_session_char_fixed_ops_trunc_test')
+            scratch_path('ffc_session_char_fixed_ops_trunc_test'))
     end function test_assignment_truncates_longer_source
 
     logical function test_fixed_dummy_keeps_declared_length()
@@ -84,7 +84,7 @@ contains
             'end program main'
 
         test_fixed_dummy_keeps_declared_length = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_char_fixed_dummy_test')
+            source, 0, scratch_path('ffc_session_char_fixed_dummy_test'))
     end function test_fixed_dummy_keeps_declared_length
 
     logical function test_equality_comparison()
@@ -99,7 +99,7 @@ contains
 
         test_equality_comparison = expect_output( &
             source, ' eq ok'//new_line('a')//' ne ok'//new_line('a'), &
-            '/tmp/ffc_session_char_eq_test')
+            scratch_path('ffc_session_char_eq_test'))
     end function test_equality_comparison
 
     logical function test_lexical_ordering_with_blank_padding()
@@ -122,7 +122,7 @@ contains
         test_lexical_ordering_with_blank_padding = expect_output( &
             source, ' padded eq'//new_line('a')//' lt ok'//new_line('a')// &
             ' gt ok'//new_line('a'), &
-            '/tmp/ffc_session_char_lexical_test')
+            scratch_path('ffc_session_char_lexical_test'))
     end function test_lexical_ordering_with_blank_padding
 
     logical function test_select_case_character_range()
@@ -142,7 +142,7 @@ contains
 
         test_select_case_character_range = expect_output( &
             source, ' a-j'//new_line('a'), &
-            '/tmp/ffc_session_char_case_range_test')
+            scratch_path('ffc_session_char_case_range_test'))
     end function test_select_case_character_range
 
     logical function test_named_constant_declared_length()
@@ -162,7 +162,7 @@ contains
 
         test_named_constant_declared_length = expect_output( &
             source, ' apple|apple   Ball      apple'//new_line('a'), &
-            '/tmp/ffc_session_char_const_len_test')
+            scratch_path('ffc_session_char_const_len_test'))
     end function test_named_constant_declared_length
 
 end subroutine case_test_session_character_fixed_ops_compiler

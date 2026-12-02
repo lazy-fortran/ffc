@@ -14,7 +14,7 @@ subroutine case_test_session_allocate_typespec_compiler()
     ! allocate(<derived> :: c). The character form sizes a deferred-length
     ! character scalar from an integer literal, a variable, or len(other); the
     ! derived form binds a scalar allocatable derived variable.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -50,7 +50,7 @@ contains
         test_char_len_variable = expect_output(source, &
             ' String: Hello, World!'//new_line('a')// &
             ' Length:           13'//new_line('a'), &
-            '/tmp/ffc_alloc_typespec_var')
+            scratch_path('ffc_alloc_typespec_var'))
     end function test_char_len_variable
 
     logical function test_char_len_literal()
@@ -64,7 +64,7 @@ contains
             'end program main'
 
         test_char_len_literal = expect_output(source, &
-            ' abcdefgh'//new_line('a'), '/tmp/ffc_alloc_typespec_lit')
+            ' abcdefgh'//new_line('a'), scratch_path('ffc_alloc_typespec_lit'))
     end function test_char_len_literal
 
     logical function test_char_len_of_arg()
@@ -84,7 +84,7 @@ contains
             'end program main'
 
         test_char_len_of_arg = expect_output(source, &
-            ' Hello'//new_line('a'), '/tmp/ffc_alloc_typespec_lenarg')
+            ' Hello'//new_line('a'), scratch_path('ffc_alloc_typespec_lenarg'))
     end function test_char_len_of_arg
 
     logical function test_derived_typespec()
@@ -101,7 +101,7 @@ contains
             'end program main'
 
         test_derived_typespec = expect_output(source, &
-            '   5.00000000    '//new_line('a'), '/tmp/ffc_alloc_typespec_derived')
+            '   5.00000000    '//new_line('a'), scratch_path('ffc_alloc_typespec_derived'))
     end function test_derived_typespec
 
 end subroutine case_test_session_allocate_typespec_compiler

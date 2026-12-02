@@ -10,7 +10,7 @@ module ffc_case_test_session_type_bound_compiler
 end module ffc_case_test_session_type_bound_compiler
 
 subroutine case_test_session_type_bound_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -59,7 +59,7 @@ contains
             'end program main'
 
         test_bound_sub_and_fn = expect_exit_status( &
-            source, 42, '/tmp/ffc_type_bound_sub_fn_test')
+            source, 42, scratch_path('ffc_type_bound_sub_fn_test'))
     end function test_bound_sub_and_fn
 
     ! Bound function with an explicit argument, result combined and printed.
@@ -89,7 +89,7 @@ contains
 
         test_bound_call_output = expect_output( &
             source, '         123'//new_line('a'), &
-            '/tmp/ffc_type_bound_out_test')
+            scratch_path('ffc_type_bound_out_test'))
     end function test_bound_call_output
 
     ! A pass(self) renamed passed-object dummy: the bound subroutine receives
@@ -120,7 +120,7 @@ contains
             'end program main'
 
         test_bound_pass_rename = expect_exit_status( &
-            source, 12, '/tmp/ffc_type_bound_pass_test')
+            source, 12, scratch_path('ffc_type_bound_pass_test'))
     end function test_bound_pass_rename
 
     ! PRINT formats a bound function result by the result kind of its
@@ -168,7 +168,7 @@ contains
             '   2.50000000      0.75000000000000000      T'//new_line('a')// &
             '   2.50000000      0.75000000000000000      T'//new_line('a')// &
             '   3.50000000       1.5000000000000000     '//new_line('a'), &
-            '/tmp/ffc_type_bound_kinds_print_test')
+            scratch_path('ffc_type_bound_kinds_print_test'))
     end function test_bound_result_kinds_print
 
 end subroutine case_test_session_type_bound_compiler

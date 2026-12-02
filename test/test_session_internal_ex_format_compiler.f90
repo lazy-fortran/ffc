@@ -14,7 +14,7 @@ subroutine case_test_session_internal_ex_format_compiler()
     ! write (buf, '(Ew.dEe,nX)') value emits an exact-width exponential field
     ! and then advances the cursor n blanks. Expected buffers match gfortran
     ! byte for byte.
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -47,7 +47,7 @@ contains
 
         test_e_then_x_then_integer = expect_output( &
             source, '[  0.1235E+05    7]'//new_line('a'), &
-            '/tmp/ffc_internal_ex_basic_test')
+            scratch_path('ffc_internal_ex_basic_test'))
     end function test_e_then_x_then_integer
 
     logical function test_e_with_exponent_width()
@@ -62,7 +62,7 @@ contains
 
         test_e_with_exponent_width = expect_output( &
             source, '[    0.1235E+005]'//new_line('a'), &
-            '/tmp/ffc_internal_ex_expwidth_test')
+            scratch_path('ffc_internal_ex_expwidth_test'))
     end function test_e_with_exponent_width
 
     logical function test_trailing_x_blanks()
@@ -77,7 +77,7 @@ contains
 
         test_trailing_x_blanks = expect_output( &
             source, '[  0.1235E+05        ]'//new_line('a'), &
-            '/tmp/ffc_internal_ex_trailing_test')
+            scratch_path('ffc_internal_ex_trailing_test'))
     end function test_trailing_x_blanks
 
     logical function test_missing_precision_is_diagnosed()
@@ -92,7 +92,7 @@ contains
 
         test_missing_precision_is_diagnosed = expect_error_contains( &
             source, 'E edit descriptor requires width and precision', &
-            '/tmp/ffc_internal_ex_baddesc_test')
+            scratch_path('ffc_internal_ex_baddesc_test'))
     end function test_missing_precision_is_diagnosed
 
 end subroutine case_test_session_internal_ex_format_compiler

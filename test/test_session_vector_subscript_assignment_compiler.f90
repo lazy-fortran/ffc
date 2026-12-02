@@ -14,7 +14,7 @@ subroutine case_test_session_vector_subscript_assignment_compiler()
     ! Fortran requires the RHS and the index vector to be evaluated before any
     ! element of the target is redefined, so a self-referential scatter such as
     ! a(v) = a(w) must observe the original values of a.
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
             source, &
             '          20           2          30           4          10'// &
             new_line('a'), &
-            '/tmp/ffc_session_vector_subscript_reorder_test')
+            scratch_path('ffc_session_vector_subscript_reorder_test'))
     end function test_reordered_scatter
 
     logical function test_repeated_indices()
@@ -71,7 +71,7 @@ contains
         test_repeated_indices = expect_output( &
             source, &
             '           0           8           0           9'//new_line('a'), &
-            '/tmp/ffc_session_vector_subscript_repeat_test')
+            scratch_path('ffc_session_vector_subscript_repeat_test'))
     end function test_repeated_indices
 
     logical function test_self_referential()
@@ -89,7 +89,7 @@ contains
         test_self_referential = expect_output( &
             source, &
             '           2           1           4           3'//new_line('a'), &
-            '/tmp/ffc_session_vector_subscript_self_test')
+            scratch_path('ffc_session_vector_subscript_self_test'))
     end function test_self_referential
 
     logical function test_scalar_rhs()
@@ -106,7 +106,7 @@ contains
             source, &
             '           1          99           3          99           5'// &
             new_line('a'), &
-            '/tmp/ffc_session_vector_subscript_scalar_test')
+            scratch_path('ffc_session_vector_subscript_scalar_test'))
     end function test_scalar_rhs
 
     logical function test_real_scatter()
@@ -122,7 +122,7 @@ contains
 
         test_real_scatter = expect_output( &
             source, '   18.000000000000000     '//new_line('a'), &
-            '/tmp/ffc_session_vector_subscript_real_test')
+            scratch_path('ffc_session_vector_subscript_real_test'))
     end function test_real_scatter
 
     logical function test_literal_vector()
@@ -137,7 +137,7 @@ contains
         test_literal_vector = expect_output( &
             source, &
             '           1          80           3          70'//new_line('a'), &
-            '/tmp/ffc_session_vector_subscript_literal_test')
+            scratch_path('ffc_session_vector_subscript_literal_test'))
     end function test_literal_vector
 
     logical function test_out_of_bounds_rejected()
@@ -151,7 +151,7 @@ contains
 
         test_out_of_bounds_rejected = expect_error_contains( &
             source, 'out of bounds', &
-            '/tmp/ffc_session_vector_subscript_bounds_test')
+            scratch_path('ffc_session_vector_subscript_bounds_test'))
     end function test_out_of_bounds_rejected
 
     logical function test_nonconformable_rejected()
@@ -166,7 +166,7 @@ contains
 
         test_nonconformable_rejected = expect_error_contains( &
             source, 'nonconformable', &
-            '/tmp/ffc_session_vector_subscript_shape_test')
+            scratch_path('ffc_session_vector_subscript_shape_test'))
     end function test_nonconformable_rejected
 
     logical function test_noninteger_vector_rejected()
@@ -182,7 +182,7 @@ contains
 
         test_noninteger_vector_rejected = expect_error_contains( &
             source, 'integer', &
-            '/tmp/ffc_session_vector_subscript_kind_test')
+            scratch_path('ffc_session_vector_subscript_kind_test'))
     end function test_noninteger_vector_rejected
 
 end subroutine case_test_session_vector_subscript_assignment_compiler

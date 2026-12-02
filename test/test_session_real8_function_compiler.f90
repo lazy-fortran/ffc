@@ -10,7 +10,7 @@ module ffc_case_test_session_real8_function_compiler
 end module ffc_case_test_session_real8_function_compiler
 
 subroutine case_test_session_real8_function_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -41,7 +41,7 @@ subroutine case_test_session_real8_function_compiler()
 
     ! scaled(40)=41.0, scaled(1)=2.0, total=43.0, nint=43.
     if (.not. expect_exit_status(source, 43, &
-        '/tmp/ffc_session_real8_function_test')) stop 1
+        scratch_path('ffc_session_real8_function_test'))) stop 1
 
     print *, 'PASS: real(8) contained functions lower through direct LIRIC session'
 end subroutine case_test_session_real8_function_compiler

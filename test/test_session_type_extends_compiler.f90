@@ -10,7 +10,7 @@ module ffc_case_test_session_type_extends_compiler
 end module ffc_case_test_session_type_extends_compiler
 
 subroutine case_test_session_type_extends_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_error_contains, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -55,7 +55,7 @@ contains
 
         ! 1 + 8 + 64 = 73; distinct positional weights catch any slot aliasing.
         test_parent_first_layout = expect_exit_status( &
-            source, 73, '/tmp/ffc_extends_layout_test')
+            source, 73, scratch_path('ffc_extends_layout_test'))
     end function test_parent_first_layout
 
     logical function test_child_with_no_own_components()
@@ -74,7 +74,7 @@ contains
             'end program main'
 
         test_child_with_no_own_components = expect_exit_status( &
-            source, 42, '/tmp/ffc_extends_empty_child_test')
+            source, 42, scratch_path('ffc_extends_empty_child_test'))
     end function test_child_with_no_own_components
 
     logical function test_array_parent_component_on_child()
@@ -97,7 +97,7 @@ contains
 
         ! 5 + 9 + 1 = 15
         test_array_parent_component_on_child = expect_exit_status( &
-            source, 15, '/tmp/ffc_extends_array_test')
+            source, 15, scratch_path('ffc_extends_array_test'))
     end function test_array_parent_component_on_child
 
     logical function test_inherited_type_bound_call()
@@ -124,7 +124,7 @@ contains
             'end program main'
 
         test_inherited_type_bound_call = expect_exit_status( &
-            source, 8, '/tmp/ffc_extends_tbp_test')
+            source, 8, scratch_path('ffc_extends_tbp_test'))
     end function test_inherited_type_bound_call
 
     logical function test_child_overrides_parent_binding()
@@ -160,7 +160,7 @@ contains
 
         ! child_get returns 3 + 10 = 13; base_get would return 3.
         test_child_overrides_parent_binding = expect_exit_status( &
-            source, 13, '/tmp/ffc_extends_override_test')
+            source, 13, scratch_path('ffc_extends_override_test'))
     end function test_child_overrides_parent_binding
 
     logical function test_child_adds_own_binding()
@@ -195,7 +195,7 @@ contains
 
         ! get() returns 5, get_extra() returns 7; total = 12.
         test_child_adds_own_binding = expect_exit_status( &
-            source, 12, '/tmp/ffc_extends_new_binding_test')
+            source, 12, scratch_path('ffc_extends_new_binding_test'))
     end function test_child_adds_own_binding
 
     logical function test_missing_parent_diagnostic()
@@ -212,7 +212,7 @@ contains
 
         test_missing_parent_diagnostic = expect_error_contains( &
             source, 'Parent type not found', &
-            '/tmp/ffc_extends_missing_parent_test')
+            scratch_path('ffc_extends_missing_parent_test'))
     end function test_missing_parent_diagnostic
 
     logical function test_parent_component_access()

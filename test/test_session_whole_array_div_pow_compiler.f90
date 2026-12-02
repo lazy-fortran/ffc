@@ -10,7 +10,7 @@ module ffc_case_test_session_whole_array_div_pow_compiler
 end module ffc_case_test_session_whole_array_div_pow_compiler
 
 subroutine case_test_session_whole_array_div_pow_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -37,7 +37,7 @@ contains
 
         test_integer_whole_array_division = expect_output( &
             source, '           3           2           3'//new_line('a'), &
-            '/tmp/ffc_wa_intdiv_test')
+            scratch_path('ffc_wa_intdiv_test'))
     end function test_integer_whole_array_division
 
     logical function test_integer_whole_array_power()
@@ -51,7 +51,7 @@ contains
 
         test_integer_whole_array_power = expect_output( &
             source, '           4           9          16'//new_line('a'), &
-            '/tmp/ffc_wa_intpow_test')
+            scratch_path('ffc_wa_intpow_test'))
     end function test_integer_whole_array_power
 
     logical function test_real_whole_array_power()
@@ -65,7 +65,7 @@ contains
 
         test_real_whole_array_power = expect_output( &
             source, '   4.00000000       9.00000000    '//new_line('a'), &
-            '/tmp/ffc_wa_realpow_test')
+            scratch_path('ffc_wa_realpow_test'))
     end function test_real_whole_array_power
 
     logical function test_array_constructor_operand()
@@ -79,7 +79,7 @@ contains
 
         test_array_constructor_operand = expect_output( &
             source, '          11          22          33'//new_line('a'), &
-            '/tmp/ffc_wa_ctor_operand_test')
+            scratch_path('ffc_wa_ctor_operand_test'))
     end function test_array_constructor_operand
 
     logical function test_scalar_call_broadcast()
@@ -96,7 +96,7 @@ contains
 
         test_scalar_call_broadcast = expect_output( &
             source, '   4.00000000       4.00000000       4.00000000    ' &
-            //new_line('a'), '/tmp/ffc_wa_scalar_call_test')
+            //new_line('a'), scratch_path('ffc_wa_scalar_call_test'))
     end function test_scalar_call_broadcast
 
 end subroutine case_test_session_whole_array_div_pow_compiler

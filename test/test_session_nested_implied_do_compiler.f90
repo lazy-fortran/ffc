@@ -14,7 +14,7 @@ subroutine case_test_session_nested_implied_do_compiler()
     ! fold at compile time into a flat array. The inner loop fills consecutive
     ! elements with a shared running slot. Outputs match gfortran list-directed
     ! formatting.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
         test_two_level = expect_output( &
             source, &
             '           2           3           3           4           4'// &
-            '           5'//new_line('a'), '/tmp/ffc_nested_id_2lvl')
+            '           5'//new_line('a'), scratch_path('ffc_nested_id_2lvl'))
     end function test_two_level
 
     logical function test_three_by_four()
@@ -63,7 +63,7 @@ contains
             '           1           2           3           4           5'// &
             '           6           7           8           9          10'// &
             '          11          12'//new_line('a'), &
-            '/tmp/ffc_nested_id_3x4')
+            scratch_path('ffc_nested_id_3x4'))
     end function test_three_by_four
 
 end subroutine case_test_session_nested_implied_do_compiler

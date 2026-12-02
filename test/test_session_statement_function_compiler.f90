@@ -15,7 +15,7 @@ subroutine case_test_session_statement_function_compiler()
     ! site: the actual arguments replace the dummy names in the stored body
     ! expression, which is lowered in place (scalar). Covers an integer and a
     ! real statement function called and printed; outputs match gfortran -w.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
 
         test_integer_statement_function = expect_output( &
             source, '          17'//new_line('a'), &
-            '/tmp/ffc_stmt_fn_int')
+            scratch_path('ffc_stmt_fn_int'))
     end function test_integer_statement_function
 
     logical function test_real_statement_function()
@@ -60,7 +60,7 @@ contains
 
         test_real_statement_function = expect_output( &
             source, '   12.5663605    '//new_line('a'), &
-            '/tmp/ffc_stmt_fn_real')
+            scratch_path('ffc_stmt_fn_real'))
     end function test_real_statement_function
 
 end subroutine case_test_session_statement_function_compiler

@@ -10,6 +10,7 @@ module ffc_case_test_session_integer_kind_compare_compiler
 end module ffc_case_test_session_integer_kind_compare_compiler
 
 subroutine case_test_session_integer_kind_compare_compiler()
+    use ffc_test_support, only: scratch_path
     ! Verify integer(1)/(2)/(8) comparisons in an `if` condition lower to a
     ! same-width icmp (rather than falling through to the default integer(4)
     ! path, which rejects a non-default-kind identifier), and that the
@@ -94,7 +95,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_ikc_'//trim(stem)
+        base = scratch_path('ffc_ikc_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -121,7 +122,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

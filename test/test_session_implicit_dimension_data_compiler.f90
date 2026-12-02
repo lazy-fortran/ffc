@@ -10,7 +10,7 @@ module ffc_case_test_session_implicit_dimension_data_compiler
 end module ffc_case_test_session_implicit_dimension_data_compiler
 
 subroutine case_test_session_implicit_dimension_data_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -28,5 +28,5 @@ subroutine case_test_session_implicit_dimension_data_compiler()
         'end program main'
 
     if (.not. expect_output(source, ' PASS'//new_line('a'), &
-                            '/tmp/ffc_implicit_dimension_data')) stop 1
+                            scratch_path('ffc_implicit_dimension_data'))) stop 1
 end subroutine case_test_session_implicit_dimension_data_compiler

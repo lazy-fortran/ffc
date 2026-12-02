@@ -27,12 +27,14 @@ end module ffc_case_test_session_unit_runtime_compiler
 
 subroutine case_test_session_unit_runtime_compiler()
     use ffc_runtime_link, only: ffc_runtime_link_input
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
-    character(len=*), parameter :: WORK = '/tmp/ffc_unit_runtime_396'
+    character(len=:), allocatable :: WORK
     logical :: all_passed
+
+    WORK = scratch_path('ffc_unit_runtime_396')
 
     print *, '=== runtime file-unit state tests (#396) ==='
 
@@ -58,8 +60,10 @@ contains
 
     integer function status_of(command) result(status)
         character(len=*), intent(in) :: command
-        character(len=*), parameter :: rc_file = WORK//'/rc'
+        character(len=:), allocatable :: rc_file
         integer :: unit, ios, exit_stat, cmd_stat
+
+        rc_file = WORK//'/rc'
 
         status = -1
         call execute_command_line('{ '//command//' ; } > '//WORK// &
@@ -76,10 +80,13 @@ contains
     ! Drives the runtime entry points from C. Each failing check exits with
     ! its own number, so a failure says which contract broke.
     logical function test_runtime_status_codes() result(ok)
-        character(len=*), parameter :: driver = WORK//'/unit_driver.c'
-        character(len=*), parameter :: exe = WORK//'/unit_driver'
+        character(len=:), allocatable :: driver
+        character(len=:), allocatable :: exe
         character(len=:), allocatable :: link_input, error_msg
         integer :: unit, ios, status
+
+        driver = WORK//'/unit_driver.c'
+        exe = WORK//'/unit_driver'
 
         ok = .false.
         call ffc_runtime_link_input(link_input, error_msg)
@@ -158,11 +165,13 @@ contains
     ! The unit number is only known at run time. Regression guard for the
     ! switch from a compile-time-resolved slot to a run-time unit number.
     logical function test_runtime_computed_unit_number() result(ok)
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  integer :: u, n'//new_line('a')// &
             '  u = 17 + command_argument_count()'//new_line('a')// &
-            '  open(unit=u, file=''/tmp/ffc_unit_396_a.dat'', '// &
+            '  open(unit=u, file='''//scratch_path('ffc_unit_396_a.dat')//''', '// &
             'status=''replace'')'//new_line('a')// &
             '  write(u, *) 31'//new_line('a')// &
             '  rewind(u)'//new_line('a')// &
@@ -178,7 +187,9 @@ contains
     ! A unit opened inside a procedure is still connected after that
     ! procedure returns, because the connection belongs to the process.
     logical function test_unit_survives_the_opening_scope() result(ok)
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  integer :: n'//new_line('a')// &
             '  call fill()'//new_line('a')// &
@@ -188,7 +199,7 @@ contains
             '  print *, n'//new_line('a')// &
             'contains'//new_line('a')// &
             '  subroutine fill()'//new_line('a')// &
-            '    open(unit=23, file=''/tmp/ffc_unit_396_b.dat'', '// &
+            '    open(unit=23, file='''//scratch_path('ffc_unit_396_b.dat')//''', '// &
             'status=''replace'')'//new_line('a')// &
             '    write(23, *) 64'//new_line('a')// &
             '  end subroutine fill'//new_line('a')// &

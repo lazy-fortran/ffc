@@ -132,7 +132,7 @@ if [ -n "$FROM_SNAPSHOT" ]; then
     # Without a corpus run the snapshot cannot follow the manifests and
     # sibling revisions, but the dashboard must still render from it.
     [ "$ALLOW_STALE" -eq 1 ] || validate_snapshot_freshness "$FROM_SNAPSHOT"
-    GENERATED=$(mktemp "${TMPDIR:-/var/tmp}/ffc_parity_status_XXXXXX.md")
+    GENERATED=$(mktemp "${TMPDIR:-/tmp}/ffc_parity_status_XXXXXX.md")
     trap 'rm -f "$GENERATED"' EXIT
     render_snapshot "$FROM_SNAPSHOT" "$GENERATED"
     if [ "$CHECK_ONLY" -eq 1 ]; then
@@ -151,7 +151,7 @@ fi
 
 for suite in "${SUITES[@]}"; do
     if [[ ! -v "REPORTS[$suite]" ]]; then
-        REPORTS["$suite"]="${TMPDIR:-/var/tmp}/ffc_parity_${suite}.jsonl"
+        REPORTS["$suite"]="${TMPDIR:-/tmp}/ffc_parity_${suite}.jsonl"
     fi
     [ -s "${REPORTS[$suite]}" ] || \
         fail "missing report: ${REPORTS[$suite]}"
@@ -164,7 +164,7 @@ if [ -n "$EPOCH_LOCK" ]; then
     python3 "$SCRIPT_DIR/lock_conformance_epoch.py" "${epoch_args[@]}" \
         --check "$EPOCH_LOCK" || exit 1
 fi
-TMPDIR_WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/ffc_parity_dashboard_XXXXXX")
+TMPDIR_WORK=$(mktemp -d "${TMPDIR:-/tmp}/ffc_parity_dashboard_XXXXXX")
 trap 'rm -rf "$TMPDIR_WORK"' EXIT
 ROWS="$TMPDIR_WORK/rows.tsv"
 SUMMARIES="$TMPDIR_WORK/summaries.tsv"

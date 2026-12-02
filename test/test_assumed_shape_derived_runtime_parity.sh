@@ -32,7 +32,7 @@ if ! [ "$RUNS" -eq "$RUNS" ] 2>/dev/null || [ "$RUNS" -lt 20 ]; then
     echo "note: RUNS=$RUNS is below the parity floor; using 20"
     RUNS=20
 fi
-WORK="$(mktemp -d /tmp/ffc-asdr-runtime.XXXXXX)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/ffc-asdr-runtime.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 fail=0
 

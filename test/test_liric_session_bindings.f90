@@ -10,6 +10,7 @@ module ffc_case_test_liric_session_bindings
 end module ffc_case_test_liric_session_bindings
 
 subroutine case_test_liric_session_bindings()
+    use ffc_test_support, only: scratch_path
     use liric_session_bindings, only: liric_session_t, &
         liric_session_create, destroy, is_open, &
         emit_ret_i32_main_exe, emit_ret_i32_operand, &
@@ -33,12 +34,15 @@ subroutine case_test_liric_session_bindings()
 
     type(liric_session_t) :: session
     character(len=:), allocatable :: error_msg
-    character(len=*), parameter :: exe_path = '/tmp/ffc_liric_session_ret_0'
-    character(len=*), parameter :: exe_path2 = '/tmp/ffc_liric_session_mem_test'
+    character(len=:), allocatable :: exe_path
+    character(len=:), allocatable :: exe_path2
     integer :: exit_stat
     integer :: cmd_stat
     logical :: ok
     type(lr_operand_desc_t) :: addr, val, src, tmp
+
+    exe_path = scratch_path('ffc_liric_session_ret_0')
+    exe_path2 = scratch_path('ffc_liric_session_mem_test')
 
     print *, '=== LIRIC session binding tests ==='
 

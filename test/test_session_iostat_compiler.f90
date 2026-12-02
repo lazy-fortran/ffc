@@ -12,7 +12,7 @@ end module ffc_case_test_session_iostat_compiler
 subroutine case_test_session_iostat_compiler()
     ! iostat= on file-unit READ and WRITE: 0 on success, -1 at end-of-file,
     ! matching gfortran's iostat_end.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
         test_read_iostat_success_and_eof = expect_output(source, &
             repeat(' ', 11)//'7'//repeat(' ', 11)//'0'//new_line('a')// &
             repeat(' ', 10)//'-1'//new_line('a'), &
-            '/tmp/ffc_iostat_read')
+            scratch_path('ffc_iostat_read'))
     end function test_read_iostat_success_and_eof
 
     logical function test_write_iostat_success()
@@ -66,7 +66,7 @@ contains
             'end program main'
 
         test_write_iostat_success = expect_output(source, &
-            repeat(' ', 11)//'0'//new_line('a'), '/tmp/ffc_iostat_write')
+            repeat(' ', 11)//'0'//new_line('a'), scratch_path('ffc_iostat_write'))
     end function test_write_iostat_success
 
 end subroutine case_test_session_iostat_compiler

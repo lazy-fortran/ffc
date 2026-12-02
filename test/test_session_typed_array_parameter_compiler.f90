@@ -10,7 +10,7 @@ module ffc_case_test_session_typed_array_parameter_compiler
 end module ffc_case_test_session_typed_array_parameter_compiler
 
 subroutine case_test_session_typed_array_parameter_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             source, &
             '                    5   2.5000000000000000      T abc'// &
             '             (1.00000000,2.00000000)'//new_line('a'), &
-            '/tmp/ffc_typed_param_scalars')
+            scratch_path('ffc_typed_param_scalars'))
     end function test_typed_scalar_constants
 
     ! Fixed-size array named constants of each type fold elementwise.
@@ -69,7 +69,7 @@ contains
             source, &
             '           5   1.0000000000000000      T F cd'//new_line('a')// &
             '                   15'//new_line('a'), &
-            '/tmp/ffc_typed_param_arrays')
+            scratch_path('ffc_typed_param_arrays'))
     end function test_typed_array_constants
 
     ! A complex array named constant folds its constructor elements and
@@ -91,7 +91,7 @@ contains
             '             (0.00000000,1.00000000)'//new_line('a')// &
             '               (3.5000000000000000,4.5000000000000000)'// &
             new_line('a'), &
-            '/tmp/ffc_typed_param_complex_array')
+            scratch_path('ffc_typed_param_complex_array'))
     end function test_complex_array_parameter
 
     ! Array named constants are usable as compile-time array bounds.
@@ -106,7 +106,7 @@ contains
 
         test_array_parameter_in_bounds = expect_output( &
             source, '           6           3'//new_line('a'), &
-            '/tmp/ffc_typed_param_bounds')
+            scratch_path('ffc_typed_param_bounds'))
     end function test_array_parameter_in_bounds
 
     ! A nonconstant right-hand side is rejected, not silently folded.
@@ -120,7 +120,7 @@ contains
 
         test_nonconstant_rhs_rejected = expect_error_contains( &
             source, 'does not reduce to a constant expression', &
-            '/tmp/ffc_typed_param_nonconst')
+            scratch_path('ffc_typed_param_nonconst'))
     end function test_nonconstant_rhs_rejected
 
     ! A character value initializing an integer named constant is rejected.
@@ -133,7 +133,7 @@ contains
 
         test_illegal_conversion_rejected = expect_error_contains( &
             source, 'invalid integer literal', &
-            '/tmp/ffc_typed_param_badconv')
+            scratch_path('ffc_typed_param_badconv'))
     end function test_illegal_conversion_rejected
 
 end subroutine case_test_session_typed_array_parameter_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_norm2_compiler
 end module ffc_case_test_session_norm2_compiler
 
 subroutine case_test_session_norm2_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -39,7 +39,7 @@ contains
             'end program main'
 
         test_norm2_real_345 = expect_output( &
-            source, '   5.00000000    '//new_line('a'), '/tmp/ffc_norm2_f32')
+            source, '   5.00000000    '//new_line('a'), scratch_path('ffc_norm2_f32'))
     end function test_norm2_real_345
 
     logical function test_norm2_double_precision()
@@ -52,7 +52,7 @@ contains
 
         test_norm2_double_precision = expect_output( &
             source, '   5.0000000000000000     '//new_line('a'), &
-            '/tmp/ffc_norm2_f64')
+            scratch_path('ffc_norm2_f64'))
     end function test_norm2_double_precision
 
     logical function test_norm2_zeros_and_section()
@@ -75,7 +75,7 @@ contains
             '   0.00000000    '//new_line('a')// &
             '   5.00000000    '//new_line('a')// &
             '   4.99999992E+30'//new_line('a'), &
-            '/tmp/ffc_norm2_scaled')
+            scratch_path('ffc_norm2_scaled'))
     end function test_norm2_zeros_and_section
 
     logical function test_norm2_rank2_whole()
@@ -88,7 +88,7 @@ contains
             'end program main'
 
         test_norm2_rank2_whole = expect_output( &
-            source, '   5.00000000    '//new_line('a'), '/tmp/ffc_norm2_rank2')
+            source, '   5.00000000    '//new_line('a'), scratch_path('ffc_norm2_rank2'))
     end function test_norm2_rank2_whole
 
     logical function test_norm2_dim()
@@ -109,7 +109,7 @@ contains
             '   5.00000000       3.00000000       4.00000000    '// &
             new_line('a')// &
             '   5.00000000       5.00000000    '//new_line('a'), &
-            '/tmp/ffc_norm2_dim')
+            scratch_path('ffc_norm2_dim'))
     end function test_norm2_dim
 
     logical function test_norm2_integer_rejected()
@@ -121,7 +121,7 @@ contains
             'end program main'
 
         test_norm2_integer_rejected = expect_error_contains( &
-            source, 'norm2', '/tmp/ffc_norm2_int')
+            source, 'norm2', scratch_path('ffc_norm2_int'))
     end function test_norm2_integer_rejected
 
 end subroutine case_test_session_norm2_compiler

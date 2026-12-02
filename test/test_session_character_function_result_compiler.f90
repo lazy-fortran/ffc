@@ -20,7 +20,7 @@ subroutine case_test_session_character_function_result_compiler()
         compiler_frontend_result_t, &
         compile_frontend_from_string, &
         INPUT_MODE_STANDARD
-    use ffc_test_support, only: expect_no_leaks
+    use ffc_test_support, only: scratch_path, expect_no_leaks
     implicit none
     save
 
@@ -349,7 +349,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_charfn_'//trim(stem)
+        base = scratch_path('ffc_charfn_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -376,7 +376,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

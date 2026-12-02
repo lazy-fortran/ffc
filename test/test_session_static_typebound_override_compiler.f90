@@ -10,7 +10,7 @@ module ffc_case_test_session_static_typebound_override_compiler
 end module ffc_case_test_session_static_typebound_override_compiler
 
 subroutine case_test_session_static_typebound_override_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
     implicit none
     save
 
@@ -60,7 +60,7 @@ contains
             'end program main'
 
         test_default_pass_override = expect_exit_status(source, 13, &
-            '/tmp/ffc_static_tbp_default_pass')
+            scratch_path('ffc_static_tbp_default_pass'))
     end function test_default_pass_override
 
     logical function test_nopass_override()
@@ -90,7 +90,7 @@ contains
             'end program main'
 
         test_nopass_override = expect_exit_status(source, 17, &
-            '/tmp/ffc_static_tbp_nopass')
+            scratch_path('ffc_static_tbp_nopass'))
     end function test_nopass_override
 
     logical function test_class_pointer_reassociation_is_rejected()
@@ -123,7 +123,7 @@ contains
 
         test_class_pointer_reassociation_is_rejected = expect_error_contains( &
             source, 'class pointer reassociation', &
-            '/tmp/ffc_static_tbp_dynamic_reject')
+            scratch_path('ffc_static_tbp_dynamic_reject'))
     end function test_class_pointer_reassociation_is_rejected
 
 end subroutine case_test_session_static_typebound_override_compiler

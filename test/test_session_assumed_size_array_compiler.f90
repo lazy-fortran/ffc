@@ -10,7 +10,7 @@ module ffc_case_test_session_assumed_size_array_compiler
 end module ffc_case_test_session_assumed_size_array_compiler
 
 subroutine case_test_session_assumed_size_array_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -51,7 +51,7 @@ contains
             '           4          13'//new_line('a')
 
         test_rank1_bare_star = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_size_r1')
+            scratch_path('ffc_session_assumed_size_r1'))
     end function test_rank1_bare_star
 
     logical function test_rank2_last_dim_star()
@@ -77,7 +77,7 @@ contains
             '   2.50000000       7.50000000    '//new_line('a')
 
         test_rank2_last_dim_star = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_size_r2')
+            scratch_path('ffc_session_assumed_size_r2'))
     end function test_rank2_last_dim_star
 
     logical function test_leading_dimension_dummy()
@@ -116,7 +116,7 @@ contains
             '   1.00000000       12.0000000      -1.00000000    '//new_line('a')
 
         test_leading_dimension_dummy = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_size_lda')
+            scratch_path('ffc_session_assumed_size_lda'))
     end function test_leading_dimension_dummy
 
 end subroutine case_test_session_assumed_size_array_compiler

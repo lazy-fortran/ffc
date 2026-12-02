@@ -10,7 +10,7 @@ module ffc_case_test_session_loop_cycle_compiler
 end module ffc_case_test_session_loop_cycle_compiler
 
 subroutine case_test_session_loop_cycle_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
 
         test_cycle_skips_remainder_of_body = expect_exit_status( &
             source, 12, &
-            '/tmp/ffc_session_cycle_skip_test')
+            scratch_path('ffc_session_cycle_skip_test'))
     end function test_cycle_skips_remainder_of_body
 
     logical function test_cycle_does_not_skip_latch()
@@ -66,7 +66,7 @@ contains
 
         test_cycle_does_not_skip_latch = expect_exit_status( &
             source, 5, &
-            '/tmp/ffc_session_cycle_latch_test')
+            scratch_path('ffc_session_cycle_latch_test'))
     end function test_cycle_does_not_skip_latch
 
 end subroutine case_test_session_loop_cycle_compiler

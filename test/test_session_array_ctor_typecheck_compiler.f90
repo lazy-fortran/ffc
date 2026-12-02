@@ -10,7 +10,7 @@ module ffc_case_test_session_array_ctor_typecheck_compiler
 end module ffc_case_test_session_array_ctor_typecheck_compiler
 
 subroutine case_test_session_array_ctor_typecheck_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -39,7 +39,7 @@ contains
             'end program main'
 
         test_char_in_integer_ctor_rejected = expect_error_contains( &
-            source, 'array constructor', '/tmp/ffc_ctor_char_int')
+            source, 'array constructor', scratch_path('ffc_ctor_char_int'))
     end function test_char_in_integer_ctor_rejected
 
     logical function test_char_in_real_ctor_rejected()
@@ -49,7 +49,7 @@ contains
             'end program main'
 
         test_char_in_real_ctor_rejected = expect_error_contains( &
-            source, 'array constructor', '/tmp/ffc_ctor_char_real')
+            source, 'array constructor', scratch_path('ffc_ctor_char_real'))
     end function test_char_in_real_ctor_rejected
 
     logical function test_integer_in_char_ctor_rejected()
@@ -59,7 +59,7 @@ contains
             'end program main'
 
         test_integer_in_char_ctor_rejected = expect_error_contains( &
-            source, 'array constructor', '/tmp/ffc_ctor_int_char')
+            source, 'array constructor', scratch_path('ffc_ctor_int_char'))
     end function test_integer_in_char_ctor_rejected
 
     logical function test_logical_in_integer_ctor_rejected()
@@ -69,7 +69,7 @@ contains
             'end program main'
 
         test_logical_in_integer_ctor_rejected = expect_error_contains( &
-            source, 'array constructor', '/tmp/ffc_ctor_logical_int')
+            source, 'array constructor', scratch_path('ffc_ctor_logical_int'))
     end function test_logical_in_integer_ctor_rejected
 
     logical function test_char_in_nested_ctor_rejected()
@@ -79,7 +79,7 @@ contains
             'end program main'
 
         test_char_in_nested_ctor_rejected = expect_error_contains( &
-            source, 'array constructor', '/tmp/ffc_ctor_nested_char')
+            source, 'array constructor', scratch_path('ffc_ctor_nested_char'))
     end function test_char_in_nested_ctor_rejected
 
     logical function test_integer_ctor_still_runs()
@@ -92,7 +92,7 @@ contains
             'end program main'
 
         test_integer_ctor_still_runs = expect_exit_status( &
-            source, 5, '/tmp/ffc_ctor_int_valid')
+            source, 5, scratch_path('ffc_ctor_int_valid'))
     end function test_integer_ctor_still_runs
 
     logical function test_real_ctor_numeric_mix_still_runs()
@@ -105,7 +105,7 @@ contains
             'end program main'
 
         test_real_ctor_numeric_mix_still_runs = expect_exit_status( &
-            source, 6, '/tmp/ffc_ctor_numeric_mix')
+            source, 6, scratch_path('ffc_ctor_numeric_mix'))
     end function test_real_ctor_numeric_mix_still_runs
 
 end subroutine case_test_session_array_ctor_typecheck_compiler

@@ -12,7 +12,7 @@ end module ffc_case_test_session_allocatable_move_alloc_compiler
 subroutine case_test_session_allocatable_move_alloc_compiler()
     ! move_alloc intrinsic on integer 1-D allocatables (#244 slice B2d).
     ! Transfers ownership: source becomes unallocated, destination holds the data.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
             'end program main'
 
         test_move_alloc_basic = expect_exit_status( &
-            source, 7, '/tmp/ffc_move_alloc_basic')
+            source, 7, scratch_path('ffc_move_alloc_basic'))
     end function test_move_alloc_basic
 
     logical function test_move_alloc_preserves_data()
@@ -63,7 +63,7 @@ contains
             'end program main'
 
         test_move_alloc_preserves_data = expect_exit_status( &
-            source, 10, '/tmp/ffc_move_alloc_data')
+            source, 10, scratch_path('ffc_move_alloc_data'))
     end function test_move_alloc_preserves_data
 
 end subroutine case_test_session_allocatable_move_alloc_compiler

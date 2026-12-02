@@ -14,7 +14,7 @@ subroutine case_test_session_fixed_concat_compiler()
     ! into a fixed-length character target. FortFront's lazy standardization
     ! sizes the target to the exact concatenated length, so each leaf operand
     ! contributes its full declared length, matching gfortran.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
 
         test_variable_concat = expect_output( &
             source, ' HelloWorld'//new_line('a'), &
-            '/tmp/ffc_fixed_concat_var_test')
+            scratch_path('ffc_fixed_concat_var_test'))
     end function test_variable_concat
 
     logical function test_literal_variable_chain()
@@ -61,7 +61,7 @@ contains
 
         test_literal_variable_chain = expect_output( &
             source, ' Hello, World!'//new_line('a'), &
-            '/tmp/ffc_fixed_concat_chain_test')
+            scratch_path('ffc_fixed_concat_chain_test'))
     end function test_literal_variable_chain
 
     logical function test_trim_concat()
@@ -78,7 +78,7 @@ contains
 
         test_trim_concat = expect_output( &
             source, ' Fortran 90'//new_line('a'), &
-            '/tmp/ffc_fixed_concat_trim_test')
+            scratch_path('ffc_fixed_concat_trim_test'))
     end function test_trim_concat
 
 end subroutine case_test_session_fixed_concat_compiler

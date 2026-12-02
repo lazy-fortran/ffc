@@ -22,6 +22,7 @@ stays visible without turning the guard red.
 Run:  python3 tools/test_char_runtime_surface_parity.py
 """
 from __future__ import annotations
+import os
 
 import hashlib
 import subprocess
@@ -30,8 +31,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/chrsurf")
-REPORT = Path("/var/tmp/ffc-goal/perf/chrsurf/report.tsv")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/chrsurf")
+REPORT = WORK / "report.tsv"
 
 CASES = [
     (decl, body)

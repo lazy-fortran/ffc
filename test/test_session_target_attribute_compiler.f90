@@ -10,7 +10,7 @@ module ffc_case_test_session_target_attribute_compiler
 end module ffc_case_test_session_target_attribute_compiler
 
 subroutine case_test_session_target_attribute_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
             'end program main'
 
         test_target_local = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_target_local_test')
+            source, 5, scratch_path('ffc_session_target_local_test'))
     end function test_target_local
 
     logical function test_target_initializer()
@@ -51,7 +51,7 @@ contains
             'end program main'
 
         test_target_initializer = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_target_init_test')
+            source, 3, scratch_path('ffc_session_target_init_test'))
     end function test_target_initializer
 
     logical function test_target_save()
@@ -63,7 +63,7 @@ contains
             'end program main'
 
         test_target_save = expect_exit_status( &
-            source, 6, '/tmp/ffc_session_target_save_test')
+            source, 6, scratch_path('ffc_session_target_save_test'))
     end function test_target_save
 
     logical function test_target_dummy()
@@ -78,7 +78,7 @@ contains
             'end program main'
 
         test_target_dummy = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_target_dummy_test')
+            source, 7, scratch_path('ffc_session_target_dummy_test'))
     end function test_target_dummy
 
 end subroutine case_test_session_target_attribute_compiler

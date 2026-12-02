@@ -10,7 +10,7 @@ module ffc_case_test_session_dogfood_select_type_compiler
 end module ffc_case_test_session_dogfood_select_type_compiler
 
 subroutine case_test_session_dogfood_select_type_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -54,7 +54,7 @@ contains
 
         ! dispatch(5): code = 0 + 5 = 5; dispatch(1.5): code = 5 + 10 = 15.
         test_dogfood_dispatch_mirrors_ffc_shape = expect_exit_status( &
-            source, 15, '/tmp/ffc_session_dogfood_st_test')
+            source, 15, scratch_path('ffc_session_dogfood_st_test'))
     end function test_dogfood_dispatch_mirrors_ffc_shape
 
 end subroutine case_test_session_dogfood_select_type_compiler

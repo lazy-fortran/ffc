@@ -14,7 +14,7 @@ subroutine case_test_session_external_only_unit_compiler()
     ! compiles to an object that defines no main, keeps every procedure it
     ! declares, and links against a separately compiled driver that calls the
     ! external function and subroutine through an explicit interface.
-    use ffc_test_support, only: expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_error_contains
     implicit none
     save
 
@@ -37,12 +37,18 @@ subroutine case_test_session_external_only_unit_compiler()
 contains
 
     logical function test_procedure_only_object_links_with_driver() result(ok)
-        character(len=*), parameter :: lib_src = '/tmp/ffc_ext416_lib.f90'
-        character(len=*), parameter :: drv_src = '/tmp/ffc_ext416_drv.f90'
-        character(len=*), parameter :: lib_obj = '/tmp/ffc_ext416_lib.o'
-        character(len=*), parameter :: drv_exe = '/tmp/ffc_ext416_drv'
-        character(len=*), parameter :: out_file = '/tmp/ffc_ext416_out.txt'
+        character(len=:), allocatable :: lib_src
+        character(len=:), allocatable :: drv_src
+        character(len=:), allocatable :: lib_obj
+        character(len=:), allocatable :: drv_exe
+        character(len=:), allocatable :: out_file
         integer :: exit_stat, cmd_stat
+
+        lib_src = scratch_path('ffc_ext416_lib.f90')
+        drv_src = scratch_path('ffc_ext416_drv.f90')
+        lib_obj = scratch_path('ffc_ext416_lib.o')
+        drv_exe = scratch_path('ffc_ext416_drv')
+        out_file = scratch_path('ffc_ext416_out.txt')
 
         ok = .false.
         if (.not. write_file(lib_src, &
@@ -111,10 +117,14 @@ contains
         ! A compile-only source from the gfortran dg suite is commonly passed
         ! to a driver without an explicit -c.  ffc must turn only its
         ! procedure-only no-main result into object emission, matching gfortran.
-        character(len=*), parameter :: src = '/tmp/ffc_ext416_default.f90'
-        character(len=*), parameter :: ffc_obj = '/tmp/ffc_ext416_default.o'
-        character(len=*), parameter :: gcc_obj = '/tmp/ffc_ext416_gfortran.o'
+        character(len=:), allocatable :: src
+        character(len=:), allocatable :: ffc_obj
+        character(len=:), allocatable :: gcc_obj
         integer :: exit_stat, cmd_stat
+
+        src = scratch_path('ffc_ext416_default.f90')
+        ffc_obj = scratch_path('ffc_ext416_default.o')
+        gcc_obj = scratch_path('ffc_ext416_gfortran.o')
 
         ok = .false.
         if (.not. write_file(src, &
@@ -126,7 +136,7 @@ contains
         call execute_command_line( &
             "sh -c 'exe=build/fo/bin/ffc; test -x $exe || exit 90; "// &
             '"$exe" '//src//' -o '//ffc_obj//' || exit 91; '// &
-            'gfortran -c '//src//' -o '//gcc_obj//"'", &
+            'gfortran -ffree-line-length-none -c '//src//' -o '//gcc_obj//"'", &
             exitstat=exit_stat, cmdstat=cmd_stat)
         if (cmd_stat /= 0 .or. exit_stat /= 0) then
             print *, 'FAIL: default driver procedure-only fallback failed, code ', &
@@ -153,14 +163,20 @@ contains
         ! A non-object output name is a link request.  gfortran answers a
         ! procedure-only link request with a nonzero exit and writes no file;
         ! ffc must not silently emit a relocatable ELF there.
-        character(len=*), parameter :: src2 = '/tmp/ffc_ext416_exe.f90'
-        character(len=*), parameter :: exe_out = '/tmp/ffc_ext416_exe.bin'
-        character(len=*), parameter :: dotless_out = '/tmp/ffc_ext416_exe'
-        character(len=*), parameter :: upper_out = '/tmp/ffc_ext416_exe.O'
-        character(len=*), parameter :: err_file = '/tmp/ffc_ext416_exe.err'
+        character(len=:), allocatable :: src2
+        character(len=:), allocatable :: exe_out
+        character(len=:), allocatable :: dotless_out
+        character(len=:), allocatable :: upper_out
+        character(len=:), allocatable :: err_file
         character(len=1), parameter :: sq = achar(39)
         character(len=:), allocatable :: cmd
         integer :: exit_stat, cmd_stat
+
+        src2 = scratch_path('ffc_ext416_exe.f90')
+        exe_out = scratch_path('ffc_ext416_exe.bin')
+        dotless_out = scratch_path('ffc_ext416_exe')
+        upper_out = scratch_path('ffc_ext416_exe.O')
+        err_file = scratch_path('ffc_ext416_exe.err')
 
         ok = .false.
         if (.not. write_file(src2, &
@@ -224,9 +240,9 @@ contains
     end function test_default_driver_exe_request_without_main_fails
 
     subroutine cleanup_exe_request_temps()
-        call execute_command_line('rm -f /tmp/ffc_ext416_exe.f90 '// &
-            '/tmp/ffc_ext416_exe.bin /tmp/ffc_ext416_exe '// &
-            '/tmp/ffc_ext416_exe.O /tmp/ffc_ext416_exe.err')
+        call execute_command_line('rm -f '//scratch_path('ffc_ext416_exe.f90')//' '// &
+            scratch_path('ffc_ext416_exe.bin')//' '//scratch_path('ffc_ext416_exe')//' '// &
+            scratch_path('ffc_ext416_exe.O')//' '//scratch_path('ffc_ext416_exe.err'))
     end subroutine cleanup_exe_request_temps
 
     logical function test_executable_without_main_is_rejected() result(ok)
@@ -238,18 +254,23 @@ contains
             '    twice = 2 * x'//new_line('a')// &
             'end function twice', &
             'no main program unit', &
-            '/tmp/ffc_ext416_nomain')
+            scratch_path('ffc_ext416_nomain'))
     end function test_executable_without_main_is_rejected
 
     logical function test_multiple_procedures_keep_their_order() result(ok)
         ! Every procedure of a procedure-only unit is exported, including one
         ! defined after the procedure that calls it, so the order of the unit
         ! does not decide what links.
-        character(len=*), parameter :: lib_src = '/tmp/ffc_ext416b_lib.f90'
-        character(len=*), parameter :: drv_src = '/tmp/ffc_ext416b_drv.f90'
-        character(len=*), parameter :: lib_obj = '/tmp/ffc_ext416b_lib.o'
-        character(len=*), parameter :: drv_exe = '/tmp/ffc_ext416b_drv'
+        character(len=:), allocatable :: lib_src
+        character(len=:), allocatable :: drv_src
+        character(len=:), allocatable :: lib_obj
+        character(len=:), allocatable :: drv_exe
         integer :: exit_stat, cmd_stat
+
+        lib_src = scratch_path('ffc_ext416b_lib.f90')
+        drv_src = scratch_path('ffc_ext416b_drv.f90')
+        lib_obj = scratch_path('ffc_ext416b_lib.o')
+        drv_exe = scratch_path('ffc_ext416b_drv')
 
         ok = .false.
         if (.not. write_file(lib_src, &

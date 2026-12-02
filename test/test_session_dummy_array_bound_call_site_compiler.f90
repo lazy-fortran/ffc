@@ -10,7 +10,7 @@ module ffc_case_test_session_dummy_array_bound_call_site_compiler
 end module ffc_case_test_session_dummy_array_bound_call_site_compiler
 
 subroutine case_test_session_dummy_array_bound_call_site_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -58,7 +58,7 @@ contains
             '   6.00000000    '//new_line('a')
 
         test_size_actual_same_name_as_dummy = expect_output(source, expected, &
-            '/tmp/ffc_session_dummy_array_bound_r1')
+            scratch_path('ffc_session_dummy_array_bound_r1'))
     end function test_size_actual_same_name_as_dummy
 
     logical function test_size_dim_actual_same_name_as_dummy()
@@ -87,7 +87,7 @@ contains
             '   6.00000000    '//new_line('a')
 
         test_size_dim_actual_same_name_as_dummy = expect_output(source, expected, &
-            '/tmp/ffc_session_dummy_array_bound_r2')
+            scratch_path('ffc_session_dummy_array_bound_r2'))
     end function test_size_dim_actual_same_name_as_dummy
 
 end subroutine case_test_session_dummy_array_bound_call_site_compiler

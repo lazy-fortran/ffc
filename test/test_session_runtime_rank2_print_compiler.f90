@@ -13,7 +13,7 @@ subroutine case_test_session_runtime_rank2_print_compiler()
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
-    use ffc_test_support, only: expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_error_contains
     use session_program_lowering, only: lower_program_to_liric_exe
     implicit none
     save
@@ -64,7 +64,7 @@ contains
 
         test_rank5_refusal = expect_error_contains(source, &
             'runtime-sized array supports ranks 1 through 4 only', &
-            '/tmp/ffc_session_runtime_rank5_print_refusal')
+            scratch_path('ffc_session_runtime_rank5_print_refusal'))
     end function test_rank5_refusal
 
     logical function matches_gfortran(program_source, stem)
@@ -76,7 +76,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_runtime_rank2_print_'//stem
+        base = scratch_path('ffc_runtime_rank2_print_')//stem
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -103,7 +103,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') program_source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
                                   exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', stem, ']: gfortran rejected source'

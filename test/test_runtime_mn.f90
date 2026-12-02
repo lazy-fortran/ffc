@@ -10,7 +10,7 @@ module ffc_case_test_runtime_mn
 end module ffc_case_test_runtime_mn
 
 subroutine case_test_runtime_mn()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
     logical :: ok
@@ -27,7 +27,7 @@ subroutine case_test_runtime_mn()
         '  a(1,1) = 4'//new_line('a')// &
         '  a(1,2) = 5'//new_line('a')// &
         '  stop a(1,1)'//new_line('a')// &
-        'end program main', 4, '/tmp/ffc_runtime_mn')
+        'end program main', 4, scratch_path('ffc_runtime_mn'))
     if (ok) then
         print *, 'PASS: runtime M,N - a(1,1) not overwritten by a(1,2)'
     else

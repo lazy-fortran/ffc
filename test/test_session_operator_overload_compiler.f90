@@ -10,7 +10,7 @@ module ffc_case_test_session_operator_overload_compiler
 end module ffc_case_test_session_operator_overload_compiler
 
 subroutine case_test_session_operator_overload_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -59,7 +59,7 @@ contains
 
         ! 3 .myadd. 4 -> 3 + 4 + 100 = 107
         test_named_integer_operator = expect_exit_status( &
-            source, 107, '/tmp/ffc_session_op_named_int')
+            source, 107, scratch_path('ffc_session_op_named_int'))
     end function test_named_integer_operator
 
     logical function test_named_real_operator()
@@ -90,7 +90,7 @@ contains
         ! (1.5 + 2.5) * 2 = 8.0; stdout matches gfortran's list-directed form.
         test_named_real_operator = expect_output( &
             source, '   8.0000000000000000     '//new_line('a'), &
-            '/tmp/ffc_session_op_named_real')
+            scratch_path('ffc_session_op_named_real'))
     end function test_named_real_operator
 
     logical function test_unary_operator()
@@ -114,7 +114,7 @@ contains
             'end program main'
 
         test_unary_operator = expect_output( &
-            source, ' F'//new_line('a'), '/tmp/ffc_session_op_unary')
+            source, ' F'//new_line('a'), scratch_path('ffc_session_op_unary'))
     end function test_unary_operator
 
     logical function test_logical_operator()
@@ -142,7 +142,7 @@ contains
             'end program main'
 
         test_logical_operator = expect_output( &
-            source, ' T'//new_line('a'), '/tmp/ffc_session_op_logical')
+            source, ' T'//new_line('a'), scratch_path('ffc_session_op_logical'))
     end function test_logical_operator
 
     logical function test_overloaded_assignment()
@@ -175,7 +175,7 @@ contains
 
         ! x = 21 dispatches to assign_doubled -> 21 * 2 = 42
         test_overloaded_assignment = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_op_assignment')
+            source, 42, scratch_path('ffc_session_op_assignment'))
     end function test_overloaded_assignment
 
     logical function test_print_real_operator_result()

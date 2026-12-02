@@ -10,7 +10,7 @@ module ffc_case_test_session_dotted_operators_compiler
 end module ffc_case_test_session_dotted_operators_compiler
 
 subroutine case_test_session_dotted_operators_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -40,7 +40,7 @@ contains
 
         test_print_dotted_and_not = expect_output(source, &
             ' T F T'//new_line('a')//' T'//new_line('a'), &
-            '/tmp/ffc_session_dotted_print_test')
+            scratch_path('ffc_session_dotted_print_test'))
     end function test_print_dotted_and_not
 
     logical function test_integer_dotted()
@@ -52,7 +52,7 @@ contains
             'end program main'
 
         test_integer_dotted = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_dotted_int_test')
+            source, 7, scratch_path('ffc_session_dotted_int_test'))
     end function test_integer_dotted
 
     logical function test_integer_dotted_uppercase()
@@ -64,7 +64,7 @@ contains
             'end program main'
 
         test_integer_dotted_uppercase = expect_exit_status( &
-            source, 9, '/tmp/ffc_session_dotted_upper_test')
+            source, 9, scratch_path('ffc_session_dotted_upper_test'))
     end function test_integer_dotted_uppercase
 
     logical function test_real_dotted()
@@ -76,6 +76,6 @@ contains
             'end program main'
 
         test_real_dotted = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_dotted_real_test')
+            source, 5, scratch_path('ffc_session_dotted_real_test'))
     end function test_real_dotted
 end subroutine case_test_session_dotted_operators_compiler

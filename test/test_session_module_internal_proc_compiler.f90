@@ -10,7 +10,7 @@ module ffc_case_test_session_module_internal_proc_compiler
 end module ffc_case_test_session_module_internal_proc_compiler
 
 subroutine case_test_session_module_internal_proc_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -51,7 +51,7 @@ contains
             'end program main'
 
         test_module_sub_with_internal_sub = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_mod_internal_sub_test')
+            source, 7, scratch_path('ffc_session_mod_internal_sub_test'))
     end function test_module_sub_with_internal_sub
 
     logical function test_module_sub_with_internal_function()
@@ -79,7 +79,7 @@ contains
             'end program main'
 
         test_module_sub_with_internal_function = expect_exit_status( &
-            source, 12, '/tmp/ffc_session_mod_internal_fn_test')
+            source, 12, scratch_path('ffc_session_mod_internal_fn_test'))
     end function test_module_sub_with_internal_function
 
     logical function test_module_function_with_internal_function()
@@ -105,7 +105,7 @@ contains
             'end program main'
 
         test_module_function_with_internal_function = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_mod_fn_internal_fn_test')
+            source, 11, scratch_path('ffc_session_mod_fn_internal_fn_test'))
     end function test_module_function_with_internal_function
 
 end subroutine case_test_session_module_internal_proc_compiler

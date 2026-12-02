@@ -24,6 +24,7 @@ through `fo exec --no-build`; compile and runtime failures fail the oracle.
 Run:  python3 tools/test_format_edit_descriptor_parity.py
 """
 from __future__ import annotations
+import os
 
 import argparse
 import hashlib
@@ -32,7 +33,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-WORK = Path("/var/tmp/ffc-goal/perf/fmted")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/fmted")
 
 # (name, declarations, print statement)
 CASES = [

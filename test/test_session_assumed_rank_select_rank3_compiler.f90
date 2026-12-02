@@ -10,7 +10,7 @@ module ffc_case_test_session_assumed_rank_select_rank3_compiler
 end module ffc_case_test_session_assumed_rank_select_rank3_compiler
 
 subroutine case_test_session_assumed_rank_select_rank3_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -50,7 +50,7 @@ subroutine case_test_session_assumed_rank_select_rank3_compiler()
 
     print *, '=== direct session assumed-rank rank-3 SELECT RANK test ==='
     if (.not. expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_rank_select_rank3')) then
+            scratch_path('ffc_session_assumed_rank_select_rank3'))) then
         print *, 'FAIL: ffc rank-3 behavioral case'
         stop 1
     end if
@@ -67,20 +67,21 @@ subroutine case_test_session_assumed_rank_select_rank3_compiler()
 contains
 
     logical function test_gfortran_oracle()
-        character(len=*), parameter :: src_path = &
-            '/tmp/ffc_assumed_rank_select_rank3_oracle.f90'
-        character(len=*), parameter :: exe_path = &
-            '/tmp/ffc_assumed_rank_select_rank3_oracle'
-        character(len=*), parameter :: out_path = &
-            '/tmp/ffc_assumed_rank_select_rank3_oracle.out'
+        character(len=:), allocatable :: src_path
+        character(len=:), allocatable :: exe_path
+        character(len=:), allocatable :: out_path
         character(len=:), allocatable :: actual
         integer :: unit, cmd_stat, exit_stat
+
+        src_path = scratch_path('ffc_assumed_rank_select_rank3_oracle.f90')
+        exe_path = scratch_path('ffc_assumed_rank_select_rank3_oracle')
+        out_path = scratch_path('ffc_assumed_rank_select_rank3_oracle.out')
 
         test_gfortran_oracle = .false.
         open (newunit=unit, file=src_path, status='replace', action='write')
         write (unit, '(a)') source
         close (unit)
-        call execute_command_line('gfortran -std=f2018 '//src_path//' -o '//exe_path, &
+        call execute_command_line('gfortran -ffree-line-length-none -std=f2018 '//src_path//' -o '//exe_path, &
             exitstat=exit_stat, cmdstat=cmd_stat)
         if (cmd_stat /= 0 .or. exit_stat /= 0) return
         call execute_command_line(exe_path//' | tr -s " " > '//out_path, &
@@ -253,30 +254,30 @@ contains
 
         test_refusals = .true.
         if (.not. expect_output(rank_default, '           3'//new_line('a'), &
-                '/tmp/ffc_assumed_rank_rank3_default_pass')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_default_pass'))) test_refusals = .false.
         if (.not. expect_error_contains(rank_star, 'RANK (*) is refused', &
-                '/tmp/ffc_assumed_rank_rank3_star_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_star_reject'))) test_refusals = .false.
         if (.not. expect_error_contains(scalar_actual, 'only a whole array is supported', &
-                '/tmp/ffc_assumed_rank_rank3_scalar_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_scalar_reject'))) test_refusals = .false.
         if (.not. expect_error_contains(dynamic_shape, 'dynamic shapes are not supported', &
-                '/tmp/ffc_assumed_rank_rank3_dynamic_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_dynamic_reject'))) test_refusals = .false.
         if (.not. expect_error_contains(pointer_actual, 'pointer and alias actuals are refused', &
-                '/tmp/ffc_assumed_rank_rank3_pointer_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_pointer_reject'))) test_refusals = .false.
         if (.not. expect_error_contains(allocatable_actual, 'only a whole array is supported', &
-                '/tmp/ffc_assumed_rank_rank3_allocatable_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_allocatable_reject'))) test_refusals = .false.
         if (.not. expect_error_contains(section_actual, 'only a whole array is supported', &
-                '/tmp/ffc_assumed_rank_rank3_section_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_section_reject'))) test_refusals = .false.
         if (.not. expect_error_contains(integer_actual, 'only REAL whole arrays are supported', &
-                '/tmp/ffc_assumed_rank_rank3_kind_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_kind_reject'))) test_refusals = .false.
         if (.not. expect_error_contains(global_actual, 'global storage is refused', &
-                '/tmp/ffc_assumed_rank_rank3_global_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_global_reject'))) test_refusals = .false.
         if (.not. expect_output(multiple_arms, '', &
-                '/tmp/ffc_assumed_rank_rank3_multiple_noop')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_multiple_noop'))) test_refusals = .false.
         if (.not. expect_output(missing_arm, '', &
-                '/tmp/ffc_assumed_rank_rank3_missing_noop')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_missing_noop'))) test_refusals = .false.
         if (.not. expect_error_contains(rank_five, &
                 'only a rank-1, rank-2, rank-3, or rank-4 whole REAL array', &
-                '/tmp/ffc_assumed_rank_rank3_rank5_reject')) test_refusals = .false.
+                scratch_path('ffc_assumed_rank_rank3_rank5_reject'))) test_refusals = .false.
     end function test_refusals
 
     subroutine read_text(path, text)

@@ -12,7 +12,7 @@ end module ffc_case_test_session_scalar_allocatable_compiler
 subroutine case_test_session_scalar_allocatable_compiler()
     ! Scalar integer/real/logical allocatables (W11): declare, allocate,
     ! assign, deallocate, and allocate(x, source=<expr>)/mold=<expr>.
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
             'end program main'
 
         test_declare_scalar_allocatable_compiles = expect_exit_status( &
-            source, 0, '/tmp/ffc_scalar_alloc_declare_test')
+            source, 0, scratch_path('ffc_scalar_alloc_declare_test'))
     end function test_declare_scalar_allocatable_compiles
 
     logical function test_allocate_assign_read()
@@ -55,7 +55,7 @@ contains
 
         test_allocate_assign_read = expect_output( &
             source, '          10'//new_line('a'), &
-            '/tmp/ffc_scalar_alloc_rw_test')
+            scratch_path('ffc_scalar_alloc_rw_test'))
     end function test_allocate_assign_read
 
     logical function test_allocate_deallocate()
@@ -69,7 +69,7 @@ contains
             'end program main'
 
         test_allocate_deallocate = expect_exit_status( &
-            source, 0, '/tmp/ffc_scalar_alloc_dealloc_test')
+            source, 0, scratch_path('ffc_scalar_alloc_dealloc_test'))
     end function test_allocate_deallocate
 
     logical function test_real_scalar_allocatable()
@@ -83,7 +83,7 @@ contains
             'end program main'
 
         test_real_scalar_allocatable = expect_exit_status( &
-            source, 0, '/tmp/ffc_scalar_alloc_real_test')
+            source, 0, scratch_path('ffc_scalar_alloc_real_test'))
     end function test_real_scalar_allocatable
 
     logical function test_logical_scalar_allocatable()
@@ -97,7 +97,7 @@ contains
             'end program main'
 
         test_logical_scalar_allocatable = expect_exit_status( &
-            source, 0, '/tmp/ffc_scalar_alloc_logical_test')
+            source, 0, scratch_path('ffc_scalar_alloc_logical_test'))
     end function test_logical_scalar_allocatable
 
     logical function test_scalar_allocate_source_literal()
@@ -112,7 +112,7 @@ contains
             'end program main'
 
         test_scalar_allocate_source_literal = expect_exit_status( &
-            source, 0, '/tmp/ffc_scalar_alloc_source_test')
+            source, 0, scratch_path('ffc_scalar_alloc_source_test'))
     end function test_scalar_allocate_source_literal
 
 end subroutine case_test_session_scalar_allocatable_compiler

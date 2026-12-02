@@ -15,7 +15,7 @@ subroutine case_test_session_if_merge_character_compiler()
     ! allocas across branches, so the merge is a no-op on the symbol;
     ! fixed-length character symbols carry a fresh materialised string
     ! pointer per assignment and need a real phi on the pointer.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -50,7 +50,7 @@ contains
 
         test_deferred_char_then_branch = expect_output( &
             source, ' hello'//new_line('a'), &
-            '/tmp/ffc_session_if_def_char_then_test')
+            scratch_path('ffc_session_if_def_char_then_test'))
     end function test_deferred_char_then_branch
 
     logical function test_deferred_char_else_branch()
@@ -70,7 +70,7 @@ contains
 
         test_deferred_char_else_branch = expect_output( &
             source, ' world'//new_line('a'), &
-            '/tmp/ffc_session_if_def_char_else_test')
+            scratch_path('ffc_session_if_def_char_else_test'))
     end function test_deferred_char_else_branch
 
     logical function test_fixed_char_then_branch()
@@ -89,7 +89,7 @@ contains
 
         test_fixed_char_then_branch = expect_output( &
             source, ' hello'//new_line('a'), &
-            '/tmp/ffc_session_if_fix_char_then_test')
+            scratch_path('ffc_session_if_fix_char_then_test'))
     end function test_fixed_char_then_branch
 
     logical function test_fixed_char_else_branch()
@@ -108,7 +108,7 @@ contains
 
         test_fixed_char_else_branch = expect_output( &
             source, ' world'//new_line('a'), &
-            '/tmp/ffc_session_if_fix_char_else_test')
+            scratch_path('ffc_session_if_fix_char_else_test'))
     end function test_fixed_char_else_branch
 
 end subroutine case_test_session_if_merge_character_compiler

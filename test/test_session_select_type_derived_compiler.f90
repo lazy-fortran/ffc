@@ -10,7 +10,7 @@ module ffc_case_test_session_select_type_derived_compiler
 end module ffc_case_test_session_select_type_derived_compiler
 
 subroutine case_test_session_select_type_derived_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -59,7 +59,7 @@ contains
             'end program main'
 
         test_select_type_self_type_is = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_st_derived_self')
+            source, 42, scratch_path('ffc_session_st_derived_self'))
     end function test_select_type_self_type_is
 
     logical function test_select_type_assoc_name()
@@ -93,7 +93,7 @@ contains
             'end program main'
 
         test_select_type_assoc_name = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_st_derived_assoc')
+            source, 7, scratch_path('ffc_session_st_derived_assoc'))
     end function test_select_type_assoc_name
 
     logical function test_select_type_class_is()
@@ -124,7 +124,7 @@ contains
             'end program main'
 
         test_select_type_class_is = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_st_derived_classis')
+            source, 5, scratch_path('ffc_session_st_derived_classis'))
     end function test_select_type_class_is
 
     logical function test_select_type_default_over_other_type()
@@ -158,7 +158,7 @@ contains
             'end program main'
 
         test_select_type_default_over_other_type = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_st_derived_default')
+            source, 3, scratch_path('ffc_session_st_derived_default'))
     end function test_select_type_default_over_other_type
 
     logical function test_select_type_discriminates_subtypes()
@@ -198,7 +198,7 @@ contains
 
         test_select_type_discriminates_subtypes = expect_output(source, &
             '           1'//new_line('a')//'           7'//new_line('a'), &
-            '/tmp/ffc_session_st_derived_discriminate')
+            scratch_path('ffc_session_st_derived_discriminate'))
     end function test_select_type_discriminates_subtypes
 
 end subroutine case_test_session_select_type_derived_compiler

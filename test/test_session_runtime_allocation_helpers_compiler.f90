@@ -28,12 +28,14 @@ end module ffc_case_test_session_runtime_allocation_helpers_compiler
 
 subroutine case_test_session_runtime_allocation_helpers_compiler()
     use ffc_runtime_link, only: ffc_runtime_link_input
-    use ffc_test_support, only: expect_output, compile_to_exe
+    use ffc_test_support, only: scratch_path, expect_output, compile_to_exe
     implicit none
     save
 
-    character(len=*), parameter :: WORK = '/tmp/ffc_alloc_helpers_428'
+    character(len=:), allocatable :: WORK
     logical :: all_passed
+
+    WORK = scratch_path('ffc_alloc_helpers_428')
 
     print *, '=== runtime allocation helper tests (#428) ==='
 
@@ -59,8 +61,10 @@ contains
 
     integer function status_of(command) result(status)
         character(len=*), intent(in) :: command
-        character(len=*), parameter :: rc_file = WORK//'/rc'
+        character(len=:), allocatable :: rc_file
         integer :: unit, ios, exit_stat, cmd_stat
+
+        rc_file = WORK//'/rc'
 
         status = -1
         call execute_command_line('{ '//command//' ; } > '//WORK// &
@@ -103,10 +107,13 @@ contains
     ! Each failing check exits with its own number, so a failure names the
     ! contract that broke rather than only that something did.
     logical function test_runtime_contract() result(ok)
-        character(len=*), parameter :: driver = WORK//'/alloc_driver.c'
-        character(len=*), parameter :: exe = WORK//'/alloc_driver'
+        character(len=:), allocatable :: driver
+        character(len=:), allocatable :: exe
         character(len=:), allocatable :: link_input, error_msg
         integer :: unit, ios, status
+
+        driver = WORK//'/alloc_driver.c'
+        exe = WORK//'/alloc_driver'
 
         ok = .false.
         call ffc_runtime_link_input(link_input, error_msg)
@@ -214,8 +221,8 @@ contains
 
     ! Emitted code must reach the runtime helpers, not malloc and free.
     logical function test_lowering_calls_the_runtime() result(ok)
-        character(len=*), parameter :: exe = WORK//'/symbols'
-        character(len=*), parameter :: nm_out = WORK//'/symbols.nm'
+        character(len=:), allocatable :: exe
+        character(len=:), allocatable :: nm_out
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
             '  integer, allocatable :: a(:)'//new_line('a')// &
@@ -227,6 +234,9 @@ contains
         character(len=:), allocatable :: error_msg, symbols
         logical :: read_ok
         integer :: status
+
+        exe = WORK//'/symbols'
+        nm_out = WORK//'/symbols.nm'
 
         ok = .false.
         call compile_to_exe(source, exe, error_msg)

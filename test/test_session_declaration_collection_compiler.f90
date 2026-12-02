@@ -10,7 +10,7 @@ module ffc_case_test_session_declaration_collection_compiler
 end module ffc_case_test_session_declaration_collection_compiler
 
 subroutine case_test_session_declaration_collection_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
     logical :: all_passed
@@ -45,7 +45,7 @@ contains
             'end program main'
 
         test_host_array_binding_is_reused = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_host_array_collection_test')
+            source, 0, scratch_path('ffc_session_host_array_collection_test'))
     end function test_host_array_binding_is_reused
 
     logical function test_nested_declarations_are_reused()
@@ -78,7 +78,7 @@ contains
             'end program main'
 
         test_nested_declarations_are_reused = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_declaration_collection_test')
+            source, 0, scratch_path('ffc_session_declaration_collection_test'))
     end function test_nested_declarations_are_reused
 
     logical function test_missing_binding_is_diagnosed()
@@ -91,7 +91,7 @@ contains
 
         test_missing_binding_is_diagnosed = expect_error_contains( &
             source, 'Name ''missing'' is not declared', &
-            '/tmp/ffc_session_declaration_missing_binding_test')
+            scratch_path('ffc_session_declaration_missing_binding_test'))
     end function test_missing_binding_is_diagnosed
 
     logical function test_conflicting_declaration_is_diagnosed()
@@ -104,7 +104,7 @@ contains
             'end program main'
 
         test_conflicting_declaration_is_diagnosed = expect_error_contains( &
-            source, 'value', '/tmp/ffc_session_declaration_conflict_test')
+            source, 'value', scratch_path('ffc_session_declaration_conflict_test'))
     end function test_conflicting_declaration_is_diagnosed
 
 end subroutine case_test_session_declaration_collection_compiler

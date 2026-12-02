@@ -13,7 +13,7 @@ subroutine case_test_session_formatted_print_compiler()
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, &
         compile_frontend_from_string, INPUT_MODE_STANDARD
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     use session_program_lowering, only: lower_program_to_liric_exe
     implicit none
     save
@@ -45,7 +45,7 @@ contains
             'end program main'
 
         test_integer_i0 = expect_output(source, '42'//new_line('a'), &
-            '/tmp/ffc_fmt_i0_test')
+            scratch_path('ffc_fmt_i0_test'))
     end function test_integer_i0
 
     logical function test_integer_i5()
@@ -57,7 +57,7 @@ contains
             'end program main'
 
         test_integer_i5 = expect_output(source, '   42'//new_line('a'), &
-            '/tmp/ffc_fmt_i5_test')
+            scratch_path('ffc_fmt_i5_test'))
     end function test_integer_i5
 
     logical function test_string_a_literal()
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_string_a_literal = expect_output(source, 'hello'//new_line('a'), &
-            '/tmp/ffc_fmt_a_lit_test')
+            scratch_path('ffc_fmt_a_lit_test'))
     end function test_string_a_literal
 
     logical function test_string_a_variable()
@@ -131,7 +131,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_'//stem
+        base = scratch_path('ffc_')//stem
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -159,7 +159,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', stem, ']: gfortran rejected source'

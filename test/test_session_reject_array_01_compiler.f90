@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_array_01_compiler
 end module ffc_case_test_session_reject_array_01_compiler
 
 subroutine case_test_session_reject_array_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
 
         test_zero_stride_literal_rejected = expect_error_contains( &
             source, 'Illegal stride of zero', &
-            '/tmp/ffc_session_zero_stride_reject')
+            scratch_path('ffc_session_zero_stride_reject'))
     end function test_zero_stride_literal_rejected
 
     logical function test_zero_stride_named_constant_rejected()
@@ -61,7 +61,7 @@ contains
 
         test_zero_stride_named_constant_rejected = expect_error_contains( &
             source, 'Illegal stride of zero', &
-            '/tmp/ffc_session_zero_stride_const_reject')
+            scratch_path('ffc_session_zero_stride_const_reject'))
     end function test_zero_stride_named_constant_rejected
 
     logical function test_nonzero_stride_accepted()
@@ -76,7 +76,7 @@ contains
             'end program main'
 
         test_nonzero_stride_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_stride_one_accept')
+            source, 0, scratch_path('ffc_session_stride_one_accept'))
     end function test_nonzero_stride_accepted
 
     logical function test_array_forall_mask_rejected()
@@ -93,7 +93,7 @@ contains
             'end program main'
 
         test_array_forall_mask_rejected = expect_error_contains( &
-            source, 'scalar LOGICAL', '/tmp/ffc_session_forall_mask_reject')
+            source, 'scalar LOGICAL', scratch_path('ffc_session_forall_mask_reject'))
     end function test_array_forall_mask_rejected
 
     logical function test_scalar_forall_mask_accepted()
@@ -111,7 +111,7 @@ contains
             'end program main'
 
         test_scalar_forall_mask_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_forall_mask_accept')
+            source, 0, scratch_path('ffc_session_forall_mask_accept'))
     end function test_scalar_forall_mask_accepted
 
     logical function test_zero_sized_format_rejected()
@@ -125,7 +125,7 @@ contains
             'end program main'
 
         test_zero_sized_format_rejected = expect_error_contains( &
-            source, 'zero-sized array', '/tmp/ffc_session_zero_format_reject')
+            source, 'zero-sized array', scratch_path('ffc_session_zero_format_reject'))
     end function test_zero_sized_format_rejected
 
     logical function test_sized_format_accepted()
@@ -138,7 +138,7 @@ contains
             'end program main'
 
         test_sized_format_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_sized_format_accept')
+            source, 0, scratch_path('ffc_session_sized_format_accept'))
     end function test_sized_format_accepted
 
     logical function test_pointer_init_to_function_rejected()
@@ -150,7 +150,7 @@ contains
             'end program main'
 
         test_pointer_init_to_function_rejected = expect_error_contains( &
-            source, 'TARGET attribute', '/tmp/ffc_session_ptr_init_reject')
+            source, 'TARGET attribute', scratch_path('ffc_session_ptr_init_reject'))
     end function test_pointer_init_to_function_rejected
 
     logical function test_pointer_init_to_target_accepted()
@@ -163,7 +163,7 @@ contains
             'end program main'
 
         test_pointer_init_to_target_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_ptr_init_accept')
+            source, 0, scratch_path('ffc_session_ptr_init_accept'))
     end function test_pointer_init_to_target_accepted
 
 end subroutine case_test_session_reject_array_01_compiler

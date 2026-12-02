@@ -13,7 +13,7 @@ subroutine case_test_session_block_shadow_compiler()
     ! #280: a variable declared inside a BLOCK shadows an identically named
     ! outer variable. Writes to the inner name must not touch the outer storage,
     ! and the outer value must be visible again after the block ends.
-    use ffc_test_support, only: expect_error_contains, expect_output
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_output
     implicit none
     save
     logical :: all_passed
@@ -54,7 +54,7 @@ contains
         test_shadow_restores_outer = expect_output( &
             source, '           1'//new_line('a')//'           2'//new_line('a')// &
             '           1'//new_line('a'), &
-            '/tmp/ffc_block_shadow_test')
+            scratch_path('ffc_block_shadow_test'))
     end function test_shadow_restores_outer
 
     logical function test_outer_write_persists()
@@ -73,7 +73,7 @@ contains
             '  print *, x'//new_line('a')// &
             'end program main'
         test_outer_write_persists = expect_output( &
-            source, '          16'//new_line('a'), '/tmp/ffc_block_outer_test2')
+            source, '          16'//new_line('a'), scratch_path('ffc_block_outer_test2'))
     end function test_outer_write_persists
 
     logical function test_associate_shadow_restores_outer()
@@ -92,7 +92,7 @@ contains
             'end program main'
         test_associate_shadow_restores_outer = expect_output( &
             source, '           2'//new_line('a')//'           1'//new_line('a'), &
-            '/tmp/ffc_associate_shadow_test')
+            scratch_path('ffc_associate_shadow_test'))
     end function test_associate_shadow_restores_outer
 
     logical function test_block_local_is_not_visible_after_end()
@@ -112,7 +112,7 @@ contains
             'end program main'
         test_block_local_is_not_visible_after_end = expect_error_contains( &
             source, 'Name ''inside'' is not declared', &
-            '/tmp/ffc_block_scope_error_test')
+            scratch_path('ffc_block_scope_error_test'))
     end function test_block_local_is_not_visible_after_end
 
 end subroutine case_test_session_block_shadow_compiler

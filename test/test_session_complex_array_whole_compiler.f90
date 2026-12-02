@@ -10,7 +10,7 @@ module ffc_case_test_session_complex_array_whole_compiler
 end module ffc_case_test_session_complex_array_whole_compiler
 
 subroutine case_test_session_complex_array_whole_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
         test_c8_whole_add = expect_output( &
             source, &
             '               (4.0000000000000000,6.0000000000000000)'// &
-            new_line('a'), '/tmp/ffc_session_c8_whole_add_test')
+            new_line('a'), scratch_path('ffc_session_c8_whole_add_test'))
     end function test_c8_whole_add
 
     logical function test_c8_whole_sub()
@@ -66,7 +66,7 @@ contains
         test_c8_whole_sub = expect_output( &
             source, &
             '               (4.0000000000000000,0.0000000000000000)'// &
-            new_line('a'), '/tmp/ffc_session_c8_whole_sub_test')
+            new_line('a'), scratch_path('ffc_session_c8_whole_sub_test'))
     end function test_c8_whole_sub
 
     logical function test_c8_whole_mul()
@@ -84,7 +84,7 @@ contains
         test_c8_whole_mul = expect_output( &
             source, &
             '               (2.0000000000000000,2.0000000000000000)'// &
-            new_line('a'), '/tmp/ffc_session_c8_whole_mul_test')
+            new_line('a'), scratch_path('ffc_session_c8_whole_mul_test'))
     end function test_c8_whole_mul
 
     logical function test_c8_whole_copy()
@@ -101,7 +101,7 @@ contains
         test_c8_whole_copy = expect_output( &
             source, &
             '              (7.0000000000000000,-1.0000000000000000)'// &
-            new_line('a'), '/tmp/ffc_session_c8_whole_copy_test')
+            new_line('a'), scratch_path('ffc_session_c8_whole_copy_test'))
     end function test_c8_whole_copy
 
     logical function test_c8_whole_broadcast()
@@ -115,7 +115,7 @@ contains
         test_c8_whole_broadcast = expect_output( &
             source, &
             '               (2.0000000000000000,3.0000000000000000)'// &
-            new_line('a'), '/tmp/ffc_session_c8_whole_broadcast_test')
+            new_line('a'), scratch_path('ffc_session_c8_whole_broadcast_test'))
     end function test_c8_whole_broadcast
 
     logical function test_c4_whole_add()
@@ -132,7 +132,7 @@ contains
 
         test_c4_whole_add = expect_output( &
             source, '             (3.00000000,4.00000000)'//new_line('a'), &
-            '/tmp/ffc_session_c4_whole_add_test')
+            scratch_path('ffc_session_c4_whole_add_test'))
     end function test_c4_whole_add
 
 end subroutine case_test_session_complex_array_whole_compiler

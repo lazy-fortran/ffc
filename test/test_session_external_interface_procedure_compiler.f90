@@ -10,6 +10,7 @@ module ffc_case_test_session_external_interface_procedure_compiler
 end module ffc_case_test_session_external_interface_procedure_compiler
 
 subroutine case_test_session_external_interface_procedure_compiler()
+    use ffc_test_support, only: scratch_path
     ! #582: an interface block in the specification part of a top-level
     ! (external) procedure declares an EXTERNAL procedure, not a dummy
     ! procedure of that scope. Only a name that also appears in the enclosing
@@ -32,11 +33,16 @@ subroutine case_test_session_external_interface_procedure_compiler()
 contains
 
     logical function test_external_interface_links() result(ok)
-        character(len=*), parameter :: lib_src = '/tmp/ffc_ext582_lib.f90'
-        character(len=*), parameter :: drv_src = '/tmp/ffc_ext582_drv.f90'
-        character(len=*), parameter :: lib_obj = '/tmp/ffc_ext582_lib.o'
-        character(len=*), parameter :: drv_exe = '/tmp/ffc_ext582_drv'
+        character(len=:), allocatable :: lib_src
+        character(len=:), allocatable :: drv_src
+        character(len=:), allocatable :: lib_obj
+        character(len=:), allocatable :: drv_exe
         integer :: exit_stat, cmd_stat
+
+        lib_src = scratch_path('ffc_ext582_lib.f90')
+        drv_src = scratch_path('ffc_ext582_drv.f90')
+        lib_obj = scratch_path('ffc_ext582_lib.o')
+        drv_exe = scratch_path('ffc_ext582_drv')
 
         ok = .false.
         if (.not. write_file(lib_src, &
