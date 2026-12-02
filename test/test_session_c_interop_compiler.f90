@@ -140,5 +140,42 @@ subroutine case_test_session_c_interop_compiler()
         'end program main', 'c_f_strpointer', &
         '/tmp/ffc_session_c_strpointer_reject_test')) stop 5
 
+    ! The result kind of a BIND(C) interface function comes from its RESULT
+    ! variable or from the function name declared in the interface body.
+    if (.not. expect_output( &
+        'function d1(x) bind(c) result(r)'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'real(c_double) :: r'//new_line('a')// &
+        'r = 2*x'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'function f1(y) bind(c)'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'real(c_float), value :: y'//new_line('a')// &
+        'real(c_float) :: f1'//new_line('a')// &
+        'f1 = y * 2'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'function d1(x) bind(c) result(r)'//new_line('a')// &
+        'import :: c_double'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'real(c_double) :: r'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'function f1(y) bind(c)'//new_line('a')// &
+        'import :: c_float'//new_line('a')// &
+        'real(c_float), value :: y'//new_line('a')// &
+        'real(c_float) :: f1'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'print *, d1(1.5d0)'//new_line('a')// &
+        'print *, f1(1.25)'//new_line('a')// &
+        'end program main', &
+        '   3.0000000000000000     '//new_line('a')// &
+        '   2.50000000    '//new_line('a'), &
+        '/tmp/ffc_session_bindc_interface_result_test')) stop 8
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

@@ -695,7 +695,7 @@ contains
         type(interface_block_node), intent(in) :: block
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: ret_kind, n
+        integer :: ret_kind, n, derived_index
         character(len=:), allocatable :: c_name
         integer, allocatable :: arg_kinds(:), arg_intents(:), arg_ranks(:), &
             arg_extents(:)
@@ -718,13 +718,11 @@ contains
                                                          context, error_msg)
                 return
             end if
-            ret_kind = VALUE_I32
-            if (allocated(proc%return_type)) then
-                call type_name_value_kind(proc%return_type, proc%line, &
-                                          proc%column, ret_kind, error_msg, &
-                                          context)
-                if (len_trim(error_msg) > 0) return
-            end if
+            ! The result kind may come from a RESULT variable or the function
+            ! name declared in the interface body, not only the prefix.
+            call function_value_kind(proc, context, ret_kind, derived_index, &
+                                     error_msg, proc_index)
+            if (len_trim(error_msg) > 0) return
             call bind_c_name(proc%bind_c_clause, proc%name, c_name)
             n = 0
             if (allocated(proc%param_indices)) n = size(proc%param_indices)
