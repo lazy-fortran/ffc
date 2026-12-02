@@ -26,6 +26,7 @@ subroutine case_test_session_vector_subscript_assignment_compiler()
     if (.not. test_reordered_scatter()) all_passed = .false.
     if (.not. test_repeated_indices()) all_passed = .false.
     if (.not. test_self_referential()) all_passed = .false.
+    if (.not. test_expression_rhs()) all_passed = .false.
     if (.not. test_scalar_rhs()) all_passed = .false.
     if (.not. test_real_scatter()) all_passed = .false.
     if (.not. test_literal_vector()) all_passed = .false.
@@ -91,6 +92,30 @@ contains
             '           2           1           4           3'//new_line('a'), &
             scratch_path('ffc_session_vector_subscript_self_test'))
     end function test_self_referential
+
+    logical function test_expression_rhs()
+        ! An array expression on the right, also one that reads the scattered
+        ! elements, is evaluated completely before the first store.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: a(5), v(3), b(3)'//new_line('a')// &
+            '  a = [10, 20, 30, 40, 50]'//new_line('a')// &
+            '  v = [3, 1, 2]'//new_line('a')// &
+            '  b = [1, 2, 3]'//new_line('a')// &
+            '  a(v) = a(v) + 1'//new_line('a')// &
+            '  print *, a'//new_line('a')// &
+            '  a(v) = b * 2 + a(1:3)'//new_line('a')// &
+            '  print *, a'//new_line('a')// &
+            'end program main'
+
+        test_expression_rhs = expect_output( &
+            source, &
+            '          11          21          31          40          50'// &
+            new_line('a')// &
+            '          25          37          13          40          50'// &
+            new_line('a'), &
+            '/tmp/ffc_session_vector_subscript_expression_test')
+    end function test_expression_rhs
 
     logical function test_scalar_rhs()
         character(len=*), parameter :: source = &
