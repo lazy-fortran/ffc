@@ -2788,6 +2788,9 @@ recursive integer function expression_value_kind(arena, node_index, context, &
             call lower_i8_expression(arena, node_index, context, value, error_msg)
         case (VALUE_I16)
             call lower_i16_expression(arena, node_index, context, value, error_msg)
+        case (VALUE_C_PTR)
+            call lower_c_ptr_expression(arena, node_index, context, value, &
+                                        error_msg)
         case default
             call lower_i32_expression(arena, node_index, context, value, error_msg)
         end select

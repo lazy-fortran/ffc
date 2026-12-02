@@ -422,5 +422,56 @@ subroutine case_test_session_c_interop_compiler()
         '           1'//new_line('a'), &
         '/tmp/ffc_session_c_character_constants_test')) stop 15
 
+    ! C_FUNLOC gives C the address of a BIND(C) procedure, here called back
+    ! by C and by qsort, and C_NULL_FUNPTR is a disassociated C_FUNPTR
+    ! (F2018 18.2.3.6).
+    if (.not. expect_output_with_c( &
+        'module m'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'contains'//new_line('a')// &
+        'real(c_double) function sq(x) bind(c)'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'sq = x*x'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'integer(c_int) function cmp(a, b) bind(c)'//new_line('a')// &
+        'integer(c_int) :: a, b'//new_line('a')// &
+        'cmp = a - b'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end module'//new_line('a')// &
+        'program main'//new_line('a')// &
+        'use m'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'real(c_double) function apply(f, x) bind(c)'//new_line('a')// &
+        'import :: c_funptr, c_double'//new_line('a')// &
+        'type(c_funptr), value :: f'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'subroutine sort_ints(a, n, f) bind(c)'//new_line('a')// &
+        'import :: c_int, c_funptr'//new_line('a')// &
+        'integer(c_int) :: a(*)'//new_line('a')// &
+        'integer(c_int), value :: n'//new_line('a')// &
+        'type(c_funptr), value :: f'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'type(c_funptr) :: fp'//new_line('a')// &
+        'integer(c_int) :: v(5)'//new_line('a')// &
+        'fp = c_funloc(sq)'//new_line('a')// &
+        'print *, apply(c_funloc(sq), 3d0), apply(fp, 0.5d0)'//new_line('a')// &
+        'print *, c_associated(fp), c_associated(c_null_funptr)'//new_line('a')// &
+        'v = [4, 1, 5, 2, 3]'//new_line('a')// &
+        'call sort_ints(v, 5_c_int, c_funloc(cmp))'//new_line('a')// &
+        'print *, v'//new_line('a')// &
+        'end program main', &
+        '#include <stdlib.h>'//new_line('a')// &
+        'double apply(double (*f)(double), double x) { return f(x) + 1.0; }'//new_line('a')// &
+        'void sort_ints(int *a, int n, int (*cmp)(const void *, const void *)) { qsort(a, n, sizeof *a, cmp); }', &
+        '   10.000000000000000        1.2500000000000000     '//new_line('a')// &
+        ' T F'//new_line('a')// &
+        '           1           2           3           4           5'// &
+        new_line('a'), &
+        'c_funloc')) stop 16
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

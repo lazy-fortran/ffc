@@ -54,8 +54,7 @@ contains
     end procedure is_named_call
 
     module procedure lower_c_ptr_expression
-    ! Lower an expression that yields a c_ptr: c_null_ptr, a c_ptr variable,
-    ! or c_loc(x).
+    ! Lower an expression that yields a c_ptr or c_funptr.
     character(len=:), allocatable :: name
     integer :: symbol_index
 
@@ -73,10 +72,20 @@ contains
         end block
         return
     end if
+    if (is_named_call(arena, node_index, 'c_funloc')) then
+        block
+            integer, allocatable :: funloc_args(:)
+            call call_or_subscript_arg_indices(arena, node_index, &
+                funloc_args, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call lower_c_funloc(arena, funloc_args, context, value, error_msg)
+        end block
+        return
+    end if
     if (is_identifier(arena, node_index)) then
         call get_identifier_name(arena, node_index, name, error_msg)
         if (len_trim(error_msg) > 0) return
-        if (same_name(name, 'c_null_ptr')) then
+        if (same_name(name, 'c_null_ptr') .or. same_name(name, 'c_null_funptr')) then
             value = null_ptr_operand(context)
             call set_empty(error_msg)
             return
@@ -115,7 +124,7 @@ contains
         return
     end select
     error_msg = 'direct LIRIC session c_ptr expression supports c_null_ptr, '// &
-        'a c_ptr variable, a c_ptr component, or c_loc(x)'
+        'a c_ptr variable, a c_ptr component, c_loc(x) or c_funloc(x)'
     end procedure lower_c_ptr_expression
 
     module procedure lower_c_loc
