@@ -405,25 +405,56 @@ contains
         ! source's intrinsic type is represented by the class(*) type id, while
         ! its value lives behind the descriptor data pointer.
         use, intrinsic :: iso_c_binding, only: c_int64_t
+        use liric_session_memory_bindings, only: emit_memcpy
         type(ast_arena_t), intent(in) :: arena
         type(allocate_statement_node), intent(in) :: node
         integer, intent(in) :: target_sym
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: value, data_ptr
+        type(lr_operand_desc_t) :: value, data_ptr, value_addr, nbytes
+        integer :: value_kind, source
+        integer(c_int64_t) :: type_id, bytes
 
-        call lower_allocatable_element_value(arena, node%source_expr_index, &
-            VALUE_I32, context, value, error_msg)
+        source = node%source_expr_index
+        ! A literal's suffix decides its kind, as for a class(*) actual.
+        if (is_real_literal(arena, source)) then
+            value_kind = scalar_real_expr_kind(arena, source, context)
+        else
+            value_kind = expression_value_kind(arena, source, context, &
+                                               VALUE_F32)
+        end if
+        bytes = 4_c_int64_t
+        select case (value_kind)
+        case (VALUE_I32)
+            type_id = int(TYPE_ID_INTEGER, c_int64_t)
+        case (VALUE_F32)
+            type_id = int(TYPE_ID_REAL4, c_int64_t)
+        case (VALUE_F64)
+            type_id = int(TYPE_ID_REAL, c_int64_t)
+            bytes = 8_c_int64_t
+        case (VALUE_LOGICAL)
+            type_id = int(TYPE_ID_LOGICAL, c_int64_t)
+        case default
+            call unsupported_feature_error('allocate source', node%line, &
+                node%column, 'a class(*) SOURCE= must be a scalar default '// &
+                'integer, real, double precision or logical value', error_msg)
+            return
+        end select
+        call lower_expression_by_kind(arena, source, context, value_kind, &
+                                      value, error_msg)
         if (len_trim(error_msg) > 0) return
-        if (.not. emit_malloc(context%session, &
-            i64_immediate(context%session, 4_c_int64_t), data_ptr, error_msg)) &
+        call make_reference_argument(context, value_kind, value, value_addr, &
+                                     error_msg)
+        if (len_trim(error_msg) > 0) return
+        nbytes = i64_immediate(context%session, bytes)
+        if (.not. emit_malloc(context%session, nbytes, data_ptr, error_msg)) &
             return
-        if (.not. emit_i32_store(context%session, value, data_ptr, error_msg)) &
-            return
+        if (.not. emit_memcpy(context%session, data_ptr, value_addr, nbytes, &
+                              error_msg)) return
         if (.not. emit_ptr_store(context%session, data_ptr, &
             context%symbols(target_sym)%deferred_data, error_msg)) return
         if (.not. emit_i64_store(context%session, &
-            i64_immediate(context%session, int(TYPE_ID_INTEGER, c_int64_t)), &
+            i64_immediate(context%session, type_id), &
             context%symbols(target_sym)%deferred_length, error_msg)) return
         call set_empty(error_msg)
     end subroutine lower_class_star_allocate_source
