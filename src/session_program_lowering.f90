@@ -108,7 +108,7 @@ module session_program_lowering_impl
         emit_i64_binary, emit_i64_alloca, &
         emit_alloca_bytes, emit_malloc, emit_calloc, &
         emit_free, emit_ptr_store, &
-        emit_memcpy, emit_strnlen, emit_i64_load_at, &
+        emit_memcpy, emit_strnlen, emit_i64_load_at, emit_ptr_to_i64, &
         emit_i64_store_at, &
         emit_i32_array_alloca, &
         emit_i32_array_element_addr, &
@@ -160,7 +160,7 @@ module session_program_lowering_impl
         create_printf_format_global, &
         printf_format_ptr, &
         create_type_info_global, create_pointer_table_global, &
-        create_i64_table_global
+        create_type_anchor_global
     use liric_session_real_print_bindings, only: synthesize_real8_printer, &
         synthesize_real4_printer, &
         synthesize_get_arg_helper, &
@@ -9721,6 +9721,35 @@ module session_program_lowering_impl
             type(call_or_subscript_node), intent(in) :: node
             type(lowering_context_t), intent(in) :: context
         end function method_call_value_kind
+        module function type_info_symbol_name(context, type_index) result(symbol)
+            type(lowering_context_t), intent(in) :: context
+            integer, intent(in) :: type_index
+            character(len=:), allocatable :: symbol
+        end function type_info_symbol_name
+        module subroutine type_vtable_symbol_name(context, type_index, name)
+            type(lowering_context_t), intent(in) :: context
+            integer, intent(in) :: type_index
+            character(len=:), allocatable, intent(out) :: name
+        end subroutine type_vtable_symbol_name
+        module subroutine type_identity(context, type_index, identity, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: type_index
+            type(lr_operand_desc_t), intent(out) :: identity
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine type_identity
+        module subroutine load_dynamic_identity(context, symbol_index, identity, &
+                                                error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: symbol_index
+            type(lr_operand_desc_t), intent(out) :: identity
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine load_dynamic_identity
+        module subroutine dynamic_type_info(context, identity, info, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(in) :: identity
+            type(lr_operand_desc_t), intent(out) :: info
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine dynamic_type_info
         logical module function is_method_subroutine_call(name)
             character(len=*), intent(in) :: name
         end function is_method_subroutine_call

@@ -4,6 +4,8 @@ submodule (session_program_lowering_impl) polymorphic
     !! and pointed at on its own instead of only inside its includer.
     implicit none
 
+    character(len=*), parameter :: TYPE_ANCHOR_SYMBOL = '__ffc_type_anchor'
+
 contains
 
     recursive logical function derived_type_extends(context, type_index, &
@@ -41,12 +43,30 @@ contains
         integer, intent(in) :: param_pos
         integer, intent(out) :: type_index
         character(len=:), allocatable :: type_name
+        integer :: ext_idx
 
         type_index = 0
         call callee_dummy_declared_derived_type(arena, callee_name, param_pos, &
                                                 .true., type_name)
-        if (len_trim(type_name) == 0) return
-        type_index = find_derived_type(context, type_name)
+        if (len_trim(type_name) > 0) then
+            type_index = find_derived_type(context, type_name)
+            return
+        end if
+        ! A separately compiled callee has no AST here, only its .fmod record.
+        ext_idx = external_procedure_index(context, trim(callee_name))
+        if (ext_idx <= 0) return
+        associate (proc => context%external_procedures(ext_idx))
+            if (param_pos < 1 .or. param_pos > proc%arg_count) return
+            if (.not. proc%arg_is_class(param_pos)) return
+            if (allocated(proc%arg_class_type_identities)) then
+                if (len_trim(proc%arg_class_type_identities(param_pos)) > 0) &
+                    type_index = find_derived_type_identity(context, &
+                        trim(proc%arg_class_type_identities(param_pos)))
+            end if
+            if (type_index <= 0 .and. .not. proc%require_class_type_identities) &
+                type_index = find_derived_type(context, &
+                                               trim(proc%arg_class_types(param_pos)))
+        end associate
     end subroutine class_dummy_declared_type_index
 
     subroutine class_actual_dynamic_type(context, symbol_index, dynamic_id, &
@@ -65,14 +85,101 @@ contains
         call set_empty(error_msg)
         if (context%symbols(symbol_index)%is_polymorphic .and. &
             context%symbols(symbol_index)%has_dynamic_type_address) then
-            if (.not. emit_i64_load(context%session, &
-                    context%symbols(symbol_index)%dynamic_type_address, &
-                    dynamic_id, error_msg)) return
+            call load_dynamic_identity(context, symbol_index, dynamic_id, error_msg)
             return
         end if
-        dynamic_id = i64_immediate(context%session, &
-            int(context%symbols(symbol_index)%derived_type_index, c_int64_t))
+        call type_identity(context, context%symbols(symbol_index)% &
+                           derived_type_index, dynamic_id, error_msg)
     end subroutine class_actual_dynamic_type
+
+    subroutine global_symbol_address(context, name, address, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        character(len=*), intent(in) :: name
+        type(lr_operand_desc_t), intent(out) :: address
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(kind=c_char), allocatable :: c_name(:)
+        integer(c_int32_t) :: symbol_id
+
+        call set_empty(error_msg)
+        call to_c_chars(name, c_name)
+        symbol_id = lr_session_intern(context%session%handle, c_name)
+        if (symbol_id < 0_c_int32_t) then
+            error_msg = 'could not intern the symbol '//trim(name)
+            return
+        end if
+        address = lr_operand_desc_t()
+        address%kind = LR_OP_KIND_GLOBAL
+        address%payload = int(symbol_id, c_int64_t)
+        address%typ = lr_type_ptr_s(context%session%handle)
+        address%global_offset = 0_c_int64_t
+    end subroutine global_symbol_address
+
+    ! A type identity is the byte offset of the type's ffc_type_info_t from
+    ! the link unit's weak __ffc_type_anchor. Both are link-time addresses, so
+    ! separately compiled units agree on it, and it fits the 32-bit identity
+    ! word of the array descriptor (docs/RUNTIME_ABI.md).
+
+    module subroutine type_identity(context, type_index, identity, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: type_index
+        type(lr_operand_desc_t), intent(out) :: identity
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: info, anchor, info_bits, anchor_bits
+
+        call set_empty(error_msg)
+        if (type_index <= 0) then
+            identity = i64_immediate(context%session, &
+                int(POLYMORPHIC_TYPE_ID_NONE, c_int64_t))
+            return
+        end if
+        call global_symbol_address(context, type_info_symbol_name(context, &
+                                   type_index), info, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call global_symbol_address(context, TYPE_ANCHOR_SYMBOL, anchor, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_ptr_to_i64(context%session, info, info_bits, error_msg)) &
+            return
+        if (.not. emit_ptr_to_i64(context%session, anchor, anchor_bits, &
+                                  error_msg)) return
+        if (.not. emit_i64_binary(context%session, LR_OP_SUB, info_bits, &
+                                  anchor_bits, identity, error_msg)) return
+    end subroutine type_identity
+
+    module subroutine load_dynamic_identity(context, symbol_index, identity, &
+                                            error_msg)
+        ! The identity word is 64 bits wide in a scalar class descriptor and
+        ! 32 bits wide in an array descriptor header.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: symbol_index
+        type(lr_operand_desc_t), intent(out) :: identity
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: low
+
+        if (context%symbols(symbol_index)%array_rank <= 0) then
+            if (.not. emit_i64_load(context%session, &
+                    context%symbols(symbol_index)%dynamic_type_address, identity, &
+                    error_msg)) return
+            return
+        end if
+        if (.not. emit_i32_load(context%session, &
+                context%symbols(symbol_index)%dynamic_type_address, low, &
+                error_msg)) return
+        if (.not. emit_liric_i32_to_i64(context%session, low, identity, &
+                                        error_msg, sign_extend=.true.)) return
+    end subroutine load_dynamic_identity
+
+    module subroutine dynamic_type_info(context, identity, info, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(in) :: identity
+        type(lr_operand_desc_t), intent(out) :: info
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: anchor
+
+        call global_symbol_address(context, TYPE_ANCHOR_SYMBOL, anchor, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_ptr_offset_dyn(context%session, anchor, identity, info, &
+                                      error_msg)) return
+    end subroutine dynamic_type_info
 
     subroutine build_class_scalar_descriptor(context, symbol_index, &
                                              declared_type_index, descriptor, &
@@ -107,7 +214,7 @@ contains
         type(lr_operand_desc_t), intent(in) :: dynamic_id
         type(lr_operand_desc_t), intent(out) :: descriptor
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: field_addr
+        type(lr_operand_desc_t) :: field_addr, declared_id
 
         if (.not. emit_alloca_bytes(context%session, &
                 i64_immediate(context%session, &
@@ -118,12 +225,12 @@ contains
                 error_msg)) return
         if (.not. emit_ptr_store(context%session, data_address, field_addr, &
                 error_msg)) return
+        call type_identity(context, declared_type_index, declared_id, error_msg)
+        if (len_trim(error_msg) > 0) return
         if (.not. emit_ptr_offset(context%session, descriptor, &
                 int(POLYMORPHIC_DESCRIPTOR_DECLARED_TYPE_OFFSET, c_int64_t), &
                 field_addr, error_msg)) return
-        if (.not. emit_i64_store(context%session, &
-                i64_immediate(context%session, &
-                    int(declared_type_index, c_int64_t)), field_addr, &
+        if (.not. emit_i64_store(context%session, declared_id, field_addr, &
                 error_msg)) return
         if (.not. emit_ptr_offset(context%session, descriptor, &
                 int(POLYMORPHIC_DESCRIPTOR_DYNAMIC_TYPE_OFFSET, c_int64_t), &
@@ -275,20 +382,14 @@ contains
 
     ! Type-bound dispatch through vtables (#420). Every derived type that has
     ! type-bound bindings gets one const vtable global,
-    ! `__ffc_vtable_<encoded canonical identity>`,
-    ! holding one code address per binding slot. Slot numbering is the binding
-    ! numbering of the derived-type table: a child inherits its parent's slots
-    ! in order and an override replaces the target in place, so slot k names
-    ! the same binding in a type and in every extension of it. One link-unit
-    ! table, `__ffc_vtable_table`, maps a dynamic type id to that type's
-    ! vtable: the id is the dense index the class descriptor already carries,
-    ! so entry i of the table is the vtable of type id i and entry 0 is the
-    ! reserved "no type" null. Keeping the mapping in a link-unit table rather
-    ! than in a fifth descriptor field leaves the 32-byte scalar class
-    ! descriptor of #400 unchanged, so every existing descriptor producer and
-    ! consumer keeps working unmodified.
+    ! `__ffc_vtable_<encoded canonical identity>`, holding one code address per
+    ! binding slot. A child inherits its parent's slots in order and an
+    ! override replaces the target in place, so slot k names the same binding
+    ! in a type and in every extension of it. The type's ffc_type_info_t points
+    ! at its vtable, and a class descriptor's dynamic identity locates that
+    ! type info.
 
-    subroutine type_vtable_symbol_name(context, type_index, name)
+    module subroutine type_vtable_symbol_name(context, type_index, name)
         type(lowering_context_t), intent(in) :: context
         integer, intent(in) :: type_index
         character(len=:), allocatable, intent(out) :: name
@@ -307,22 +408,15 @@ contains
         type(ast_arena_t), intent(in) :: arena
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
-        character(len=:), allocatable :: slots(:), table(:)
+        character(len=:), allocatable :: slots(:)
         character(len=:), allocatable :: vtable_name
         character(len=:), allocatable :: emitted_name
-        integer :: t, b, n, slot_length, table_length
+        integer :: t, b, n, slot_length
 
-        call set_empty(error_msg)
+        call create_type_anchor_global(context%session, TYPE_ANCHOR_SYMBOL, &
+                                       error_msg)
+        if (len_trim(error_msg) > 0) return
         if (context%derived_type_count <= 0) return
-        table_length = 1
-        do t = 1, context%derived_type_count
-            if (context%derived_types(t)%is_imported) cycle
-            call type_vtable_symbol_name(context, t, vtable_name)
-            table_length = max(table_length, len_trim(vtable_name))
-        end do
-        allocate (character(len=table_length) :: &
-                  table(context%derived_type_count + 1))
-        table = ''
         do t = 1, context%derived_type_count
             if (context%derived_types(t)%is_imported) cycle
             if (len_trim(context%derived_types(t)%duplicate_binding_name) > 0) then
@@ -363,40 +457,8 @@ contains
                                              slots, error_msg)
             deallocate (slots)
             if (len_trim(error_msg) > 0) return
-            table(t + 1) = vtable_name
         end do
-        if (.not. context%unit_is_module_only) then
-            call create_pointer_table_global(context%session, '__ffc_vtable_table', &
-                                             table, error_msg)
-            if (len_trim(error_msg) > 0) return
-            call emit_type_size_table(context, error_msg)
-        end if
     end subroutine emit_type_vtables
-
-    subroutine emit_type_size_table(context, error_msg)
-        ! Link-unit table of exact storage sizes, indexed the same way as
-        ! __ffc_vtable_table: entry i is the byte size of the type whose id is
-        ! i, entry 0 is the reserved "no type" zero (#421). Allocating a class
-        ! value whose dynamic type is only known at run time reads its concrete
-        ! size from here, so the storage is the dynamic type's layout rather
-        ! than the declared type's prefix.
-        use, intrinsic :: iso_c_binding, only: c_int64_t
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-        integer(c_int64_t), allocatable :: sizes(:)
-        integer :: t
-
-        call set_empty(error_msg)
-        if (context%derived_type_count <= 0) return
-        allocate (sizes(context%derived_type_count + 1))
-        sizes = 0_c_int64_t
-        do t = 1, context%derived_type_count
-            sizes(t + 1) = int(total_component_slots(context, t), c_int64_t) * &
-                4_c_int64_t
-        end do
-        call create_i64_table_global(context%session, '__ffc_type_size_table', &
-                                     sizes, error_msg)
-    end subroutine emit_type_size_table
 
     ! Scalar class allocatables (#421). A `class(t), allocatable` scalar owns a
     ! 32-byte class descriptor in its frame, the same canonical descriptor a
@@ -418,7 +480,7 @@ contains
         integer, intent(in) :: symbol_index
         integer, intent(in) :: declared_index
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: descriptor, field_addr
+        type(lr_operand_desc_t) :: descriptor, field_addr, declared_id
 
         if (.not. emit_alloca_bytes(context%session, &
                 i64_immediate(context%session, &
@@ -426,12 +488,13 @@ contains
                 error_msg)) return
         if (.not. emit_ptr_store(context%session, &
                 null_ptr_operand(context), descriptor, error_msg)) return
+        call type_identity(context, declared_index, declared_id, error_msg)
+        if (len_trim(error_msg) > 0) return
         if (.not. emit_ptr_offset(context%session, descriptor, &
                 int(POLYMORPHIC_DESCRIPTOR_DECLARED_TYPE_OFFSET, c_int64_t), &
                 field_addr, error_msg)) return
-        if (.not. emit_i64_store(context%session, &
-                i64_immediate(context%session, int(declared_index, c_int64_t)), &
-                field_addr, error_msg)) return
+        if (.not. emit_i64_store(context%session, declared_id, field_addr, &
+                error_msg)) return
         if (.not. emit_ptr_offset(context%session, descriptor, &
                 int(POLYMORPHIC_DESCRIPTOR_DYNAMIC_TYPE_OFFSET, c_int64_t), &
                 field_addr, error_msg)) return
@@ -531,7 +594,7 @@ contains
                                        static_type_index, size_bytes, error_msg)
         ! Exact storage size of the type being allocated. A statically known
         ! dynamic type folds to an immediate; a source whose dynamic type is
-        ! only known at run time reads its size from __ffc_type_size_table.
+        ! only known at run time reads the size from its ffc_type_info_t.
         use, intrinsic :: iso_c_binding, only: c_int64_t
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: symbol_index
@@ -539,9 +602,7 @@ contains
         integer, intent(in) :: static_type_index
         type(lr_operand_desc_t), intent(out) :: size_bytes
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: byte_offset, table_base, entry_addr
-        character(kind=c_char), allocatable :: c_name(:)
-        integer(c_int32_t) :: table_symbol
+        type(lr_operand_desc_t) :: info
         integer :: slots
 
         call set_empty(error_msg)
@@ -553,23 +614,10 @@ contains
             return
         end if
 
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, dynamic_id, &
-                i64_immediate(context%session, 8_c_int64_t), byte_offset, &
-                error_msg)) return
-        call to_c_chars('__ffc_type_size_table', c_name)
-        table_symbol = lr_session_intern(context%session%handle, c_name)
-        if (table_symbol < 0_c_int32_t) then
-            error_msg = 'could not intern the type size table symbol'
+        call dynamic_type_info(context, dynamic_id, info, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_i64_load(context%session, info, size_bytes, error_msg)) &
             return
-        end if
-        table_base%kind = LR_OP_KIND_GLOBAL
-        table_base%payload = int(table_symbol, c_int64_t)
-        table_base%typ = lr_type_ptr_s(context%session%handle)
-        table_base%global_offset = 0_c_int64_t
-        if (.not. emit_ptr_offset_dyn(context%session, table_base, byte_offset, &
-                entry_addr, error_msg)) return
-        if (.not. emit_i64_load(context%session, entry_addr, size_bytes, &
-                error_msg)) return
     end subroutine dynamic_type_size_bytes
 
     subroutine lower_derived_allocate_source(arena, node, target_sym, context, &
@@ -709,45 +757,23 @@ contains
 
     subroutine class_dispatch_callee(context, symbol_index, slot, callee_ptr, &
                                      error_msg)
-        ! Load the implementation address for binding slot `slot` from the
-        ! receiver's dynamic type:
-        !   vtable = __ffc_vtable_table[dynamic_type];
-        !   callee = vtable[slot - 1];
-        ! Both loads read const data the linker filled in, so the sequence
-        ! neither writes memory nor aliases the receiver's storage.
+        ! callee = type_info(dynamic identity)%vtable[slot - 1]. Both loads read
+        ! const data the linker filled in.
         use, intrinsic :: iso_c_binding, only: c_int64_t
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: symbol_index
         integer, intent(in) :: slot
         type(lr_operand_desc_t), intent(out) :: callee_ptr
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: dynamic_id, byte_offset, table_base
-        type(lr_operand_desc_t) :: entry_addr, vtable, slot_addr
-        character(kind=c_char), allocatable :: c_name(:)
-        integer(c_int32_t) :: symbol_id
+        type(lr_operand_desc_t) :: dynamic_id, info, vtable_addr, vtable, slot_addr
 
-        call set_empty(error_msg)
-        if (.not. emit_i64_load(context%session, &
-                context%symbols(symbol_index)%dynamic_type_address, dynamic_id, &
-                error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, dynamic_id, &
-                i64_immediate(context%session, 8_c_int64_t), byte_offset, &
-                error_msg)) return
-
-        call to_c_chars('__ffc_vtable_table', c_name)
-        symbol_id = lr_session_intern(context%session%handle, c_name)
-        if (symbol_id < 0_c_int32_t) then
-            error_msg = 'could not intern the vtable lookup table symbol'
-            return
-        end if
-        table_base%kind = LR_OP_KIND_GLOBAL
-        table_base%payload = int(symbol_id, c_int64_t)
-        table_base%typ = lr_type_ptr_s(context%session%handle)
-        table_base%global_offset = 0_c_int64_t
-
-        if (.not. emit_ptr_offset_dyn(context%session, table_base, byte_offset, &
-                entry_addr, error_msg)) return
-        if (.not. emit_ptr_load(context%session, entry_addr, vtable, &
+        call load_dynamic_identity(context, symbol_index, dynamic_id, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call dynamic_type_info(context, dynamic_id, info, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_ptr_offset(context%session, info, 8_c_int64_t, &
+                vtable_addr, error_msg)) return
+        if (.not. emit_ptr_load(context%session, vtable_addr, vtable, &
                 error_msg)) return
         if (.not. emit_ptr_offset(context%session, vtable, &
                 int(slot - 1, c_int64_t) * 8_c_int64_t, slot_addr, &
@@ -826,46 +852,15 @@ contains
         integer, intent(in) :: symbol_index
         type(lr_operand_desc_t), intent(out) :: argument
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: declared_index, ext_idx
+        integer :: declared_index
 
         call class_dummy_declared_type_index(context, arena, impl_name, position, &
                                              declared_index)
         if (declared_index <= 0) then
-            ! A separately compiled type-bound target has no procedure AST in
-            ! the caller's arena. Use the explicit .fmod ABI metadata: only a
-            ! class(t) dummy receives a descriptor; type(t) receives raw
-            ! storage. The recorded declared type also matters for an
-            ! inherited class(parent_t) binding invoked on a child object.
-            ext_idx = external_procedure_index(context, trim(impl_name))
-            if (ext_idx > 0) then
-                if (position <= context%external_procedures(ext_idx)%arg_count) then
-                    if (context%external_procedures(ext_idx)%arg_is_class(position)) then
-                        declared_index = 0
-                        if (allocated(context%external_procedures(ext_idx)% &
-                                      arg_class_type_identities)) then
-                            if (len_trim(context%external_procedures(ext_idx)% &
-                                         arg_class_type_identities(position)) > 0) &
-                                declared_index = find_derived_type_identity(context, &
-                                    trim(context%external_procedures(ext_idx)% &
-                                         arg_class_type_identities(position)))
-                        end if
-                        if (declared_index <= 0 .and. .not. &
-                            context%external_procedures(ext_idx)% &
-                            require_class_type_identities) then
-                            declared_index = find_derived_type(context, &
-                                trim(context%external_procedures(ext_idx)% &
-                                     arg_class_types(position)))
-                        end if
-                        if (declared_index <= 0) then
-                            error_msg = 'class passed-object dummy of "'//trim(impl_name)// &
-                                '" names an unavailable derived type'
-                            return
-                        end if
-                        call build_class_scalar_descriptor(context, symbol_index, &
-                            declared_index, argument, error_msg)
-                        return
-                    end if
-                end if
+            if (external_dummy_is_class(context, impl_name, position)) then
+                error_msg = 'class passed-object dummy of "'//trim(impl_name)// &
+                    '" names an unavailable derived type'
+                return
             end if
             argument = context%symbols(symbol_index)%element_address
             call set_empty(error_msg)
@@ -1327,7 +1322,7 @@ contains
         integer, allocatable :: body(:)
         character(len=:), allocatable :: guard_kind
         integer :: guard_type_index
-        type(lr_operand_desc_t) :: sel_type_id, cond, value
+        type(lr_operand_desc_t) :: sel_type_id, cond, value, guard_id, guard_id32
         integer(c_int32_t) :: arm_block, next_block, merge_block
         type(symbol_t), allocatable :: baseline(:)
         integer :: baseline_count
@@ -1396,9 +1391,12 @@ contains
             arm_block = create_liric_block(context%session)
             next_block = create_liric_block(context%session)
             do i = 1, size(ids)
+                call type_identity(context, ids(i), guard_id, error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_liric_i64_to_i32(context%session, guard_id, &
+                                                guard_id32, error_msg)) return
                 if (.not. emit_liric_i32_icmp(context%session, LR_CMP_EQ, &
-                        sel_type_id, i32_immediate(context%session, &
-                            int(ids(i), c_int64_t)), cond, error_msg)) return
+                        sel_type_id, guard_id32, cond, error_msg)) return
                 if (i < size(ids)) then
                     block
                         integer(c_int32_t) :: try_block

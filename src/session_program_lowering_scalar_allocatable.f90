@@ -298,7 +298,7 @@ contains
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
         integer, intent(in), optional :: dynamic_type_index
-        type(lr_operand_desc_t) :: data_ptr
+        type(lr_operand_desc_t) :: data_ptr, dynamic_id
         integer :: type_index, slots
 
         ! Without a type-spec the dynamic type of a class allocatable is its
@@ -319,8 +319,10 @@ contains
         call init_derived_component_defaults(context, symbol_index, type_index, &
                                              error_msg)
         if (len_trim(error_msg) > 0) return
+        call type_identity(context, type_index, dynamic_id, error_msg)
+        if (len_trim(error_msg) > 0) return
         call record_class_allocation(context, symbol_index, data_ptr, &
-            i64_immediate(context%session, int(type_index, c_int64_t)), error_msg)
+            dynamic_id, error_msg)
     end subroutine lower_allocate_scalar_derived
 
     subroutine lower_deallocate_scalar(symbol_index, context, error_msg)

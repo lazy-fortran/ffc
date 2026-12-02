@@ -556,20 +556,28 @@ compiler-private layout, not a Fortran-visible type.
 
 ```
 struct ffc_type_info_t {
-    i64 id;          // dense per-compilation-unit type index
-    i64 size_bytes;  // storage size (each component is a 4-byte i32 slot)
+    i64   size_bytes;  // storage size (each component is a 4-byte i32 slot)
+    void *vtable;      // the type's vtable, null without bindings
+    const ffc_type_info_t *parent;  // parent type's info, null without one
 };
 ```
 
-The instance is a 16-byte const global named
+The instance is a 24-byte, 8-byte-aligned const global named
 `__ffc_type_info_<encoded canonical identity>` for module-defined types and
 `__ffc_type_info_<encoded typename>` for program-local types. The encoding is
 self-delimiting: it starts with `h` and represents every source byte as two
 lowercase hexadecimal digits. Thus underscores and the `::` identity
 separator cannot become token boundaries, so legal module/type names cannot
-collide at link time. The `id` is assigned monotonically as types are
-collected. Nothing references these constants yet; later polymorphism slices
-compare a value's type pointer against them.
+collide at link time. Only the unit that defines the type emits it; other
+units reference it by name.
+
+A type's **identity** is the byte offset of its `ffc_type_info_t` from
+`__ffc_type_anchor`, a weak 8-byte global that every object defines and the
+linker merges into one. Both are link-time addresses, so separately compiled
+units agree on every identity. Identity `0` means "no type". Type infos are
+8-byte aligned, so an identity is a multiple of 8 and never equals one of the
+odd or non-multiple-of-8 intrinsic `class(*)` ids (1000001 to 1000004).
+The type info of identity `i` is at `&__ffc_type_anchor + i`.
 
 ## Scalar class descriptor
 
@@ -588,10 +596,9 @@ struct ffc_polymorphic_descriptor_t {
 };                       // 32 bytes total (4 bytes tail padding)
 ```
 
-- Both identities are the `id` field of the `ffc_type_info_t` constant of the
-  named type. Ids are dense and monotonic within one linked program, so they
-  are stable for the life of that program and are only ever compared for
-  equality. Id `0` is reserved and means "no type": a null descriptor reads as
+- Both are type identities as defined under "Derived-type info". They are
+  only compared for equality or used to locate the type info. Identity `0`
+  means "no type": a null descriptor reads as
   `data == 0, declared_type == 0, dynamic_type == 0, ownership == 0`.
 - `declared_type` is the type written in the declaration and never changes for
   a given entity. `dynamic_type` is the type of the value currently stored and
@@ -620,35 +627,26 @@ inherited bindings first: an extension copies its parent's slots in order and
 an override replaces the target of the slot it overrides, so slot `k` names the
 same binding in a type and in every extension of it. A slot whose
 implementation is not defined in the current compilation unit stays null rather
-than emitting an undefined relocation.
-
-One link-unit table, `__ffc_vtable_table`, maps a type identity to its vtable:
-entry `i` is the address of the vtable of the type whose `ffc_type_info_t.id`
-is `i`, and entry `0` is null for the reserved "no type" id. A type without
-bindings has a null entry.
+than emitting an undefined relocation. The type's `ffc_type_info_t.vtable`
+points at it.
 
 Dispatch through a polymorphic receiver is therefore
 
 ```
-vtable = __ffc_vtable_table[descriptor.dynamic_type];
-callee = vtable[slot - 1];
+info = (ffc_type_info_t *)((char *)&__ffc_type_anchor + descriptor.dynamic_type);
+callee = info->vtable[slot - 1];
 ```
 
 Both loads read const, linker-initialised data; neither writes memory nor
-aliases the receiver's storage. Keeping the identity-to-vtable mapping in this
-table rather than in a fifth descriptor field leaves the 32-byte scalar class
-descriptor above unchanged. A receiver whose dynamic type is fixed at compile
+aliases the receiver's storage. A receiver whose dynamic type is fixed at compile
 time (a `type(t)` entity) keeps a direct call: its dynamic type is its declared
 type by definition, so the vtable would only re-derive a known answer.
 
-## Type size table
+## Dynamic type size
 
-`__ffc_type_size_table` is a link-unit array of `i64` byte sizes indexed the
-same way as `__ffc_vtable_table`: entry `i` is the exact storage size of the
-type whose `ffc_type_info_t.id` is `i`, and entry `0` is the reserved zero.
 Allocating a class value whose dynamic type is only known at run time reads its
-concrete size from here, so the storage is the dynamic type's whole layout and
-not the declared type's prefix.
+concrete size from `ffc_type_info_t.size_bytes` of that type, so the storage is
+the dynamic type's whole layout and not the declared type's prefix.
 
 ## Scalar class allocatables
 
@@ -1089,18 +1087,11 @@ library through `DT_RUNPATH` written at link time, so no exported
 
 What the ABI guarantees does **not** change, and what now needs stating:
 
-- The scalar class descriptor, its 32-byte layout, the slot order rule, and
-  `__ffc_vtable_table`'s shape (entry `i` for `ffc_type_info_t.id == i`,
-  entry `0` null) are unchanged. The table is still *one table per link unit*;
-  the change is that a test executable and the library are now two link units
+- The scalar class descriptor, its 32-byte layout and the slot order rule
+  are unchanged. A test executable and the library are now two link units
   rather than one merged unit.
-- Type identity therefore splits along the boundary the same way it always
-  has across a shared object: ids and vtables defined inside `libffc.so`
-  resolve there, and ids emitted by the executable's own compilation units
-  resolve in the executable. A type must not be defined on both sides and
-  expected to compare equal by `id` — dense monotonic ids are unique only
-  within one linked unit, which is what the existing "dense and monotonic
-  within one linked program" wording already constrains.
+- A type must not be defined on both sides of that boundary and expected to
+  compare equal by identity.
 - Non-PIC objects cannot enter the shared object at all; the linker refuses
   them with `relocation R_X86_64_PC32 against symbol ... can not be used when
   making a shared object`. That is why `pic` is a precondition of `link`

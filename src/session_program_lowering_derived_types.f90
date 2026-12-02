@@ -296,13 +296,14 @@ contains
     end subroutine collect_module_derived_types
 
     subroutine emit_type_info_constant(context, type_index, error_msg)
-        ! Emit the per-derived-type compile-time type_info_t constant (#140).
-        ! The id is the dense per-unit type index; size is the storage in bytes
-        ! (each component occupies a 4-byte i32 slot in the MVP layout).
+        ! The address of this constant is the type's identity in every
+        ! separately compiled unit (docs/RUNTIME_ABI.md).
         use, intrinsic :: iso_c_binding, only: c_int64_t
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: type_index
         character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: vtable_name, parent_name
+        integer :: parent_index
 
         if (type_index <= 0) then
             call set_empty(error_msg)
@@ -324,14 +325,24 @@ contains
             error_msg = 'cannot emit type-info for an unregistered derived layout'
             return
         end if
+        vtable_name = ''
+        if (context%derived_types(type_index)%binding_count > 0 .and. &
+            allocated(context%derived_types(type_index)%binding_target_names)) &
+            call type_vtable_symbol_name(context, type_index, vtable_name)
+        parent_name = ''
+        if (len_trim(context%derived_types(type_index)%parent_name) > 0) then
+            parent_index = find_derived_type(context, &
+                trim(context%derived_types(type_index)%parent_name))
+            if (parent_index > 0) parent_name = type_info_symbol_name(context, &
+                                                                      parent_index)
+        end if
         call create_type_info_global(context%session, &
             type_info_symbol_name(context, type_index), &
-            int(type_index, c_int64_t), &
             int(total_component_slots(context, type_index) * 4, c_int64_t), &
-            error_msg)
+            vtable_name, parent_name, error_msg)
     end subroutine emit_type_info_constant
 
-    function type_info_symbol_name(context, type_index) result(symbol)
+    module function type_info_symbol_name(context, type_index) result(symbol)
         type(lowering_context_t), intent(in) :: context
         integer, intent(in) :: type_index
         character(len=:), allocatable :: symbol

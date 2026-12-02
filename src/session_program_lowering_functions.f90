@@ -2153,8 +2153,9 @@ contains
         declared_index = declaration_derived_type_index(context, decl)
         if (declared_index <= 0) return
 
+        ! A static initializer cannot hold the link-time declared identity.
+        ! Nothing reads that field, so the descriptor starts fully null.
         init_words = 0_c_int64_t
-        init_words(2) = int(declared_index, c_int64_t)
         global_name = host_global_name(binding, name)
         call to_c_chars(global_name, c_name)
         global_type = lr_type_array_s(context%session%handle, &

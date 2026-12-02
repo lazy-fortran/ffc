@@ -445,10 +445,13 @@ which imports the artefact before any declaration is resolved. A missing
 body walk as before. Module-wide imports are idempotent per module name;
 renamed imports always run their collision validation, so repeating the
 same rename is valid and two distinct renames under one local name are
-rejected as ambiguous. A cross-unit free-subprogram `class(T)` dummy is
-not yet supported and is refused with an explicit diagnostic rather than
-lowered to a call that loses the actual; `type(T)` dummies and
-vtable-dispatched type-bound calls across units work.
+rejected as ambiguous. A scalar `class(T)` dummy of a separately compiled
+module subroutine receives the class descriptor, and `select type` and
+type-bound subroutine dispatch in either unit see the actual's dynamic type,
+because type identities are link-time values. A `class is` guard matches
+only the extensions visible in the unit that holds the construct. Module functions with a
+derived dummy are not exported to the `.fmod` yet, and default component
+initialization of an imported type is not applied.
 
 ## `select type` on a class-pointer selector (#581 family)
 
