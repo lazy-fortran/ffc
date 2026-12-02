@@ -526,5 +526,33 @@ subroutine case_test_session_c_interop_compiler()
         ' ok'//new_line('a'), &
         'c_narrow_kinds')) stop 17
 
+    ! A BIND(C) module variable is the C global named by its binding label,
+    ! so C reads its initial value and Fortran sees the C update
+    ! (F2018 18.10.2).
+    if (.not. expect_output_with_c( &
+        'module shared'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'integer(c_int), bind(c, name="f_count") :: count = 5'//new_line('a')// &
+        'real(c_double), bind(c) :: scale = 1.5d0'//new_line('a')// &
+        'end module shared'//new_line('a')// &
+        'program main'//new_line('a')// &
+        'use shared'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'subroutine c_touch() bind(c)'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'call c_touch()'//new_line('a')// &
+        'print *, count, scale'//new_line('a')// &
+        'end program main', &
+        '#include <stdio.h>'//new_line('a')// &
+        'extern int f_count;'//new_line('a')// &
+        'extern double scale;'//new_line('a')// &
+        'void c_touch(void) { printf("%d %.1f\n", f_count, scale); f_count += 10; scale *= 2; }', &
+        '5 1.5'//new_line('a')// &
+        '          15   3.0000000000000000     '//new_line('a'), &
+        'bindc_module_variable')) stop 18
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

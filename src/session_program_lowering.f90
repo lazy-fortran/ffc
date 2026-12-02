@@ -4885,6 +4885,14 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: module_name, proc_name
             character(len=:), allocatable :: mangled
         end function module_procedure_mangled
+        module function module_variable_global_name(arena, var_idx, &
+                                                    module_name, var_name) &
+                result(name)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: var_idx
+            character(len=*), intent(in) :: module_name, var_name
+            character(len=:), allocatable :: name
+        end function module_variable_global_name
         logical module function procedure_scope_is(arena, &
                                                    procedure_node_index, &
                                                    scope_index) result(is_nested)

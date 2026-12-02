@@ -1961,7 +1961,7 @@ contains
                     return
                 end if
             end if
-            mangled = module_procedure_mangled( &
+            mangled = module_variable_global_name(arena, var_idx, &
                 trim(context%module_exports(export_idx)%module_name), &
                 trim(var_name))
             call to_c_chars(mangled, c_name)
