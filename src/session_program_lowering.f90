@@ -10786,6 +10786,14 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine materialize_host_character_globals
+        module subroutine materialize_host_dummy_slots(context, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine materialize_host_dummy_slots
+        module subroutine publish_host_dummy_addresses(context, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine publish_host_dummy_addresses
         module subroutine load_function_result_value(context, &
                                                      symbol_index, &
                                                      value, &

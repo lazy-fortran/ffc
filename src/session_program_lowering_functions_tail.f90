@@ -103,10 +103,14 @@ contains
 
         call materialize_host_character_globals(context, error_msg)
         if (len_trim(error_msg) > 0) return
+        call materialize_host_dummy_slots(context, error_msg)
+        if (len_trim(error_msg) > 0) return
 
         call define_reference_parameters(arena, node%param_indices, context, &
                                          error_msg, node%body_indices, &
                                          external_abi=context%current_proc_bind_c)
+        if (len_trim(error_msg) > 0) return
+        call publish_host_dummy_addresses(context, error_msg)
         if (len_trim(error_msg) > 0) return
 
         ! Rebind every assumed-shape dummy from its descriptor parameter.

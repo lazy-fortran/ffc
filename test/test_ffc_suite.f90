@@ -32,6 +32,8 @@ program test_ffc_suite
         run_group_14 => run_group
     use ffc_suite_group_15, only: &
         run_group_15 => run_group
+    use ffc_suite_group_16, only: &
+        run_group_16 => run_group
     implicit none
     character(len=256) :: name
     logical :: matched
@@ -73,6 +75,8 @@ program test_ffc_suite
     call run_group_14(trim(name), matched)
     if (matched) goto 100
     call run_group_15(trim(name), matched)
+    if (matched) goto 100
+    call run_group_16(trim(name), matched)
     if (matched) goto 100
     print *, "ffc_suite: no such case: "//trim(name)
     stop 3
