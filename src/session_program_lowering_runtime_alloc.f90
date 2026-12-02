@@ -310,10 +310,10 @@ contains
     end function derived_component_access_kind_at
 
     subroutine emit_runtime_alloc_print(context, sym, vk, error_msg)
-        ! List-directed whole-array print of a rank-1 allocatable whose extent is
-        ! only known at runtime. A counted loop reads the descriptor extent and
-        ! prints each element with the same leading-space spacing as the
-        ! constant-extent unrolled path.
+        ! List-directed whole-array print of an allocatable whose shape is
+        ! only known at runtime. A counted loop over the descriptor's element
+        ! count prints the contiguous storage in array element order with the
+        ! same leading-space spacing as the constant-extent unrolled path.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: sym, vk
         character(len=:), allocatable, intent(out) :: error_msg
@@ -322,7 +322,7 @@ contains
         integer(c_int32_t) :: entry_block, header_block, body_block, &
                               latch_block, exit_block, idx_vreg
 
-        call alloc_runtime_extent_i32(context, sym, extent, error_msg)
+        call alloc_runtime_element_count_i32(context, sym, extent, error_msg)
         if (len_trim(error_msg) > 0) return
         entry_idx = i32_immediate(context%session, 0_c_int64_t)
         entry_block = context%current_block_id
