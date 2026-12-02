@@ -2560,6 +2560,13 @@ recursive integer function expression_value_kind(arena, node_index, context, &
         value_kind = default_kind
         if (.not. node_exists(arena, node_index)) return
 
+        ! Generic resolution compares this kind with the specific's dummy, so
+        ! a character actual must not report the integer default.
+        if (is_character_operand(arena, node_index, context)) then
+            value_kind = VALUE_CHARACTER
+            return
+        end if
+
         if (is_binary_op(arena, node_index)) then
             if (scalar_real_expr_kind(arena, node_index, context) == VALUE_F32) then
                 value_kind = VALUE_F32
@@ -2572,11 +2579,12 @@ recursive integer function expression_value_kind(arena, node_index, context, &
 
         if (is_literal(arena, node_index)) then
             if (is_real_literal(arena, node_index)) then
-                ! Real literals take on the caller's expected kind (f32 or f64).
-                if (default_kind == VALUE_F32) then
-                    value_kind = VALUE_F32
+                ! Real literals take on the caller's expected real kind. Without
+                ! one, as in generic resolution, the literal's own kind decides.
+                if (default_kind == VALUE_F32 .or. default_kind == VALUE_F64) then
+                    value_kind = default_kind
                 else
-                    value_kind = VALUE_F64
+                    value_kind = scalar_real_expr_kind(arena, node_index, context)
                 end if
             else if (is_logical_literal(arena, node_index)) then
                 value_kind = VALUE_LOGICAL
