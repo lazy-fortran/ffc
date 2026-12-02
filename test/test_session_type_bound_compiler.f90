@@ -19,6 +19,7 @@ subroutine case_test_session_type_bound_compiler()
     if (.not. test_bound_sub_and_fn()) stop 1
     if (.not. test_bound_call_output()) stop 1
     if (.not. test_bound_pass_rename()) stop 1
+    if (.not. test_bound_result_kinds_print()) stop 1
 
     print *, 'PASS: type-bound procedures lower through direct LIRIC'
 
@@ -121,5 +122,53 @@ contains
         test_bound_pass_rename = expect_exit_status( &
             source, 12, '/tmp/ffc_type_bound_pass_test')
     end function test_bound_pass_rename
+
+    ! PRINT formats a bound function result by the result kind of its
+    ! implementation, for both static and polymorphic receivers.
+    logical function test_bound_result_kinds_print()
+        character(len=*), parameter :: source = &
+            'module m'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type :: box'//new_line('a')// &
+            '    real :: w'//new_line('a')// &
+            '    real(8) :: d'//new_line('a')// &
+            '  contains'//new_line('a')// &
+            '    procedure :: area => box_area'//new_line('a')// &
+            '    procedure :: dbl => box_dbl'//new_line('a')// &
+            '    procedure :: wide => box_wide'//new_line('a')// &
+            '  end type box'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  real function box_area(this)'//new_line('a')// &
+            '    class(box), intent(in) :: this'//new_line('a')// &
+            '    box_area = this%w * 2.0'//new_line('a')// &
+            '  end function box_area'//new_line('a')// &
+            '  real(8) function box_dbl(this)'//new_line('a')// &
+            '    class(box), intent(in) :: this'//new_line('a')// &
+            '    box_dbl = this%d / 4d0'//new_line('a')// &
+            '  end function box_dbl'//new_line('a')// &
+            '  logical function box_wide(this)'//new_line('a')// &
+            '    class(box), intent(in) :: this'//new_line('a')// &
+            '    box_wide = this%w > 1.0'//new_line('a')// &
+            '  end function box_wide'//new_line('a')// &
+            'end module m'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use m'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type(box) :: b'//new_line('a')// &
+            '  class(box), allocatable :: c'//new_line('a')// &
+            '  b%w = 1.25'//new_line('a')// &
+            '  b%d = 3d0'//new_line('a')// &
+            '  allocate(c, source=b)'//new_line('a')// &
+            '  print *, b%area(), b%dbl(), b%wide()'//new_line('a')// &
+            '  print *, c%area(), c%dbl(), c%wide()'//new_line('a')// &
+            '  print *, b%area() + 1.0, 2d0 * c%dbl()'//new_line('a')// &
+            'end program main'
+
+        test_bound_result_kinds_print = expect_output(source, &
+            '   2.50000000      0.75000000000000000      T'//new_line('a')// &
+            '   2.50000000      0.75000000000000000      T'//new_line('a')// &
+            '   3.50000000       1.5000000000000000     '//new_line('a'), &
+            '/tmp/ffc_type_bound_kinds_print_test')
+    end function test_bound_result_kinds_print
 
 end subroutine case_test_session_type_bound_compiler

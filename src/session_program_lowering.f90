@@ -9688,6 +9688,11 @@ module session_program_lowering_impl
             type(call_or_subscript_node), intent(in) :: node
             type(lowering_context_t), intent(in) :: context
         end function is_type_bound_method_call
+        integer module function method_call_value_kind(arena, node, context)
+            type(ast_arena_t), intent(in) :: arena
+            type(call_or_subscript_node), intent(in) :: node
+            type(lowering_context_t), intent(in) :: context
+        end function method_call_value_kind
         logical module function is_method_subroutine_call(name)
             character(len=*), intent(in) :: name
         end function is_method_subroutine_call
