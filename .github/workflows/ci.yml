@@ -1,14 +1,9 @@
 name: CI
 
 on:
-  workflow_dispatch:
   merge_group:
     types: [checks_requested]
-  push:
-    branches:
-      - main
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('{0}-{1}', github.ref, github.run_id) }}
@@ -20,6 +15,7 @@ jobs:
   # and pinned corpus buckets below.
   build-test:
     name: build + fast gates
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout ffc
@@ -151,10 +147,9 @@ jobs:
   # `fo fmt --check` only reads sources: it needs neither fortfront, nor liric,
   # nor a build. Its own job therefore starts reporting within a minute or two,
   # and a formatting failure never pre-empts the build and test results.
-    if: >-
-      github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')
   fmt:
     name: fo fmt --check
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout ffc
@@ -198,5 +193,3 @@ jobs:
       - name: Test the nightly triage logic
         working-directory: ffc
         run: python3 scripts/test_nightly_triage.py
-    if: >-
-      github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.actor != 'github-merge-queue[bot]')
