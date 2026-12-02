@@ -6,7 +6,6 @@ abstract_dispatch_target_query.f90 # scope=harness; reason=no PROGRAM or BLOCK D
 abstract_select_type_dispatch_contract.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 abstract_select_type_dispatch_refusals.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 abstract_select_type_function_dispatch.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-allocation_ownership_query.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 associate_selector_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 ast_coverage_control_flow.f90 # scope=harness; reason=ffc and gfortran reject current fixture; no positive oracle
 ast_coverage_io_statements.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
@@ -173,20 +172,9 @@ module_interface_block_invalid.f90 # scope=harness; reason=no PROGRAM or BLOCK D
 module_parsing_basic.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 nested_procedure_constructs.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 operator_6.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
-owned_array_class_is_binding_identity.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-owned_array_class_is_dispatch.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-owned_array_class_is_dynamic_identity.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-owned_array_class_is_explicit_pass.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-owned_array_class_is_generic_dispatch.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-ownership_deep_assignment_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 ownership_dispatch_metadata.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-ownership_dynamic_identity_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-ownership_event_sequence_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-ownership_lifetime_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-ownership_reallocation_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 parameter_save.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 pdt_33.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
-polymorphic_allocation_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 polymorphic_array_storage_query.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 pr104351.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 pr104572.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
@@ -231,9 +219,7 @@ roundtrip_procedure_attributes.f90 # scope=harness; reason=no PROGRAM or BLOCK D
 select_rank_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 select_type_arm_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 select_type_associate_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-select_type_component_binding.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 select_type_component_dispatch.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-select_type_component_generic_dispatch.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 select_type_component_path.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 select_type_dispatch_facts.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 select_type_generic_dispatch.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
@@ -245,7 +231,6 @@ tmp_goto_ast.f90 # scope=harness; reason=ffc and gfortran reject current fixture
 tooling_lightweight_ast.f90 # scope=harness; reason=ffc and gfortran reject current fixture; no positive oracle
 type_bound_call_query.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 type_bound_dispatch_signature.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
-type_bound_generic_dispatch_ambiguous.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 type_bound_nested_receiver_query.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 type_decl_4.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 type_is_1.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
