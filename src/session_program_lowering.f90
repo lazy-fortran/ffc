@@ -10421,6 +10421,14 @@ module session_program_lowering_impl
             integer(c_int64_t), allocatable, intent(out) :: words(:)
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine character_default_words
+        module subroutine array_default_words(context, type_index, &
+                                              comp_index, words, error_msg)
+            type(lowering_context_t), intent(in) :: context
+            integer, intent(in) :: type_index
+            integer, intent(in) :: comp_index
+            integer(c_int64_t), allocatable, intent(out) :: words(:)
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine array_default_words
         module subroutine collect_component_declaration(component_index, &
                                                         parent_line, &
                                                         parent_column, &
@@ -10479,7 +10487,8 @@ module session_program_lowering_impl
                                                 alloc_rank, &
                                                 comp_dim1, &
                                                 is_pointer, &
-                                                is_polymorphic)
+                                                is_polymorphic, &
+                                                default_index)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: type_index
             character(len=*), intent(in) :: name
@@ -10497,6 +10506,7 @@ module session_program_lowering_impl
             integer, intent(in), optional :: comp_dim1
             logical, intent(in), optional :: is_pointer
             logical, intent(in), optional :: is_polymorphic
+            integer, intent(in), optional :: default_index
         end subroutine add_derived_component
         module subroutine check_derived_type_definition_forms(arena, error_msg)
             type(ast_arena_t), intent(in) :: arena
