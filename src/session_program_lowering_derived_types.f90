@@ -384,6 +384,12 @@ contains
                 deallocate(context%module_exports(i)%variable_indices)
             end if
             context%module_exports(i)%variable_count = 0
+            if (allocated(context%module_exports(i)%private_variable_indices)) &
+                deallocate(context%module_exports(i)%private_variable_indices)
+            context%module_exports(i)%private_variable_count = 0
+            if (allocated(context%module_exports(i)%private_parameter_indices)) &
+                deallocate(context%module_exports(i)%private_parameter_indices)
+            context%module_exports(i)%private_parameter_count = 0
             if (allocated(context%module_exports(i)%enum_indices)) then
                 deallocate(context%module_exports(i)%enum_indices)
             end if
@@ -441,6 +447,10 @@ contains
         allocate(context%module_exports(export_idx)%parameter_indices(8))
         context%module_exports(export_idx)%variable_count = 0
         allocate(context%module_exports(export_idx)%variable_indices(8))
+        context%module_exports(export_idx)%private_variable_count = 0
+        allocate(context%module_exports(export_idx)%private_variable_indices(0))
+        context%module_exports(export_idx)%private_parameter_count = 0
+        allocate(context%module_exports(export_idx)%private_parameter_indices(0))
         context%module_exports(export_idx)%enum_count = 0
         allocate(context%module_exports(export_idx)%enum_indices(8))
         context%module_exports(export_idx)%namelist_count = 0
@@ -506,8 +516,21 @@ contains
                     context%module_exports(export_idx)%variable_count = &
                         context%module_exports(export_idx)%variable_count + 1
                 else if (decl%is_parameter) then
-                    if (module_symbol_is_private(arena, mod_node, trim(decl_name))) &
+                    if (module_symbol_is_private(arena, mod_node, &
+                            trim(decl_name))) then
+                        context%module_exports(export_idx)% &
+                            private_parameter_indices = [context% &
+                            module_exports(export_idx)% &
+                            private_parameter_indices(1:context% &
+                            module_exports(export_idx)% &
+                            private_parameter_count), &
+                            mod_node%declaration_indices(j)]
+                        context%module_exports(export_idx)% &
+                            private_parameter_count = context% &
+                            module_exports(export_idx)% &
+                            private_parameter_count + 1
                         cycle
+                    end if
                     call grow_module_export_parameter_indices(context, export_idx)
                     context%module_exports(export_idx)%parameter_indices( &
                         context%module_exports(export_idx)%parameter_count + 1) = &
@@ -521,8 +544,6 @@ contains
                     ! (allocatable/pointer, rank > 1, runtime extent) is skipped
                     ! here so a unit that merely declares it still compiles,
                     ! exactly as before fixed-size module arrays were supported.
-                    if (module_symbol_is_private(arena, mod_node, trim(decl_name))) &
-                        cycle
                     if (module_declaration_is_allocatable(arena, &
                             mod_node%declaration_indices(j))) then
                         block
@@ -546,6 +567,21 @@ contains
                                 mv_size, context, mv_err)
                             if (len_trim(mv_err) > 0) cycle
                         end block
+                    end if
+                    if (module_symbol_is_private(arena, mod_node, &
+                            trim(decl_name))) then
+                        context%module_exports(export_idx)% &
+                            private_variable_indices = [context% &
+                            module_exports(export_idx)% &
+                            private_variable_indices(1:context% &
+                            module_exports(export_idx)% &
+                            private_variable_count), &
+                            mod_node%declaration_indices(j)]
+                        context%module_exports(export_idx)% &
+                            private_variable_count = context% &
+                            module_exports(export_idx)% &
+                            private_variable_count + 1
+                        cycle
                     end if
                     call grow_module_export_variable_indices(context, export_idx)
                     context%module_exports(export_idx)%variable_indices( &

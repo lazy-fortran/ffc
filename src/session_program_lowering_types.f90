@@ -559,6 +559,13 @@ module session_program_lowering_types
         ! Non-parameter variable declarations exported from the module (#249 B7a).
         integer, allocatable :: variable_indices(:)
         integer :: variable_count = 0
+        ! PRIVATE variables and constants serve for the module's own procedures but
+        ! the module's own procedures but are neither USE-associated nor
+        ! written to the .fmod.
+        integer, allocatable :: private_variable_indices(:)
+        integer :: private_variable_count = 0
+        integer, allocatable :: private_parameter_indices(:)
+        integer :: private_parameter_count = 0
         ! enum_node definitions exported from the module so a module procedure
         ! can host-associate the enumerators (#1826).
         integer, allocatable :: enum_indices(:)
@@ -775,6 +782,9 @@ module session_program_lowering_types
         integer :: pdt_template_count = 0
         type(module_exports_t), allocatable :: module_exports(:)
         integer :: module_export_count = 0
+        ! Module whose procedures are being lowered, so they alone see its
+        ! PRIVATE variables. Empty outside module procedures.
+        character(len=64) :: current_host_module = ''
         integer(c_int32_t) :: current_block_id = 0_c_int32_t
         integer(c_int32_t) :: i32_print_format_id = -1_c_int32_t
         integer(c_int32_t) :: i64_print_format_id = -1_c_int32_t

@@ -539,14 +539,24 @@ contains
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
         integer :: m, i, var_idx, value_kind, status
+        integer, allocatable :: var_indices(:)
 
         call set_empty(error_msg)
         do m = 1, context%module_export_count
-            do i = 1, context%module_exports(m)%variable_count
-                var_idx = context%module_exports(m)%variable_indices(i)
+            var_indices = module_storage_indices(context%module_exports(m), &
+                                                 .true.)
+            do i = 1, size(var_indices)
+                var_idx = var_indices(i)
                 if (.not. node_exists(arena, var_idx)) cycle
                 call module_variable_kind(arena, var_idx, value_kind, status, &
                                           context, error_msg)
+                ! An unsupported PRIVATE variable only fails the procedures
+                ! that reference it.
+                if (status /= MODVAR_OK .and. &
+                    i > context%module_exports(m)%variable_count) then
+                    call set_empty(error_msg)
+                    cycle
+                end if
                 if (status /= MODVAR_OK) return
                 block
                     character(len=64), allocatable :: names(:)
@@ -1335,12 +1345,16 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         type(ast_arena_t), pointer :: arena
         integer :: m, i, var_idx, value_kind, status
+        integer, allocatable :: var_indices(:)
 
         call set_empty(error_msg)
         arena => context%arena
         do m = 1, context%module_export_count
-            do i = 1, context%module_exports(m)%variable_count
-                var_idx = context%module_exports(m)%variable_indices(i)
+            var_indices = module_storage_indices(context%module_exports(m), &
+                same_name(context%module_exports(m)%module_name, &
+                          context%current_host_module))
+            do i = 1, size(var_indices)
+                var_idx = var_indices(i)
                 if (.not. node_exists(arena, var_idx)) cycle
                 call module_variable_kind(arena, var_idx, value_kind, status, &
                                           context, error_msg)
@@ -1365,6 +1379,16 @@ contains
             end do
         end do
     end subroutine bind_module_variables_in_context
+
+    pure function module_storage_indices(export, with_private) result(indices)
+        type(module_exports_t), intent(in) :: export
+        logical, intent(in) :: with_private
+        integer, allocatable :: indices(:)
+
+        indices = export%variable_indices(1:export%variable_count)
+        if (with_private) indices = [indices, &
+            export%private_variable_indices(1:export%private_variable_count)]
+    end function module_storage_indices
 
     subroutine bind_one_module_variable(arena, var_idx, value_kind, var_name, &
                                         module_name, context, error_msg)
@@ -1585,12 +1609,19 @@ contains
         integer :: m, i, param_idx, value_kind, sym_idx
         logical :: enum_handled
         character(len=:), allocatable :: kind_err, decl_err
+        integer, allocatable :: param_indices(:)
 
         call set_empty(error_msg)
         arena => context%arena
         do m = 1, context%module_export_count
-            do i = 1, context%module_exports(m)%parameter_count
-                param_idx = context%module_exports(m)%parameter_indices(i)
+            associate (export => context%module_exports(m))
+                param_indices = export%parameter_indices(1:export%parameter_count)
+                if (same_name(export%module_name, context%current_host_module)) &
+                    param_indices = [param_indices, export% &
+                    private_parameter_indices(1:export%private_parameter_count)]
+            end associate
+            do i = 1, size(param_indices)
+                param_idx = param_indices(i)
                 if (.not. node_exists(arena, param_idx)) cycle
                 select type (node => arena%entries(param_idx)%node)
                 type is (declaration_node)
