@@ -869,6 +869,74 @@ contains
         end select
     end subroutine lower_ieee_value_intrinsic
 
+    logical function is_ieee_logical_inquiry(name) result(is_inquiry)
+        character(len=*), intent(in) :: name
+
+        select case (lowercase_text(trim(name)))
+        case ('ieee_is_finite', 'ieee_is_negative', 'ieee_is_normal', &
+                'ieee_signbit', 'ieee_unordered')
+            is_inquiry = .true.
+        case default
+            is_inquiry = index(lowercase_text(trim(name)), 'ieee_support_') == 1
+        end select
+    end function is_ieee_logical_inquiry
+
+    ! IEEE_IS_FINITE, IEEE_IS_NEGATIVE, IEEE_IS_NORMAL, IEEE_SIGNBIT and
+    ! IEEE_UNORDERED through _ffc_ieee_test. Real(4) and real(8) support
+    ! every IEEE_SUPPORT_* inquiry, so those are true (17.11).
+    subroutine lower_ieee_logical_inquiry(arena, node, context, value, &
+                                          error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=16), parameter :: names(5) = [character(len=16) :: &
+            'ieee_is_finite', 'ieee_is_negative', 'ieee_is_normal', &
+            'ieee_signbit', 'ieee_unordered']
+        type(lr_operand_desc_t) :: args(4), flag, narrow
+        integer :: op, i, kind_number
+
+        do op = 0, size(names) - 1
+            if (same_name(node%name, trim(names(op + 1)))) exit
+        end do
+        if (op == size(names)) then
+            flag = i32_immediate(context%session, 1_c_int64_t)
+        else
+            if (op == 4) then
+                if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) &
+                    return
+            else
+                if (.not. require_intrinsic_arg_count(node, 1, 1, error_msg)) &
+                    return
+            end if
+            args(1) = i32_immediate(context%session, int(op, c_int64_t))
+            args(3) = liric_f64_immediate(context%session, 0.0_c_double)
+            kind_number = 8
+            do i = 1, size(node%arg_indices)
+                if (scalar_real_expr_kind(arena, node%arg_indices(i), context) &
+                    == VALUE_F32) then
+                    if (i == 1) kind_number = 4
+                    call lower_f32_expression(arena, node%arg_indices(i), &
+                                              context, narrow, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    if (.not. emit_liric_f32_to_f64(context%session, narrow, &
+                                                    args(i + 1), error_msg)) return
+                else
+                    call lower_f64_expression(arena, node%arg_indices(i), &
+                                              context, args(i + 1), error_msg)
+                    if (len_trim(error_msg) > 0) return
+                end if
+            end do
+            args(4) = i32_immediate(context%session, int(kind_number, c_int64_t))
+            if (.not. emit_c_i32_call(context%session, '_ffc_ieee_test', args, &
+                                      flag, error_msg)) return
+        end if
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, flag, &
+                                      i32_immediate(context%session, 0_c_int64_t), &
+                                      value, error_msg)) return
+    end subroutine lower_ieee_logical_inquiry
+
     subroutine lower_ieee_is_nan_intrinsic(arena, node, context, value, &
                                             error_msg)
         type(ast_arena_t), intent(in) :: arena
