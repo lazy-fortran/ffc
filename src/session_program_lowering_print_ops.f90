@@ -93,7 +93,7 @@ contains
         call set_empty(error_msg)
     end subroutine lower_print
 
-    module subroutine lower_formatted_print(arena, node, context, error_msg)
+    subroutine lower_formatted_print(arena, node, context, error_msg)
         ! Formatted print with an explicit literal format string. The compound
         ! lowerer walks every edit descriptor (data, control, string-literal),
         ! applies repeat counts, and reverts the format across records, so it is
@@ -176,7 +176,7 @@ contains
         end select
     end subroutine parse_single_edit_descriptor
 
-    module subroutine lower_compound_formatted_print(arena, node, context, &
+    subroutine lower_compound_formatted_print(arena, node, context, &
                                                      format_body, error_msg)
         ! Walk the compound format once per record. When the format is exhausted
         ! but data items remain (format reversion, F2018 13.4), terminate the
@@ -288,7 +288,7 @@ contains
         call set_empty(error_msg)
     end subroutine lower_compound_formatted_print
 
-    module subroutine lower_formatted_io_implied_do(arena, node, context, &
+    subroutine lower_formatted_io_implied_do(arena, node, context, &
                                                     format_body, handled, error_msg)
         type(ast_arena_t), intent(in) :: arena
         type(print_statement_node), intent(in) :: node
@@ -835,7 +835,7 @@ contains
         end do
     end function formatted_io_objects_supported
 
-    recursive module subroutine lower_next_compound_descriptor(arena, node, context, &
+    recursive subroutine lower_next_compound_descriptor(arena, node, context, &
                                                               format_body, pos, &
                                                               item_index, exhausted, &
                                                               error_msg)
@@ -1080,7 +1080,7 @@ contains
         end select
     end subroutine lower_next_compound_descriptor
 
-    recursive module subroutine lower_compound_group(arena, node, context, &
+    recursive subroutine lower_compound_group(arena, node, context, &
                                                      format_body, pos, repeat_count, &
                                                      item_index, exhausted, error_msg)
         ! Lower a parenthesized group r(...). pos points at the opening '('.
@@ -1119,7 +1119,7 @@ contains
         end do
     end subroutine lower_compound_group
 
-    module subroutine find_group_close(text, open_pos, close_pos, error_msg)
+    subroutine find_group_close(text, open_pos, close_pos, error_msg)
         ! Find the ')' matching the '(' at open_pos, tracking nesting depth and
         ! skipping parentheses that appear inside quoted string descriptors.
         character(len=*), intent(in) :: text
@@ -1181,7 +1181,7 @@ contains
         end if
     end subroutine skip_dot_modifier
 
-    module subroutine repeat_data_descriptor(arena, node, context, kind_char, &
+    subroutine repeat_data_descriptor(arena, node, context, kind_char, &
                                              printf_fmt, buffer_size, repeat_count, &
                                              item_index, exhausted, error_msg)
         ! Apply one data edit descriptor to repeat_count consecutive items,
@@ -1209,7 +1209,7 @@ contains
         end do
     end subroutine repeat_data_descriptor
 
-    module subroutine lower_format_string_literal(context, format_body, pos, &
+    subroutine lower_format_string_literal(context, format_body, pos, &
                                                   error_msg)
         ! Emit a quoted character-string edit descriptor. Fortran doubles the
         ! delimiter to embed it ('' inside '...'); collapse those to one.
@@ -1275,7 +1275,7 @@ contains
         end if
     end function ffc_unit_global_name
 
-    module subroutine lower_compound_logical_descriptor(arena, node, context, width, &
+    subroutine lower_compound_logical_descriptor(arena, node, context, width, &
                                                         item_index, exhausted, &
                                                         error_msg)
         ! Lw output: width-1 leading blanks then T/F (gfortran right-justifies).
@@ -1310,7 +1310,7 @@ contains
         item_index = item_index + 1
     end subroutine lower_compound_logical_descriptor
 
-    module subroutine lower_compound_data_descriptor(arena, node, context, kind_char, &
+    subroutine lower_compound_data_descriptor(arena, node, context, kind_char, &
                                                      printf_fmt, buffer_size, &
                                                      item_index, exhausted, error_msg)
         ! Encountering a data descriptor with no remaining item terminates the
@@ -1362,7 +1362,7 @@ contains
         call set_empty(error_msg)
     end subroutine lower_compound_data_descriptor
 
-    module subroutine repeat_e_en_descriptor(arena, node, context, mode, width, &
+    subroutine repeat_e_en_descriptor(arena, node, context, mode, width, &
                                              precision, repeat_count, item_index, &
                                              exhausted, error_msg)
         type(ast_arena_t), intent(in) :: arena
@@ -1391,7 +1391,7 @@ contains
         call set_empty(error_msg)
     end subroutine repeat_e_en_descriptor
 
-    module subroutine lower_formatted_real_item(arena, node_index, context, fmt_id, &
+    subroutine lower_formatted_real_item(arena, node_index, context, fmt_id, &
                                                buffer_size, error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
@@ -1428,7 +1428,7 @@ contains
         call set_empty(error_msg)
     end subroutine lower_formatted_real_item
 
-    module subroutine lower_formatted_e_en_real_item(arena, node_index, context, mode, &
+    subroutine lower_formatted_e_en_real_item(arena, node_index, context, mode, &
                                                      width, precision, error_msg)
         use liric_session_format_bindings, only: emit_e_en_format_call
         type(ast_arena_t), intent(in) :: arena
@@ -1492,7 +1492,7 @@ contains
         end if
     end subroutine parse_decimal_digits
 
-    module function is_decimal_digit(ch)
+    function is_decimal_digit(ch)
         character, intent(in) :: ch
         logical :: is_decimal_digit
 
@@ -1544,7 +1544,7 @@ contains
         body = trim(adjustl(body))
     end subroutine normalize_format_body
 
-    module subroutine collapse_doubled_quote(text, quote)
+    subroutine collapse_doubled_quote(text, quote)
         ! Replace every doubled quote (quote//quote) with a single quote.
         character(len=:), allocatable, intent(inout) :: text
         character, intent(in) :: quote
@@ -1568,7 +1568,7 @@ contains
         text = out
     end subroutine collapse_doubled_quote
 
-    module subroutine lower_formatted_int_item(arena, node_index, context, fmt_id, &
+    subroutine lower_formatted_int_item(arena, node_index, context, fmt_id, &
                                                error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
@@ -1583,7 +1583,7 @@ contains
                                              error_msg)) return
     end subroutine lower_formatted_int_item
 
-    module subroutine lower_formatted_char_item(arena, node_index, context, fmt_id, &
+    subroutine lower_formatted_char_item(arena, node_index, context, fmt_id, &
                                                 error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index

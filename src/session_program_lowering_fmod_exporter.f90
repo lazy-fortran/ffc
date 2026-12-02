@@ -24,7 +24,7 @@ contains
         end do
     end subroutine emit_module_fmod_artifacts
 
-    module function path_dirname(path) result(dir)
+    function path_dirname(path) result(dir)
         character(len=*), intent(in) :: path
         character(len=:), allocatable :: dir
         integer :: slash
@@ -37,7 +37,7 @@ contains
         end if
     end function path_dirname
 
-    module subroutine build_module_info(arena, context, export, info, error_msg)
+    subroutine build_module_info(arena, context, export, info, error_msg)
         type(ast_arena_t), intent(in) :: arena
         type(lowering_context_t), intent(in) :: context
         type(module_exports_t), intent(in) :: export
@@ -188,7 +188,7 @@ contains
                                  info%procedures, info%generics, error_msg)
     end subroutine build_module_info
 
-    module function module_reexports_type(arena, module_index, type_name, &
+    function module_reexports_type(arena, module_index, type_name, &
                                           local_name) &
             result(reexports)
         logical :: reexports
@@ -270,7 +270,7 @@ contains
         end do
     end subroutine resolve_export_import_name
 
-    module subroutine build_fmod_generics(arena, module_name, procs, generics, error_msg)
+    subroutine build_fmod_generics(arena, module_name, procs, generics, error_msg)
         type(ast_arena_t), intent(in) :: arena
         character(len=*), intent(in) :: module_name
         type(fmod_procedure_t), allocatable, intent(in) :: procs(:)
@@ -300,7 +300,7 @@ contains
         end do
     end subroutine build_fmod_generics
 
-    module function generic_block_name(arena, node_index) result(name)
+    function generic_block_name(arena, node_index) result(name)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         character(len=:), allocatable :: name
@@ -313,7 +313,7 @@ contains
         end select
     end function generic_block_name
 
-    module subroutine fmod_generic_specifics(arena, node_index, procs, module_name, &
+    subroutine fmod_generic_specifics(arena, node_index, procs, module_name, &
                                       specifics)
         ! Space-joined specific names of a named generic interface, but only when
         ! every specific is an exportable procedure recorded in procs. An empty
@@ -378,7 +378,7 @@ contains
         end select
     end subroutine fmod_generic_specifics
 
-    module subroutine append_generic_specific(procs, name, specifics)
+    subroutine append_generic_specific(procs, name, specifics)
         ! Append name to the space-joined specifics list only when it names an
         ! exportable procedure in procs; otherwise clear specifics to signal the
         ! generic cannot be exported.
@@ -411,7 +411,7 @@ contains
         end if
     end subroutine append_generic_specific
 
-    module subroutine grow_fmod_generics(arr, n)
+    subroutine grow_fmod_generics(arr, n)
         type(fmod_generic_t), allocatable, intent(inout) :: arr(:)
         integer, intent(in) :: n
         type(fmod_generic_t), allocatable :: tmp(:)
@@ -422,7 +422,7 @@ contains
         call move_alloc(tmp, arr)
     end subroutine grow_fmod_generics
 
-    module subroutine build_fmod_procedures(arena, context, module_name, procs, &
+    subroutine build_fmod_procedures(arena, context, module_name, procs, &
                                      error_msg)
         type(ast_arena_t), intent(in) :: arena
         type(lowering_context_t), intent(in) :: context
@@ -464,7 +464,7 @@ contains
         end do
     end subroutine build_fmod_procedures
 
-    module subroutine record_fmod_interface_procedures(arena, context, node_index, &
+    subroutine record_fmod_interface_procedures(arena, context, node_index, &
                                                 mod_node, procs, count)
         ! Record deferred module-procedure bodies and public plain-interface
         ! procedures. The latter bind to their unmangled external symbol.
@@ -504,7 +504,7 @@ contains
         end select
     end subroutine record_fmod_interface_procedures
 
-    module function procedure_is_deferred_module_body(arena, node_index) &
+    function procedure_is_deferred_module_body(arena, node_index) &
             result(is_module_body)
         logical :: is_module_body
         ! Whether an interface body is written `module function` /
@@ -527,7 +527,7 @@ contains
             is_module_body = prefix_has_module(sb_node%prefix_keywords)
     end function procedure_is_deferred_module_body
 
-    module function prefix_has_module(prefix_keywords) result(has_module)
+    function prefix_has_module(prefix_keywords) result(has_module)
         logical :: has_module
         character(len=16), allocatable, intent(in) :: prefix_keywords(:)
         integer :: i
@@ -542,7 +542,7 @@ contains
         end do
     end function prefix_has_module
 
-    module subroutine record_fmod_procedure(arena, context, node_index, mod_node, &
+    subroutine record_fmod_procedure(arena, context, node_index, mod_node, &
                                      deferred_body, procs, count, &
                                      external_binding)
         ! Append one exportable module procedure's signature record. The same
@@ -749,7 +749,7 @@ contains
         end if
     end function procedure_has_bind_c
 
-    module subroutine fmod_procedure_result(arena, node_index, kind_text, result_name, &
+    subroutine fmod_procedure_result(arena, node_index, kind_text, result_name, &
                                      result_kind)
         ! The result-variable name and scalar kind token of an exported module
         ! function, so a using unit reconstructs the same result contract the
@@ -774,7 +774,7 @@ contains
         result_kind = trim(kind_text)
     end subroutine fmod_procedure_result
 
-    module subroutine fmod_procedure_dummy_attributes(arena, node_index, intents, &
+    subroutine fmod_procedure_dummy_attributes(arena, node_index, intents, &
                                                optionals, values)
         ! The per-dummy INTENT, OPTIONAL, and VALUE contracts of an exported
         ! module procedure, space-joined one token per dummy. A separately
@@ -923,7 +923,7 @@ contains
         end do
     end subroutine fmod_procedure_arg_class_info
 
-    module function flag_token(flag) result(token)
+    function flag_token(flag) result(token)
         logical, intent(in) :: flag
         character(len=:), allocatable :: token
 
@@ -977,7 +977,7 @@ contains
     end subroutine param_at_attributes
 
 
-    module function fmod_procedure_arg_names(arena, node_index) result(tokens)
+    function fmod_procedure_arg_names(arena, node_index) result(tokens)
         ! Space-joined dummy-argument names of an exported module procedure, so
         ! a separately compiled caller can associate keyword actuals with it
         ! (#408). Empty when a name cannot be recovered.
@@ -1100,7 +1100,7 @@ contains
         end do
     end subroutine pad_fmod_dummy_attributes
 
-    module subroutine grow_fmod_procs(arr, n)
+    subroutine grow_fmod_procs(arr, n)
         type(fmod_procedure_t), allocatable, intent(inout) :: arr(:)
         integer, intent(in) :: n
         type(fmod_procedure_t), allocatable :: tmp(:)
@@ -1111,7 +1111,7 @@ contains
         call move_alloc(tmp, arr)
     end subroutine grow_fmod_procs
 
-    module function get_module_node_ptr(arena, module_index) result(mod_node)
+    function get_module_node_ptr(arena, module_index) result(mod_node)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: module_index
         type(module_node), pointer :: mod_node
@@ -1143,7 +1143,7 @@ contains
         end if
     end function procedure_fortran_name
 
-    module function fmod_procedure_external_name(arena, node_index) result(name)
+    function fmod_procedure_external_name(arena, node_index) result(name)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         character(len=:), allocatable :: name
@@ -1237,7 +1237,7 @@ contains
         end if
     end subroutine fmod_procedure_signature
 
-    module function fmod_function_result_value_kind(arena, fn_node) &
+    function fmod_function_result_value_kind(arena, fn_node) &
             result(value_kind)
         integer :: value_kind
         ! Scalar result kind of an exported function. Interface bodies may
@@ -1277,7 +1277,7 @@ contains
         end do
     end function fmod_function_result_value_kind
 
-    module function params_all_supported(arena, context, param_indices, &
+    function params_all_supported(arena, context, param_indices, &
                                           body_indices, nargs, arg_tokens, &
                                           rank_tokens, extent_tokens, &
                                           allow_runtime_array) result(ok)
@@ -1408,7 +1408,7 @@ contains
         end do
     end subroutine param_at_array_shape
 
-    module subroutine build_fmod_variable(arena, node_index, var, error_msg)
+    subroutine build_fmod_variable(arena, node_index, var, error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         type(fmod_variable_t), intent(out) :: var
@@ -1451,7 +1451,7 @@ contains
         end if
     end subroutine build_fmod_variable
 
-    module function fmod_variable_kind_token(type_name) result(token)
+    function fmod_variable_kind_token(type_name) result(token)
         ! The precise .fmod kind token for a scalar module variable so a using
         ! unit imports it with the correct load/store kind (integer vs real,
         ! single vs double). A character or derived type keeps the broad token;
@@ -1468,7 +1468,7 @@ contains
         token = fmod_kind_string(type_name)
     end function fmod_variable_kind_token
 
-    module subroutine build_fmod_parameter(arena, node_index, param, error_msg)
+    subroutine build_fmod_parameter(arena, node_index, param, error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         type(fmod_parameter_t), intent(out) :: param
@@ -1501,7 +1501,7 @@ contains
         end if
     end subroutine build_fmod_parameter
 
-    module function fmod_kind_string(type_name) result(kind_text)
+    function fmod_kind_string(type_name) result(kind_text)
         ! Normalise a declaration type name to the .fmod kind token.
         ! This remains here because lowercase_text is private to the parent
         ! lowering module; moving it would require exporting that unrelated
@@ -1527,7 +1527,7 @@ contains
         end if
     end function fmod_kind_string
 
-    module subroutine build_fmod_derived_type(arena, context, node_index, dtype, &
+    subroutine build_fmod_derived_type(arena, context, node_index, dtype, &
                                        error_msg)
         ! Serialise the layout the lowering context already computed for this
         ! type, not a second description re-derived from the AST. The context
@@ -1566,7 +1566,7 @@ contains
                                                   error_msg)
     end subroutine build_fmod_derived_type
 
-    module subroutine build_fmod_derived_type_from_context(context, type_index, &
+    subroutine build_fmod_derived_type_from_context(context, type_index, &
                                                            dtype, error_msg)
         type(lowering_context_t), intent(in) :: context
         integer, intent(in) :: type_index
@@ -1663,7 +1663,7 @@ contains
         end do
     end subroutine build_fmod_derived_type_from_context
 
-    module function fmod_component_kind_token(context, type_index, comp_index) &
+    function fmod_component_kind_token(context, type_index, comp_index) &
             result(token)
         ! The canonical .fmod token for a component's value kind. A nested
         ! derived component reports 'derived'; its type travels in type_name.
