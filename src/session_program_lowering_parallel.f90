@@ -78,6 +78,239 @@ contains
         context, error_msg)
     end procedure lower_collective_call
 
+    module procedure lower_atomic_call
+    ! With one image no other access races with an atomic subroutine, so an
+    ! ordinary load and store implement it (F2023 16.5).
+    integer :: atom, value, old, compare, new, stat_index, i, line, column
+    character(len=:), allocatable :: keyword
+    character(len=16), allocatable :: positions(:)
+    type(assignment_node) :: copy
+    integer :: value_index
+
+    call set_empty(error_msg)
+    select case (name)
+    case ('atomic_define')
+        positions = [character(len=16) :: 'atom', 'value', 'stat']
+    case ('atomic_ref')
+        positions = [character(len=16) :: 'value', 'atom', 'stat']
+    case ('atomic_cas')
+        positions = [character(len=16) :: 'atom', 'old', 'compare', 'new', 'stat']
+    case ('atomic_add', 'atomic_and', 'atomic_or', 'atomic_xor')
+        positions = [character(len=16) :: 'atom', 'value', 'stat']
+    case default
+        positions = [character(len=16) :: 'atom', 'value', 'old', 'stat']
+    end select
+    atom = 0
+    value = 0
+    old = 0
+    compare = 0
+    new = 0
+    stat_index = 0
+    line = 0
+    column = 0
+    if (size(arg_indices) > 0) then
+        line = get_node_line(arena, arg_indices(1))
+        column = get_node_column(arena, arg_indices(1))
+    end if
+    do i = 1, size(arg_indices)
+        call reshape_keyword_arg(arena, arg_indices(i), keyword, value_index)
+        if (len(keyword) == 0) then
+            if (i > size(positions)) then
+                error_msg = upper(name)//': too many arguments'
+                return
+            end if
+            keyword = trim(positions(i))
+        end if
+        select case (keyword)
+        case ('atom')
+            atom = value_index
+        case ('value')
+            value = value_index
+        case ('old')
+            old = value_index
+        case ('compare')
+            compare = value_index
+        case ('new')
+            new = value_index
+        case ('stat')
+            stat_index = value_index
+        case default
+            error_msg = upper(name)//': unexpected argument '//keyword
+            return
+        end select
+    end do
+    do i = 1, size(positions)
+        if (trim(positions(i)) == 'stat') cycle
+        if (argument_index(trim(positions(i))) == 0) then
+            error_msg = upper(name)//': argument '//upper(trim(positions(i)))// &
+                ' is required'
+            return
+        end if
+    end do
+    select case (expression_value_kind(arena, atom, context, VALUE_I32))
+    case (VALUE_I32)
+    case (VALUE_LOGICAL)
+        if (name /= 'atomic_define' .and. name /= 'atomic_ref') then
+            call unsupported_feature_error(upper(name)//' of a logical atom', &
+                line, column, 'direct LIRIC session supports integer atoms '// &
+                'here', error_msg)
+            return
+        end if
+    case default
+        error_msg = upper(name)//': ATOM must be integer(atomic_int_kind) '// &
+            'or logical(atomic_logical_kind)'
+        return
+    end select
+
+    select case (name)
+    case ('atomic_define')
+        copy%target_index = atom
+        copy%value_index = value
+        call lower_assignment(arena, copy, context, error_msg)
+    case ('atomic_ref')
+        copy%target_index = value
+        copy%value_index = atom
+        call lower_assignment(arena, copy, context, error_msg)
+    case ('atomic_cas')
+        call atomic_compare_and_swap(arena, atom, old, compare, new, context, &
+                                     error_msg)
+    case default
+        call atomic_update(arena, name, atom, value, old, context, error_msg)
+    end select
+    if (len_trim(error_msg) > 0) return
+    call define_success_status(arena, stat_index, upper(name), line, column, &
+        context, error_msg)
+
+contains
+
+    integer function argument_index(keyword) result(index)
+        character(len=*), intent(in) :: keyword
+
+        select case (keyword)
+        case ('atom')
+            index = atom
+        case ('value')
+            index = value
+        case ('old')
+            index = old
+        case ('compare')
+            index = compare
+        case default
+            index = new
+        end select
+    end function argument_index
+
+    end procedure lower_atomic_call
+
+    subroutine atomic_update(arena, name, atom, value, old, context, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        character(len=*), intent(in) :: name
+        integer, intent(in) :: atom, value, old
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t), allocatable :: args(:)
+        integer, allocatable :: copyback(:)
+        type(lr_operand_desc_t) :: before, operand, after
+        integer(c_int) :: opcode
+
+        select case (name)
+        case ('atomic_add', 'atomic_fetch_add')
+            opcode = LR_OP_ADD
+        case ('atomic_and', 'atomic_fetch_and')
+            opcode = LR_OP_AND
+        case ('atomic_or', 'atomic_fetch_or')
+            opcode = LR_OP_OR
+        case default
+            opcode = LR_OP_XOR
+        end select
+        call lower_i32_expression(arena, value, context, operand, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call atom_reference(arena, atom, context, args, copyback, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_i32_load(context%session, args(1), before, error_msg)) return
+        if (.not. emit_i32_binary(context%session, opcode, before, operand, after, &
+                                  error_msg)) return
+        if (.not. emit_i32_store(context%session, after, args(1), error_msg)) return
+        call copy_back_reference_args(context, args, copyback, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (old > 0) call store_old_value(arena, old, before, context, error_msg)
+    end subroutine atomic_update
+
+    subroutine atomic_compare_and_swap(arena, atom, old, compare, new, context, &
+                                       error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: atom, old, compare, new
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t), allocatable :: args(:)
+        integer, allocatable :: copyback(:)
+        type(lr_operand_desc_t) :: before, expected, replacement, equal
+        integer(c_int32_t) :: swap_block, done_block
+
+        call lower_i32_expression(arena, compare, context, expected, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call lower_i32_expression(arena, new, context, replacement, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call atom_reference(arena, atom, context, args, copyback, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_i32_load(context%session, args(1), before, error_msg)) return
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_EQ, before, expected, &
+                                      equal, error_msg)) return
+        swap_block = create_liric_block(context%session)
+        done_block = create_liric_block(context%session)
+        if (.not. emit_liric_condbr(context%session, equal, swap_block, done_block, &
+                                    error_msg)) return
+        if (.not. set_liric_block(context%session, swap_block, error_msg)) return
+        context%current_block_id = swap_block
+        if (.not. emit_i32_store(context%session, replacement, args(1), error_msg)) &
+            return
+        if (.not. emit_liric_br(context%session, done_block, error_msg)) return
+        if (.not. set_liric_block(context%session, done_block, error_msg)) return
+        context%current_block_id = done_block
+        call copy_back_reference_args(context, args, copyback, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call store_old_value(arena, old, before, context, error_msg)
+    end subroutine atomic_compare_and_swap
+
+    ! The address of ATOM, materialized like an actual argument passed by
+    ! reference.
+    subroutine atom_reference(arena, atom, context, args, copyback, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: atom
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), allocatable, intent(out) :: args(:)
+        integer, allocatable, intent(out) :: copyback(:)
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        call prepare_reference_args(arena, [atom], context, VALUE_I32, &
+                                    'atomic', args, copyback, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (size(args) /= 1) error_msg = 'ATOM must be a scalar variable'
+    end subroutine atom_reference
+
+    subroutine store_old_value(arena, old, value, context, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: old
+        type(lr_operand_desc_t), intent(in) :: value
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t), allocatable :: args(:)
+        integer, allocatable :: copyback(:)
+
+        if (expression_value_kind(arena, old, context, VALUE_I32) /= VALUE_I32) then
+            call unsupported_feature_error('OLD of a kind other than '// &
+                'atomic_int_kind', get_node_line(arena, old), &
+                get_node_column(arena, old), 'direct LIRIC session supports a '// &
+                'default integer OLD', error_msg)
+            return
+        end if
+        call prepare_reference_args(arena, [old], context, VALUE_I32, 'atomic', &
+                                    args, copyback, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_i32_store(context%session, value, args(1), error_msg)) return
+        call copy_back_reference_args(context, args, copyback, error_msg)
+    end subroutine store_old_value
+
     pure function positional_keyword(name, position) result(keyword)
         character(len=*), intent(in) :: name
         integer, intent(in) :: position

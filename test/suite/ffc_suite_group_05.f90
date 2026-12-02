@@ -1,4 +1,6 @@
 module ffc_suite_group_05
+    use ffc_case_test_session_container_contained_fn_compiler, only: &
+        case_test_session_container_contained_fn_compiler
     use ffc_case_test_session_corpus_gaps_609_compiler, only: &
         case_test_session_corpus_gaps_609_compiler
     use ffc_case_test_session_cycle_branch_values_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_05
         case_test_session_derived_section_assumed_shape_compiler
     use ffc_case_test_session_derived_type_compiler, only: &
         case_test_session_derived_type_compiler
-    use ffc_case_test_session_derived_typed_defaults_compiler, only: &
-        case_test_session_derived_typed_defaults_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_container_contained_fn_compiler")
+            call case_test_session_container_contained_fn_compiler()
         case ("test_session_corpus_gaps_609_compiler")
             call case_test_session_corpus_gaps_609_compiler()
         case ("test_session_cycle_branch_values_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_derived_section_assumed_shape_compiler()
         case ("test_session_derived_type_compiler")
             call case_test_session_derived_type_compiler()
-        case ("test_session_derived_typed_defaults_compiler")
-            call case_test_session_derived_typed_defaults_compiler()
         case default
             matched = .false.
         end select

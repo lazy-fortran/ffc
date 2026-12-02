@@ -1,4 +1,6 @@
 module ffc_suite_group_10
+    use ffc_case_test_session_module_fixed_rank4_compiler, only: &
+        case_test_session_module_fixed_rank4_compiler
     use ffc_case_test_session_module_internal_proc_compiler, only: &
         case_test_session_module_internal_proc_compiler
     use ffc_case_test_session_module_multi_name_var_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_10
         case_test_session_plain_derived_value_compiler
     use ffc_case_test_session_pointer_array_compiler, only: &
         case_test_session_pointer_array_compiler
-    use ffc_case_test_session_pointer_array_descriptor_compiler, only: &
-        case_test_session_pointer_array_descriptor_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_module_fixed_rank4_compiler")
+            call case_test_session_module_fixed_rank4_compiler()
         case ("test_session_module_internal_proc_compiler")
             call case_test_session_module_internal_proc_compiler()
         case ("test_session_module_multi_name_var_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_plain_derived_value_compiler()
         case ("test_session_pointer_array_compiler")
             call case_test_session_pointer_array_compiler()
-        case ("test_session_pointer_array_descriptor_compiler")
-            call case_test_session_pointer_array_descriptor_compiler()
         case default
             matched = .false.
         end select

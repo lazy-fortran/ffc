@@ -1,4 +1,6 @@
 module ffc_suite_group_07
+    use ffc_case_test_session_forall_alias_compiler, only: &
+        case_test_session_forall_alias_compiler
     use ffc_case_test_session_forall_compiler, only: &
         case_test_session_forall_compiler
     use ffc_case_test_session_formatted_output_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_07
         case_test_session_inquire_compiler
     use ffc_case_test_session_inquire_file_expression_compiler, only: &
         case_test_session_inquire_file_expression_compiler
-    use ffc_case_test_session_inquiry_fold_compiler, only: &
-        case_test_session_inquiry_fold_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_forall_alias_compiler")
+            call case_test_session_forall_alias_compiler()
         case ("test_session_forall_compiler")
             call case_test_session_forall_compiler()
         case ("test_session_formatted_output_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_inquire_compiler()
         case ("test_session_inquire_file_expression_compiler")
             call case_test_session_inquire_file_expression_compiler()
-        case ("test_session_inquiry_fold_compiler")
-            call case_test_session_inquiry_fold_compiler()
         case default
             matched = .false.
         end select

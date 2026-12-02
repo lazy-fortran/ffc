@@ -3920,6 +3920,14 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_collective_call
+        module subroutine lower_atomic_call(arena, name, arg_indices, context, &
+                                            error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            character(len=*), intent(in) :: name
+            integer, intent(in) :: arg_indices(:)
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_atomic_call
     end interface
     ! WHERE and whole-array elemental helpers are defined in a typed
     ! descendant. Keep the contracts explicit: ancestor lowering calls
@@ -13840,6 +13848,12 @@ contains
             call lower_random_seed(arena, arg_indices, context, error_msg)
             return
         end if
+        if (is_atomic_subroutine(call_name) .and. &
+            external_procedure_index(context, call_name) <= 0) then
+            call lower_atomic_call(arena, lowercase_text(trim(call_name)), &
+                                   arg_indices, context, error_msg)
+            return
+        end if
         if (is_collective_subroutine(call_name) .and. &
             external_procedure_index(context, call_name) <= 0) then
             call lower_collective_call(arena, lowercase_text(trim(call_name)), &
@@ -13885,6 +13899,19 @@ contains
             return
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
     end subroutine lower_subroutine_call
+
+    logical function is_atomic_subroutine(name)
+        character(len=*), intent(in) :: name
+
+        select case (lowercase_text(trim(name)))
+        case ('atomic_define', 'atomic_ref', 'atomic_cas', 'atomic_add', &
+                'atomic_and', 'atomic_or', 'atomic_xor', 'atomic_fetch_add', &
+                'atomic_fetch_and', 'atomic_fetch_or', 'atomic_fetch_xor')
+            is_atomic_subroutine = .true.
+        case default
+            is_atomic_subroutine = .false.
+        end select
+    end function is_atomic_subroutine
 
     logical function is_collective_subroutine(name)
         character(len=*), intent(in) :: name
