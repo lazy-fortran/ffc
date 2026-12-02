@@ -13,7 +13,7 @@ subroutine case_test_session_derived_alloc_array_compiler()
     ! Positive behavioural oracle for #643.  gfortran 14.2 produces the
     ! expected output for the same source: an allocatable derived array uses
     ! one canonical descriptor while each element retains its concrete layout.
-    use ffc_test_support, only: expect_output, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status, &
                                 expect_error_contains
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, &
@@ -213,7 +213,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/var/tmp/ert/ffc_derived_alloc_array_'//trim(stem)
+        base = scratch_path('ffc_derived_alloc_array_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'

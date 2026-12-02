@@ -17,6 +17,7 @@ subroutine case_test_session_class_star_rank2_assumed_shape_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -65,7 +66,7 @@ contains
             'end program rank2_integer_main'
 
         test_integer_rank2 = run_differential(source, &
-            '/var/tmp/ert/ffc_class_star_rank2_integer')
+            scratch_path('ffc_class_star_rank2_integer'))
     end function test_integer_rank2
 
     logical function test_real8_rank2()
@@ -98,7 +99,7 @@ contains
             'end program rank2_real8_main'
 
         test_real8_rank2 = run_differential(source, &
-            '/var/tmp/ert/ffc_class_star_rank2_real8')
+            scratch_path('ffc_class_star_rank2_real8'))
     end function test_real8_rank2
 
     logical function test_real4_constructor()
@@ -120,7 +121,7 @@ contains
             'end program real4_constructor_main'
 
         test_real4_constructor = run_differential(source, &
-            '/var/tmp/ert/ffc_class_star_real4_constructor')
+            scratch_path('ffc_class_star_real4_constructor'))
     end function test_real4_constructor
 
     logical function test_real_kind_dispatch()
@@ -156,7 +157,7 @@ contains
             'end program real_kind_dispatch_main'
 
         test_real_kind_dispatch = run_differential(source, &
-            '/var/tmp/ert/ffc_class_star_real_kind_dispatch')
+            scratch_path('ffc_class_star_real_kind_dispatch'))
     end function test_real_kind_dispatch
 
     logical function test_real4_rank3_rank4()
@@ -200,7 +201,7 @@ contains
             'end program real4_rank3_rank4_main'
 
         test_real4_rank3_rank4 = run_differential(source, &
-            '/var/tmp/ert/ffc_class_star_real4_rank3_rank4')
+            scratch_path('ffc_class_star_real4_rank3_rank4'))
     end function test_real4_rank3_rank4
 
     logical function test_integer_rank3()
@@ -231,7 +232,7 @@ contains
             'end program rank3_integer_main'
 
         test_integer_rank3 = run_differential(source, &
-            '/var/tmp/ert/ffc_class_star_rank3_integer')
+            scratch_path('ffc_class_star_rank3_integer'))
     end function test_integer_rank3
 
     logical function test_integer_rank4()
@@ -263,7 +264,7 @@ contains
             'end program rank4_integer_main'
 
         test_integer_rank4 = run_differential(source, &
-            '/var/tmp/ert/ffc_class_star_rank4_integer')
+            scratch_path('ffc_class_star_rank4_integer'))
     end function test_integer_rank4
 
     logical function test_refusal_contract()
@@ -401,7 +402,7 @@ contains
         integer :: exit_stat, status, unit
 
         expect_refusal = .false.
-        base = '/var/tmp/ert/ffc_class_star_rank2_refusal'
+        base = scratch_path('ffc_class_star_rank2_refusal')
         src = trim(base)//'.f90'
         exe = trim(base)//'.ffc'
         open (newunit=unit, file=src, status='replace', action='write')

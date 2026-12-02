@@ -16,6 +16,7 @@ subroutine case_test_session_logical_not_reduction_oracle_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -36,15 +37,15 @@ contains
         type(compiler_frontend_options_t) :: options
         type(compiler_frontend_result_t) :: frontend_result
         character(len=:), allocatable :: error_msg
-        character(len=*), parameter :: base = &
-            '/var/tmp/ert/ffc_logical_not_reduction_oracle'
-        character(len=*), parameter :: src = base//'.f90'
-        character(len=*), parameter :: ffc_exe = base//'.ffc'
-        character(len=*), parameter :: gfortran_exe = base//'.gfortran'
-        character(len=*), parameter :: ffc_out = base//'.ffc.out'
-        character(len=*), parameter :: gfortran_out = base//'.gfortran.out'
+        character(len=:), allocatable :: base, src, ffc_exe, gfortran_exe, ffc_out, gfortran_out
         integer :: unit, exit_stat, diff_status
 
+        base = scratch_path('ffc_logical_not_reduction_oracle')
+        src = base//'.f90'
+        ffc_exe = base//'.ffc'
+        gfortran_exe = base//'.gfortran'
+        ffc_out = base//'.ffc.out'
+        gfortran_out = base//'.gfortran.out'
         ok = .false.
         options = compiler_frontend_options_t()
         options%run_semantics = .true.

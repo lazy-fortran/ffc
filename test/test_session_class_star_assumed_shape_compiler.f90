@@ -17,6 +17,7 @@ subroutine case_test_session_class_star_assumed_shape_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -58,7 +59,7 @@ contains
         integer :: unit, exit_stat, status
 
         test_integer_array_select_type = .false.
-        base = '/var/tmp/ert/ffc_class_star_assumed_shape'
+        base = scratch_path('ffc_class_star_assumed_shape')
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -144,7 +145,7 @@ contains
         integer :: unit, exit_stat, status
 
         test_real8_array_select_type = .false.
-        base = '/var/tmp/ert/ffc_class_star_assumed_shape_real8'
+        base = scratch_path('ffc_class_star_assumed_shape_real8')
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -260,7 +261,7 @@ contains
         integer :: exit_stat, status, unit
 
         expect_refusal = .false.
-        base = '/var/tmp/ert/ffc_class_star_refusal'
+        base = scratch_path('ffc_class_star_refusal')
         src = trim(base)//'.f90'
         exe = trim(base)//'.ffc'
         open (newunit=unit, file=src, status='replace', action='write')

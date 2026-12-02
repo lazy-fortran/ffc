@@ -17,6 +17,7 @@ subroutine case_test_session_c_ptr_module_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -41,14 +42,13 @@ subroutine case_test_session_c_ptr_module_compiler()
         '  print *, p(1), p(2), size(p), lbound(p,1), ubound(p,1)'// &
         new_line('a')// &
         'end program main'
-    base = '/var/tmp/ert/ffc_c_ptr_module_oracle'
+    base = scratch_path('ffc_c_ptr_module_oracle')
     src = base//'.f90'
     ffc_exe = base//'.ffc'
     ref_exe = base//'.gfortran'
     ffc_out = base//'.ffc.out'
     ref_out = base//'.gfortran.out'
 
-    call execute_command_line('mkdir -p /var/tmp/ert')
     call execute_command_line('rm -f '//src//' '//ffc_exe//' '//ref_exe//' '// &
         ffc_out//' '//ref_out)
     options = compiler_frontend_options_t()

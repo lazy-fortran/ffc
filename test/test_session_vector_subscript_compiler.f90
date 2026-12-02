@@ -19,7 +19,7 @@ subroutine case_test_session_vector_subscript_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
-    use ffc_test_support, only: expect_stderr_and_exit
+    use ffc_test_support, only: scratch_path, expect_stderr_and_exit
     implicit none
     save
 
@@ -33,7 +33,7 @@ subroutine case_test_session_vector_subscript_compiler()
         all_passed = .false.
     if (.not. expect_stderr_and_exit(bounds_source(), &
         'Fortran runtime error: Vector subscript is out of bounds'//new_line('a'), &
-        2, '/var/tmp/ert/ffc_vector_gather_bounds')) all_passed = .false.
+        2, scratch_path('ffc_vector_gather_bounds'))) all_passed = .false.
     if (.not. gfortran_bounds_oracle()) all_passed = .false.
     if (.not. all_passed) stop 1
     print *, 'PASS: fixed rank-1 vector-subscript gather matches gfortran'
@@ -91,7 +91,7 @@ contains
         integer :: unit, exit_stat, diff_status
 
         ok = .false.
-        base = '/var/tmp/ert/ffc_vector_gather_'//trim(stem)
+        base = scratch_path('ffc_vector_gather_')//trim(stem)
         src = base//'.f90'
         ffc_exe = base//'.ffc'
         gfortran_exe = base//'.gfortran'
@@ -155,14 +155,14 @@ contains
     end function matches_gfortran
 
     logical function gfortran_bounds_oracle() result(ok)
-        character(len=*), parameter :: base = &
-            '/var/tmp/ert/ffc_vector_gather_gfortran_bounds'
-        character(len=*), parameter :: src = base//'.f90'
-        character(len=*), parameter :: exe = base//'.exe'
-        character(len=*), parameter :: out = base//'.out'
+        character(len=:), allocatable :: base, src, exe, out
         character(len=:), allocatable :: source
         integer :: unit, exit_stat
 
+        base = scratch_path('ffc_vector_gather_gfortran_bounds')
+        src = base//'.f90'
+        exe = base//'.exe'
+        out = base//'.out'
         ok = .false.
         source = bounds_source()
         open (newunit=unit, file=src, status='replace', action='write')

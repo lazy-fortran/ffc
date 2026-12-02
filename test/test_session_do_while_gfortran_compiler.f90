@@ -16,6 +16,7 @@ subroutine case_test_session_do_while_gfortran_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -37,14 +38,13 @@ subroutine case_test_session_do_while_gfortran_compiler()
         'end do'//new_line('a')// &
         'print *, i, total'//new_line('a')// &
         'end program main'
-    base = '/var/tmp/ert/ffc_do_while_module_oracle'
+    base = scratch_path('ffc_do_while_module_oracle')
     src = base//'.f90'
     ffc_exe = base//'.ffc'
     gfortran_exe = base//'.gfortran'
     ffc_out = base//'.ffc.out'
     gfortran_out = base//'.gfortran.out'
 
-    call execute_command_line('mkdir -p /var/tmp/ert')
     call execute_command_line('rm -f '//src//' '//ffc_exe//' '//gfortran_exe// &
         ' '//ffc_out//' '//gfortran_out)
     options = compiler_frontend_options_t()

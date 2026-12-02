@@ -17,7 +17,7 @@ subroutine case_test_session_runtime_any_all_compiler()
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     use session_program_lowering, only: lower_program_to_liric_exe
     implicit none
     save
@@ -91,10 +91,10 @@ subroutine case_test_session_runtime_any_all_compiler()
     all_passed = matches_gfortran(source)
     if (.not. test_refusal(rank5_source, &
             'runtime-sized array supports ranks 1 through 4 only', &
-            '/var/tmp/ert/ffc_runtime_any_rank5')) all_passed = .false.
+            scratch_path('ffc_runtime_any_rank5'))) all_passed = .false.
     if (.not. test_refusal(dim_source, &
             'any requires exactly one logical array argument; DIM and MASK forms are not supported', &
-            '/var/tmp/ert/ffc_runtime_any_dim')) all_passed = .false.
+            scratch_path('ffc_runtime_any_dim'))) all_passed = .false.
     if (.not. all_passed) stop 1
     print *, 'PASS: runtime any/all match gfortran and unsupported forms are refused'
 
@@ -110,7 +110,7 @@ contains
         integer :: unit, exit_stat, diff_status
 
         ok = .false.
-        base = '/var/tmp/ert/ffc_runtime_any_all'
+        base = scratch_path('ffc_runtime_any_all')
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gfortran'
