@@ -127,7 +127,7 @@ contains
         if (len_trim(error_msg) > 0) return
 
         if (allocated(node%body_indices)) then
-            call lower_statement_list(arena, node%body_indices, context, value, &
+            call lower_procedure_body(arena, node%body_indices, context, value, &
                                       terminated, error_msg)
             if (len_trim(error_msg) > 0) return
         end if

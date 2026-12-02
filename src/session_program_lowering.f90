@@ -534,7 +534,7 @@ module session_program_lowering_impl
     public :: select_type_selector_is_monomorphic
     public :: lower_select_type_runtime, lower_select_type_derived
     public :: char_equals, char_compare
-    public :: materialize_scalar_associate_source, associate_selector_is_array
+    public :: materialize_scalar_symbol, associate_selector_is_array
     public :: associate_symbol_slot, bind_associate_array_section
     public :: bind_associate_component, bind_associate_alloc_array_component
     public :: attach_symbol_binding, find_symbol_for_binding
@@ -547,6 +547,7 @@ module session_program_lowering_impl
     public :: lower_labeled_program_body, lower_declaration_region_node
     public :: promote_scalars_to_memory, build_label_table, find_label_block
     public :: lower_labeled_executables, lower_goto, lower_computed_goto
+    public :: lower_procedure_body
     public :: is_internal_procedure_entry, lower_statement
     public :: call_emit_name, copy_back_reference_args, eval_kind_of_arg
     public :: degeneric_call_name, fold_named_constant_at_node
@@ -3404,6 +3405,16 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_labeled_executables
+        recursive module subroutine lower_procedure_body(arena, body_indices, &
+                                                         context, value, &
+                                                         terminated, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: body_indices(:)
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: value
+            logical, intent(out) :: terminated
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_procedure_body
         module subroutine lower_goto(arena, node_index, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
@@ -3712,13 +3723,13 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine bind_associate_name
-        module subroutine materialize_scalar_associate_source(context, &
+        module subroutine materialize_scalar_symbol(context, &
                                                               symbol_index, &
                                                               error_msg)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: symbol_index
             character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine materialize_scalar_associate_source
+        end subroutine materialize_scalar_symbol
         recursive module function associate_selector_is_array(arena, node_index, &
                                                               context) result(is_arr)
             type(ast_arena_t), intent(in) :: arena

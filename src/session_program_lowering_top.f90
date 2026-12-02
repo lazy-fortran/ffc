@@ -1003,8 +1003,33 @@ contains
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
         character(len=:), allocatable :: release_error
+        character(len=:), allocatable :: label
+        integer(c_int32_t) :: label_block
+        logical :: found
         integer :: temp_mark
 
+        if (context%in_labeled_body) then
+            label = get_node_stmt_label(arena, node_index)
+            if (len_trim(label) > 0) then
+                label_block = find_label_block(context, label, found)
+                if (found) then
+                    if (.not. context%current_block_terminated) then
+                        if (.not. emit_liric_br(context%session, label_block, &
+                                                error_msg)) return
+                    end if
+                    if (.not. set_liric_block(context%session, label_block, &
+                                              error_msg)) return
+                    context%current_block_id = label_block
+                    context%current_block_terminated = .false.
+                end if
+            else if (context%current_block_terminated) then
+                ! Unlabeled code after a GOTO or RETURN is unreachable, and
+                ! its block is already closed.
+                value = i32_immediate(context%session, 0_c_int64_t)
+                call set_empty(error_msg)
+                return
+            end if
+        end if
         temp_mark = char_temp_mark(context)
         call lower_statement_body(arena, node_index, context, value, error_msg)
         if (len_trim(error_msg) > 0) then
@@ -1419,10 +1444,9 @@ contains
             if (is_internal_procedure_entry(arena, node_indices(i))) cycle
             call lower_statement(arena, node_indices(i), context, value, error_msg)
             if (len_trim(error_msg) > 0) return
-            if (context%current_block_terminated) then
-                terminated = .true.
-                return
-            end if
+            terminated = context%current_block_terminated
+            ! A later labeled statement can still be reached by a GOTO.
+            if (terminated .and. .not. context%in_labeled_body) return
         end do
     end subroutine lower_statement_list
 

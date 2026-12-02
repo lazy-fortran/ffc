@@ -7,22 +7,84 @@ contains
     ! arbitrary control-flow graph. The value-tracking lowerer normally keeps a
     ! scalar's current SSA value in the symbol table, which only works inside a
     ! structured construct that can place phi nodes at its merge. Across GOTO
-    ! edges that breaks down, so a body with labels promotes every scalar
-    ! integer/logical local to a stack slot: reads load and writes store (the
+    ! edges that breaks down, so a body with labels promotes every numeric or
+    ! logical scalar local to a stack slot: reads load and writes store (the
     ! existing is_reference path), and the backend's mem2reg rebuilds SSA. Each
     ! labeled statement owns a LIRIC block; a GOTO is a plain branch to it.
 
     module procedure body_has_statement_labels
-    integer :: i
+    character(len=16), allocatable :: labels(:)
+    integer :: n
 
-    body_has_statement_labels = .false.
-    do i = 1, size(body_indices)
-        if (len_trim(get_node_stmt_label(arena, body_indices(i))) > 0) then
-            body_has_statement_labels = .true.
-            return
-        end if
-    end do
+    allocate (labels(8))
+    n = 0
+    call collect_statement_labels(arena, body_indices, labels, n)
+    body_has_statement_labels = n > 0
     end procedure body_has_statement_labels
+
+    ! A GOTO may target a labeled statement nested in any enclosing
+    ! construct body, so the label table covers the whole statement tree.
+    recursive subroutine collect_statement_labels(arena, indices, labels, n)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: indices(:)
+        character(len=16), allocatable, intent(inout) :: labels(:)
+        integer, intent(inout) :: n
+        character(len=16), allocatable :: grown(:)
+        character(len=:), allocatable :: label
+        integer :: i, j
+
+        do i = 1, size(indices)
+            if (.not. node_exists(arena, indices(i))) cycle
+            if (is_internal_procedure_entry(arena, indices(i))) cycle
+            label = get_node_stmt_label(arena, indices(i))
+            if (len_trim(label) > 0) then
+                if (n == size(labels)) then
+                    allocate (grown(2*n))
+                    grown(1:n) = labels(1:n)
+                    call move_alloc(grown, labels)
+                end if
+                n = n + 1
+                labels(n) = trim(label)
+            end if
+            select type (node => arena%entries(indices(i))%node)
+            type is (if_node)
+                if (allocated(node%then_body_indices)) call &
+                    collect_statement_labels(arena, node%then_body_indices, labels, n)
+                if (allocated(node%elseif_blocks)) then
+                    do j = 1, size(node%elseif_blocks)
+                        if (allocated(node%elseif_blocks(j)%body_indices)) call &
+                            collect_statement_labels(arena, &
+                            node%elseif_blocks(j)%body_indices, labels, n)
+                    end do
+                end if
+                if (allocated(node%else_body_indices)) call &
+                    collect_statement_labels(arena, node%else_body_indices, labels, n)
+            type is (do_loop_node)
+                if (allocated(node%body_indices)) call &
+                    collect_statement_labels(arena, node%body_indices, labels, n)
+            type is (do_while_node)
+                if (allocated(node%body_indices)) call &
+                    collect_statement_labels(arena, node%body_indices, labels, n)
+            type is (block_construct_node)
+                if (allocated(node%body_indices)) call &
+                    collect_statement_labels(arena, node%body_indices, labels, n)
+            type is (associate_node)
+                if (allocated(node%body_indices)) call &
+                    collect_statement_labels(arena, node%body_indices, labels, n)
+            type is (case_block_node)
+                if (allocated(node%body_indices)) call &
+                    collect_statement_labels(arena, node%body_indices, labels, n)
+            type is (case_default_node)
+                if (allocated(node%body_indices)) call &
+                    collect_statement_labels(arena, node%body_indices, labels, n)
+            type is (select_case_node)
+                if (allocated(node%case_indices)) call &
+                    collect_statement_labels(arena, node%case_indices, labels, n)
+                if (node%default_index > 0) call &
+                    collect_statement_labels(arena, [node%default_index], labels, n)
+            end select
+        end do
+    end subroutine collect_statement_labels
 
     module procedure is_executable_body_node
     character(len=:), allocatable :: node_type
@@ -118,57 +180,35 @@ contains
     ok = .true.
     end procedure lower_declaration_region_node
 
-    ! Move scalar integer/logical locals into stack slots so their values
-    ! survive GOTO edges. Reuses the is_reference load/store path.
+    ! Move scalar locals into stack slots so their values survive GOTO edges.
     module procedure promote_scalars_to_memory
-    type(lr_operand_desc_t) :: address
     integer :: i
 
     call set_empty(error_msg)
     do i = 1, context%symbol_count
         if (context%symbols(i)%is_parameter) cycle
-        if (context%symbols(i)%is_array) cycle
         if (context%symbols(i)%is_allocatable) cycle
-        if (context%symbols(i)%is_derived) cycle
-        if (context%symbols(i)%has_address) cycle
-        select case (context%symbols(i)%value_kind)
-        case (VALUE_I32, VALUE_LOGICAL)
-            if (.not. emit_i32_alloca(context%session, address, &
-                error_msg)) return
-            if (.not. emit_i32_store(context%session, &
-                context%symbols(i)%value, address, &
-                error_msg)) return
-            context%symbols(i)%address = address
-            context%symbols(i)%has_address = .true.
-            context%symbols(i)%is_reference = .true.
-        end select
+        call materialize_scalar_symbol(context, i, error_msg)
+        if (len_trim(error_msg) > 0) return
     end do
     end procedure promote_scalars_to_memory
 
     module procedure build_label_table
-    character(len=:), allocatable :: label
-    integer :: i
-    integer :: n
+    character(len=16), allocatable :: labels(:)
+    integer :: i, n
 
     call set_empty(error_msg)
+    allocate (labels(8))
     n = 0
-    do i = 1, size(exec_indices)
-        if (len_trim(get_node_stmt_label(arena, exec_indices(i))) > 0) n = n + 1
-    end do
+    call collect_statement_labels(arena, exec_indices, labels, n)
+    if (allocated(context%label_names)) deallocate (context%label_names)
+    if (allocated(context%label_blocks)) deallocate (context%label_blocks)
     allocate (context%label_names(max(n, 1)))
     allocate (context%label_blocks(max(n, 1)))
-    context%label_count = 0
-    do i = 1, size(exec_indices)
-        label = get_node_stmt_label(arena, exec_indices(i))
-        if (len_trim(label) == 0) cycle
-        if (len_trim(label) > len(context%label_names)) then
-            error_msg = 'statement label too long: '//trim(label)
-            return
-        end if
-        context%label_count = context%label_count + 1
-        context%label_names(context%label_count) = trim(label)
-        context%label_blocks(context%label_count) = &
-            create_liric_block(context%session)
+    context%label_count = n
+    do i = 1, n
+        context%label_names(i) = labels(i)
+        context%label_blocks(i) = create_liric_block(context%session)
     end do
     context%in_labeled_body = .true.
     end procedure build_label_table
@@ -188,36 +228,12 @@ contains
     end procedure find_label_block
 
     module procedure lower_labeled_executables
-    character(len=:), allocatable :: label
-    integer(c_int32_t) :: label_block
-    logical :: found
     integer :: i
 
     value = i32_immediate(context%session, 0_c_int64_t)
     call set_empty(error_msg)
     do i = 1, size(exec_indices)
         if (is_internal_procedure_entry(arena, exec_indices(i))) cycle
-        label = get_node_stmt_label(arena, exec_indices(i))
-        if (len_trim(label) > 0) then
-            label_block = find_label_block(context, label, found)
-            if (.not. found) then
-                error_msg = 'undefined statement label: '//trim(label)
-                return
-            end if
-            ! Fall through into the labeled block unless the previous
-            ! statement already transferred control.
-            if (.not. context%current_block_terminated) then
-                if (.not. emit_liric_br(context%session, label_block, &
-                    error_msg)) return
-            end if
-            if (.not. set_liric_block(context%session, label_block, &
-                error_msg)) return
-            context%current_block_id = label_block
-            context%current_block_terminated = .false.
-        end if
-        ! A statement after an unterminated GOTO/return is dead code with no
-        ! label of its own; skip it so we do not emit into a finished block.
-        if (context%current_block_terminated) cycle
         ! DATA statements and their suppress_codegen expansions were applied
         ! once by the program-init flush in lower_labeled_program_body;
         ! replaying them at the label walk would re-initialize on every
@@ -229,6 +245,45 @@ contains
         if (len_trim(error_msg) > 0) return
     end do
     end procedure lower_labeled_executables
+
+    module procedure lower_procedure_body
+    integer :: i, first_exec
+
+    terminated = .false.
+    value = i32_immediate(context%session, 0_c_int64_t)
+    call set_empty(error_msg)
+    ! A procedure context may start as a copy of its host's context.
+    context%in_labeled_body = .false.
+    context%label_count = 0
+
+    if (.not. body_has_statement_labels(arena, body_indices)) then
+        call lower_statement_list(arena, body_indices, context, value, &
+            terminated, error_msg)
+    else
+        first_exec = size(body_indices) + 1
+        do i = 1, size(body_indices)
+            if (is_internal_procedure_entry(arena, body_indices(i))) cycle
+            if (is_executable_body_node(arena, body_indices(i))) then
+                first_exec = i
+                exit
+            end if
+            call lower_statement(arena, body_indices(i), context, value, &
+                error_msg)
+            if (len_trim(error_msg) > 0) exit
+        end do
+        if (len_trim(error_msg) == 0) &
+            call promote_scalars_to_memory(context, error_msg)
+        if (len_trim(error_msg) == 0) &
+            call build_label_table(arena, body_indices(first_exec:), &
+            context, error_msg)
+        if (len_trim(error_msg) == 0) &
+            call lower_statement_list(arena, body_indices(first_exec:), &
+            context, value, terminated, error_msg)
+    end if
+
+    context%in_labeled_body = .false.
+    context%label_count = 0
+    end procedure lower_procedure_body
 
     module procedure lower_goto
     character(len=:), allocatable :: label
