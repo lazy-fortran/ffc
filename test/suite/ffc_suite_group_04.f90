@@ -23,6 +23,8 @@ module ffc_suite_group_04
         case_test_session_cli_include_paths
     use ffc_case_test_session_close_status_compiler, only: &
         case_test_session_close_status_compiler
+    use ffc_case_test_session_coarray_inquiry_compiler, only: &
+        case_test_session_coarray_inquiry_compiler
     use ffc_case_test_session_collectives_compiler, only: &
         case_test_session_collectives_compiler
     use ffc_case_test_session_command_argument_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_04
         case_test_session_const_fold_intrinsics_compiler
     use ffc_case_test_session_construct_name_branches_compiler, only: &
         case_test_session_construct_name_branches_compiler
-    use ffc_case_test_session_contained_call_operand_compiler, only: &
-        case_test_session_contained_call_operand_compiler
     implicit none
     private
     public :: run_group
@@ -97,6 +97,8 @@ contains
             call case_test_session_cli_include_paths()
         case ("test_session_close_status_compiler")
             call case_test_session_close_status_compiler()
+        case ("test_session_coarray_inquiry_compiler")
+            call case_test_session_coarray_inquiry_compiler()
         case ("test_session_collectives_compiler")
             call case_test_session_collectives_compiler()
         case ("test_session_command_argument_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_const_fold_intrinsics_compiler()
         case ("test_session_construct_name_branches_compiler")
             call case_test_session_construct_name_branches_compiler()
-        case ("test_session_contained_call_operand_compiler")
-            call case_test_session_contained_call_operand_compiler()
         case default
             matched = .false.
         end select

@@ -343,20 +343,255 @@ contains
     end function positional_keyword
 
     module procedure lower_single_image_inquiry
-    ! NUM_IMAGES() and THIS_IMAGE() of the initial team are both 1. The
-    ! TEAM, TEAM_NUMBER and COARRAY forms need team and coarray metadata.
+    ! NUM_IMAGES() and THIS_IMAGE() of the initial team are both 1. Image 1
+    ! has the lower cobounds as its cosubscripts.
+    type(lr_operand_desc_t), allocatable :: lowers(:), uppers(:)
+    character(len=:), allocatable :: inquiry
+    integer :: nargs, dim
+
     call set_empty(error_msg)
-    if (allocated(node%arg_indices)) then
-        if (size(node%arg_indices) > 0) then
-            call unsupported_feature_error(trim(node%name)//' argument', &
-                node%line, node%column, 'direct LIRIC session supports '// &
-                'NUM_IMAGES() and THIS_IMAGE() without arguments only', &
-                error_msg)
+    inquiry = lowercase_text(trim(node%name))
+    nargs = 0
+    if (allocated(node%arg_indices)) nargs = size(node%arg_indices)
+    if (nargs == 0) then
+        if (inquiry == 'this_image' .or. inquiry == 'num_images') then
+            value = i32_immediate(context%session, 1_c_int64_t)
             return
         end if
     end if
-    value = i32_immediate(context%session, 1_c_int64_t)
+    if (inquiry == 'num_images' .or. nargs == 0 .or. nargs > 2) then
+        call unsupported_feature_error(trim(node%name)//' argument', &
+            node%line, node%column, 'direct LIRIC session supports '// &
+            'NUM_IMAGES() and the COARRAY and DIM forms of the coarray '// &
+            'inquiries only', error_msg)
+        return
+    end if
+    call coarray_cobounds(arena, node%arg_indices(1), context, lowers, uppers, &
+                          error_msg)
+    if (len_trim(error_msg) > 0) return
+    if (inquiry == 'image_index') then
+        if (nargs /= 2) then
+            error_msg = 'IMAGE_INDEX requires the arguments COARRAY and SUB'
+            return
+        end if
+        call single_image_index(arena, node%arg_indices(2), lowers, context, &
+                                value, error_msg)
+        return
+    end if
+    if (nargs /= 2) then
+        call unsupported_feature_error(upper(inquiry)//' without DIM', &
+            node%line, node%column, 'direct LIRIC session lowers the array '// &
+            'result only as a whole PRINT item', error_msg)
+        return
+    end if
+    call constant_dim(arena, node%arg_indices(2), size(lowers), dim, error_msg)
+    if (len_trim(error_msg) > 0) return
+    select case (inquiry)
+    case ('ucobound')
+        value = uppers(dim)
+    case default
+        value = lowers(dim)
+    end select
     end procedure lower_single_image_inquiry
+
+    module procedure emit_cobound_print_items
+    ! LCOBOUND, UCOBOUND, COSHAPE and THIS_IMAGE of a coarray without DIM are
+    ! rank-one arrays of corank elements.
+    type(lr_operand_desc_t), allocatable :: lowers(:), uppers(:)
+    type(lr_operand_desc_t) :: element, extent
+    character(len=:), allocatable :: inquiry
+    integer :: i
+
+    handled = .false.
+    call set_empty(error_msg)
+    if (.not. node_exists(arena, expr_index)) return
+    select type (call_node => arena%entries(expr_index)%node)
+    type is (call_or_subscript_node)
+        if (.not. allocated(call_node%name)) return
+        if (.not. allocated(call_node%arg_indices)) return
+        if (size(call_node%arg_indices) /= 1) return
+        inquiry = lowercase_text(trim(call_node%name))
+        select case (inquiry)
+        case ('lcobound', 'ucobound', 'coshape', 'this_image')
+        case default
+            return
+        end select
+        if (is_contained_i32_function(context, inquiry)) return
+        if (external_procedure_index(context, inquiry) > 0) return
+        handled = .true.
+        call coarray_cobounds(arena, call_node%arg_indices(1), context, lowers, &
+                              uppers, error_msg)
+        if (len_trim(error_msg) > 0) return
+        do i = 1, size(lowers)
+            select case (inquiry)
+            case ('ucobound')
+                element = uppers(i)
+            case ('coshape')
+                if (.not. emit_i32_binary(context%session, LR_OP_SUB, uppers(i), &
+                                          lowers(i), extent, error_msg)) return
+                if (.not. emit_i32_binary(context%session, LR_OP_ADD, extent, &
+                    i32_immediate(context%session, 1_c_int64_t), element, &
+                    error_msg)) return
+            case default
+                element = lowers(i)
+            end select
+            if (.not. emit_liric_print_space(context%session, error_msg)) return
+            call emit_typed_array_print_value(context, VALUE_I32, element, error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+    end select
+    end procedure emit_cobound_print_items
+
+    ! The cobounds of the single image's coarray. The last upper cobound is
+    ! the last lower cobound, because one image fills only the first coindex
+    ! position (F2023 16.9.200).
+    subroutine coarray_cobounds(arena, coarray, context, lowers, uppers, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: coarray
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), allocatable, intent(out) :: lowers(:), uppers(:)
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer, allocatable :: cobounds(:)
+        character(len=:), allocatable :: name
+        integer :: sym, i, n, lower_index, upper_index
+
+        call set_empty(error_msg)
+        if (.not. is_identifier(arena, coarray)) then
+            error_msg = 'coarray inquiry: COARRAY must be a coarray name'
+            return
+        end if
+        call get_identifier_name(arena, coarray, name, error_msg)
+        if (len_trim(error_msg) > 0) return
+        sym = find_symbol_compat(context, name)
+        if (sym > 0) then
+            if (node_exists(arena, context%symbols(sym)%binding_declaration_index)) then
+                select type (decl => arena%entries( &
+                             context%symbols(sym)%binding_declaration_index)%node)
+                type is (declaration_node)
+                    if (allocated(decl%codimension_indices)) &
+                        cobounds = decl%codimension_indices
+                end select
+            end if
+        end if
+        if (.not. allocated(cobounds)) then
+            error_msg = 'coarray inquiry: '//trim(name)//' is not a coarray'
+            return
+        end if
+        n = size(cobounds)
+        allocate (lowers(n), uppers(n))
+        do i = 1, n
+            lower_index = 0
+            upper_index = 0
+            select type (bound => arena%entries(cobounds(i))%node)
+            type is (range_expression_node)
+                lower_index = max(bound%start_index, 0)
+                upper_index = max(bound%end_index, 0)
+                if (lower_index == 0 .and. upper_index == 0) then
+                    call unsupported_feature_error('cobounds of an allocatable '// &
+                        'coarray', get_node_line(arena, coarray), &
+                        get_node_column(arena, coarray), 'direct LIRIC '// &
+                        'session supports explicit cobounds only', error_msg)
+                    return
+                end if
+            type is (array_bounds_node)
+                continue
+            class default
+                upper_index = cobounds(i)
+            end select
+            if (lower_index > 0) then
+                call lower_i32_expression(arena, lower_index, context, lowers(i), &
+                                          error_msg)
+                if (len_trim(error_msg) > 0) return
+            else
+                lowers(i) = i32_immediate(context%session, 1_c_int64_t)
+            end if
+            if (i == n) then
+                uppers(i) = lowers(i)
+            else if (upper_index > 0) then
+                call lower_i32_expression(arena, upper_index, context, uppers(i), &
+                                          error_msg)
+                if (len_trim(error_msg) > 0) return
+            else
+                error_msg = 'coarray inquiry: only the last upper cobound may be *'
+                return
+            end if
+        end do
+    end subroutine coarray_cobounds
+
+    ! IMAGE_INDEX is 1 when SUB names the cosubscripts of image 1, the lower
+    ! cobounds, and 0 for any other valid cosubscript list.
+    subroutine single_image_index(arena, sub, lowers, context, value, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: sub
+        type(lr_operand_desc_t), intent(in) :: lowers(:)
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: element, difference, mismatch
+
+        call set_empty(error_msg)
+        mismatch = i32_immediate(context%session, 0_c_int64_t)
+        select type (list => arena%entries(sub)%node)
+        type is (array_literal_node)
+            if (.not. allocated(list%element_indices)) then
+                error_msg = 'IMAGE_INDEX: SUB must have corank elements'
+                return
+            end if
+            if (size(list%element_indices) /= size(lowers)) then
+                error_msg = 'IMAGE_INDEX: SUB must have corank elements'
+                return
+            end if
+            block
+                integer :: i
+                do i = 1, size(lowers)
+                    call lower_i32_expression(arena, list%element_indices(i), &
+                                              context, element, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    if (.not. emit_i32_binary(context%session, LR_OP_XOR, &
+                        element, lowers(i), difference, error_msg)) return
+                    if (.not. emit_i32_binary(context%session, LR_OP_OR, &
+                        mismatch, difference, element, error_msg)) return
+                    mismatch = element
+                end do
+            end block
+        class default
+            call unsupported_feature_error('IMAGE_INDEX SUB argument', &
+                get_node_line(arena, sub), get_node_column(arena, sub), &
+                'direct LIRIC session supports an array constructor SUB', &
+                error_msg)
+            return
+        end select
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_EQ, mismatch, &
+            i32_immediate(context%session, 0_c_int64_t), element, error_msg)) return
+        if (.not. emit_liric_i1_to_i32(context%session, element, value, &
+                                       error_msg)) return
+    end subroutine single_image_index
+
+    subroutine constant_dim(arena, dim_index, corank, dim, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: dim_index, corank
+        integer, intent(out) :: dim
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer(c_int64_t) :: value
+        logical :: ok
+        character(len=:), allocatable :: keyword
+        integer :: value_index
+
+        call set_empty(error_msg)
+        call reshape_keyword_arg(arena, dim_index, keyword, value_index)
+        call try_const_int64(arena, value_index, value, ok)
+        if (.not. ok) then
+            call unsupported_feature_error('nonconstant DIM argument', &
+                get_node_line(arena, dim_index), get_node_column(arena, dim_index), &
+                'direct LIRIC session supports a constant DIM', error_msg)
+            return
+        end if
+        if (value < 1 .or. value > corank) then
+            error_msg = 'DIM argument is not a valid codimension'
+            return
+        end if
+        dim = int(value)
+    end subroutine constant_dim
 
     subroutine check_image_set(arena, node, context, error_msg)
         ! An image set is a scalar or rank-one integer expression. A scalar

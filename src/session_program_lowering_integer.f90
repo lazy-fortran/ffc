@@ -384,7 +384,10 @@ contains
         return
     end if
     if ((same_name(node%name, 'this_image') .or. &
-         same_name(node%name, 'num_images')) .and. .not. &
+         same_name(node%name, 'num_images') .or. &
+         same_name(node%name, 'lcobound') .or. &
+         same_name(node%name, 'ucobound') .or. &
+         same_name(node%name, 'image_index')) .and. .not. &
         is_contained_i32_function(context, node%name)) then
         call lower_single_image_inquiry(arena, node, context, value, error_msg)
         return

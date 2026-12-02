@@ -1,4 +1,6 @@
 module ffc_suite_group_11
+    use ffc_case_test_session_pointer_array_compiler, only: &
+        case_test_session_pointer_array_compiler
     use ffc_case_test_session_pointer_array_descriptor_compiler, only: &
         case_test_session_pointer_array_descriptor_compiler
     use ffc_case_test_session_pointer_array_rank2_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_11
         case_test_session_real_conversion_kind_compiler
     use ffc_case_test_session_real_inquiry_compiler, only: &
         case_test_session_real_inquiry_compiler
-    use ffc_case_test_session_real_kind_expr_compiler, only: &
-        case_test_session_real_kind_expr_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_pointer_array_compiler")
+            call case_test_session_pointer_array_compiler()
         case ("test_session_pointer_array_descriptor_compiler")
             call case_test_session_pointer_array_descriptor_compiler()
         case ("test_session_pointer_array_rank2_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_real_conversion_kind_compiler()
         case ("test_session_real_inquiry_compiler")
             call case_test_session_real_inquiry_compiler()
-        case ("test_session_real_kind_expr_compiler")
-            call case_test_session_real_kind_expr_compiler()
         case default
             matched = .false.
         end select
