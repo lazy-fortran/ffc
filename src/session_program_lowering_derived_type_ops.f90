@@ -9,8 +9,8 @@ contains
     subroutine component_default_words(context, type_index, comp_index, words, &
                                        error_msg)
         ! The i32 slot payloads a component's folded default occupies, in slot
-        ! order: one word for integer/real(4)/logical/c_ptr, the low and high
-        ! halves of the f64 bit pattern for real(real64), and the packed byte
+        ! order: one word for integer/real(4)/logical, the low and high halves
+        ! of the 8-byte pattern for real(real64) and c_ptr, and the packed byte
         ! storage for a fixed-length character component.
         use, intrinsic :: iso_c_binding, only: c_int32_t, c_int64_t
         type(lowering_context_t), intent(in) :: context
@@ -31,7 +31,7 @@ contains
             return
         end if
         raw = context%derived_types(type_index)%component_default_value(comp_index)
-        if (value_kind == VALUE_F64) then
+        if (value_kind == VALUE_F64 .or. value_kind == VALUE_C_PTR) then
             halves(1) = transfer(raw, halves(1))
             halves(2) = transfer(ishft(raw, -32), halves(2))
             allocate (words(2))
@@ -5829,6 +5829,9 @@ contains
         case (VALUE_LOGICAL)
             call lower_logical_expression(arena, value_index, context, value, &
                                           error_msg)
+        case (VALUE_C_PTR)
+            call lower_c_ptr_expression(arena, value_index, context, value, &
+                                        error_msg)
         case default
             call lower_i32_expression(arena, value_index, context, value, error_msg)
         end select
@@ -6961,6 +6964,8 @@ contains
             ok = emit_liric_f64_store(context%session, value, addr, error_msg)
         case (VALUE_F32)
             ok = emit_liric_f32_store(context%session, value, addr, error_msg)
+        case (VALUE_C_PTR)
+            ok = emit_ptr_store(context%session, value, addr, error_msg)
         case default
             ok = emit_i32_store(context%session, value, addr, error_msg)
         end select
@@ -6988,6 +6993,8 @@ contains
             ok = emit_liric_f64_load(context%session, addr, value, error_msg)
         case (VALUE_F32)
             ok = emit_liric_f32_load(context%session, addr, value, error_msg)
+        case (VALUE_C_PTR)
+            ok = emit_ptr_load(context%session, addr, value, error_msg)
         case default
             ok = emit_i32_load(context%session, addr, value, error_msg)
         end select

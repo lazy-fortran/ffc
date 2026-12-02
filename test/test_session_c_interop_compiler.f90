@@ -319,5 +319,48 @@ subroutine case_test_session_c_interop_compiler()
         '3.00000000    '//new_line('a'), &
         'bindc_struct')) stop 12
 
+    ! A C_PTR component is an 8-byte address in the C struct. It defaults to
+    ! C_NULL_PTR, takes C_LOC values, and feeds C_F_POINTER and
+    ! C_ASSOCIATED (F2018 18.3.3, 18.2.3).
+    if (.not. expect_output_with_c( &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'type, bind(c) :: box_t'//new_line('a')// &
+        'integer(c_int) :: n'//new_line('a')// &
+        'type(c_ptr) :: data = c_null_ptr'//new_line('a')// &
+        'end type'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'subroutine box_fill(b) bind(c)'//new_line('a')// &
+        'import :: box_t'//new_line('a')// &
+        'type(box_t) :: b'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'real(c_double) function box_read(b) bind(c)'//new_line('a')// &
+        'import :: box_t, c_double'//new_line('a')// &
+        'type(box_t) :: b'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'type(box_t) :: b'//new_line('a')// &
+        'real(c_double), pointer :: v'//new_line('a')// &
+        'real(c_double), target :: w'//new_line('a')// &
+        'type(c_ptr) :: cp'//new_line('a')// &
+        'print *, c_associated(b%data)'//new_line('a')// &
+        'call box_fill(b)'//new_line('a')// &
+        'call c_f_pointer(b%data, v)'//new_line('a')// &
+        'print *, b%n, c_associated(b%data), v'//new_line('a')// &
+        'w = 0.75d0'//new_line('a')// &
+        'b%data = c_loc(w)'//new_line('a')// &
+        'cp = b%data'//new_line('a')// &
+        'print *, box_read(b), c_associated(cp, c_loc(w))'//new_line('a')// &
+        'end program main', &
+        'typedef struct { int n; void *data; } box_t;'//new_line('a')// &
+        'static double store = 1.5;'//new_line('a')// &
+        'void box_fill(box_t *b) { b->n = 4; b->data = &store; }'//new_line('a')// &
+        'double box_read(box_t *b) { return *(double *)b->data; }', &
+        ' F'//new_line('a')// &
+        '           4 T   1.5000000000000000     '//new_line('a')// &
+        '  0.75000000000000000      T'//new_line('a'), &
+        'c_ptr_component')) stop 13
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler
