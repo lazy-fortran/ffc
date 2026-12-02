@@ -31,6 +31,7 @@ subroutine case_test_session_select_case_compiler()
     if (.not. test_select_case_character_default()) all_passed = .false.
     if (.not. test_select_case_character_blank_padded()) all_passed = .false.
     if (.not. test_select_case_character_initialized_empty_arm()) all_passed = .false.
+    if (.not. test_select_case_character_element_selector()) all_passed = .false.
     if (.not. test_select_case_closed_range()) all_passed = .false.
     if (.not. test_select_case_unbounded_low()) all_passed = .false.
     if (.not. test_select_case_unbounded_high()) all_passed = .false.
@@ -44,6 +45,45 @@ subroutine case_test_session_select_case_compiler()
     print *, 'PASS: SELECT CASE lowers through direct LIRIC'
 
 contains
+
+    logical function test_select_case_character_element_selector()
+        ! Array elements, substrings and components select by character value
+        ! and lexical range, not as integers.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  type :: t'//new_line('a')// &
+            '    character(len=4) :: tag'//new_line('a')// &
+            '  end type'//new_line('a')// &
+            '  character(len=5) :: w(3) = [''apple'', ''kiwi '', ''zebra'']'// &
+            new_line('a')// &
+            '  type(t) :: v'//new_line('a')// &
+            '  integer :: i'//new_line('a')// &
+            '  v%tag = ''wxyz'''//new_line('a')// &
+            '  do i = 1, 3'//new_line('a')// &
+            '    select case (w(i))'//new_line('a')// &
+            '    case (''apple'')'//new_line('a')// &
+            '      print *, ''A'''//new_line('a')// &
+            '    case (''b'':''l'')'//new_line('a')// &
+            '      print *, ''b-l'''//new_line('a')// &
+            '    case (''m'':)'//new_line('a')// &
+            '      print *, ''m+'''//new_line('a')// &
+            '    end select'//new_line('a')// &
+            '  end do'//new_line('a')// &
+            '  select case (w(3)(1:1))'//new_line('a')// &
+            '  case (''z'')'//new_line('a')// &
+            '    print *, ''z'''//new_line('a')// &
+            '  end select'//new_line('a')// &
+            '  select case (v%tag)'//new_line('a')// &
+            '  case (''abcd'', ''wxyz'')'//new_line('a')// &
+            '    print *, ''tag'''//new_line('a')// &
+            '  end select'//new_line('a')// &
+            'end program main'
+
+        test_select_case_character_element_selector = expect_output(source, &
+            ' A'//new_line('a')//' b-l'//new_line('a')//' m+'//new_line('a')// &
+            ' z'//new_line('a')//' tag'//new_line('a'), &
+            '/tmp/ffc_select_char_element_test')
+    end function test_select_case_character_element_selector
 
     logical function test_select_case_non_terminating_arms()
         ! Three non-terminating arms each assign a carried integer; after the
