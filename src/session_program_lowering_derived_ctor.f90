@@ -6,14 +6,14 @@ submodule (session_program_lowering_impl) derived_ctor
 
 contains
 
-    subroutine lower_derived_whole_assignment(arena, node, context, &
+    subroutine lower_derived_whole_assignment(arena, value_index, context, &
                                               symbol_index, handled, error_msg)
         ! Whole-derived scalar assignment: a structure constructor RHS
         ! (y = t(...)) or a plain derived variable copy (y = x). Sets handled
         ! only when the form is lowered; otherwise the caller reports the
         ! existing unsupported-assignment diagnostic.
         type(ast_arena_t), intent(in) :: arena
-        type(assignment_node), intent(in) :: node
+        integer, intent(in) :: value_index
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: symbol_index
         logical, intent(out) :: handled
@@ -26,28 +26,28 @@ contains
         type_index = context%symbols(symbol_index)%derived_type_index
         if (type_index <= 0) return
         if (context%symbols(symbol_index)%is_array) return
-        if (.not. node_exists(arena, node%value_index)) return
+        if (.not. node_exists(arena, value_index)) return
 
-        if (is_derived_constructor_call(arena, node%value_index, context, &
+        if (is_derived_constructor_call(arena, value_index, context, &
                                         type_index)) then
             if (constructor_uses_user_routine(context, &
                     context%derived_types(type_index)%name)) return
             ! y = t() re-applies the type's default initialisation, covering
             ! types with nested components the argument path cannot construct.
-            if (constructor_call_is_argumentless(arena, node%value_index)) then
+            if (constructor_call_is_argumentless(arena, value_index)) then
                 call store_type_default_slots(context, symbol_index, &
                     total_component_slots(context, type_index), type_index, 0, &
                     error_msg)
                 if (len_trim(error_msg) == 0) handled = .true.
                 return
             end if
-            call lower_derived_constructor_assignment(arena, node%value_index, &
+            call lower_derived_constructor_assignment(arena, value_index, &
                 context, symbol_index, type_index, handled, error_msg)
             return
         end if
 
-        if (is_identifier(arena, node%value_index)) then
-            call get_identifier_name(arena, node%value_index, id_name, id_err)
+        if (is_identifier(arena, value_index)) then
+            call get_identifier_name(arena, value_index, id_name, id_err)
             if (len_trim(id_err) > 0) return
             src_index = find_symbol_compat(context, id_name)
             if (src_index <= 0) return
@@ -59,6 +59,107 @@ contains
             if (len_trim(error_msg) == 0) handled = .true.
         end if
     end subroutine lower_derived_whole_assignment
+
+    recursive subroutine lower_derived_value_into(arena, value_index, context, &
+                                                  symbol_index, handled, &
+                                                  error_msg)
+        ! Store a scalar derived value into the storage of symbol_index.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: value_index
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: symbol_index
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        call lower_derived_operator_assignment(arena, value_index, &
+            symbol_index, context, handled, error_msg)
+        if (handled .or. len_trim(error_msg) > 0) return
+        if (is_derived_result_call(arena, value_index, context)) then
+            call lower_derived_result_call(arena, value_index, symbol_index, &
+                context, error_msg)
+            handled = len_trim(error_msg) == 0
+            return
+        end if
+        call lower_derived_whole_assignment(arena, value_index, context, &
+            symbol_index, handled, error_msg)
+    end subroutine lower_derived_value_into
+
+    subroutine define_derived_temporary(context, type_index, symbol_index, &
+                                        error_msg)
+        ! Storage for a derived value that has no variable of its own. The
+        ! name cannot be spelled in Fortran, so it never meets a user name.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: type_index
+        integer, intent(out) :: symbol_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: slot_count
+        character(len=16) :: suffix
+
+        call grow_symbols(context)
+        symbol_index = context%symbol_count + 1
+        write (suffix, '(I0)') symbol_index
+        slot_count = total_component_slots(context, type_index)
+        context%symbols(symbol_index)%name = '.tmp'//trim(suffix)
+        context%symbols(symbol_index)%value_kind = VALUE_DERIVED
+        context%symbols(symbol_index)%is_derived = .true.
+        context%symbols(symbol_index)%derived_type_index = type_index
+        context%symbols(symbol_index)%array_size = slot_count
+        if (.not. emit_i32_array_alloca(context%session, slot_count, &
+                context%symbols(symbol_index)%element_address, error_msg)) return
+        context%symbol_count = symbol_index
+        call init_derived_component_defaults(context, symbol_index, type_index, &
+                                             error_msg)
+    end subroutine define_derived_temporary
+
+    recursive integer function derived_value_type(arena, node_index, context) &
+            result(type_index)
+        ! Type of a scalar derived value without storage of its own: a
+        ! structure constructor, a derived function result or a defined
+        ! operation with a derived result. 0 for anything else.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        integer :: slot
+
+        type_index = 0
+        if (.not. node_exists(arena, node_index)) return
+        if (is_identifier(arena, node_index)) return
+        if (is_binary_op(arena, node_index)) then
+            if (.not. overloaded_operator_slot(arena, node_index, context, slot)) &
+                return
+            if (operator_return_kind(context, slot) /= VALUE_DERIVED) return
+            type_index = function_result_derived_type(context, &
+                operator_specific_name(context, slot))
+            return
+        end if
+        select type (node => arena%entries(node_index)%node)
+        type is (call_or_subscript_node)
+            if (.not. allocated(node%name) .or. node%base_expr_index /= 0) return
+            if (is_derived_result_call(arena, node_index, context)) then
+                type_index = function_result_derived_type(context, node%name)
+                return
+            end if
+            type_index = operand_derived_type(arena, node_index, context)
+        end select
+    end function derived_value_type
+
+    integer function function_result_derived_type(context, name) &
+            result(type_index)
+        type(lowering_context_t), intent(in) :: context
+        character(len=*), intent(in) :: name
+        integer :: fn_index, node_index
+        type(function_def_node), pointer :: fn_node
+
+        type_index = 0
+        fn_index = find_function_index(context, name)
+        if (fn_index <= 0) return
+        node_index = context%function_node_indices(fn_index)
+        if (node_index <= 0) return
+        if (.not. node_exists(context%arena, node_index)) return
+        fn_node => get_node_as_function_def(context%arena, node_index)
+        if (.not. associated(fn_node)) return
+        type_index = result_var_derived_type(fn_node, context)
+    end function function_result_derived_type
 
     subroutine lower_derived_array_whole_assignment(arena, node, context, &
                                                     symbol_index, handled, &

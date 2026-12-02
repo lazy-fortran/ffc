@@ -7510,6 +7510,15 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: source
             type(lowering_context_t), intent(inout) :: destination
         end subroutine copy_external_procedures
+        module subroutine refresh_operator_kinds(context)
+            type(lowering_context_t), intent(inout) :: context
+        end subroutine refresh_operator_kinds
+        module subroutine register_type_bound_operators(context, type_index, &
+                                                        error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: type_index
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine register_type_bound_operators
         integer module function find_operator_slot(context, &
                                                    op_token, &
                                                    is_assignment) result(idx)
@@ -7521,12 +7530,23 @@ module session_program_lowering_impl
                                               op_token, &
                                               left_kind, &
                                               right_kind, &
-                                              is_assignment) result(specific_slot)
+                                              is_assignment, &
+                                              left_type, &
+                                              right_type) result(specific_slot)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: op_token
             integer, intent(in) :: left_kind, right_kind
             logical, intent(in) :: is_assignment
+            integer, intent(in) :: left_type, right_type
         end function find_operator
+        recursive integer module function operand_derived_type(arena, &
+                                                               node_index, &
+                                                               context) &
+                result(type_index)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(in) :: context
+        end function operand_derived_type
         integer module function find_unary_operator(context, &
                                                     op_token, &
                                                     operand_kind) result(specific_slot)
@@ -9249,18 +9269,52 @@ module session_program_lowering_impl
     end interface
     interface
         module subroutine lower_derived_whole_assignment(arena, &
-                                                         node, &
+                                                         value_index, &
                                                          context, &
                                                          symbol_index, &
                                                          handled, &
                                                          error_msg)
             type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
+            integer, intent(in) :: value_index
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: symbol_index
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_derived_whole_assignment
+        recursive module subroutine lower_derived_value_into(arena, &
+                                                             value_index, &
+                                                             context, &
+                                                             symbol_index, &
+                                                             handled, &
+                                                             error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: value_index
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: symbol_index
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_derived_value_into
+        module subroutine lower_derived_scalar_copy(context, dest_index, &
+                                                    src_index, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: dest_index, src_index
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_derived_scalar_copy
+        module subroutine define_derived_temporary(context, type_index, &
+                                                   symbol_index, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: type_index
+            integer, intent(out) :: symbol_index
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine define_derived_temporary
+        recursive integer module function derived_value_type(arena, &
+                                                             node_index, &
+                                                             context) &
+                result(type_index)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(in) :: context
+        end function derived_value_type
         module subroutine lower_derived_array_whole_assignment(arena, &
                                                                node, &
                                                                context, &
@@ -10076,13 +10130,13 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_derived_result_call
         module subroutine lower_derived_operator_assignment(arena, &
-                                                            node, &
+                                                            value_index, &
                                                             dest_symbol_index, &
                                                             context, &
                                                             handled, &
                                                             error_msg)
             type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
+            integer, intent(in) :: value_index
             integer, intent(in) :: dest_symbol_index
             type(lowering_context_t), intent(inout) :: context
             logical, intent(out) :: handled
@@ -10492,15 +10546,27 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_f64_expression
-        logical module function overloaded_operator_slot(arena, node_index, context, slot)
+        module subroutine defined_operation_operands(arena, node_index, op, &
+                                                     left_index, right_index, &
+                                                     line, column, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            character(len=:), allocatable, intent(out) :: op
+            integer, intent(out) :: left_index, right_index, line, column
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine defined_operation_operands
+        recursive logical module function overloaded_operator_slot(arena, &
+                                                                   node_index, &
+                                                                   context, slot)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
             integer, intent(out) :: slot
         end function overloaded_operator_slot
-        integer module function operand_overload_kind(arena, &
-                                                      node_index, &
-                                                      context) result(kind)
+        recursive integer module function operand_overload_kind(arena, &
+                                                                node_index, &
+                                                                context) &
+                result(kind)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
@@ -13254,15 +13320,7 @@ contains
                 call lower_allocate_scalar_derived(symbol_index, context, error_msg)
                 if (len_trim(error_msg) > 0) return
             end if
-            call lower_derived_operator_assignment(arena, node, symbol_index, &
-                context, handled, error_msg)
-            if (handled .or. len_trim(error_msg) > 0) return
-            if (is_derived_result_call(arena, node%value_index, context)) then
-                call lower_derived_result_call(arena, node%value_index, &
-                    symbol_index, context, error_msg)
-                return
-            end if
-            call lower_derived_whole_assignment(arena, node, context, &
+            call lower_derived_value_assignment(arena, node, context, &
                 symbol_index, handled, error_msg)
             if (handled .or. len_trim(error_msg) > 0) return
             call lower_derived_whole_assignment_diagnostic(arena, node, &
@@ -13366,6 +13424,70 @@ contains
         context%symbols(symbol_index)%unit_const = int(constant_value)
     end subroutine track_assigned_i32_constant
 
+    subroutine lower_derived_value_assignment(arena, node, context, &
+                                              symbol_index, handled, error_msg)
+        ! A derived value computed by a procedure (a defined operation or a
+        ! function result) is written through a hidden result pointer. When
+        ! the target also appears among the operands, the procedure would
+        ! read what it is overwriting, so the value goes to a temporary that
+        ! is copied afterwards (F2023 10.2.1.3: the expression is evaluated
+        ! before the variable is defined).
+        type(ast_arena_t), intent(in) :: arena
+        type(assignment_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: symbol_index
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: type_index, temp_index
+
+        handled = .false.
+        call set_empty(error_msg)
+        if (.not. is_identifier(arena, node%value_index)) then
+            type_index = derived_value_type(arena, node%value_index, context)
+            if (type_index > 0 .and. &
+                expression_names_symbol(arena, node%value_index, &
+                                        context%symbols(symbol_index)%name)) then
+                call define_derived_temporary(context, type_index, temp_index, &
+                                              error_msg)
+                if (len_trim(error_msg) > 0) return
+                call lower_derived_value_into(arena, node%value_index, context, &
+                                              temp_index, handled, error_msg)
+                if (.not. handled .or. len_trim(error_msg) > 0) return
+                call lower_derived_scalar_copy(context, symbol_index, temp_index, &
+                                               error_msg)
+                return
+            end if
+        end if
+        call lower_derived_value_into(arena, node%value_index, context, &
+                                      symbol_index, handled, error_msg)
+    end subroutine lower_derived_value_assignment
+
+    logical function expression_names_symbol(arena, expr_index, name)
+        ! Whether an identifier spelled name occurs inside the expression.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        character(len=*), intent(in) :: name
+        integer :: i, parent
+
+        expression_names_symbol = .false.
+        do i = 1, expr_index - 1
+            if (.not. is_identifier(arena, i)) cycle
+            select type (id => arena%entries(i)%node)
+            type is (identifier_node)
+                if (.not. allocated(id%name)) cycle
+                if (.not. same_name(id%name, name)) cycle
+            end select
+            parent = arena%entries(i)%parent_index
+            do while (parent > 0 .and. parent <= expr_index)
+                if (parent == expr_index) then
+                    expression_names_symbol = .true.
+                    return
+                end if
+                parent = arena%entries(parent)%parent_index
+            end do
+        end do
+    end function expression_names_symbol
+
     subroutine try_lower_overloaded_assignment(arena, node, context, handled, &
             error_msg)
         ! An interface assignment(=) maps `lhs = rhs` to a subroutine call
@@ -13388,7 +13510,9 @@ contains
         if (context%operator_count == 0) return
         left_kind = operand_overload_kind(arena, node%target_index, context)
         right_kind = operand_overload_kind(arena, node%value_index, context)
-        slot = find_operator(context, '=', left_kind, right_kind, .true.)
+        slot = find_operator(context, '=', left_kind, right_kind, .true., &
+            operand_derived_type(arena, node%target_index, context), &
+            operand_derived_type(arena, node%value_index, context))
         if (slot == 0) return
         specific = operator_specific_name(context, slot)
         assignment_indices(1) = node%target_index

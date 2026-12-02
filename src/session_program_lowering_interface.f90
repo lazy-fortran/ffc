@@ -256,13 +256,81 @@ contains
         end do
     end subroutine register_operator_interface
 
+    subroutine register_type_bound_operators(context, type_index, error_msg)
+        ! A GENERIC binding for OPERATOR(op) or ASSIGNMENT(=) makes its
+        ! specifics available wherever the type is accessible (F2023
+        ! 7.5.5), so they join the operator table like an interface block.
+        ! Each generic target names a binding of the type, which resolves to
+        ! the procedure that implements it.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: type_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: method, op_token, specifics, name
+        integer :: b, k, first, last, next
+        logical :: is_assignment
+
+        call set_empty(error_msg)
+        associate (dtype => context%derived_types(type_index))
+            do b = 1, dtype%binding_count
+                method = lowercase_text(trim(dtype%binding_method_names(b)))
+                if (index(method, 'operator(') == 1) then
+                    is_assignment = .false.
+                    op_token = method(10:len(method) - 1)
+                else if (method == 'assignment(=)') then
+                    is_assignment = .true.
+                    op_token = '='
+                else
+                    cycle
+                end if
+                next = find_operator_slot(context, op_token, is_assignment)
+                specifics = trim(dtype%binding_specific_names(b))
+                first = 1
+                do while (first <= len(specifics))
+                    last = index(specifics(first:), ' ')
+                    if (last == 0) then
+                        last = len(specifics)
+                    else
+                        last = first + last - 2
+                    end if
+                    name = specifics(first:last)
+                    first = last + 2
+                    if (len_trim(name) == 0) cycle
+                    do k = 1, dtype%binding_count
+                        if (same_name(dtype%binding_method_names(k), name)) then
+                            name = trim(dtype%binding_target_names(k))
+                            exit
+                        end if
+                    end do
+                    if (operator_has_specific(context, next, name)) cycle
+                    call add_operator_specific(context, next, name, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                end do
+            end do
+        end associate
+    end subroutine register_type_bound_operators
+
+    logical function operator_has_specific(context, operator_idx, name)
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: operator_idx
+        character(len=*), intent(in) :: name
+        integer :: j
+
+        operator_has_specific = .false.
+        do j = 1, context%operators(operator_idx)%specific_count
+            if (same_name(context%operators(operator_idx)%specific_names(j), &
+                          name)) then
+                operator_has_specific = .true.
+                return
+            end if
+        end do
+    end function operator_has_specific
+
     subroutine add_operator_specific(context, operator_idx, name, &
                                       error_msg)
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: operator_idx
         character(len=*), intent(in) :: name
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: fn_index
 
         call set_empty(error_msg)
         if (context%operators(operator_idx)%specific_count >= &
@@ -275,17 +343,40 @@ contains
         associate (op => context%operators(operator_idx))
             op%specific_count = op%specific_count + 1
             op%specific_names(op%specific_count) = trim(name)
-            fn_index = find_function_index(context, trim(name))
-            if (fn_index > 0) then
-                op%return_kinds(op%specific_count) = &
-                    context%function_value_kinds(fn_index)
-                op%first_arg_kinds(op%specific_count) = &
-                    specific_arg_kind(context, fn_index, 1)
-                op%second_arg_kinds(op%specific_count) = &
-                    specific_arg_kind(context, fn_index, 2)
-            end if
         end associate
+        call refresh_operator_specific_kinds(context, operator_idx, &
+            context%operators(operator_idx)%specific_count)
     end subroutine add_operator_specific
+
+    subroutine refresh_operator_kinds(context)
+        ! A specific registered before its procedure (a type-bound operator
+        ! is collected with its type, ahead of the module procedures) has no
+        ! operand kinds yet; take them once the procedure is known.
+        type(lowering_context_t), intent(inout) :: context
+        integer :: i, j
+
+        do i = 1, context%operator_count
+            do j = 1, context%operators(i)%specific_count
+                call refresh_operator_specific_kinds(context, i, j)
+            end do
+        end do
+    end subroutine refresh_operator_kinds
+
+    subroutine refresh_operator_specific_kinds(context, operator_idx, j)
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: operator_idx, j
+        integer :: fn_index
+
+        associate (op => context%operators(operator_idx))
+            fn_index = find_function_index(context, trim(op%specific_names(j)))
+            if (fn_index <= 0) return
+            op%return_kinds(j) = context%function_value_kinds(fn_index)
+            op%first_arg_kinds(j) = specific_arg_kind(context, fn_index, 1)
+            op%second_arg_kinds(j) = specific_arg_kind(context, fn_index, 2)
+            op%first_arg_types(j) = specific_arg_derived_type(context, fn_index, 1)
+            op%second_arg_types(j) = specific_arg_derived_type(context, fn_index, 2)
+        end associate
+    end subroutine refresh_operator_specific_kinds
 
     integer function find_operator_slot(context, op_token, is_assignment) &
         result(idx)
@@ -340,19 +431,21 @@ contains
         end do
     end function find_function_index
 
-    integer function specific_arg_kind(context, fn_index, arg_pos) result(kind)
-        ! Value kind of the arg_pos-th dummy of a registered specific. Derived
-        ! dummies report VALUE_DERIVED so overload dispatch can tell a derived
-        ! operand from an intrinsic one.
+    integer function specific_dummy_declaration(context, fn_index, arg_pos, &
+                                                typed) result(decl_index)
+        ! Arena index of the declaration of the arg_pos-th dummy of a
+        ! registered specific, or 0 when it has none. With typed, attribute
+        ! statements without a type are passed over.
         type(lowering_context_t), intent(in) :: context
         integer, intent(in) :: fn_index, arg_pos
+        logical, intent(in) :: typed
         integer :: node_idx, i
         character(len=:), allocatable :: param_name, err, node_type
         type(function_def_node), pointer :: fn_node
         type(subroutine_def_node), pointer :: sb_node
         integer, allocatable :: body_indices(:), param_indices(:)
 
-        kind = VALUE_I32
+        decl_index = 0
         node_idx = context%function_node_indices(fn_index)
         if (node_idx <= 0) return
         if (.not. node_exists(context%arena, node_idx)) return
@@ -362,14 +455,14 @@ contains
             if (.not. associated(fn_node)) return
             if (.not. allocated(fn_node%param_indices)) return
             param_indices = fn_node%param_indices
-            body_indices = fn_node%body_indices
+            if (allocated(fn_node%body_indices)) body_indices = fn_node%body_indices
         else if (node_type == 'subroutine_def_node' .or. &
                  node_type == 'subroutine_def') then
             sb_node => get_node_as_subroutine_def(context%arena, node_idx)
             if (.not. associated(sb_node)) return
             if (.not. allocated(sb_node%param_indices)) return
             param_indices = sb_node%param_indices
-            body_indices = sb_node%body_indices
+            if (allocated(sb_node%body_indices)) body_indices = sb_node%body_indices
         else
             return
         end if
@@ -381,19 +474,54 @@ contains
             if (.not. node_exists(context%arena, body_indices(i))) cycle
             select type (decl => context%arena%entries(body_indices(i))%node)
             type is (declaration_node)
-                if (.not. allocated(decl%type_name)) cycle
+                if (typed .and. .not. allocated(decl%type_name)) cycle
                 if (.not. declaration_names_var(decl, param_name)) cycle
-                if (declaration_derived_type_index(context, decl) > 0) then
-                    kind = VALUE_DERIVED
-                    return
-                end if
-                call type_name_value_kind(decl%type_name, decl%line, &
-                                          decl%column, kind, err, context)
-                if (len_trim(err) > 0) kind = VALUE_DERIVED
+                decl_index = body_indices(i)
                 return
             end select
         end do
+    end function specific_dummy_declaration
+
+    integer function specific_arg_kind(context, fn_index, arg_pos) result(kind)
+        ! Value kind of the arg_pos-th dummy of a registered specific. Derived
+        ! dummies report VALUE_DERIVED so overload dispatch can tell a derived
+        ! operand from an intrinsic one.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: fn_index, arg_pos
+        integer :: decl_index
+        character(len=:), allocatable :: err
+
+        kind = VALUE_I32
+        decl_index = specific_dummy_declaration(context, fn_index, arg_pos, .true.)
+        if (decl_index <= 0) return
+        select type (decl => context%arena%entries(decl_index)%node)
+        type is (declaration_node)
+            if (declaration_derived_type_index(context, decl) > 0) then
+                kind = VALUE_DERIVED
+                return
+            end if
+            call type_name_value_kind(decl%type_name, decl%line, &
+                                      decl%column, kind, err, context)
+            if (len_trim(err) > 0) kind = VALUE_DERIVED
+        end select
     end function specific_arg_kind
+
+    integer function specific_arg_derived_type(context, fn_index, arg_pos) &
+            result(type_index)
+        ! Declared derived type of the arg_pos-th dummy, or 0 when it is not
+        ! a derived dummy.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: fn_index, arg_pos
+        integer :: decl_index
+
+        type_index = 0
+        decl_index = specific_dummy_declaration(context, fn_index, arg_pos, .true.)
+        if (decl_index <= 0) return
+        select type (decl => context%arena%entries(decl_index)%node)
+        type is (declaration_node)
+            type_index = declaration_derived_type_index(context, decl)
+        end select
+    end function specific_arg_derived_type
 
     integer function specific_arg_rank(context, fn_index, arg_pos) result(rank)
         ! Array rank of the arg_pos-th dummy of a registered specific. Returns 0
@@ -402,63 +530,37 @@ contains
         ! (refs #303).
         type(lowering_context_t), intent(in) :: context
         integer, intent(in) :: fn_index, arg_pos
-        integer :: node_idx, i
-        character(len=:), allocatable :: param_name, err, node_type
-        type(function_def_node), pointer :: fn_node
-        type(subroutine_def_node), pointer :: sb_node
-        integer, allocatable :: body_indices(:), param_indices(:)
+        integer :: decl_index
 
         rank = 0
-        node_idx = context%function_node_indices(fn_index)
-        if (node_idx <= 0) return
-        if (.not. node_exists(context%arena, node_idx)) return
-        node_type = get_node_type_at(context%arena, node_idx)
-        if (node_type == 'function_def_node' .or. node_type == 'function_def') then
-            fn_node => get_node_as_function_def(context%arena, node_idx)
-            if (.not. associated(fn_node)) return
-            if (.not. allocated(fn_node%param_indices)) return
-            param_indices = fn_node%param_indices
-            body_indices = fn_node%body_indices
-        else if (node_type == 'subroutine_def_node' .or. &
-                 node_type == 'subroutine_def') then
-            sb_node => get_node_as_subroutine_def(context%arena, node_idx)
-            if (.not. associated(sb_node)) return
-            if (.not. allocated(sb_node%param_indices)) return
-            param_indices = sb_node%param_indices
-            body_indices = sb_node%body_indices
-        else
-            return
-        end if
-        if (arg_pos > size(param_indices)) return
-        call parameter_name(context%arena, param_indices(arg_pos), param_name, err)
-        if (len_trim(err) > 0) return
-        if (.not. allocated(body_indices)) return
-        do i = 1, size(body_indices)
-            if (.not. node_exists(context%arena, body_indices(i))) cycle
-            select type (decl => context%arena%entries(body_indices(i))%node)
-            type is (declaration_node)
-                if (.not. declaration_names_var(decl, param_name)) cycle
-                if (decl%is_array .and. allocated(decl%dimension_indices)) then
-                    rank = size(decl%dimension_indices)
-                end if
-                return
-            end select
-        end do
+        decl_index = specific_dummy_declaration(context, fn_index, arg_pos, .false.)
+        if (decl_index <= 0) return
+        select type (decl => context%arena%entries(decl_index)%node)
+        type is (declaration_node)
+            if (decl%is_array .and. allocated(decl%dimension_indices)) &
+                rank = size(decl%dimension_indices)
+        end select
     end function specific_arg_rank
 
     integer function find_operator(context, op_token, left_kind, right_kind, &
-                                   is_assignment) result(specific_slot)
+                                   is_assignment, left_type, right_type) &
+                                   result(specific_slot)
         ! Find the operator-overload specific (encoded as op_index*256+spec_index)
         ! matching op_token and the operand kinds, or 0 when none applies. Exact
         ! operand-kind matches always win. A sole-specific fallback applies only
         ! to named (.op.) operators and assignment, never to the arithmetic
         ! symbols +,-,*,/: those keep their builtin meaning unless the operand
         ! kinds match a declared overload, so normal integer/real arithmetic in
-        ! a unit that also overloads a symbol is not hijacked.
+        ! a unit that also overloads a symbol is not hijacked. A derived
+        ! operand of known type matches only a dummy of that type or of an
+        ! ancestor. Assignment between two derived operands has intrinsic
+        ! assignment as its alternative (F2023 10.2.1.4), so it never falls
+        ! back.
         type(lowering_context_t), intent(in) :: context
         character(len=*), intent(in) :: op_token
         integer, intent(in) :: left_kind, right_kind
         logical, intent(in) :: is_assignment
+        integer, intent(in) :: left_type, right_type
         integer :: i, j
         character(len=:), allocatable :: token
         integer :: fallback
@@ -468,20 +570,40 @@ contains
         fallback = 0
         token = lowercase_text(trim(op_token))
         allow_fallback = is_assignment .or. is_named_operator_token(token)
+        if (is_assignment .and. left_kind == VALUE_DERIVED .and. &
+            right_kind == VALUE_DERIVED) allow_fallback = .false.
         do i = 1, context%operator_count
             if (context%operators(i)%is_assignment .neqv. is_assignment) cycle
             if (.not. same_name(context%operators(i)%operator_name, token)) cycle
             do j = 1, context%operators(i)%specific_count
-                if (context%operators(i)%first_arg_kinds(j) == left_kind .and. &
-                    context%operators(i)%second_arg_kinds(j) == right_kind) then
-                    specific_slot = i * 256 + j
-                    return
-                end if
+                associate (op => context%operators(i))
+                    if (op%first_arg_kinds(j) == left_kind .and. &
+                        op%second_arg_kinds(j) == right_kind .and. &
+                        operand_type_matches(context, left_type, &
+                                             op%first_arg_types(j)) .and. &
+                        operand_type_matches(context, right_type, &
+                                             op%second_arg_types(j))) then
+                        specific_slot = i * 256 + j
+                        return
+                    end if
+                end associate
                 if (fallback == 0) fallback = i * 256 + j
             end do
         end do
         if (allow_fallback) specific_slot = fallback
     end function find_operator
+
+    logical function operand_type_matches(context, actual_type, dummy_type)
+        ! An unknown type on either side does not exclude the specific.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: actual_type, dummy_type
+
+        operand_type_matches = .true.
+        if (actual_type <= 0 .or. dummy_type <= 0) return
+        if (actual_type == dummy_type) return
+        operand_type_matches = derived_type_extends(context, actual_type, &
+                                                    dummy_type)
+    end function operand_type_matches
 
     integer function find_unary_operator(context, op_token, operand_kind) &
                                            result(specific_slot)

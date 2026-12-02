@@ -1250,6 +1250,7 @@ contains
                 end if
             end select
         end do
+        call register_type_bound_operators(context, type_index, error_msg)
     end subroutine collect_type_bindings
 
     subroutine collect_derived_components(node, context, type_index, error_msg)
