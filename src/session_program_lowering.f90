@@ -3062,12 +3062,11 @@ module session_program_lowering_impl
     ! compiler's I/O service has an explicit, independently buildable seam.
     public :: parse_open_spec, spec_lower, lower_open, open_status_operand
     public :: open_file_operands, unit_string_operand, allocate_newunit
-    public :: mark_unit_symbol, set_unit_form, store_io_status
+    public :: mark_unit_symbol, store_io_status
     public :: store_iostat_value, store_iomsg_text, runtime_iostat_operand
     public :: lower_close, unit_number_operand, unit_spec_text
-    public :: load_unit_file_ptr, is_file_unit_write, unit_is_unformatted
-    public :: lower_write_file, lower_file_write_unformatted
-    public :: lower_file_write_unformatted_item, logical_write_kind_bytes
+    public :: load_unit_file_ptr, is_file_unit_write
+    public :: lower_write_file
     public :: store_write_iostat_success, file_write_value_kind
     public :: lower_file_write_item, lower_file_write_newline
     public :: lower_file_write_formatted, fortran_fmt_to_c, read_fmt_int
@@ -3136,12 +3135,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: pseudo_name
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine mark_unit_symbol
-        module subroutine set_unit_form(context, name, unformatted, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            logical, intent(in) :: unformatted
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine set_unit_form
         module subroutine store_io_status(context, iostat_name, iomsg_name, status_op, &
                                           error_msg)
             type(lowering_context_t), intent(inout) :: context
@@ -3199,11 +3192,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             logical :: result_value
         end function is_file_unit_write
-        module function unit_is_unformatted(node, context) result(result_value)
-            type(write_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            logical :: result_value
-        end function unit_is_unformatted
         logical module function runtime_formatted_print_applies(arena, node, &
                                                                 context) &
                 result(applies)
@@ -3248,34 +3236,38 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_runtime_read
+        logical module function runtime_uf_write_applies(arena, node, context) &
+                result(applies)
+            type(ast_arena_t), intent(in) :: arena
+            type(write_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(in) :: context
+        end function runtime_uf_write_applies
+        logical module function runtime_uf_read_applies(arena, node, context) &
+                result(applies)
+            type(ast_arena_t), intent(in) :: arena
+            type(read_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(in) :: context
+        end function runtime_uf_read_applies
+        module subroutine lower_runtime_uf_write(arena, node, context, &
+                                                 error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(write_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_runtime_uf_write
+        module subroutine lower_runtime_uf_read(arena, node, context, &
+                                                error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(read_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_runtime_uf_read
         module subroutine lower_write_file(arena, node, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(write_statement_node), intent(in) :: node
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_write_file
-        module subroutine lower_file_write_unformatted(arena, node, fp, context, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(write_statement_node), intent(in) :: node
-            type(lr_operand_desc_t), intent(in) :: fp
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_file_write_unformatted
-        module subroutine lower_file_write_unformatted_item(arena, node_index, fp, &
-                                                            context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lr_operand_desc_t), intent(in) :: fp
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_file_write_unformatted_item
-        module function logical_write_kind_bytes(arena, node_index, context) result(bytes)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer :: bytes
-        end function logical_write_kind_bytes
         module subroutine store_write_iostat_success(node, context, error_msg)
             type(write_statement_node), intent(in) :: node
             type(lowering_context_t), intent(inout) :: context
@@ -5886,10 +5878,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_rewind
-        logical module function is_unformatted_file_read(node, context)
-            type(read_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-        end function is_unformatted_file_read
         module subroutine io_control_value(control_list, keyword, value)
             character(len=*), intent(in) :: control_list
             character(len=*), intent(in) :: keyword

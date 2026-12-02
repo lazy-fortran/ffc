@@ -407,7 +407,6 @@ module session_program_lowering_types
         ! WRITE distinguish list-directed from unformatted binary transfer for
         ! a unit opened in this lowering session.
         logical :: is_file_unit = .false.
-        logical :: is_unformatted = .false.
         ! Logical expressions use i32 semantic values internally. Keep the
         ! declared storage width separately so unformatted transfer preserves
         ! LOGICAL(KIND=...) byte size without changing expression lowering.

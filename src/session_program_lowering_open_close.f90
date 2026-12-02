@@ -127,7 +127,7 @@ contains
         character(len=:), allocatable :: iostat_var, iomsg_var
         type(lr_operand_desc_t) :: unit_op, args(4), status_op
         integer :: sym, ios, unit_number
-        logical :: file_quoted, status_quoted, unformatted
+        logical :: file_quoted, status_quoted
 
         call set_empty(error_msg)
         if (.not. allocated(node%unit_spec)) then
@@ -140,10 +140,6 @@ contains
                               sstr, status_quoted, formstr, accessstr, &
                               signstr, iostat_var, iomsg_var, error_msg)
         if (len_trim(error_msg) > 0) return
-        unformatted = trim(formstr) == 'unformatted' .or. &
-                      (len_trim(formstr) == 0 .and. &
-                       (trim(accessstr) == 'stream' .or. &
-                        trim(accessstr) == 'direct'))
 
         ! F2018 12.5.6.12: OPEN with NEWUNIT= must also give FILE= or
         ! STATUS='SCRATCH'; without either there is nothing to connect to.
@@ -169,8 +165,6 @@ contains
         if (len_trim(nuvar) > 0) then
             call allocate_newunit(context, nuvar, unit_op, error_msg)
             if (len_trim(error_msg) > 0) return
-            call set_unit_form(context, nuvar, unformatted, error_msg)
-            if (len_trim(error_msg) > 0) return
         else if (len_trim(ustr) > 0) then
             call unit_number_operand(ustr, context, unit_op, error_msg)
             if (len_trim(error_msg) > 0) return
@@ -178,10 +172,6 @@ contains
             if (ios == 0) then
                 call mark_unit_symbol(context, file_unit_pseudo_name(unit_number), &
                                       error_msg)
-                if (len_trim(error_msg) == 0) then
-                    call set_unit_form(context, file_unit_pseudo_name(unit_number), &
-                                       unformatted, error_msg)
-                end if
             else
                 sym = find_symbol_compat(context, trim(ustr))
                 if (sym <= 0) then
@@ -189,17 +179,12 @@ contains
                     return
                 end if
                 context%symbols(sym)%is_file_unit = .true.
-                context%symbols(sym)%is_unformatted = unformatted
                 ! References by literal number reach the same connection,
                 ! because both resolve to the same runtime unit number.
                 if (context%symbols(sym)%has_unit_const) then
                     call mark_unit_symbol(context, &
                         file_unit_pseudo_name(context%symbols(sym)%unit_const), &
                         error_msg)
-                    if (len_trim(error_msg) > 0) return
-                    call set_unit_form(context, &
-                                       file_unit_pseudo_name(context%symbols(sym)%unit_const), &
-                                       unformatted, error_msg)
                     if (len_trim(error_msg) > 0) return
                 end if
             end if
@@ -219,6 +204,14 @@ contains
         if (len_trim(error_msg) > 0) return
         if (.not. emit_i32_call(context%session, '_ffc_unit_open', args, &
                                 status_op, error_msg)) return
+        if (trim(accessstr) == 'stream') then
+            block
+                type(lr_operand_desc_t) :: stream_args(1)
+                stream_args(1) = unit_op
+                if (.not. emit_void_call(context%session, &
+                        '_ffc_unit_set_stream', stream_args, error_msg)) return
+            end block
+        end if
         if (len_trim(signstr) > 0) then
             block
                 type(lr_operand_desc_t) :: sign_args(2)
@@ -345,17 +338,6 @@ contains
         end if
         if (sym > 0) context%symbols(sym)%is_file_unit = .true.
     end procedure mark_unit_symbol
-    module procedure set_unit_form
-        integer :: sym
-
-        call set_empty(error_msg)
-        sym = find_symbol_compat(context, trim(name))
-        if (sym <= 0) then
-            error_msg = 'open unit was not declared: '//trim(name)
-            return
-        end if
-        context%symbols(sym)%is_unformatted = unformatted
-    end procedure set_unit_form
     module procedure store_io_status
         ! Report one I/O statement's outcome. status_op is the value the
         ! runtime returned for the operation; when it is absent the caller
@@ -606,22 +588,9 @@ contains
         result_value = context%symbols(sym)%is_file_unit .or. &
                              context%symbols(sym)%has_unit_const
     end procedure is_file_unit_write
-    module procedure unit_is_unformatted
-        integer :: sym, unit_number, ios
-
-        result_value = .false.
-        if (.not. allocated(node%unit_spec)) return
-        read (node%unit_spec, *, iostat=ios) unit_number
-        if (ios == 0) then
-            sym = find_symbol_compat(context, file_unit_pseudo_name(unit_number))
-        else
-            sym = find_symbol_compat(context, trim(node%unit_spec))
-        end if
-        if (sym > 0) result_value = context%symbols(sym)%is_unformatted
-    end procedure unit_is_unformatted
     module procedure lower_write_file
         type(lr_operand_desc_t) :: fp
-        logical :: list_dir, unformatted
+        logical :: list_dir
         integer :: i
 
         call set_empty(error_msg)
@@ -639,11 +608,13 @@ contains
             if (trim(node%format_spec) == '*') list_dir = .true.
         end if
 
-        unformatted = list_dir .and. unit_is_unformatted(node, context)
-        if (unformatted) then
-            call lower_file_write_unformatted(arena, node, fp, context, &
-                                              error_msg)
-        else if (list_dir) then
+        if (.not. allocated(node%format_spec)) then
+            ! Supported unformatted WRITEs take the runtime transfer.
+            call unsupported_feature_error('unformatted write', node%line, &
+                node%column, 'items or specifiers not supported', error_msg)
+            return
+        end if
+        if (list_dir) then
             if (.not. allocated(node%arg_indices)) return
             do i = 1, size(node%arg_indices)
                 call lower_file_write_item(arena, node%arg_indices(i), fp, &
@@ -657,104 +628,6 @@ contains
         if (len_trim(error_msg) > 0) return
         call store_write_iostat_success(node, context, error_msg)
     end procedure lower_write_file
-    module procedure lower_file_write_unformatted
-        integer :: i
-
-        call set_empty(error_msg)
-        if (.not. allocated(node%arg_indices)) return
-        do i = 1, size(node%arg_indices)
-            call lower_file_write_unformatted_item(arena, node%arg_indices(i), &
-                                                    fp, context, error_msg)
-            if (len_trim(error_msg) > 0) return
-        end do
-    end procedure lower_file_write_unformatted
-    module procedure lower_file_write_unformatted_item
-        type(lr_operand_desc_t) :: value, status, args(2)
-        type(lr_operand_desc_t) :: narrow_value
-        integer :: vk
-        integer :: logical_bytes
-
-        call set_empty(error_msg)
-        vk = file_write_value_kind(arena, node_index, context)
-        select case (vk)
-        case (VALUE_I8)
-            call lower_i8_expression(arena, node_index, context, value, error_msg)
-        case (VALUE_I16)
-            call lower_i16_expression(arena, node_index, context, value, error_msg)
-        case (VALUE_I32, VALUE_LOGICAL)
-            call lower_i32_expression(arena, node_index, context, value, error_msg)
-        case (VALUE_I64)
-            call lower_i64_expression(arena, node_index, context, value, error_msg)
-        case default
-            call unsupported_feature_error('unformatted write', &
-                get_node_line(arena, node_index), get_node_column(arena, node_index), &
-                'only integer and logical scalar values are supported', &
-                error_msg)
-            return
-        end select
-        if (len_trim(error_msg) > 0) return
-
-        args(1) = fp
-        args(2) = value
-        select case (vk)
-        case (VALUE_I8)
-            if (.not. emit_i32_call(context%session, &
-                    '_ffc_write_unformatted_i8', args, status, error_msg)) return
-        case (VALUE_I16)
-            if (.not. emit_i32_call(context%session, &
-                    '_ffc_write_unformatted_i16', args, status, error_msg)) return
-        case (VALUE_I32, VALUE_LOGICAL)
-            if (vk == VALUE_LOGICAL) then
-                logical_bytes = logical_write_kind_bytes(arena, node_index, context)
-                select case (logical_bytes)
-                case (1)
-                    if (.not. emit_liric_i32_to_i8(context%session, value, &
-                                                   narrow_value, error_msg)) return
-                    args(2) = narrow_value
-                    if (.not. emit_i32_call(context%session, &
-                            '_ffc_write_unformatted_i8', args, status, error_msg)) return
-                case (2)
-                    if (.not. emit_liric_i32_to_i16(context%session, value, &
-                                                    narrow_value, error_msg)) return
-                    args(2) = narrow_value
-                    if (.not. emit_i32_call(context%session, &
-                            '_ffc_write_unformatted_i16', args, status, error_msg)) return
-                case (8)
-                    if (.not. emit_liric_i32_to_i64(context%session, value, &
-                                                   narrow_value, error_msg)) return
-                    args(2) = narrow_value
-                    if (.not. emit_i32_call(context%session, &
-                            '_ffc_write_unformatted_i64', args, status, error_msg)) return
-                case default
-                    args(2) = value
-                    if (.not. emit_i32_call(context%session, &
-                            '_ffc_write_unformatted_i32', args, status, error_msg)) return
-                end select
-            else
-                args(2) = value
-                if (.not. emit_i32_call(context%session, &
-                        '_ffc_write_unformatted_i32', args, status, error_msg)) return
-            end if
-        case (VALUE_I64)
-            args(2) = value
-            if (.not. emit_i32_call(context%session, &
-                    '_ffc_write_unformatted_i64', args, status, error_msg)) return
-        end select
-    end procedure lower_file_write_unformatted_item
-    module procedure logical_write_kind_bytes
-        character(len=:), allocatable :: name, name_error
-        integer :: symbol_index
-
-        bytes = 4
-        if (.not. is_identifier(arena, node_index)) return
-        call get_identifier_name(arena, node_index, name, name_error)
-        if (len_trim(name_error) > 0) return
-        symbol_index = resolve_symbol_at_node(context, node_index, name)
-        if (symbol_index <= 0) return
-        if (context%symbols(symbol_index)%logical_kind_bytes > 0) then
-            bytes = context%symbols(symbol_index)%logical_kind_bytes
-        end if
-    end procedure logical_write_kind_bytes
     module procedure store_write_iostat_success
         ! Report a file WRITE's outcome. The status comes from the runtime's
         ! record of the operation rather than an assumed 0, so a write to an

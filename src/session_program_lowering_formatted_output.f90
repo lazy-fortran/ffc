@@ -7,6 +7,10 @@ submodule (session_program_lowering_impl) session_program_lowering_formatted_out
     use ast_nodes_io, only: format_statement_node
     implicit none
 
+    ! Transfer modes of an I/O list item.
+    integer, parameter :: TRANSFER_WRITE = 1, TRANSFER_READ = 2, &
+                          TRANSFER_UF_WRITE = 3, TRANSFER_UF_READ = 4
+
 contains
 
     module procedure runtime_formatted_print_applies
@@ -269,7 +273,7 @@ contains
     if (allocated(node%var_indices)) then
         do i = 1, size(node%var_indices)
             call emit_runtime_transfer_item(arena, node%var_indices(i), &
-                                            context, .true., error_msg)
+                                            context, TRANSFER_READ, error_msg)
             if (len_trim(error_msg) > 0) return
         end do
     end if
@@ -284,6 +288,199 @@ contains
     call branch_on_read_status(context, node, err_label, LR_CMP_SGT, 0, &
                                status, error_msg)
     end procedure lower_runtime_read
+
+    module procedure runtime_uf_write_applies
+    integer :: i
+
+    applies = .false.
+    if (.not. unformatted_control(node%format_spec, node%format_expr_index, &
+                                  node%namelist_group, node%unit_spec)) return
+    if (.not. unformatted_specifiers_ok(node%specifiers)) return
+    if (write_specifier_node(node, 'unit') <= 0) return
+    if (.not. unit_is_integer(arena, write_specifier_node(node, 'unit'), &
+                              context)) return
+    if (allocated(node%arg_indices)) then
+        do i = 1, size(node%arg_indices)
+            if (.not. runtime_format_item_supported(arena, &
+                    node%arg_indices(i), context)) return
+        end do
+    end if
+    applies = .true.
+    end procedure runtime_uf_write_applies
+
+    module procedure runtime_uf_read_applies
+    integer :: i
+
+    applies = .false.
+    if (.not. unformatted_control(node%format_spec, node%format_expr_index, &
+                                  node%namelist_group, node%unit_spec)) return
+    if (.not. unformatted_specifiers_ok(node%specifiers)) return
+    if (read_specifier_node(node, 'unit') <= 0) return
+    if (.not. unit_is_integer(arena, read_specifier_node(node, 'unit'), &
+                              context)) return
+    if (allocated(node%var_indices)) then
+        do i = 1, size(node%var_indices)
+            if (.not. runtime_read_item_supported(arena, node%var_indices(i), &
+                                                  context)) return
+        end do
+    end if
+    applies = .true.
+    end procedure runtime_uf_read_applies
+
+    module procedure lower_runtime_uf_write
+    integer :: i
+
+    call begin_unformatted(arena, write_specifier_node(node, 'unit'), .true., &
+                           node%io_control_list, context, error_msg)
+    if (len_trim(error_msg) > 0) return
+    if (allocated(node%arg_indices)) then
+        do i = 1, size(node%arg_indices)
+            call emit_runtime_transfer_item(arena, node%arg_indices(i), &
+                                            context, TRANSFER_UF_WRITE, &
+                                            error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+    end if
+    call end_unformatted(node%io_control_list, context, error_msg)
+    end procedure lower_runtime_uf_write
+
+    module procedure lower_runtime_uf_read
+    type(lr_operand_desc_t) :: status
+    character(len=:), allocatable :: end_label, err_label
+    integer :: i
+
+    call begin_unformatted(arena, read_specifier_node(node, 'unit'), .false., &
+                           node%io_control_list, context, error_msg)
+    if (len_trim(error_msg) > 0) return
+    if (allocated(node%var_indices)) then
+        do i = 1, size(node%var_indices)
+            call emit_runtime_transfer_item(arena, node%var_indices(i), &
+                                            context, TRANSFER_UF_READ, &
+                                            error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+    end if
+    call end_unformatted(node%io_control_list, context, error_msg, status)
+    if (len_trim(error_msg) > 0) return
+    end_label = ''
+    err_label = ''
+    if (allocated(node%io_control_list)) then
+        call io_control_value(node%io_control_list, 'end', end_label)
+        call io_control_value(node%io_control_list, 'err', err_label)
+    end if
+    call branch_on_read_status(context, node, end_label, LR_CMP_EQ, -1, &
+                               status, error_msg)
+    if (len_trim(error_msg) > 0) return
+    call branch_on_read_status(context, node, err_label, LR_CMP_SGT, 0, &
+                               status, error_msg)
+    end procedure lower_runtime_uf_read
+
+    logical function unformatted_control(format_spec, format_expr, group, &
+                                         unit_spec) result(ok)
+        ! A data transfer without format or namelist group is unformatted
+        ! (F2018 12.6.2.1). Standard input and output are formatted.
+        character(len=:), allocatable, intent(in) :: format_spec, group
+        character(len=:), allocatable, intent(in) :: unit_spec
+        integer, intent(in) :: format_expr
+
+        ok = .false.
+        if (format_expr > 0) return
+        if (allocated(format_spec)) then
+            if (len_trim(format_spec) > 0) return
+        end if
+        if (allocated(group)) then
+            if (len_trim(group) > 0) return
+        end if
+        if (.not. allocated(unit_spec)) return
+        if (trim(adjustl(unit_spec)) == '*') return
+        ok = .true.
+    end function unformatted_control
+
+    logical function unformatted_specifiers_ok(specifiers) result(ok)
+        type(io_specifier_t), allocatable, intent(in) :: specifiers(:)
+        integer :: i
+
+        ok = .true.
+        if (.not. allocated(specifiers)) return
+        do i = 1, size(specifiers)
+            ok = .false.
+            if (.not. allocated(specifiers(i)%name)) return
+            select case (specifiers(i)%name)
+            case ('unit', 'iostat', 'iomsg', 'end', 'err')
+            case default
+                return
+            end select
+            ok = .true.
+        end do
+    end function unformatted_specifiers_ok
+
+    logical function unit_is_integer(arena, unit_node, context) result(ok)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: unit_node
+        type(lowering_context_t), intent(in) :: context
+
+        ok = .false.
+        if (expression_value_rank(arena, unit_node, context) /= 0) return
+        if (is_character_operand(arena, unit_node, context)) return
+        ok = expression_value_kind(arena, unit_node, context, VALUE_I32) == &
+             VALUE_I32
+    end function unit_is_integer
+
+    subroutine begin_unformatted(arena, unit_node, write, control_list, &
+                                 context, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: unit_node
+        logical, intent(in) :: write
+        character(len=:), allocatable, intent(in) :: control_list
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: iostat_name, end_label, err_label
+        type(lr_operand_desc_t) :: args(3)
+        logical :: handles
+
+        call set_empty(error_msg)
+        iostat_name = ''
+        end_label = ''
+        err_label = ''
+        if (allocated(control_list)) then
+            call io_control_value(control_list, 'iostat', iostat_name)
+            call io_control_value(control_list, 'end', end_label)
+            call io_control_value(control_list, 'err', err_label)
+        end if
+        handles = len_trim(iostat_name) > 0 .or. len_trim(end_label) > 0 .or. &
+                  len_trim(err_label) > 0
+        call lower_expression_by_kind(arena, unit_node, context, VALUE_I32, &
+                                      args(1), error_msg)
+        if (len_trim(error_msg) > 0) return
+        args(2) = i32_immediate(context%session, &
+                                merge(1_c_int64_t, 0_c_int64_t, write))
+        args(3) = i32_immediate(context%session, &
+                                merge(1_c_int64_t, 0_c_int64_t, handles))
+        if (.not. emit_void_call(context%session, '_ffc_uf_begin', args, &
+                                 error_msg)) return
+    end subroutine begin_unformatted
+
+    subroutine end_unformatted(control_list, context, error_msg, status)
+        character(len=:), allocatable, intent(in) :: control_list
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t), intent(out), optional :: status
+        type(lr_operand_desc_t), allocatable :: noargs(:)
+        type(lr_operand_desc_t) :: result
+        character(len=:), allocatable :: iostat_name, iomsg_name
+
+        allocate (noargs(0))
+        if (.not. emit_i32_call(context%session, '_ffc_uf_end', noargs, result, &
+                                error_msg)) return
+        if (present(status)) status = result
+        iostat_name = ''
+        iomsg_name = ''
+        if (allocated(control_list)) then
+            call io_control_value(control_list, 'iostat', iostat_name)
+            call io_control_value(control_list, 'iomsg', iomsg_name)
+        end if
+        call store_io_status(context, iostat_name, iomsg_name, result, error_msg)
+    end subroutine end_unformatted
 
     logical function format_name_is_character(spec, context) result(ok)
         ! A bare name in the format position may also be a NAMELIST group
@@ -550,12 +747,14 @@ contains
         call set_empty(error_msg)
     end subroutine reload_scalar_symbol
 
-    subroutine read_fixed_character_symbol(context, sym, error_msg)
+    subroutine read_fixed_character_symbol(context, sym, error_msg, &
+                                           unformatted)
         ! The runtime fills a copy of the current value, which the ordinary
         ! fixed-length assignment then stores, so a null value keeps it.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: sym
         character(len=:), allocatable, intent(out) :: error_msg
+        logical, intent(in), optional :: unformatted
         type(lr_operand_desc_t) :: buf, length, args(2)
         integer :: n
 
@@ -575,8 +774,13 @@ contains
         end if
         args(1) = buf
         args(2) = i64_immediate(context%session, int(n, c_int64_t))
-        if (.not. emit_void_call(context%session, '_ffc_rd_char', args, &
-                                 error_msg)) return
+        if (present(unformatted)) then
+            if (.not. emit_void_call(context%session, '_ffc_uf_item', args, &
+                                     error_msg)) return
+        else
+            if (.not. emit_void_call(context%session, '_ffc_rd_char', args, &
+                                     error_msg)) return
+        end if
         call store_fixed_character_value(context, sym, buf, length, error_msg)
     end subroutine read_fixed_character_symbol
 
@@ -778,20 +982,21 @@ contains
         call set_empty(error_msg)
         if (.not. allocated(items)) return
         do i = 1, size(items)
-            call emit_runtime_transfer_item(arena, items(i), context, .false., &
-                                            error_msg)
+            call emit_runtime_transfer_item(arena, items(i), context, &
+                                            TRANSFER_WRITE, error_msg)
             if (len_trim(error_msg) > 0) return
         end do
     end subroutine emit_runtime_format_items
 
     recursive subroutine emit_runtime_transfer_item(arena, item, context, &
-                                                    input, error_msg)
-        ! One I/O list item of a READ (input) or WRITE: an implied-do
-        ! expands here, a whole array goes to the runtime as one block.
+                                                    mode, error_msg)
+        ! One I/O list item in transfer mode `mode` (TRANSFER_* above): an
+        ! implied-do expands here, a whole array goes to the runtime as one
+        ! block.
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: item
         type(lowering_context_t), intent(inout) :: context
-        logical, intent(in) :: input
+        integer, intent(in) :: mode
         character(len=:), allocatable, intent(out) :: error_msg
         type(array_section_info_t) :: info
         integer :: sym
@@ -799,19 +1004,23 @@ contains
         call set_empty(error_msg)
         select type (n => arena%entries(item)%node)
         type is (io_implied_do_node)
-            call emit_runtime_implied_do(arena, n, context, input, error_msg)
+            call emit_runtime_implied_do(arena, n, context, mode, error_msg)
             return
         end select
         sym = whole_array_item_symbol(arena, item, context)
         if (sym > 0) then
-            call emit_runtime_array_item(arena, item, sym, context, input, &
+            call emit_runtime_array_item(arena, item, sym, context, mode, &
                                          error_msg)
         else if (constant_section_item(arena, item, context, info)) then
-            call emit_runtime_section_item(info, context, input, error_msg)
-        else if (input) then
+            call emit_runtime_section_item(info, context, mode, error_msg)
+        else if (mode == TRANSFER_READ) then
             call emit_runtime_read_item(arena, item, context, error_msg)
-        else
+        else if (mode == TRANSFER_WRITE) then
             call emit_runtime_format_item(arena, item, context, error_msg)
+        else
+            call emit_unformatted_scalar_item(arena, item, context, &
+                                              mode == TRANSFER_UF_READ, &
+                                              error_msg)
         end if
     end subroutine emit_runtime_transfer_item
 
@@ -863,12 +1072,12 @@ contains
         end associate
     end function whole_array_item_symbol
 
-    subroutine emit_runtime_array_item(arena, item, sym, context, input, &
+    subroutine emit_runtime_array_item(arena, item, sym, context, mode, &
                                        error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: item, sym
         type(lowering_context_t), intent(inout) :: context
-        logical, intent(in) :: input
+        integer, intent(in) :: mode
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: base, count, extent, product_op
         integer :: d
@@ -899,7 +1108,7 @@ contains
                                       int(s%array_size, c_int64_t))
             end if
         end associate
-        call emit_array_transfer_call(context, sym, base, count, input, &
+        call emit_array_transfer_call(context, sym, base, count, mode, &
                                       error_msg)
     end subroutine emit_runtime_array_item
 
@@ -939,12 +1148,12 @@ contains
         end select
     end function constant_section_item
 
-    subroutine emit_runtime_section_item(info, context, input, error_msg)
+    subroutine emit_runtime_section_item(info, context, mode, error_msg)
         ! Elements in array element order, one runtime call per run of
         ! elements adjacent in storage.
         type(array_section_info_t), intent(in) :: info
         type(lowering_context_t), intent(inout) :: context
-        logical, intent(in) :: input
+        integer, intent(in) :: mode
         character(len=:), allocatable, intent(out) :: error_msg
         integer(c_int64_t) :: n, k, first, run, elem_bytes
         integer :: d, type_code, kind_bytes
@@ -969,7 +1178,7 @@ contains
                 run = run + 1_c_int64_t
             end do
             call emit_block_transfer(context, info%source_index, &
-                                     first*elem_bytes, run, input, error_msg)
+                                     first*elem_bytes, run, mode, error_msg)
             if (len_trim(error_msg) > 0) return
             k = k + run
         end do
@@ -1009,14 +1218,14 @@ contains
         end select
     end subroutine transfer_type_code
 
-    subroutine emit_block_transfer(context, sym, byte_offset, count, input, &
+    subroutine emit_block_transfer(context, sym, byte_offset, count, mode, &
                                    error_msg)
         ! count elements of array sym starting byte_offset bytes into its
         ! storage.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: sym
         integer(c_int64_t), intent(in) :: byte_offset, count
-        logical, intent(in) :: input
+        integer, intent(in) :: mode
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: base
 
@@ -1030,28 +1239,41 @@ contains
         end if
         call emit_array_transfer_call(context, sym, base, &
                                       i64_immediate(context%session, count), &
-                                      input, error_msg)
+                                      mode, error_msg)
     end subroutine emit_block_transfer
 
-    subroutine emit_array_transfer_call(context, sym, base, count, input, &
+    subroutine emit_array_transfer_call(context, sym, base, count, mode, &
                                         error_msg)
         type(lowering_context_t), intent(inout) :: context
-        integer, intent(in) :: sym
+        integer, intent(in) :: sym, mode
         type(lr_operand_desc_t), intent(in) :: base, count
-        logical, intent(in) :: input
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: args(4), cargs(3)
+        type(lr_operand_desc_t) :: args(4), cargs(3), uargs(2), bytes
         integer :: type_code, kind_bytes
+        integer(c_int64_t) :: elem_bytes
         character(len=:), allocatable :: entry
 
         call transfer_type_code(context%symbols(sym), type_code, kind_bytes)
+        if (mode == TRANSFER_UF_READ .or. mode == TRANSFER_UF_WRITE) then
+            elem_bytes = int(kind_bytes, c_int64_t)
+            if (type_code < 0) elem_bytes = &
+                int(context%symbols(sym)%character_length, c_int64_t)
+            if (.not. emit_i64_binary(context%session, LR_OP_MUL, count, &
+                    i64_immediate(context%session, elem_bytes), bytes, &
+                    error_msg)) return
+            uargs(1) = base
+            uargs(2) = bytes
+            if (.not. emit_void_call(context%session, '_ffc_uf_item', uargs, &
+                                     error_msg)) return
+            return
+        end if
         if (type_code < 0) then
             cargs(1) = base
             cargs(2) = count
             cargs(3) = i64_immediate(context%session, &
                 int(context%symbols(sym)%character_length, c_int64_t))
             entry = '_ffc_fmt_char_array'
-            if (input) entry = '_ffc_rd_char_array'
+            if (mode == TRANSFER_READ) entry = '_ffc_rd_char_array'
             if (.not. emit_void_call(context%session, entry, cargs, &
                                      error_msg)) return
             return
@@ -1061,9 +1283,112 @@ contains
         args(3) = i32_immediate(context%session, int(type_code, c_int64_t))
         args(4) = i32_immediate(context%session, int(kind_bytes, c_int64_t))
         entry = '_ffc_fmt_array'
-        if (input) entry = '_ffc_rd_array'
+        if (mode == TRANSFER_READ) entry = '_ffc_rd_array'
         if (.not. emit_void_call(context%session, entry, args, error_msg)) return
     end subroutine emit_array_transfer_call
+
+    subroutine emit_unformatted_scalar_item(arena, item, context, input, &
+                                            error_msg)
+        ! The internal representation of one scalar item: an output value
+        ! goes through a stack slot, an input target is filled in place.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: item
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(in) :: input
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: name
+        type(lr_operand_desc_t) :: address, value, length, args(2)
+        integer :: sym, vk, rank
+
+        call set_empty(error_msg)
+        if (input) then
+            if (is_identifier(arena, item)) then
+                call get_identifier_name(arena, item, name, error_msg)
+                if (len_trim(error_msg) > 0) return
+                sym = resolve_symbol_at_node(context, item, name)
+                vk = context%symbols(sym)%value_kind
+                if (vk == VALUE_CHARACTER) then
+                    call read_fixed_character_symbol(context, sym, error_msg, &
+                                                     unformatted=.true.)
+                    return
+                end if
+                call scalar_symbol_address(context, sym, address, error_msg)
+                if (len_trim(error_msg) > 0) return
+                call emit_uf_item(context, address, value_kind_bytes(vk), &
+                                  error_msg)
+                if (len_trim(error_msg) > 0) return
+                call reload_scalar_symbol(context, sym, error_msg)
+                return
+            end if
+            select type (n => arena%entries(item)%node)
+            type is (call_or_subscript_node)
+                sym = find_symbol_compat(context, n%name)
+                vk = context%symbols(sym)%value_kind
+                if (vk == VALUE_I32) then
+                    call lower_i32_array_element_address(arena, n, context, &
+                                                         address, error_msg)
+                else
+                    call lower_array_element_address_for_kind(arena, n, &
+                        context, vk, address, error_msg)
+                end if
+                if (len_trim(error_msg) > 0) return
+                call emit_uf_item(context, address, value_kind_bytes(vk), &
+                                  error_msg)
+            end select
+            return
+        end if
+        call runtime_item_type(arena, item, context, vk, rank)
+        if (vk == VALUE_CHARACTER) then
+            call char_expr_operands(arena, item, context, address, length, &
+                                    error_msg)
+            if (len_trim(error_msg) > 0) return
+            args(1) = address
+            if (.not. emit_liric_i32_to_i64(context%session, length, args(2), &
+                                            error_msg, sign_extend=.true.)) return
+            if (.not. emit_void_call(context%session, '_ffc_uf_item', args, &
+                                     error_msg)) return
+            return
+        end if
+        if (vk == VALUE_LOGICAL) then
+            call lower_logical_expression(arena, item, context, value, error_msg)
+        else
+            call lower_expression_by_kind(arena, item, context, vk, value, &
+                                          error_msg)
+        end if
+        if (len_trim(error_msg) > 0) return
+        call make_reference_argument(context, vk, value, address, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call emit_uf_item(context, address, value_kind_bytes(vk), error_msg)
+    end subroutine emit_unformatted_scalar_item
+
+    integer function value_kind_bytes(vk) result(bytes)
+        integer, intent(in) :: vk
+
+        select case (vk)
+        case (VALUE_I8)
+            bytes = 1
+        case (VALUE_I16)
+            bytes = 2
+        case (VALUE_I64, VALUE_F64)
+            bytes = 8
+        case default
+            bytes = 4
+        end select
+    end function value_kind_bytes
+
+    subroutine emit_uf_item(context, address, bytes, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(in) :: address
+        integer, intent(in) :: bytes
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: args(2)
+
+        args(1) = address
+        args(2) = i64_immediate(context%session, int(bytes, c_int64_t))
+        if (.not. emit_void_call(context%session, '_ffc_uf_item', args, &
+                                 error_msg)) return
+        call set_empty(error_msg)
+    end subroutine emit_uf_item
 
     recursive logical function implied_do_items_supported(arena, node, &
                                                           context, input) &
@@ -1121,14 +1446,14 @@ contains
         end if
     end subroutine implied_do_objects
 
-    recursive subroutine emit_runtime_implied_do(arena, node, context, input, &
+    recursive subroutine emit_runtime_implied_do(arena, node, context, mode, &
                                                  error_msg)
         ! The control variable is bound to each constant value in turn, so
         ! every object lowers as an ordinary item (F2018 12.6.3).
         type(ast_arena_t), intent(in) :: arena
         type(io_implied_do_node), intent(in) :: node
         type(lowering_context_t), intent(inout) :: context
-        logical, intent(in) :: input
+        integer, intent(in) :: mode
         character(len=:), allocatable, intent(out) :: error_msg
         integer, allocatable :: objects(:)
         integer(c_int64_t) :: lo, hi, step, ival
@@ -1159,7 +1484,7 @@ contains
             context%symbols(vsym)%is_reference = .false.
             do b = 1, size(objects)
                 call emit_runtime_transfer_item(arena, objects(b), context, &
-                                                input, error_msg)
+                                                mode, error_msg)
                 if (len_trim(error_msg) > 0) exit
             end do
             if (len_trim(error_msg) > 0) exit

@@ -83,6 +83,7 @@ struct ffc_unit {
     FILE *fp;
     int connected;
     int sign_plus;
+    int stream;
     char path[FFC_PATH_MAX];
 };
 
@@ -232,6 +233,7 @@ int _ffc_unit_open(int unit, const char *path,
     ffc_units[unit].fp = fp;
     ffc_units[unit].connected = 1;
     ffc_units[unit].sign_plus = 0;
+    ffc_units[unit].stream = 0;
     if (n > 0) {
         memcpy(ffc_units[unit].path, name, (size_t)n + 1);
     } else {
@@ -583,35 +585,6 @@ int _ffc_write_text(int unit, const char *text) {
     return ffc_write_failed(fputs(text, fp));
 }
 
-/* Unformatted scalar transfer writes memory without list-directed
- * separators or a record terminator. */
-static int ffc_write_unformatted_value(
-    FILE *fp, const void *value, size_t size) {
-    if (fp == NULL || value == NULL ||
-        fwrite(value, size, 1, fp) != 1) {
-        ffc_unit_last_status = FFC_IOSTAT_WRITE;
-        return FFC_IOSTAT_WRITE;
-    }
-    ffc_unit_last_status = 0;
-    return 0;
-}
-
-int _ffc_write_unformatted_i8(FILE *fp, signed char value) {
-    return ffc_write_unformatted_value(fp, &value, sizeof value);
-}
-
-int _ffc_write_unformatted_i16(FILE *fp, short value) {
-    return ffc_write_unformatted_value(fp, &value, sizeof value);
-}
-
-int _ffc_write_unformatted_i32(FILE *fp, int value) {
-    return ffc_write_unformatted_value(fp, &value, sizeof value);
-}
-
-int _ffc_write_unformatted_i64(FILE *fp, long long value) {
-    return ffc_write_unformatted_value(fp, &value, sizeof value);
-}
-
 /* ---- IOSTAT and IOMSG (issue #427) ------------------------ */
 
 /* Fortran reports I/O status through IOSTAT= and IOMSG=. The
@@ -679,6 +652,8 @@ static const char *ffc_iostat_text(int status) {
         return "Write failed";
     case FFC_IOSTAT_READ_VALUE:
         return ffc_read_msg;
+    case 5016:
+        return "I/O past end of record on unformatted file";
     default:
         return "I/O error";
     }
@@ -3374,4 +3349,165 @@ void _ffc_dat_values(int *values) {
     values[5] = ffc_dat_tm.tm_min;
     values[6] = ffc_dat_tm.tm_sec;
     values[7] = ffc_dat_ms;
+}
+
+/* ---- Unformatted transfer ---------------------------------- */
+
+/* An unformatted READ or WRITE moves the internal representation
+ * of its items (F2018 12.3.3, 12.6.4.5.3). On a sequential unit
+ * each statement is one record framed by 4-byte length markers
+ * before and after its data, the layout gfortran writes. ACCESS=
+ * 'STREAM' has no framing. A statement runs as _ffc_uf_begin,
+ * one _ffc_uf_item per item and _ffc_uf_end. */
+
+#define FFC_IOSTAT_SHORT_RECORD 5016
+#define FFC_UF_DEPTH 8
+
+struct ffc_uf {
+    FILE *fp;
+    int write;
+    int stream;
+    int handles;
+    int status;
+    char *buf;
+    long long len;
+    long long cap;
+    long long pos;
+};
+
+static struct ffc_uf ffc_ufs[FFC_UF_DEPTH];
+static int ffc_uf_depth = 0;
+
+/* ACCESS='STREAM' from OPEN. */
+void _ffc_unit_set_stream(int unit) {
+    if (ffc_unit_valid(unit)) {
+        ffc_units[unit].stream = 1;
+    }
+}
+
+static struct ffc_uf *ffc_uf_top(void) {
+    if (ffc_uf_depth <= 0) {
+        ffc_fmt_fatal("unformatted transfer item outside I/O");
+    }
+    return &ffc_ufs[ffc_uf_depth - 1];
+}
+
+static void ffc_uf_reserve(struct ffc_uf *u, long long n) {
+    if (n <= u->cap) {
+        return;
+    }
+    while (u->cap < n) {
+        u->cap = u->cap ? 2 * u->cap : 256;
+    }
+    u->buf = realloc(u->buf, (size_t)u->cap);
+    if (u->buf == NULL) {
+        ffc_fmt_fatal("out of memory");
+    }
+}
+
+static void ffc_uf_fail(struct ffc_uf *u, int status) {
+    if (u->status == 0) {
+        u->status = status;
+    }
+}
+
+/* Reads one framed record of a sequential unit into u->buf. */
+static void ffc_uf_read_record(struct ffc_uf *u) {
+    int head, tail;
+    if (fread(&head, sizeof head, 1, u->fp) != 1) {
+        ffc_uf_fail(u, FFC_IOSTAT_END);
+        return;
+    }
+    if (head < 0) {
+        ffc_uf_fail(u, FFC_IOSTAT_SHORT_RECORD);
+        return;
+    }
+    ffc_uf_reserve(u, head);
+    if ((long long)fread(u->buf, 1, (size_t)head, u->fp) !=
+            head ||
+        fread(&tail, sizeof tail, 1, u->fp) != 1 ||
+        tail != head) {
+        ffc_uf_fail(u, FFC_IOSTAT_SHORT_RECORD);
+        return;
+    }
+    u->len = head;
+}
+
+void _ffc_uf_begin(int unit, int write, int handles) {
+    struct ffc_uf *u;
+    if (ffc_uf_depth >= FFC_UF_DEPTH) {
+        ffc_fmt_fatal("unformatted transfers nested too deeply");
+    }
+    u = &ffc_ufs[ffc_uf_depth++];
+    u->write = write;
+    u->handles = handles;
+    u->status = 0;
+    u->len = 0;
+    u->pos = 0;
+    u->fp = write ? _ffc_unit_file(unit)
+                  : _ffc_unit_file_read(unit);
+    u->stream = ffc_unit_valid(unit) && ffc_units[unit].stream;
+    if (u->fp == NULL) {
+        ffc_uf_fail(u, ffc_unit_last_status
+                           ? ffc_unit_last_status
+                           : FFC_IOSTAT_NOUNIT);
+        return;
+    }
+    if (!write && !u->stream) {
+        ffc_uf_read_record(u);
+    }
+}
+
+/* n bytes at p: appended to the record on output, taken from it
+ * on input. */
+void _ffc_uf_item(void *p, long long n) {
+    struct ffc_uf *u = ffc_uf_top();
+    if (u->status != 0 || n <= 0) {
+        return;
+    }
+    if (u->write) {
+        if (u->stream) {
+            if ((long long)fwrite(p, 1, (size_t)n, u->fp) != n) {
+                ffc_uf_fail(u, FFC_IOSTAT_WRITE);
+            }
+            return;
+        }
+        ffc_uf_reserve(u, u->len + n);
+        memcpy(u->buf + u->len, p, (size_t)n);
+        u->len += n;
+        return;
+    }
+    if (u->stream) {
+        if ((long long)fread(p, 1, (size_t)n, u->fp) != n) {
+            ffc_uf_fail(u, FFC_IOSTAT_END);
+        }
+        return;
+    }
+    if (u->pos + n > u->len) {
+        ffc_uf_fail(u, FFC_IOSTAT_SHORT_RECORD);
+        return;
+    }
+    memcpy(p, u->buf + u->pos, (size_t)n);
+    u->pos += n;
+}
+
+int _ffc_uf_end(void) {
+    struct ffc_uf *u = ffc_uf_top();
+    int status;
+    if (u->write && !u->stream && u->status == 0) {
+        int marker = (int)u->len;
+        if (fwrite(&marker, sizeof marker, 1, u->fp) != 1 ||
+            (long long)fwrite(u->buf, 1, (size_t)u->len, u->fp) !=
+                u->len ||
+            fwrite(&marker, sizeof marker, 1, u->fp) != 1) {
+            ffc_uf_fail(u, FFC_IOSTAT_WRITE);
+        }
+    }
+    status = u->status;
+    ffc_uf_depth--;
+    ffc_unit_last_status = status;
+    if (status != 0 && !u->handles) {
+        ffc_fmt_fatal(ffc_iostat_text(status));
+    }
+    return status;
 }

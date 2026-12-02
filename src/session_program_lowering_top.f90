@@ -1148,6 +1148,10 @@ contains
                 call lower_namelist_read(node, context, error_msg)
                 return
             end if
+            if (runtime_uf_read_applies(arena, node, context)) then
+                call lower_runtime_uf_read(arena, node, context, error_msg)
+                return
+            end if
             if (runtime_read_applies(arena, node, context)) then
                 call lower_runtime_read(arena, node_index, node, context, &
                                         error_msg)
@@ -1199,6 +1203,8 @@ contains
             end if
             if (is_namelist_write(node, context)) then
                 call lower_namelist_write(node, context, error_msg)
+            else if (runtime_uf_write_applies(arena, node, context)) then
+                call lower_runtime_uf_write(arena, node, context, error_msg)
             else if (runtime_formatted_write_applies(arena, node, context)) then
                 call lower_runtime_formatted_write(arena, node_index, node, &
                                                    context, error_msg)
