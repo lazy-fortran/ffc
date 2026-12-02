@@ -13,7 +13,7 @@ contains
         integer :: unit, status
 
         ok = .false.
-        base = '/var'//scratch_path('ffc_diagnostic_oracle_')//trim(stem)
+        base = scratch_path('ffc_diagnostic_oracle_')//trim(stem)
         source_path = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gfortran'

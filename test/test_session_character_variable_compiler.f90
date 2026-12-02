@@ -152,7 +152,7 @@ contains
         test_borrowed_character_dummy_assignment = expect_output( &
             source, ' XY '//new_line('a')//' XY def'//new_line('a')// &
             ' Y def '//new_line('a')//' Z     '//new_line('a'), &
-            '/var'//scratch_path('ffc_character_dummy_assignment_test'))
+            scratch_path('ffc_character_dummy_assignment_test'))
     end function test_borrowed_character_dummy_assignment
 
 end subroutine case_test_session_character_variable_compiler

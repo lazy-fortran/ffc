@@ -126,9 +126,9 @@ contains
             'end program main'
 
         test_other_io_objects_refused = expect_error_contains(read_source, &
-            'expected identifier assignment target', '/var'//scratch_path('ffc_read_io_objects'))
+            'expected identifier assignment target', scratch_path('ffc_read_io_objects'))
         if (.not. expect_error_contains(write_source, &
-            'only supports integer expressions', '/var'//scratch_path('ffc_write_io_objects'))) then
+            'only supports integer expressions', scratch_path('ffc_write_io_objects'))) then
             test_other_io_objects_refused = .false.
         end if
     end function test_other_io_objects_refused
