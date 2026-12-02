@@ -709,20 +709,13 @@ contains
     end function symbol_is_runtime_local_array
 
     subroutine emit_runtime_local_array_print(context, sym, vk, error_msg)
-        ! List-directed whole-array print of a local runtime array. A counted
-        ! loop walks the product of all runtime extents in column-major storage
-        ! order and prints each element with the same leading-space spacing as
-        ! the constant-extent unrolled path.
+        ! The element count of a local runtime array is the product of its
+        ! runtime extents.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: sym, vk
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: extent, total_extent, entry_idx, header_idx, &
-                                    backedge_idx
-        type(lr_operand_desc_t) :: condition, element, next_idx
-        type(lr_operand_desc_t) :: ext_r
+        type(lr_operand_desc_t) :: extent, total_extent, ext_r
         integer :: d
-        integer(c_int32_t) :: entry_block, header_block, body_block, &
-                              latch_block, exit_block, idx_vreg
 
         if (context%symbols(sym)%array_rank < 1 .or. &
             context%symbols(sym)%array_rank > 4) then
@@ -743,6 +736,21 @@ contains
                     ext_r, total_extent, error_msg)) return
             extent = total_extent
         end do
+        call emit_array_print_loop(context, sym, vk, extent, error_msg)
+    end subroutine emit_runtime_local_array_print
+
+    subroutine emit_array_print_loop(context, sym, vk, extent, error_msg)
+        ! List-directed print of the first `extent` elements of an array in
+        ! storage order, as one counted loop whatever the extent.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym, vk
+        type(lr_operand_desc_t), intent(in) :: extent
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: entry_idx, header_idx, backedge_idx
+        type(lr_operand_desc_t) :: condition, element, next_idx
+        integer(c_int32_t) :: entry_block, header_block, body_block, &
+                              latch_block, exit_block, idx_vreg
+
         entry_idx = i32_immediate(context%session, 0_c_int64_t)
         entry_block = context%current_block_id
         header_block = create_liric_block(context%session)
@@ -791,7 +799,7 @@ contains
         context%current_block_id = exit_block
         context%current_block_terminated = .false.
         call set_empty(error_msg)
-    end subroutine emit_runtime_local_array_print
+    end subroutine emit_array_print_loop
 
     subroutine lower_runtime_local_whole_assignment(context, dst_sym, src_op, &
                                                     src_sym, error_msg)
