@@ -7946,13 +7946,15 @@ module session_program_lowering_impl
                                                  context, &
                                                  info, &
                                                  error_msg, &
-                                                 allow_derived)
+                                                 allow_derived, &
+                                                 any_element)
             type(ast_arena_t), intent(in) :: arena
             type(array_slice_node), intent(in) :: slice_node
             type(lowering_context_t), intent(in) :: context
             type(array_section_info_t), intent(out) :: info
             character(len=:), allocatable, intent(out) :: error_msg
             logical, intent(in), optional :: allow_derived
+            logical, intent(in), optional :: any_element
         end subroutine describe_array_section
         logical module function actual_is_rank1_section_view(arena, &
                                                              node_index, &

@@ -7,7 +7,7 @@ submodule (session_program_lowering_impl) array_elements
 contains
 
     subroutine describe_array_section(arena, slice_node, context, info, &
-                                      error_msg, allow_derived)
+                                      error_msg, allow_derived, any_element)
         type(ast_arena_t), intent(in) :: arena
         type(array_slice_node), intent(in) :: slice_node
         type(lowering_context_t), intent(in) :: context
@@ -16,6 +16,9 @@ contains
         ! Derived-element sections carry no value semantics here; only the
         ! argument paths, which pass a section by reference, may ask for one.
         logical, intent(in), optional :: allow_derived
+        ! Callers that only use the element geometry, such as I/O transfer
+        ! by address, accept every intrinsic element type.
+        logical, intent(in), optional :: any_element
         logical :: derived_ok
         character(len=:), allocatable :: source_name
         integer :: source_index
@@ -62,6 +65,12 @@ contains
         select case (context%symbols(source_index)%value_kind)
         case (VALUE_I32, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
             ! Logical elements use the same i32 storage path as integer values.
+        case (VALUE_I8, VALUE_I16, VALUE_I64, VALUE_CHARACTER)
+            if (.not. present(any_element)) then
+                error_msg = 'array sections support integer, logical, '// &
+                            'real(4), and real(8) arrays'
+                return
+            end if
         case (VALUE_DERIVED)
             if (.not. derived_ok) then
                 error_msg = 'array sections support integer, logical, real(4), '// &

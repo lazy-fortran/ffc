@@ -14,8 +14,11 @@ contains
 
     applies = .false.
     if (.not. allocated(node%format_spec)) return
-    if (trim(node%format_spec) == '*') return
     if (len_trim(node%format_spec) == 0) return
+    ! List-directed output to standard output keeps its own lowering for
+    ! now, which handles more array expressions.
+    if (trim(node%format_spec) == '*') return
+    if (.not. format_name_is_character(node%format_spec, context)) return
     if (allocated(node%expression_indices)) then
         do i = 1, size(node%expression_indices)
             if (.not. runtime_format_item_supported(arena, &
@@ -30,8 +33,8 @@ contains
     type(lr_operand_desc_t) :: args(4)
 
     call set_empty(error_msg)
-    call runtime_format_operands(arena, node_index, node%format_spec, 0, &
-                                 context, fmt_ptr, fmt_len, error_msg)
+    call transfer_format_operands(arena, node_index, node%format_spec, 0, 0, &
+                                  context, fmt_ptr, fmt_len, error_msg)
     if (len_trim(error_msg) > 0) return
     args(1) = i32_immediate(context%session, 6_c_int64_t)
     args(2) = fmt_ptr
@@ -56,8 +59,6 @@ contains
     if (node%format_expr_index <= 0) then
         if (.not. allocated(node%format_spec)) return
         if (len_trim(node%format_spec) == 0) return
-        ! List-directed PRINT and WRITE to standard output keep their own
-        ! lowering for now.
         if (trim(node%format_spec) == '*' .and. &
             is_stdout_unit_text(node%unit_spec)) return
         if (.not. format_name_is_character(node%format_spec, context)) return
@@ -267,8 +268,8 @@ contains
     end if
     if (allocated(node%var_indices)) then
         do i = 1, size(node%var_indices)
-            call emit_runtime_read_item(arena, node%var_indices(i), context, &
-                                        error_msg)
+            call emit_runtime_transfer_item(arena, node%var_indices(i), &
+                                            context, .true., error_msg)
             if (len_trim(error_msg) > 0) return
         end do
     end if
@@ -325,19 +326,31 @@ contains
         end do
     end function read_specifier_node
 
-    logical function runtime_read_item_supported(arena, item, context) &
+    recursive logical function runtime_read_item_supported(arena, item, &
+                                                           context) &
             result(supported)
-        ! Scalar variables of intrinsic type and elements of numeric or
-        ! logical arrays. A character variable needs a declared length,
-        ! because the runtime fills the target in place.
+        ! Scalar variables of intrinsic type, elements of default integer and
+        ! real arrays, whole contiguous arrays and implied-dos of these. A
+        ! character variable needs a declared length.
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: item
         type(lowering_context_t), intent(in) :: context
+        type(array_section_info_t) :: info
         character(len=:), allocatable :: name, error_msg
         integer :: sym, vk
 
         supported = .false.
         if (.not. node_exists(arena, item)) return
+        select type (n => arena%entries(item)%node)
+        type is (io_implied_do_node)
+            supported = implied_do_items_supported(arena, n, context, .true.)
+            return
+        end select
+        if (whole_array_item_symbol(arena, item, context) > 0 .or. &
+            constant_section_item(arena, item, context, info)) then
+            supported = .true.
+            return
+        end if
         if (is_identifier(arena, item)) then
             call get_identifier_name(arena, item, name, error_msg)
             if (len_trim(error_msg) > 0) return
@@ -360,7 +373,8 @@ contains
         end if
         select type (n => arena%entries(item)%node)
         type is (call_or_subscript_node)
-            if (.not. n%is_array_access) return
+            ! FortFront does not mark element references inside an
+            ! implied-do as array accesses, so the symbol decides.
             if (.not. allocated(n%name)) return
             sym = find_symbol_compat(context, n%name)
             if (sym <= 0) return
@@ -659,21 +673,33 @@ contains
         advance = raw
     end function write_advance_text
 
-    logical function runtime_format_item_supported(arena, item, context) &
+    recursive logical function runtime_format_item_supported(arena, item, &
+                                                             context) &
             result(supported)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: item
         type(lowering_context_t), intent(in) :: context
+        type(array_section_info_t) :: info
         integer :: vk, rank
 
         supported = .false.
         if (.not. node_exists(arena, item)) return
         select type (n => arena%entries(item)%node)
         type is (io_implied_do_node)
+            supported = implied_do_items_supported(arena, n, context, .false.)
             return
         end select
+        if (whole_array_item_symbol(arena, item, context) > 0 .or. &
+            constant_section_item(arena, item, context, info)) then
+            supported = .true.
+            return
+        end if
         call runtime_item_type(arena, item, context, vk, rank)
         if (rank /= 0) return
+        select type (n => arena%entries(item)%node)
+        type is (array_slice_node)
+            if (.not. n%is_character_substring) return
+        end select
         select case (vk)
         case (VALUE_I8, VALUE_I16, VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, &
                 VALUE_LOGICAL, VALUE_CHARACTER)
@@ -690,9 +716,24 @@ contains
         integer, intent(in) :: item
         type(lowering_context_t), intent(in) :: context
         integer, intent(out) :: vk, rank
-        integer :: real_kind
+        integer :: real_kind, sym
 
         rank = expression_value_rank(arena, item, context)
+        ! The lowering's own inference reports some array-valued results,
+        ! such as elemental calls on arrays, as scalars.
+        select type (n => arena%entries(item)%node)
+        type is (array_literal_node)
+            rank = max(rank, 1)
+        type is (call_or_subscript_node)
+            sym = 0
+            if (allocated(n%name)) sym = find_symbol_compat(context, n%name)
+            if (sym > 0) then
+                if (context%symbols(sym)%is_array .or. &
+                    context%symbols(sym)%array_rank > 0) sym = -1
+            end if
+            if (sym >= 0 .and. n%resolved_rank > 0) &
+                rank = max(rank, n%resolved_rank)
+        end select
         if (is_character_operand(arena, item, context)) then
             vk = VALUE_CHARACTER
             return
@@ -703,6 +744,14 @@ contains
             return
         end if
         vk = expression_value_kind(arena, item, context, VALUE_I32)
+        associate (n => arena%entries(item)%node)
+            ! A character value the lowering cannot address is not an item
+            ! the runtime path can take.
+            if (n%resolved_type_found .and. n%resolved_type_kind == TCHAR) then
+                vk = 0
+                return
+            end if
+        end associate
         if (vk /= VALUE_I32) return
         if (is_identifier(arena, item)) return
         associate (n => arena%entries(item)%node)
@@ -729,10 +778,395 @@ contains
         call set_empty(error_msg)
         if (.not. allocated(items)) return
         do i = 1, size(items)
-            call emit_runtime_format_item(arena, items(i), context, error_msg)
+            call emit_runtime_transfer_item(arena, items(i), context, .false., &
+                                            error_msg)
             if (len_trim(error_msg) > 0) return
         end do
     end subroutine emit_runtime_format_items
+
+    recursive subroutine emit_runtime_transfer_item(arena, item, context, &
+                                                    input, error_msg)
+        ! One I/O list item of a READ (input) or WRITE: an implied-do
+        ! expands here, a whole array goes to the runtime as one block.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: item
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(in) :: input
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(array_section_info_t) :: info
+        integer :: sym
+
+        call set_empty(error_msg)
+        select type (n => arena%entries(item)%node)
+        type is (io_implied_do_node)
+            call emit_runtime_implied_do(arena, n, context, input, error_msg)
+            return
+        end select
+        sym = whole_array_item_symbol(arena, item, context)
+        if (sym > 0) then
+            call emit_runtime_array_item(arena, item, sym, context, input, &
+                                         error_msg)
+        else if (constant_section_item(arena, item, context, info)) then
+            call emit_runtime_section_item(info, context, input, error_msg)
+        else if (input) then
+            call emit_runtime_read_item(arena, item, context, error_msg)
+        else
+            call emit_runtime_format_item(arena, item, context, error_msg)
+        end if
+    end subroutine emit_runtime_transfer_item
+
+    integer function whole_array_item_symbol(arena, item, context) result(sym)
+        ! The symbol of a whole array whose elements lie contiguously at a
+        ! base address the lowering knows: an explicit-shape array, a rank-1
+        ! automatic array or an allocatable. 0 for anything else.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: item
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: name, error_msg
+
+        sym = 0
+        if (.not. is_identifier(arena, item)) return
+        call get_identifier_name(arena, item, name, error_msg)
+        if (len_trim(error_msg) > 0) return
+        sym = resolve_symbol_at_node(context, item, name)
+        if (sym <= 0) then
+            sym = 0
+            return
+        end if
+        associate (s => context%symbols(sym))
+            ! An allocatable array has array_rank but not is_array.
+            if (.not. (s%is_array .or. (s%is_allocatable .and. &
+                                        s%array_rank > 0)) .or. &
+                s%is_pointer .or. s%is_derived .or. &
+                s%is_polymorphic .or. s%is_assumed_rank .or. &
+                s%is_assumed_shape_dummy .or. s%has_runtime_array_stride .or. &
+                s%array_stride_bytes /= 0) then
+                sym = 0
+                return
+            end if
+            select case (s%value_kind)
+            case (VALUE_I8, VALUE_I16, VALUE_I32, VALUE_I64, VALUE_F32, &
+                    VALUE_F64, VALUE_LOGICAL)
+            case (VALUE_CHARACTER)
+                if (s%character_length <= 0 .or. s%is_deferred_character) &
+                    sym = 0
+            case default
+                sym = 0
+            end select
+            if (sym == 0) return
+            if (s%is_allocatable) return
+            if (s%is_runtime_array) then
+                if (s%array_rank /= 1) sym = 0
+                return
+            end if
+            if (s%array_size <= 0) sym = 0
+        end associate
+    end function whole_array_item_symbol
+
+    subroutine emit_runtime_array_item(arena, item, sym, context, input, &
+                                       error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: item, sym
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(in) :: input
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: base, count, extent, product_op
+        integer :: d
+
+        call set_empty(error_msg)
+        associate (s => context%symbols(sym))
+            if (s%is_allocatable) then
+                call allocatable_array_actual_data_address(arena, item, context, &
+                                                           base, error_msg)
+                if (len_trim(error_msg) > 0) return
+                count = i64_immediate(context%session, 1_c_int64_t)
+                do d = 1, max(context%symbols(sym)%array_rank, 1)
+                    call actual_extent_i64(arena, item, context, d, extent, &
+                                           error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    if (.not. emit_i64_binary(context%session, LR_OP_MUL, &
+                            count, extent, product_op, error_msg)) return
+                    count = product_op
+                end do
+            else if (s%is_runtime_array) then
+                base = s%element_address
+                if (.not. emit_liric_i32_to_i64(context%session, &
+                        s%runtime_dim_size(1), count, error_msg, &
+                        sign_extend=.true.)) return
+            else
+                base = s%element_address
+                count = i64_immediate(context%session, &
+                                      int(s%array_size, c_int64_t))
+            end if
+        end associate
+        call emit_array_transfer_call(context, sym, base, count, input, &
+                                      error_msg)
+    end subroutine emit_runtime_array_item
+
+    logical function constant_section_item(arena, item, context, info) &
+            result(ok)
+        ! A section with constant bounds of an explicit-shape array, whose
+        ! elements the lowering can enumerate at compile time.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: item
+        type(lowering_context_t), intent(in) :: context
+        type(array_section_info_t), intent(out) :: info
+        character(len=:), allocatable :: error_msg
+
+        ok = .false.
+        select type (slice => arena%entries(item)%node)
+        type is (array_slice_node)
+            call describe_array_section(arena, slice, context, info, error_msg, &
+                                        any_element=.true.)
+            if (len_trim(error_msg) > 0) return
+            if (info%has_runtime_bounds .or. info%source_index <= 0) return
+            associate (s => context%symbols(info%source_index))
+                if (s%is_allocatable .or. s%is_runtime_array .or. &
+                    s%is_pointer .or. s%is_derived .or. &
+                    s%is_assumed_shape_dummy .or. s%array_size <= 0 .or. &
+                    s%has_runtime_array_stride .or. &
+                    s%array_stride_bytes /= 0) return
+                select case (s%value_kind)
+                case (VALUE_I8, VALUE_I16, VALUE_I32, VALUE_I64, VALUE_F32, &
+                        VALUE_F64, VALUE_LOGICAL)
+                case (VALUE_CHARACTER)
+                    if (s%character_length <= 0) return
+                case default
+                    return
+                end select
+            end associate
+            ok = .true.
+        end select
+    end function constant_section_item
+
+    subroutine emit_runtime_section_item(info, context, input, error_msg)
+        ! Elements in array element order, one runtime call per run of
+        ! elements adjacent in storage.
+        type(array_section_info_t), intent(in) :: info
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(in) :: input
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer(c_int64_t) :: n, k, first, run, elem_bytes
+        integer :: d, type_code, kind_bytes
+
+        call set_empty(error_msg)
+        n = 1_c_int64_t
+        do d = 1, info%source_rank
+            if (info%keep_dim(d)) n = n*info%section_extents(d)
+        end do
+        call transfer_type_code(context%symbols(info%source_index), type_code, &
+                                kind_bytes)
+        elem_bytes = int(kind_bytes, c_int64_t)
+        if (type_code < 0) elem_bytes = &
+            int(context%symbols(info%source_index)%character_length, c_int64_t)
+        k = 0_c_int64_t
+        do while (k < n)
+            first = array_section_source_linear_index(info, k)
+            run = 1_c_int64_t
+            do while (k + run < n)
+                if (array_section_source_linear_index(info, k + run) /= &
+                    first + run) exit
+                run = run + 1_c_int64_t
+            end do
+            call emit_block_transfer(context, info%source_index, &
+                                     first*elem_bytes, run, input, error_msg)
+            if (len_trim(error_msg) > 0) return
+            k = k + run
+        end do
+    end subroutine emit_runtime_section_item
+
+    subroutine transfer_type_code(s, type_code, kind_bytes)
+        ! Runtime type code of an array's elements: 0 integer, 1 real,
+        ! 2 logical, -1 character.
+        type(symbol_t), intent(in) :: s
+        integer, intent(out) :: type_code, kind_bytes
+
+        select case (s%value_kind)
+        case (VALUE_F32)
+            type_code = 1
+            kind_bytes = 4
+        case (VALUE_F64)
+            type_code = 1
+            kind_bytes = 8
+        case (VALUE_LOGICAL)
+            type_code = 2
+            kind_bytes = 4
+        case (VALUE_I8)
+            type_code = 0
+            kind_bytes = 1
+        case (VALUE_I16)
+            type_code = 0
+            kind_bytes = 2
+        case (VALUE_I64)
+            type_code = 0
+            kind_bytes = 8
+        case (VALUE_CHARACTER)
+            type_code = -1
+            kind_bytes = 0
+        case default
+            type_code = 0
+            kind_bytes = 4
+        end select
+    end subroutine transfer_type_code
+
+    subroutine emit_block_transfer(context, sym, byte_offset, count, input, &
+                                   error_msg)
+        ! count elements of array sym starting byte_offset bytes into its
+        ! storage.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym
+        integer(c_int64_t), intent(in) :: byte_offset, count
+        logical, intent(in) :: input
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: base
+
+        if (byte_offset == 0_c_int64_t) then
+            base = context%symbols(sym)%element_address
+        else
+            if (.not. emit_i64_binary(context%session, LR_OP_ADD, &
+                    context%symbols(sym)%element_address, &
+                    i64_immediate(context%session, byte_offset), base, &
+                    error_msg)) return
+        end if
+        call emit_array_transfer_call(context, sym, base, &
+                                      i64_immediate(context%session, count), &
+                                      input, error_msg)
+    end subroutine emit_block_transfer
+
+    subroutine emit_array_transfer_call(context, sym, base, count, input, &
+                                        error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym
+        type(lr_operand_desc_t), intent(in) :: base, count
+        logical, intent(in) :: input
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: args(4), cargs(3)
+        integer :: type_code, kind_bytes
+        character(len=:), allocatable :: entry
+
+        call transfer_type_code(context%symbols(sym), type_code, kind_bytes)
+        if (type_code < 0) then
+            cargs(1) = base
+            cargs(2) = count
+            cargs(3) = i64_immediate(context%session, &
+                int(context%symbols(sym)%character_length, c_int64_t))
+            entry = '_ffc_fmt_char_array'
+            if (input) entry = '_ffc_rd_char_array'
+            if (.not. emit_void_call(context%session, entry, cargs, &
+                                     error_msg)) return
+            return
+        end if
+        args(1) = base
+        args(2) = count
+        args(3) = i32_immediate(context%session, int(type_code, c_int64_t))
+        args(4) = i32_immediate(context%session, int(kind_bytes, c_int64_t))
+        entry = '_ffc_fmt_array'
+        if (input) entry = '_ffc_rd_array'
+        if (.not. emit_void_call(context%session, entry, args, error_msg)) return
+    end subroutine emit_array_transfer_call
+
+    recursive logical function implied_do_items_supported(arena, node, &
+                                                          context, input) &
+            result(supported)
+        ! An implied-do whose bounds fold to constants is unrolled, so each
+        ! object must be an item the runtime transfer accepts.
+        type(ast_arena_t), intent(in) :: arena
+        type(io_implied_do_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+        logical, intent(in) :: input
+        integer, allocatable :: objects(:)
+        integer(c_int64_t) :: value
+        character(len=:), allocatable :: error_msg
+        integer :: i
+
+        supported = .false.
+        if (.not. allocated(node%var_name)) return
+        call implied_do_objects(node, objects)
+        if (size(objects) == 0) return
+        call eval_i32_constant(arena, node%start_expr_index, context, value, &
+                               error_msg)
+        if (len_trim(error_msg) > 0) return
+        call eval_i32_constant(arena, node%end_expr_index, context, value, &
+                               error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (node%step_expr_index > 0) then
+            call eval_i32_constant(arena, node%step_expr_index, context, value, &
+                                   error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (value == 0_c_int64_t) return
+        end if
+        do i = 1, size(objects)
+            if (input) then
+                if (.not. runtime_read_item_supported(arena, objects(i), &
+                                                      context)) return
+            else
+                if (.not. runtime_format_item_supported(arena, objects(i), &
+                                                        context)) return
+            end if
+        end do
+        supported = .true.
+    end function implied_do_items_supported
+
+    subroutine implied_do_objects(node, objects)
+        ! FortFront fills either the object list or the single expression.
+        type(io_implied_do_node), intent(in) :: node
+        integer, allocatable, intent(out) :: objects(:)
+
+        if (allocated(node%object_indices)) then
+            objects = node%object_indices
+        else if (node%expr_index > 0) then
+            objects = [node%expr_index]
+        else
+            allocate (objects(0))
+        end if
+    end subroutine implied_do_objects
+
+    recursive subroutine emit_runtime_implied_do(arena, node, context, input, &
+                                                 error_msg)
+        ! The control variable is bound to each constant value in turn, so
+        ! every object lowers as an ordinary item (F2018 12.6.3).
+        type(ast_arena_t), intent(in) :: arena
+        type(io_implied_do_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(in) :: input
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer, allocatable :: objects(:)
+        integer(c_int64_t) :: lo, hi, step, ival
+        integer :: vsym, b
+        logical :: created_temp
+        type(symbol_t) :: saved_sym
+
+        call implied_do_objects(node, objects)
+        call eval_i32_constant(arena, node%start_expr_index, context, lo, &
+                               error_msg)
+        if (len_trim(error_msg) > 0) return
+        call eval_i32_constant(arena, node%end_expr_index, context, hi, &
+                               error_msg)
+        if (len_trim(error_msg) > 0) return
+        step = 1_c_int64_t
+        if (node%step_expr_index > 0) then
+            call eval_i32_constant(arena, node%step_expr_index, context, step, &
+                                   error_msg)
+            if (len_trim(error_msg) > 0) return
+        end if
+        call bind_io_implied_do_var(context, node%var_name, vsym, &
+                                    created_temp, saved_sym)
+        ival = lo
+        do while ((step > 0 .and. ival <= hi) .or. (step < 0 .and. ival >= hi))
+            context%symbols(vsym)%i32_constant = ival
+            context%symbols(vsym)%value = i32_immediate(context%session, ival)
+            context%symbols(vsym)%has_address = .false.
+            context%symbols(vsym)%is_reference = .false.
+            do b = 1, size(objects)
+                call emit_runtime_transfer_item(arena, objects(b), context, &
+                                                input, error_msg)
+                if (len_trim(error_msg) > 0) exit
+            end do
+            if (len_trim(error_msg) > 0) exit
+            ival = ival + step
+        end do
+        call release_io_implied_do_var(context, vsym, created_temp, saved_sym)
+    end subroutine emit_runtime_implied_do
 
     subroutine emit_runtime_format_item(arena, item, context, error_msg)
         type(ast_arena_t), intent(in) :: arena
