@@ -527,7 +527,9 @@ contains
         case (F64_INTRINSIC_REAL)
             call lower_f32_real_intrinsic(arena, node, context, value, error_msg)
         case (F64_INTRINSIC_SIGN)
-            call lower_f32_sign_intrinsic(arena, node, context, value, error_msg)
+            ! SIGN takes the sign of B also from -0.0 (16.9.176).
+            call lower_f32_libm_call(arena, node, 'copysignf', 2, context, &
+                                     value, error_msg)
         case (F64_INTRINSIC_SQRT)
             call lower_f32_libm_call(arena, node, 'sqrtf', 1, context, value, &
                                      error_msg)
@@ -558,6 +560,11 @@ contains
         case (F64_INTRINSIC_REAL_MODEL)
             call lower_real_model_intrinsic(arena, node, VALUE_F32, context, &
                                             value, error_msg)
+        case (F64_INTRINSIC_IEEE)
+            call lower_f32_libm_call(arena, node, &
+                                     ieee_libm_name(node%name)//'f', &
+                                     ieee_libm_arity(node%name), context, &
+                                     value, error_msg)
         case (F64_INTRINSIC_ATAN2)
             call lower_f32_libm_call(arena, node, 'atan2f', 2, context, value, &
                                      error_msg)
@@ -759,41 +766,6 @@ contains
                                         value, error_msg)) return
     end subroutine lower_f32_remainder_intrinsic
 
-    subroutine lower_f32_sign_intrinsic(arena, node, context, value, error_msg)
-        use, intrinsic :: iso_c_binding, only: c_float
-        type(ast_arena_t), intent(in) :: arena
-        type(call_or_subscript_node), intent(in) :: node
-        type(lowering_context_t), intent(inout) :: context
-        type(lr_operand_desc_t), intent(out) :: value
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: a, b, zero
-        type(lr_operand_desc_t) :: a_nonneg, neg_a, magnitude
-        type(lr_operand_desc_t) :: b_nonneg, neg_magnitude
-
-        if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) return
-        call lower_f32_intrinsic_arg(arena, node%arg_indices(1), context, a, &
-                                     error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_f32_intrinsic_arg(arena, node%arg_indices(2), context, b, &
-                                     error_msg)
-        if (len_trim(error_msg) > 0) return
-
-        zero = liric_f32_immediate(context%session, 0.0_c_float)
-        if (.not. emit_liric_f32_fcmp(context%session, LR_FCMP_OGE, a, zero, &
-                                      a_nonneg, error_msg)) return
-        if (.not. emit_liric_f32_binary(context%session, LR_OP_FSUB, zero, a, &
-                                        neg_a, error_msg)) return
-        call select_value(context, a_nonneg, a, neg_a, magnitude, error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_liric_f32_fcmp(context%session, LR_FCMP_OGE, b, zero, &
-                                      b_nonneg, error_msg)) return
-        if (.not. emit_liric_f32_binary(context%session, LR_OP_FSUB, zero, &
-                                        magnitude, neg_magnitude, error_msg)) &
-            return
-        call select_value(context, b_nonneg, magnitude, neg_magnitude, value, &
-                          error_msg)
-    end subroutine lower_f32_sign_intrinsic
-
     subroutine lower_f32_abs_intrinsic(arena, node, context, value, error_msg)
         use, intrinsic :: iso_c_binding, only: c_float
         type(ast_arena_t), intent(in) :: arena
@@ -834,7 +806,14 @@ contains
 
     subroutine lower_ieee_value_intrinsic(arena, node, context, value_kind, &
                                           value, error_msg)
-        use, intrinsic :: ieee_arithmetic, only: ieee_quiet_nan, ieee_value
+        ! IEEE_VALUE(X, CLASS) is a constant for a named class. The values
+        ! are those of the compiler's own IEEE_VALUE, which is what gfortran
+        ! returns for the processor-dependent normal and subnormal classes.
+        use, intrinsic :: ieee_arithmetic, only: ieee_class_type, ieee_value, &
+            ieee_signaling_nan, ieee_quiet_nan, ieee_negative_inf, &
+            ieee_negative_normal, ieee_negative_subnormal, ieee_negative_zero, &
+            ieee_positive_zero, ieee_positive_subnormal, ieee_positive_normal, &
+            ieee_positive_inf
         use, intrinsic :: iso_c_binding, only: c_double, c_float
         type(ast_arena_t), intent(in) :: arena
         type(call_or_subscript_node), intent(in) :: node
@@ -843,31 +822,121 @@ contains
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
         character(len=:), allocatable :: class_name
+        type(ieee_class_type) :: class
 
         if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) return
         if (.not. is_identifier(arena, node%arg_indices(2))) then
-            error_msg = 'ieee_value currently supports IEEE_QUIET_NAN only'
+            error_msg = 'ieee_value requires a named IEEE class constant'
             return
         end if
         call get_identifier_name(arena, node%arg_indices(2), class_name, &
                                   error_msg)
         if (len_trim(error_msg) > 0) return
-        if (.not. same_name(class_name, 'ieee_quiet_nan')) then
-            error_msg = 'ieee_value currently supports IEEE_QUIET_NAN only'
+        select case (lowercase_text(trim(class_name)))
+        case ('ieee_signaling_nan')
+            class = ieee_signaling_nan
+        case ('ieee_quiet_nan')
+            class = ieee_quiet_nan
+        case ('ieee_negative_inf')
+            class = ieee_negative_inf
+        case ('ieee_negative_normal')
+            class = ieee_negative_normal
+        case ('ieee_negative_denormal', 'ieee_negative_subnormal')
+            class = ieee_negative_subnormal
+        case ('ieee_negative_zero')
+            class = ieee_negative_zero
+        case ('ieee_positive_zero')
+            class = ieee_positive_zero
+        case ('ieee_positive_denormal', 'ieee_positive_subnormal')
+            class = ieee_positive_subnormal
+        case ('ieee_positive_normal')
+            class = ieee_positive_normal
+        case ('ieee_positive_inf')
+            class = ieee_positive_inf
+        case default
+            error_msg = 'ieee_value requires a named IEEE class constant'
             return
-        end if
+        end select
 
         select case (value_kind)
         case (VALUE_F32)
             value = liric_f32_immediate(context%session, &
-                ieee_value(0.0_c_float, ieee_quiet_nan))
+                ieee_value(0.0_c_float, class))
         case (VALUE_F64)
             value = liric_f64_immediate(context%session, &
-                ieee_value(0.0_c_double, ieee_quiet_nan))
+                ieee_value(0.0_c_double, class))
         case default
             error_msg = 'ieee_value requires a real(4) or real(8) argument'
         end select
     end subroutine lower_ieee_value_intrinsic
+
+    logical function is_ieee_logical_inquiry(name) result(is_inquiry)
+        character(len=*), intent(in) :: name
+
+        select case (lowercase_text(trim(name)))
+        case ('ieee_is_finite', 'ieee_is_negative', 'ieee_is_normal', &
+              'ieee_signbit', 'ieee_unordered')
+            is_inquiry = .true.
+        case default
+            is_inquiry = index(lowercase_text(trim(name)), 'ieee_support_') == 1
+        end select
+    end function is_ieee_logical_inquiry
+
+    ! IEEE_IS_FINITE, IEEE_IS_NEGATIVE, IEEE_IS_NORMAL, IEEE_SIGNBIT and
+    ! IEEE_UNORDERED through _ffc_ieee_test. Real(4) and real(8) support
+    ! every IEEE_SUPPORT_* inquiry, so those are true (17.11).
+    subroutine lower_ieee_logical_inquiry(arena, node, context, value, &
+                                          error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=16), parameter :: names(5) = [character(len=16) :: &
+            'ieee_is_finite', 'ieee_is_negative', 'ieee_is_normal', &
+            'ieee_signbit', 'ieee_unordered']
+        type(lr_operand_desc_t) :: args(4), flag, narrow
+        integer :: op, i, kind_number
+
+        do op = 0, size(names) - 1
+            if (same_name(node%name, trim(names(op + 1)))) exit
+        end do
+        if (op == size(names)) then
+            flag = i32_immediate(context%session, 1_c_int64_t)
+        else
+            if (op == 4) then
+                if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) &
+                    return
+            else
+                if (.not. require_intrinsic_arg_count(node, 1, 1, error_msg)) &
+                    return
+            end if
+            args(1) = i32_immediate(context%session, int(op, c_int64_t))
+            args(3) = liric_f64_immediate(context%session, 0.0_c_double)
+            kind_number = 8
+            do i = 1, size(node%arg_indices)
+                if (scalar_real_expr_kind(arena, node%arg_indices(i), context) &
+                    == VALUE_F32) then
+                    if (i == 1) kind_number = 4
+                    call lower_f32_expression(arena, node%arg_indices(i), &
+                                              context, narrow, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    if (.not. emit_liric_f32_to_f64(context%session, narrow, &
+                                                    args(i + 1), error_msg)) return
+                else
+                    call lower_f64_expression(arena, node%arg_indices(i), &
+                                              context, args(i + 1), error_msg)
+                    if (len_trim(error_msg) > 0) return
+                end if
+            end do
+            args(4) = i32_immediate(context%session, int(kind_number, c_int64_t))
+            if (.not. emit_c_i32_call(context%session, '_ffc_ieee_test', args, &
+                                      flag, error_msg)) return
+        end if
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, flag, &
+                                      i32_immediate(context%session, 0_c_int64_t), &
+                                      value, error_msg)) return
+    end subroutine lower_ieee_logical_inquiry
 
     subroutine lower_ieee_is_nan_intrinsic(arena, node, context, value, &
                                             error_msg)
@@ -1088,7 +1157,8 @@ contains
             call lower_f64_real_intrinsic(arena, node, context, value, &
                                           error_msg)
         case (F64_INTRINSIC_SIGN)
-            call lower_f64_sign_intrinsic(arena, node, context, value, error_msg)
+            call lower_f64_libm_call(arena, node, 'copysign', 2, context, &
+                                     value, error_msg)
         case (F64_INTRINSIC_SQRT)
             call lower_f64_libm_call(arena, node, 'sqrt', 1, context, value, &
                                      error_msg)
@@ -1118,6 +1188,10 @@ contains
         case (F64_INTRINSIC_REAL_MODEL)
             call lower_real_model_intrinsic(arena, node, VALUE_F64, context, &
                                             value, error_msg)
+        case (F64_INTRINSIC_IEEE)
+            call lower_f64_libm_call(arena, node, ieee_libm_name(node%name), &
+                                     ieee_libm_arity(node%name), context, &
+                                     value, error_msg)
         case (F64_INTRINSIC_ATAN2)
             call lower_f64_libm_call(arena, node, 'atan2', 2, context, value, &
                                      error_msg)
@@ -1337,42 +1411,6 @@ contains
                                         arg, negative, error_msg)) return
         call select_value(context, condition, arg, negative, value, error_msg)
     end subroutine lower_f64_abs_intrinsic
-
-    subroutine lower_f64_sign_intrinsic(arena, node, context, value, error_msg)
-        type(ast_arena_t), intent(in) :: arena
-        type(call_or_subscript_node), intent(in) :: node
-        type(lowering_context_t), intent(inout) :: context
-        type(lr_operand_desc_t), intent(out) :: value
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: a, b, zero
-        type(lr_operand_desc_t) :: a_nonneg, neg_a, magnitude
-        type(lr_operand_desc_t) :: b_nonneg, neg_magnitude
-
-        if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) return
-        call lower_f64_intrinsic_arg(arena, node%arg_indices(1), context, a, &
-                                     error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_f64_intrinsic_arg(arena, node%arg_indices(2), context, b, &
-                                     error_msg)
-        if (len_trim(error_msg) > 0) return
-
-        zero = liric_f64_immediate(context%session, 0.0_c_double)
-        ! magnitude = abs(a)
-        if (.not. emit_liric_f64_fcmp(context%session, LR_FCMP_OGE, a, zero, &
-                                      a_nonneg, error_msg)) return
-        if (.not. emit_liric_f64_binary(context%session, LR_OP_FSUB, zero, a, &
-                                        neg_a, error_msg)) return
-        call select_value(context, a_nonneg, a, neg_a, magnitude, error_msg)
-        if (len_trim(error_msg) > 0) return
-        ! result = (b >= 0) ? magnitude : -magnitude
-        if (.not. emit_liric_f64_fcmp(context%session, LR_FCMP_OGE, b, zero, &
-                                      b_nonneg, error_msg)) return
-        if (.not. emit_liric_f64_binary(context%session, LR_OP_FSUB, zero, &
-                                        magnitude, neg_magnitude, error_msg)) &
-            return
-        call select_value(context, b_nonneg, magnitude, neg_magnitude, value, &
-                          error_msg)
-    end subroutine lower_f64_sign_intrinsic
 
     subroutine lower_int_mod_intrinsic(arena, node, ikind, context, value, error_msg)
         type(ast_arena_t), intent(in) :: arena
@@ -1739,6 +1777,34 @@ contains
                                      error_msg)
     end subroutine lower_f64_real_intrinsic
 
+    ! The C99 function of real(8) that an IEEE_ARITHMETIC function is
+    ! (17.11), and its argument count. The real(4) one appends f.
+    function ieee_libm_name(name) result(libm_name)
+        character(len=*), intent(in) :: name
+        character(len=:), allocatable :: libm_name
+
+        select case (lowercase_text(trim(name)))
+        case ('ieee_copy_sign')
+            libm_name = 'copysign'
+        case ('ieee_next_after')
+            libm_name = 'nextafter'
+        case ('ieee_rint')
+            libm_name = 'rint'
+        case ('ieee_logb')
+            libm_name = 'logb'
+        case default
+            libm_name = 'remainder'
+        end select
+    end function ieee_libm_name
+
+    integer function ieee_libm_arity(name)
+        character(len=*), intent(in) :: name
+
+        ieee_libm_arity = 2
+        if (same_name(name, 'ieee_rint') .or. same_name(name, 'ieee_logb')) &
+            ieee_libm_arity = 1
+    end function ieee_libm_arity
+
     ! The real model functions, real DIM and the Bessel functions through
     ! _ffc_real4/_ffc_real8. Op codes follow the name order.
     subroutine lower_real_model_intrinsic(arena, node, vk, context, value, &
@@ -1759,6 +1825,8 @@ contains
         do op = 0, size(names) - 1
             if (same_name(node%name, trim(names(op + 1)))) exit
         end do
+        ! IEEE_SCALB(X, I) is SCALE(X, I) for radix 2 (17.11.37).
+        if (same_name(node%name, 'ieee_scalb')) op = 4
         select case (op)
         case (0:2, 7:10)
             if (.not. require_intrinsic_arg_count(node, 1, 1, error_msg)) return

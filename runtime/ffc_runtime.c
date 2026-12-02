@@ -3375,3 +3375,28 @@ void _ffc_dat_values(int *values) {
     values[6] = ffc_dat_tm.tm_sec;
     values[7] = ffc_dat_ms;
 }
+
+/* ---- IEEE_ARITHMETIC inquiries --------------------------- */
+
+/* IEEE_IS_FINITE, IEEE_IS_NEGATIVE, IEEE_IS_NORMAL,
+ * IEEE_SIGNBIT and IEEE_UNORDERED (F2018 17.11) are op codes
+ * 0 to 4. A real(4) argument (kind 4) arrives widened to
+ * double and is classified as a float again, so that its
+ * subnormals stay subnormal. IEEE_IS_NEGATIVE is false for
+ * NaN and true for -0.0. */
+int _ffc_ieee_test(int op, double x, double y, int kind) {
+    int cls = kind == 4 ? fpclassify((float)x) : fpclassify(x);
+
+    switch (op) {
+    case 0:
+        return cls != FP_NAN && cls != FP_INFINITE;
+    case 1:
+        return cls != FP_NAN && signbit(x) != 0;
+    case 2:
+        return cls == FP_NORMAL || cls == FP_ZERO;
+    case 3:
+        return signbit(x) != 0;
+    default:
+        return isnan(x) || isnan(y);
+    }
+}

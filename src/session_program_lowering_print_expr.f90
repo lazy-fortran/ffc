@@ -383,7 +383,7 @@ contains
                 return
             end if
             if (allocated(node%name)) then
-                ! ALLOCATED, ASSOCIATED, C_ASSOCIATED and BTEST are scalar
+                ! ALLOCATED, ASSOCIATED, C_ASSOCIATED and the other scalar
                 ! logical intrinsics. Route them through the shared logical
                 ! dispatcher so PRINT sees the same descriptor/component
                 ! state as an IF condition.
@@ -395,8 +395,7 @@ contains
                       same_name(node%name, 'lle') .or. &
                       same_name(node%name, 'llt')) .and. .not. &
                      is_contained_function_reference(node, context)) .or. &
-                    (same_name(node%name, 'btest') .and. .not. &
-                     is_contained_function_reference(node, context))) then
+                    is_scalar_logical_intrinsic(node, context)) then
                     call lower_logical_expression(arena, node_index, context, &
                                                   value, error_msg)
                     if (len_trim(error_msg) > 0) return
@@ -879,6 +878,21 @@ contains
         call set_empty(error_msg)
     end subroutine lower_print_logical_value
 
+
+    ! An intrinsic function reference the frontend types as a scalar
+    ! LOGICAL, such as BTEST or IEEE_IS_FINITE.
+    logical function is_scalar_logical_intrinsic(node, context) result(is_log)
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+
+        is_log = .false.
+        if (.not. node%is_intrinsic .or. node%base_expr_index > 0) return
+        if (.not. node%resolved_type_found) return
+        if (node%resolved_type_kind /= TLOGICAL .or. node%resolved_rank /= 0) &
+            return
+        if (is_contained_function_reference(node, context)) return
+        is_log = external_procedure_index(context, node%name) <= 0
+    end function is_scalar_logical_intrinsic
 
     logical function intrinsic_logical_valued_op(arena, node_index) result(is_logical)
         ! True when node_index is a binary op whose result type is LOGICAL:

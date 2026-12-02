@@ -1073,6 +1073,17 @@ POPCNT, POPPAR, LEADZ, TRAILZ, SHIFTL, SHIFTR, SHIFTA, MASKL and MASKR are
 `op` 0 to 8. `i` holds the argument of a `bits`-bit integer sign-extended,
 `n` is the shift count, and the result is sign-extended from `bits` bits.
 
+### IEEE_ARITHMETIC inquiries
+
+| Symbol | Signature |
+|---|---|
+| `_ffc_ieee_test` | `int _ffc_ieee_test(int op, double x, double y, int kind)` |
+
+IEEE_IS_FINITE, IEEE_IS_NEGATIVE, IEEE_IS_NORMAL, IEEE_SIGNBIT and
+IEEE_UNORDERED are `op` 0 to 4. A real(4) `x` arrives widened and is classified
+as a float, which `kind` 4 selects. `y` is the second argument of
+IEEE_UNORDERED.
+
 ### DATE_AND_TIME
 
 | Symbol | Signature |
