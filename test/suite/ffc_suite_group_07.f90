@@ -31,6 +31,8 @@ module ffc_suite_group_07
         case_test_session_if_merge_fixed_array_compiler
     use ffc_case_test_session_image_control_compiler, only: &
         case_test_session_image_control_compiler
+    use ffc_case_test_session_image_inquiry_compiler, only: &
+        case_test_session_image_inquiry_compiler
     use ffc_case_test_session_implicit_dimension_data_compiler, only: &
         case_test_session_implicit_dimension_data_compiler
     use ffc_case_test_session_implicit_function_result_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_07
         case_test_session_integer8_loop_accumulation_compiler
     use ffc_case_test_session_integer_call_real_operand_compiler, only: &
         case_test_session_integer_call_real_operand_compiler
-    use ffc_case_test_session_integer_character_width_compiler, only: &
-        case_test_session_integer_character_width_compiler
     implicit none
     private
     public :: run_group
@@ -105,6 +105,8 @@ contains
             call case_test_session_if_merge_fixed_array_compiler()
         case ("test_session_image_control_compiler")
             call case_test_session_image_control_compiler()
+        case ("test_session_image_inquiry_compiler")
+            call case_test_session_image_inquiry_compiler()
         case ("test_session_implicit_dimension_data_compiler")
             call case_test_session_implicit_dimension_data_compiler()
         case ("test_session_implicit_function_result_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_integer8_loop_accumulation_compiler()
         case ("test_session_integer_call_real_operand_compiler")
             call case_test_session_integer_call_real_operand_compiler()
-        case ("test_session_integer_character_width_compiler")
-            call case_test_session_integer_character_width_compiler()
         case default
             matched = .false.
         end select

@@ -495,7 +495,12 @@ contains
                                      call_arg_ranks)
             call_name = degeneric_call_name(context, node%name, &
                 call_arg_count, call_arg_kinds, call_arg_ranks)
-            if (is_contained_i32_function(context, call_name)) kind = VALUE_I32
+            if (is_contained_i32_function(context, call_name)) then
+                kind = VALUE_I32
+            else if (.not. is_contained_function_reference(node, context) .and. &
+                     external_procedure_index(context, call_name) == 0) then
+                kind = frontend_scalar_integer_kind(node)
+            end if
             return
         end select
 
@@ -579,6 +584,26 @@ contains
             if (size(node%arg_indices) == 1) kind = VALUE_I32
         end select
     end function integer_intrinsic_result_kind
+
+    ! The frontend types an intrinsic function reference such as SIZE or
+    ! THIS_IMAGE. Its scalar integer result needs int->real coercion.
+    integer function frontend_scalar_integer_kind(node) result(kind)
+        type(call_or_subscript_node), intent(in) :: node
+
+        kind = 0
+        if (.not. node%resolved_type_found) return
+        if (node%resolved_type_kind /= TINT .or. node%resolved_rank /= 0) return
+        select case (node%resolved_kind_value)
+        case (1)
+            kind = VALUE_I8
+        case (2)
+            kind = VALUE_I16
+        case (8)
+            kind = VALUE_I64
+        case default
+            kind = VALUE_I32
+        end select
+    end function frontend_scalar_integer_kind
 
     integer function wider_integer_kind(left_kind, right_kind) result(kind)
         integer, intent(in) :: left_kind, right_kind

@@ -1,4 +1,6 @@
 module ffc_suite_group_10
+    use ffc_case_test_session_module_variable_compiler, only: &
+        case_test_session_module_variable_compiler
     use ffc_case_test_session_module_visibility_compiler, only: &
         case_test_session_module_visibility_compiler
     use ffc_case_test_session_multi_allocate_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_10
         case_test_session_pointer_derived_component_rank234_compiler
     use ffc_case_test_session_pointer_function_result_compiler, only: &
         case_test_session_pointer_function_result_compiler
-    use ffc_case_test_session_pointer_intent_in_target_arg_compiler, only: &
-        case_test_session_pointer_intent_in_target_arg_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_module_variable_compiler")
+            call case_test_session_module_variable_compiler()
         case ("test_session_module_visibility_compiler")
             call case_test_session_module_visibility_compiler()
         case ("test_session_multi_allocate_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_pointer_derived_component_rank234_compiler()
         case ("test_session_pointer_function_result_compiler")
             call case_test_session_pointer_function_result_compiler()
-        case ("test_session_pointer_intent_in_target_arg_compiler")
-            call case_test_session_pointer_intent_in_target_arg_compiler()
         case default
             matched = .false.
         end select

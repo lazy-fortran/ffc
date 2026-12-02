@@ -25,6 +25,22 @@ contains
     call define_success_status(arena, node, context, error_msg)
     end procedure lower_image_control
 
+    module procedure lower_single_image_inquiry
+    ! NUM_IMAGES() and THIS_IMAGE() of the initial team are both 1. The
+    ! TEAM, TEAM_NUMBER and COARRAY forms need team and coarray metadata.
+    call set_empty(error_msg)
+    if (allocated(node%arg_indices)) then
+        if (size(node%arg_indices) > 0) then
+            call unsupported_feature_error(trim(node%name)//' argument', &
+                node%line, node%column, 'direct LIRIC session supports '// &
+                'NUM_IMAGES() and THIS_IMAGE() without arguments only', &
+                error_msg)
+            return
+        end if
+    end if
+    value = i32_immediate(context%session, 1_c_int64_t)
+    end procedure lower_single_image_inquiry
+
     subroutine check_image_set(arena, node, context, error_msg)
         ! An image set is a scalar or rank-one integer expression. A scalar
         ! is evaluated for its side effects. Its only valid value is 1, which
