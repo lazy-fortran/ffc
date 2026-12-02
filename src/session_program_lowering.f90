@@ -13889,6 +13889,10 @@ contains
             call lower_random_seed(arena, arg_indices, context, error_msg)
             return
         end if
+        if (same_name(call_name, 'date_and_time')) then
+            call lower_date_and_time(arena, arg_indices, context, error_msg)
+            return
+        end if
         if (is_atomic_subroutine(call_name) .and. &
             external_procedure_index(context, call_name) <= 0) then
             call lower_atomic_call(arena, lowercase_text(trim(call_name)), &
@@ -14157,7 +14161,8 @@ contains
                 return
             end if
         end if
-        call random_seed_array_address(arena, kw_value, context, address, error_msg)
+        call default_integer_array_address(arena, kw_value, context, &
+            'random_seed put=/get=', address, error_msg)
         if (len_trim(error_msg) > 0) return
         if (kw_name == 'put') then
             if (.not. emit_random_seed_put(context%session, address, error_msg)) &
@@ -14168,38 +14173,35 @@ contains
         end if
     end subroutine lower_random_seed
 
-    subroutine random_seed_array_address(arena, node_index, context, address, &
-            error_msg)
-        ! Base address of the integer seed array a PUT/GET actual names. An
-        ! allocatable's storage is behind its descriptor, so load the data
-        ! pointer; an explicit-shape array is its own storage.
+    subroutine default_integer_array_address(arena, node_index, context, &
+            name, address, error_msg)
+        ! Base address of the default-integer array an intrinsic argument
+        ! names. An allocatable's storage is behind its descriptor, so load
+        ! the data pointer; an explicit-shape array is its own storage.
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         type(lowering_context_t), intent(inout) :: context
+        character(len=*), intent(in) :: name
         type(lr_operand_desc_t), intent(out) :: address
         character(len=:), allocatable, intent(out) :: error_msg
         character(len=:), allocatable :: id_name
         integer :: symbol_index
 
         if (.not. is_identifier(arena, node_index)) then
-            error_msg = 'random_seed put=/get= argument must be an integer array'
+            error_msg = name//' argument must be a default integer array'
             return
         end if
         call get_identifier_name(arena, node_index, id_name, error_msg)
         if (len_trim(error_msg) > 0) return
         symbol_index = resolve_symbol_at_node(context, node_index, id_name)
         if (symbol_index <= 0) then
-            error_msg = 'random_seed argument is not declared: '//trim(id_name)
+            error_msg = name//' argument is not declared: '//trim(id_name)
             return
         end if
-        if (.not. context%symbols(symbol_index)%is_array) then
-            error_msg = 'random_seed put=/get= argument must be an array: '// &
+        if (.not. context%symbols(symbol_index)%is_array .or. &
+            context%symbols(symbol_index)%value_kind /= VALUE_I32) then
+            error_msg = name//' argument must be a default integer array: '// &
                         trim(id_name)
-            return
-        end if
-        if (context%symbols(symbol_index)%value_kind /= VALUE_I32) then
-            error_msg = 'random_seed put=/get= argument must be a default '// &
-                        'integer array: '//trim(id_name)
             return
         end if
         if (context%symbols(symbol_index)%is_allocatable) then
@@ -14211,7 +14213,87 @@ contains
         end if
         address = context%symbols(symbol_index)%element_address
         call set_empty(error_msg)
-    end subroutine random_seed_array_address
+    end subroutine default_integer_array_address
+
+    subroutine lower_date_and_time(arena, arg_indices, context, error_msg)
+        ! date_and_time([date] [, time] [, zone] [, values]) (16.9.59). The
+        ! runtime reads the clock once and then fills each present argument.
+        ! Character arguments are fixed-length local variables, as for
+        ! get_command_argument.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: arg_indices(:)
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=6), parameter :: names(4) = &
+            [character(len=6) :: 'date', 'time', 'zone', 'values']
+        type(lr_operand_desc_t) :: address, text_args(3), no_args(0)
+        character(len=:), allocatable :: keyword, var_name
+        integer :: actual(4), i, slot, value_index, symbol_index, length
+
+        call set_empty(error_msg)
+        if (size(arg_indices) > 4) then
+            error_msg = 'date_and_time accepts at most four arguments'
+            return
+        end if
+        actual = 0
+        do i = 1, size(arg_indices)
+            call unwrap_intrinsic_arg(arena, arg_indices(i), keyword, value_index)
+            slot = i
+            if (len_trim(keyword) > 0) then
+                slot = findloc(names, lowercase_text(trim(keyword)), dim=1)
+                if (slot == 0) then
+                    error_msg = 'unknown date_and_time keyword: '//trim(keyword)
+                    return
+                end if
+            end if
+            if (actual(slot) /= 0) then
+                error_msg = 'date_and_time argument supplied more than once'
+                return
+            end if
+            actual(slot) = value_index
+        end do
+        if (.not. emit_void_call(context%session, '_ffc_dat_snapshot', no_args, &
+                                 error_msg)) return
+        do slot = 1, 3
+            if (actual(slot) == 0) cycle
+            if (.not. is_identifier(arena, actual(slot))) then
+                error_msg = 'date_and_time '//trim(names(slot))// &
+                            ' must be a character variable'
+                return
+            end if
+            call get_identifier_name(arena, actual(slot), var_name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            symbol_index = resolve_symbol_at_node(context, actual(slot), var_name)
+            length = 0
+            if (symbol_index > 0) then
+                if (context%symbols(symbol_index)%value_kind == VALUE_CHARACTER &
+                    .and. .not. context%symbols(symbol_index)%is_array) &
+                    length = context%symbols(symbol_index)%character_length
+            end if
+            if (length <= 0) then
+                error_msg = 'date_and_time '//trim(names(slot))// &
+                            ' must be a fixed-length character variable'
+                return
+            end if
+            if (.not. emit_alloca_bytes(context%session, &
+                    i64_immediate(context%session, int(length + 1, c_int64_t)), &
+                    address, error_msg)) return
+            text_args(1) = i32_immediate(context%session, int(slot - 1, c_int64_t))
+            text_args(2) = address
+            text_args(3) = i64_immediate(context%session, int(length, c_int64_t))
+            if (.not. emit_void_call(context%session, '_ffc_dat_text', &
+                                     text_args, error_msg)) return
+            context%symbols(symbol_index)%value = address
+            context%symbols(symbol_index)%has_character_value = .true.
+        end do
+        if (actual(4) /= 0) then
+            call default_integer_array_address(arena, actual(4), context, &
+                'date_and_time values', address, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_void_call(context%session, '_ffc_dat_values', &
+                                     [address], error_msg)) return
+        end if
+    end subroutine lower_date_and_time
 
     subroutine intrinsic_out_scalar(arena, arg_indices, context, name, kind, &
             symbol_index, error_msg, allow_f64)

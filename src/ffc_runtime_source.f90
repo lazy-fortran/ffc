@@ -6455,6 +6455,126 @@ contains
             '    }'//NL
         text = text// &
             '}'//NL
+        text = text//NL
+        text = text// &
+            '/* ---- DATE_AND_TIME --------------------------------------- */'//NL
+        text = text//NL
+        text = text// &
+            '/* DATE_AND_TIME (16.9.59) reads the clock once, in'//NL
+        text = text// &
+            ' * _ffc_dat_snapshot, so that DATE, TIME, ZONE and VALUES of'//NL
+        text = text// &
+            ' * one call describe the same instant. _ffc_dat_text fills a'//NL
+        text = text// &
+            ' * character variable of length len with DATE (which 0),'//NL
+        text = text// &
+            ' * TIME (1) or ZONE (2), blank-padded or truncated, and'//NL
+        text = text// &
+            ' * _ffc_dat_values the eight VALUES elements. */'//NL
+        text = text// &
+            '#include <time.h>'//NL
+        text = text//NL
+        text = text// &
+            'static struct tm ffc_dat_tm;'//NL
+        text = text// &
+            'static int ffc_dat_ms;'//NL
+        text = text// &
+            'static int ffc_dat_zone_minutes;'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_dat_snapshot(void) {'//NL
+        text = text// &
+            '    struct timespec now;'//NL
+        text = text// &
+            '    struct tm utc;'//NL
+        text = text// &
+            '    time_t local_as_utc;'//NL
+        text = text//NL
+        text = text// &
+            '    clock_gettime(CLOCK_REALTIME, &now);'//NL
+        text = text// &
+            '    localtime_r(&now.tv_sec, &ffc_dat_tm);'//NL
+        text = text// &
+            '    gmtime_r(&now.tv_sec, &utc);'//NL
+        text = text// &
+            '    utc.tm_isdst = ffc_dat_tm.tm_isdst;'//NL
+        text = text// &
+            '    local_as_utc = mktime(&utc);'//NL
+        text = text// &
+            '    ffc_dat_zone_minutes ='//NL
+        text = text// &
+            '        (int)(difftime(now.tv_sec, local_as_utc) / 60.0);'//NL
+        text = text// &
+            '    ffc_dat_ms = (int)(now.tv_nsec / 1000000L);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_dat_text(int which, char *dest, long long len) {'//NL
+        text = text// &
+            '    char text[40];'//NL
+        text = text// &
+            '    int zone = ffc_dat_zone_minutes;'//NL
+        text = text// &
+            '    long long i, n;'//NL
+        text = text//NL
+        text = text// &
+            '    if (which == 0) {'//NL
+        text = text// &
+            '        snprintf(text, sizeof text, "%04d%02d%02d",'//NL
+        text = text// &
+            '                 ffc_dat_tm.tm_year + 1900, ffc_dat_tm.tm_mon + 1,'//NL
+        text = text// &
+            '                 ffc_dat_tm.tm_mday);'//NL
+        text = text// &
+            '    } else if (which == 1) {'//NL
+        text = text// &
+            '        snprintf(text, sizeof text, "%02d%02d%02d.%03d",'//NL
+        text = text// &
+            '                 ffc_dat_tm.tm_hour, ffc_dat_tm.tm_min,'//NL
+        text = text// &
+            '                 ffc_dat_tm.tm_sec, ffc_dat_ms);'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        snprintf(text, sizeof text, "%c%02d%02d",'//NL
+        text = text// &
+            '                 zone < 0 ? ''-'' : ''+'', abs(zone) / 60,'//NL
+        text = text// &
+            '                 abs(zone) % 60);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    n = (long long)strlen(text);'//NL
+        text = text// &
+            '    for (i = 0; i < len; i++) {'//NL
+        text = text// &
+            '        dest[i] = i < n ? text[i] : '' '';'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_dat_values(int *values) {'//NL
+        text = text// &
+            '    values[0] = ffc_dat_tm.tm_year + 1900;'//NL
+        text = text// &
+            '    values[1] = ffc_dat_tm.tm_mon + 1;'//NL
+        text = text// &
+            '    values[2] = ffc_dat_tm.tm_mday;'//NL
+        text = text// &
+            '    values[3] = ffc_dat_zone_minutes;'//NL
+        text = text// &
+            '    values[4] = ffc_dat_tm.tm_hour;'//NL
+        text = text// &
+            '    values[5] = ffc_dat_tm.tm_min;'//NL
+        text = text// &
+            '    values[6] = ffc_dat_tm.tm_sec;'//NL
+        text = text// &
+            '    values[7] = ffc_dat_ms;'//NL
+        text = text// &
+            '}'//NL
     end subroutine ffc_runtime_source_text
 
 end module ffc_runtime_source
