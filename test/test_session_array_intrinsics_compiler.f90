@@ -35,6 +35,7 @@ subroutine case_test_session_array_intrinsics_compiler()
     if (.not. test_minloc_with_mask()) all_passed = .false.
     if (.not. test_whole_bounds_and_shape_arrays()) all_passed = .false.
     if (.not. test_print_array_valued_intrinsics()) all_passed = .false.
+    if (.not. test_large_array_reductions()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: array intrinsics lower through direct LIRIC'
@@ -286,5 +287,25 @@ contains
             '           0           1           2           3           4'// &
             new_line('a'), scratch_path('ffc_session_print_array_intrinsics_test'))
     end function test_print_array_valued_intrinsics
+
+    logical function test_large_array_reductions()
+        ! SUM, PRODUCT, MAXVAL and MINVAL of a named constant-shape array are
+        ! one loop, so 50000 elements compile like 5.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  real :: a(50000)'//new_line('a')// &
+            '  integer :: k(50000), i'//new_line('a')// &
+            '  do i = 1, 50000'//new_line('a')// &
+            '    a(i) = mod(i, 7) * 0.5'//new_line('a')// &
+            '    k(i) = mod(i*13, 101) - 50'//new_line('a')// &
+            '  end do'//new_line('a')// &
+            '  print *, sum(a), maxval(a), minval(a)'//new_line('a')// &
+            '  print *, sum(k), maxval(k), minval(k), product(k(1:3))'//new_line('a')// &
+            'end program main'
+        test_large_array_reductions = expect_output(source, &
+            '   75001.5000       3.00000000       0.00000000    '//new_line('a')// &
+            '         -55          50         -50       -9768'//new_line('a'), &
+            '/tmp/ffc_session_large_array_reductions_test')
+    end function test_large_array_reductions
 
 end subroutine case_test_session_array_intrinsics_compiler

@@ -4278,6 +4278,18 @@ contains
                 error_msg = trim(reduction_name)//' requires a non-empty array'
                 return
             end if
+            ! A loop keeps the generated code independent of the extent.
+            select case (trim(reduction_name))
+            case ('sum', 'product', 'maxval', 'minval')
+                if (any(context%symbols(source_index)%value_kind == &
+                        [VALUE_I32, VALUE_F32, VALUE_F64])) then
+                    call lower_runtime_general_expr_reduction(arena, &
+                        node%arg_indices(1), &
+                        context%symbols(source_index)%value_kind, context, &
+                        value, error_msg, trim(reduction_name))
+                    return
+                end if
+            end select
         end if
 
         select case (context%symbols(source_index)%value_kind)
