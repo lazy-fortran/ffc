@@ -940,12 +940,15 @@ contains
     end function result_var_is_procedure_pointer
 
   subroutine function_value_kind(node, context, value_kind, derived_type_index, &
-                                   error_msg, reference_index)
+                                   error_msg, reference_index, keep_narrow_integer)
         type(function_def_node), intent(in) :: node
         type(lowering_context_t), intent(in) :: context
         integer, intent(out) :: value_kind
         integer, intent(out) :: derived_type_index
         integer, intent(in), optional :: reference_index
+        ! A C callee returns short and signed char results in a narrower
+        ! register width than int, so BIND(C) interfaces keep those kinds.
+        logical, intent(in), optional :: keep_narrow_integer
         integer :: paren, rparen
         integer :: pointee_kind
         character(len=:), allocatable :: derived_name, base_type, kind_spec
@@ -1037,6 +1040,10 @@ contains
                                                 node%column, value_kind, error_msg, &
                                                 context, reference_index)
                 if (len_trim(error_msg) > 0) return
+                if (present(keep_narrow_integer)) then
+                    if (keep_narrow_integer .and. (value_kind == VALUE_I8 .or. &
+                        value_kind == VALUE_I16)) return
+                end if
                 if (value_kind /= VALUE_I64) value_kind = VALUE_I32
             end if
         case ('real')

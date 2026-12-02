@@ -843,7 +843,8 @@ contains
             ! The result kind may come from a RESULT variable or the function
             ! name declared in the interface body, not only the prefix.
             call function_value_kind(proc, context, ret_kind, derived_index, &
-                                     error_msg, proc_index)
+                                     error_msg, proc_index, &
+                                     keep_narrow_integer=.true.)
             if (len_trim(error_msg) > 0) return
             call bind_c_name(proc%bind_c_clause, proc%name, c_name)
             n = 0
@@ -862,6 +863,10 @@ contains
                                         .false., arg_kinds, arg_names, &
                                         arg_optionals, arg_values, arg_intents, &
                                         arg_ranks, arg_extents, is_bind_c=.true.)
+            if (ret_kind == VALUE_LOGICAL) &
+                context%external_procedures(external_procedure_index(context, &
+                    proc%name))%return_logical_bytes = &
+                    logical_result_bytes(arena, proc, context)
         type is (subroutine_def_node)
             if (.not. has_bind_c(proc%bind_c_clause)) then
                 ! Plain explicit interface for an external/dummy subroutine:
@@ -1004,6 +1009,51 @@ contains
             end select
         end do
     end subroutine bind_c_interface_array_shape
+
+    integer function logical_result_bytes(arena, proc, context) result(bytes)
+        ! Kind of a logical function result, from the function statement or
+        ! from the result variable's declaration in the body.
+        type(ast_arena_t), intent(in) :: arena
+        type(function_def_node), intent(in) :: proc
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: spec, result_name, kind_err
+        integer(c_int64_t) :: kind_value
+        integer :: i, paren, value_kind, io
+
+        bytes = 4
+        spec = lowercase_text(trim(adjustl(proc%return_type)))
+        paren = index(spec, '(')
+        if (paren > 0 .and. index(spec, 'logical') == 1) then
+            spec = trim(adjustl(spec(paren + 1:len(spec) - 1)))
+            if (index(spec, 'kind') == 1) spec = trim(adjustl(spec(5:)))
+            if (index(spec, '=') == 1) spec = trim(adjustl(spec(2:)))
+            if (iso_c_binding_kind_value(spec, kind_value)) then
+                bytes = int(kind_value)
+            else
+                read (spec, *, iostat=io) bytes
+                if (io /= 0) bytes = 4
+            end if
+            return
+        end if
+        result_name = trim(proc%name)
+        if (allocated(proc%result_variable)) then
+            if (len_trim(proc%result_variable) > 0) &
+                result_name = trim(proc%result_variable)
+        end if
+        if (.not. allocated(proc%body_indices)) return
+        do i = 1, size(proc%body_indices)
+            if (.not. node_exists(arena, proc%body_indices(i))) cycle
+            select type (decl => arena%entries(proc%body_indices(i))%node)
+            type is (declaration_node)
+                if (.not. declaration_declares_name(decl, &
+                    lowercase_text(result_name))) cycle
+                call declaration_value_kind(decl, value_kind, kind_err, context)
+                if (value_kind == VALUE_LOGICAL .and. &
+                    decl%resolved_kind_value > 0) bytes = decl%resolved_kind_value
+                return
+            end select
+        end do
+    end function logical_result_bytes
 
     subroutine add_external_procedure(context, fortran_name, c_name, &
                                       return_kind, arg_count, by_reference, &
@@ -1475,8 +1525,14 @@ contains
             value_kind = context%external_procedures(ext_idx)%arg_value_kinds(p)
             if (context%external_procedures(ext_idx)%arg_is_value(p)) then
                 if (value_kind == VALUE_CHARACTER) then
-                    error_msg = 'BIND(C), VALUE character arguments are not lowered'
-                    return
+                    ! An interoperable character has length one, and C takes
+                    ! a char argument promoted to int (F2018 18.3.1).
+                    call char_expr_operands(arena, actual, context, value, &
+                                            char_length, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    if (.not. emit_liric_char_byte_zext(context%session, value, &
+                            i32_immediate(context%session, 0_c_int64_t), &
+                            args(p), error_msg)) return
                 else if (value_kind == VALUE_C4 .or. value_kind == VALUE_C8) then
                     call prepare_reference_arg(arena, actual, context, value_kind, &
                                                args(p), copyback_indices(p), &
@@ -1549,6 +1605,7 @@ contains
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t), allocatable :: args(:)
+        type(lr_operand_desc_t) :: narrow
         integer, allocatable :: copyback_indices(:)
         integer :: empty_args(0)
 
@@ -1563,6 +1620,20 @@ contains
         if (.not. emit_c_i32_call(context%session, &
                 trim(context%external_procedures(ext_idx)%c_name), args, value, &
                 error_msg)) return
+        ! The C ABI leaves the bits above a short or signed char result
+        ! undefined, so keep only the declared width.
+        select case (context%external_procedures(ext_idx)%return_value_kind)
+        case (VALUE_I16)
+            if (.not. emit_liric_i32_to_i16(context%session, value, narrow, &
+                    error_msg)) return
+            if (.not. emit_liric_i16_to_i32(context%session, narrow, value, &
+                    error_msg)) return
+        case (VALUE_I8)
+            if (.not. emit_liric_i32_to_i8(context%session, value, narrow, &
+                    error_msg)) return
+            if (.not. emit_liric_i8_to_i32(context%session, narrow, value, &
+                    error_msg)) return
+        end select
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
     end subroutine lower_external_i32_call
 

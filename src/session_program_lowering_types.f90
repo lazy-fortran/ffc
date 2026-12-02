@@ -649,6 +649,8 @@ module session_program_lowering_types
         character(len=:), allocatable :: fortran_name
         character(len=:), allocatable :: c_name
         integer :: return_value_kind = VALUE_I32
+        ! A logical(c_bool) result occupies one byte of the C return register.
+        integer :: return_logical_bytes = 4
         integer :: arg_value_kinds(MAX_PROC_ARGS) = VALUE_I32
         ! Declared dummy names, when the signature carried them, so a call
         ! may associate its actuals by keyword (#408). Empty when unknown.

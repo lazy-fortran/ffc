@@ -473,5 +473,58 @@ subroutine case_test_session_c_interop_compiler()
         new_line('a'), &
         'c_funloc')) stop 16
 
+    ! C char, short, signed char and _Bool arguments and results keep their
+    ! C widths: a VALUE character passes its code, and narrow results are
+    ! cut to the bits C defines (F2018 18.3.1).
+    if (.not. expect_output_with_c( &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'integer(c_int) function up(c) bind(c)'//new_line('a')// &
+        'import :: c_char, c_int'//new_line('a')// &
+        'character(kind=c_char), value :: c'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'integer(c_short) function addsh(a, b) bind(c)'//new_line('a')// &
+        'import :: c_short'//new_line('a')// &
+        'integer(c_short), value :: a, b'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'function negc(a) bind(c) result(r)'//new_line('a')// &
+        'import :: c_signed_char'//new_line('a')// &
+        'integer(c_signed_char), value :: a'//new_line('a')// &
+        'integer(c_signed_char) :: r'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'function isneg(x) bind(c) result(r)'//new_line('a')// &
+        'import :: c_bool, c_double'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'logical(c_bool) :: r'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'integer(c_short) :: s'//new_line('a')// &
+        'integer(c_signed_char) :: b'//new_line('a')// &
+        'integer :: k'//new_line('a')// &
+        'logical(c_bool) :: t'//new_line('a')// &
+        'character(kind=c_char) :: ch'//new_line('a')// &
+        'ch = ''q'''//new_line('a')// &
+        's = addsh(30000_c_short, 5_c_short)'//new_line('a')// &
+        'b = negc(-7_c_signed_char)'//new_line('a')// &
+        'k = addsh(1_c_short, 2_c_short) + up(ch)'//new_line('a')// &
+        't = isneg(-1d0)'//new_line('a')// &
+        'print *, up(''a''), s, b, k'//new_line('a')// &
+        'print *, addsh(100_c_short, 200_c_short), negc(5_c_signed_char)'//new_line('a')// &
+        'print *, isneg(-1d0), isneg(2d0), t'//new_line('a')// &
+        'if (isneg(-2d0) .and. .not. isneg(2d0)) print *, ''ok'''//new_line('a')// &
+        'end program main', &
+        '#include <stdbool.h>'//new_line('a')// &
+        'int up(char c) { return c - 32; }'//new_line('a')// &
+        'short addsh(short a, short b) { return a + b; }'//new_line('a')// &
+        'signed char negc(signed char a) { return -a; }'//new_line('a')// &
+        'bool isneg(double x) { return x < 0; }', &
+        '          65  30005    7          84'//new_line('a')// &
+        '    300   -5'//new_line('a')// &
+        ' T F T'//new_line('a')// &
+        ' ok'//new_line('a'), &
+        'c_narrow_kinds')) stop 17
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

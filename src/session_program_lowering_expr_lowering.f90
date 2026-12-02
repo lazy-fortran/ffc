@@ -185,6 +185,7 @@ contains
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: raw
         type(lr_operand_desc_t), allocatable :: args(:)
         integer, allocatable :: copyback_indices(:)
         character(len=:), allocatable :: call_name
@@ -308,9 +309,17 @@ contains
                         external_index, context, args, copyback_indices, error_msg)
                 end if
                 if (len_trim(error_msg) > 0) return
-                if (.not. emit_c_f32_call(context%session, &
+                if (.not. emit_c_i32_call(context%session, &
                         trim(context%external_procedures(external_index)%c_name), &
                         args, value, error_msg)) return
+                ! A C _Bool result defines only the low byte of the register.
+                if (context%external_procedures(external_index)% &
+                    return_logical_bytes == 1) then
+                    raw = value
+                    if (.not. emit_i32_binary(context%session, LR_OP_AND, raw, &
+                            i32_immediate(context%session, 255_c_int64_t), value, &
+                            error_msg)) return
+                end if
                 call copy_back_reference_args(context, args, copyback_indices, &
                                               error_msg)
                 return
@@ -2094,6 +2103,14 @@ contains
                 call lower_i8_array_element(arena, node, context, value, error_msg)
                 return
             end if
+            if (operand_has_value_kind(arena, node_index, context, VALUE_I8)) then
+                call lower_i32_expression(arena, node_index, context, lhs, &
+                                          error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_liric_i32_to_i8(context%session, lhs, value, &
+                                               error_msg)) return
+                return
+            end if
         type is (component_access_node)
             call lower_derived_component_load(arena, node, context, value, &
                                                error_msg)
@@ -2229,6 +2246,14 @@ contains
                 (node%is_array_access .or. &
                  is_declared_array_element_ref(node, context))) then
                 call lower_i16_array_element(arena, node, context, value, error_msg)
+                return
+            end if
+            if (operand_has_value_kind(arena, node_index, context, VALUE_I16)) then
+                call lower_i32_expression(arena, node_index, context, lhs, &
+                                          error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_liric_i32_to_i16(context%session, lhs, value, &
+                                               error_msg)) return
                 return
             end if
         type is (component_access_node)
