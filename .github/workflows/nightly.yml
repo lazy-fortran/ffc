@@ -27,7 +27,7 @@ concurrency:
 jobs:
   plan:
     name: Plan
-    runs-on: [self-hosted, itp-ubuntu24]
+    runs-on: ubuntu-latest
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
     steps:
@@ -125,7 +125,7 @@ jobs:
     name: Report the failure
     needs: [plan, tests, lint]
     if: failure()
-    runs-on: [self-hosted, itp-ubuntu24]
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
@@ -147,7 +147,7 @@ jobs:
     if: >-
       always() && needs.plan.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-    runs-on: [self-hosted, itp-ubuntu24]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
