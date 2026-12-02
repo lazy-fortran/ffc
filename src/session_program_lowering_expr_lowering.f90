@@ -1918,6 +1918,32 @@ contains
                         if (len_trim(error_msg) > 0) return
                     end block
                 end if
+                if ((same_name(node%name, 'maxval') .or. &
+                     same_name(node%name, 'minval')) .and. ext_idx == 0 .and. &
+                    .not. is_contained_function_reference(node, context) .and. &
+                    allocated(node%arg_indices)) then
+                    if (size(node%arg_indices) >= 1) then
+                        block
+                            ! A literal such as 4_8 makes the comparison
+                            ! integer(8), so the reduction must deliver i64.
+                            select case (expression_value_kind(arena, &
+                                         node%arg_indices(1), context, 0))
+                            case (VALUE_I64)
+                                call lower_array_reduction_intrinsic(arena, &
+                                    node, context, value, error_msg, &
+                                    lowercase_text(node%name))
+                                return
+                            case (VALUE_I32)
+                                call lower_i32_expression(arena, node_index, &
+                                    context, lhs, error_msg)
+                                if (len_trim(error_msg) > 0) return
+                                if (.not. emit_liric_i32_to_i64(context%session, &
+                                    lhs, value, error_msg)) return
+                                return
+                            end select
+                        end block
+                    end if
+                end if
             end if
         type is (component_access_node)
             call lower_derived_component_load(arena, node, context, value, &
