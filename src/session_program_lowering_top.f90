@@ -329,7 +329,8 @@ contains
         end if
         if (emit_executable) then
             if (.not. emit_executable_output(context%session, output_path, &
-                                             link_objects, error_msg)) then
+                                             link_objects, .true., &
+                                             error_msg)) then
                 call destroy(context%session)
                 return
             end if
@@ -639,12 +640,14 @@ contains
     end function module_use_is_resolvable
 
     logical function emit_executable_output(session, output_path, &
-                                            link_objects, error_msg) result(ok)
-        ! Finish main and emit the executable, statically linking any separately
-        ! compiled prerequisite objects (#284).
+                                            link_objects, close_main, &
+                                            error_msg) result(ok)
+        ! Emit the executable, statically linking any separately compiled
+        ! prerequisite objects (#284). close_main finishes the session's main.
         type(liric_session_t), intent(inout) :: session
         character(len=*), intent(in) :: output_path
         character(len=*), intent(in), optional :: link_objects(:)
+        logical, intent(in) :: close_main
         character(len=:), allocatable, intent(out) :: error_msg
         integer, parameter :: PATH_BUFFER_LEN = 4096
         character(len=:), allocatable :: runtime_input
@@ -672,9 +675,30 @@ contains
         end do
         inputs(n + 1) = runtime_input
 
-        ok = finish_and_emit_exe_objects(session, output_path, inputs, &
-                                         error_msg)
+        if (close_main) then
+            ok = finish_and_emit_exe_objects(session, output_path, inputs, &
+                                             error_msg)
+        else
+            ok = emit_exe_objects(session, output_path, inputs, error_msg)
+        end if
     end function emit_executable_output
+
+    subroutine link_objects_to_liric_exe(output_path, link_objects, error_msg)
+        ! ffc a.o b.o -o prog: no source to lower, only the objects (one of
+        ! them holding the main program) and the runtime to link.
+        character(len=*), intent(in) :: output_path
+        character(len=*), intent(in) :: link_objects(:)
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(liric_session_t) :: session
+        type(lr_session_config_t) :: session_config
+
+        session_config = lr_session_config_t()
+        call liric_session_create(session, error_msg, session_config)
+        if (len_trim(error_msg) > 0) return
+        if (emit_executable_output(session, output_path, link_objects, &
+                                   .false., error_msg)) call set_empty(error_msg)
+        call destroy(session)
+    end subroutine link_objects_to_liric_exe
     subroutine validate_program(arena, root_index, error_msg, lazy_mode)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: root_index

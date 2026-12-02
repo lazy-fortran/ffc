@@ -105,7 +105,9 @@ contains
 
         if (opts%show_version .or. opts%show_help) return
 
-        if (len_trim(opts%input_file) == 0) then
+        ! Object inputs alone are a link step, as with any Fortran driver.
+        if (len_trim(opts%input_file) == 0 .and. &
+            (opts%emit_object .or. size(opts%link_inputs) == 0)) then
             call set_error(opts, 'missing input file')
             return
         end if
