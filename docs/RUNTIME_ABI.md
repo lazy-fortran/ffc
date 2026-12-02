@@ -1052,10 +1052,12 @@ compiler-emitted function still calls `malloc` or `free`.
 | Symbol | Signature |
 |---|---|
 | `_ffc_ipow_i32` | `int _ffc_ipow_i32(int base, int e)` |
+| `_ffc_ipow_i64` | `long long _ffc_ipow_i64(long long base, long long e)` |
 
-A default-integer `x**n` whose exponent is not a nonnegative literal calls
-this entry. A negative exponent gives `1/(x**|n|)` in integer division, and
-products wrap modulo $2^{32}$.
+A default-integer `x**n` whose exponent is not a nonnegative literal and
+every integer(8) `x**n` call these entries. A negative exponent gives
+`1/(x**|n|)` in integer division, and products wrap modulo $2^{32}$ or
+$2^{64}$.
 
 ### Bit model intrinsics
 

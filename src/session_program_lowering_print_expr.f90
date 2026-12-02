@@ -62,6 +62,16 @@ contains
                 call lower_print_logical_value(context, value, error_msg)
                 return
             end if
+            if (operand_has_value_kind(arena, node_index, context, VALUE_I64)) &
+                then
+                call lower_i64_expression(arena, node_index, context, value, &
+                                          error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_liric_print_i64_value(context%session, &
+                                                     context%i64_print_format_id, &
+                                                     value, error_msg)) return
+                return
+            end if
             if (is_real_literal(arena, node_index)) then
                 if (literal_is_f64(lit_value, context, node_index)) then
                     call parse_f64_literal(lit_value, context, real_value, &
