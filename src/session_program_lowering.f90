@@ -9316,6 +9316,22 @@ module session_program_lowering_impl
             integer, intent(in) :: dest_index, src_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_derived_scalar_copy
+        integer module function derived_designator_type(arena, node_index, &
+                                                        context) result(type_index)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(in) :: context
+        end function derived_designator_type
+        module subroutine lower_derived_subobject_assignment(arena, &
+                                                             target_index, &
+                                                             value_index, &
+                                                             type_index, &
+                                                             context, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: target_index, value_index, type_index
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_derived_subobject_assignment
         module subroutine define_derived_temporary(context, type_index, &
                                                    symbol_index, error_msg)
             type(lowering_context_t), intent(inout) :: context
@@ -13149,7 +13165,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: value
         character(len=:), allocatable :: name
-        integer :: symbol_index
+        integer :: symbol_index, element_type
         logical :: handled
 
         call try_lower_overloaded_assignment(arena, node, context, handled, &
@@ -13195,6 +13211,17 @@ contains
                 call lower_derived_component_element_assignment(arena, node, &
                     target, context, error_msg)
                 return
+            end if
+            if (.not. is_call_or_subscript_array_section(arena, target, context)) &
+                then
+                element_type = derived_designator_type(arena, node%target_index, &
+                                                       context)
+                if (element_type > 0) then
+                    call lower_derived_subobject_assignment(arena, &
+                        node%target_index, node%value_index, element_type, &
+                        context, error_msg)
+                    return
+                end if
             end if
             call lower_vector_subscript_assignment(arena, node, target, context, &
                 handled, error_msg)

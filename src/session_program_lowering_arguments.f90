@@ -184,6 +184,15 @@ contains
                 if (len_trim(error_msg) > 0) return
                 cycle
             end if
+            if (.not. is_identifier(arena, arg_indices(i)) .and. &
+                derived_designator_type(arena, arg_indices(i), context) > 0 .and. &
+                callee_dummy_assumed_shape_dims(arena, callee_name, &
+                    call_arg_param_pos(i, sp)) < 1) then
+                call derived_designator_actual(arena, arg_indices(i), context, &
+                    callee_name, call_arg_param_pos(i, sp), args(i), error_msg)
+                if (len_trim(error_msg) > 0) return
+                cycle
+            end if
             if (derived_value_type(arena, arg_indices(i), context) > 0) then
                 call derived_value_actual(arena, arg_indices(i), context, &
                     callee_name, call_arg_param_pos(i, sp), args(i), error_msg)
@@ -2078,6 +2087,44 @@ contains
         address = context%symbols(symbol_index)%allocatable_descriptor_address
         call set_empty(error_msg)
     end subroutine allocatable_array_actual_descriptor_address
+
+    subroutine derived_designator_actual(arena, node_index, context, &
+                                         callee_name, param_pos, address, &
+                                         error_msg)
+        ! A derived component or element is passed by reference to its own
+        ! storage, so that the callee may define it. A class(t) dummy gets a
+        ! descriptor whose dynamic type is the declared type of the subobject.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=*), intent(in) :: callee_name
+        integer, intent(in) :: param_pos
+        type(lr_operand_desc_t), intent(out) :: address
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: data_address, dynamic_id
+        integer :: actual_type, declared_index
+
+        call derived_instance_addr(arena, node_index, context, data_address, &
+                                   actual_type, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call class_dummy_declared_type_index(context, arena, callee_name, &
+                                             param_pos, declared_index)
+        if (declared_index <= 0) then
+            address = data_address
+            return
+        end if
+        if (.not. derived_type_extends(context, actual_type, declared_index)) then
+            error_msg = 'Type mismatch in argument to '//trim(callee_name)// &
+                ': actual of type '//trim(context%derived_types(actual_type)%name)// &
+                ' is not type compatible with class('// &
+                trim(context%derived_types(declared_index)%name)//') dummy'
+            return
+        end if
+        call type_identity(context, actual_type, dynamic_id, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call emit_class_scalar_descriptor(context, data_address, declared_index, &
+                                          dynamic_id, address, error_msg)
+    end subroutine derived_designator_actual
 
     subroutine derived_value_actual(arena, node_index, context, callee_name, &
                                     param_pos, address, error_msg)

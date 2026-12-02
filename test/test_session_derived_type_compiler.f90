@@ -10,7 +10,8 @@ module ffc_case_test_session_derived_type_compiler
 end module ffc_case_test_session_derived_type_compiler
 
 subroutine case_test_session_derived_type_compiler()
-    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -41,6 +42,7 @@ subroutine case_test_session_derived_type_compiler()
     if (.not. test_type_bound_subroutine_call()) all_passed = .false.
     if (.not. test_type_bound_integer_function_call()) all_passed = .false.
     if (.not. test_pass_name_routes_self_to_second_arg()) all_passed = .false.
+    if (.not. test_derived_subobject_values()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: derived types lower through direct LIRIC'
@@ -517,5 +519,60 @@ contains
         test_nested_component_default_constructor = expect_exit_status( &
             source, 7, scratch_path('ffc_session_nested_ctor_default_test'))
     end function test_nested_component_default_constructor
+
+    logical function test_derived_subobject_values()
+        ! Parent components, derived components and derived array elements
+        ! are values, variables and actual arguments like whole variables.
+        character(len=*), parameter :: source = &
+            'module shapes'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type :: base'//new_line('a')// &
+            '    integer :: i = 0'//new_line('a')// &
+            '    real :: x = 0.5'//new_line('a')// &
+            '  end type base'//new_line('a')// &
+            '  type, extends(base) :: child'//new_line('a')// &
+            '    integer :: j = 0'//new_line('a')// &
+            '  end type child'//new_line('a')// &
+            '  type :: holder'//new_line('a')// &
+            '    type(base) :: b'//new_line('a')// &
+            '    integer :: k = 3'//new_line('a')// &
+            '  end type holder'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine show(b)'//new_line('a')// &
+            '    type(base), intent(in) :: b'//new_line('a')// &
+            '    print *, "show", b%i, b%x'//new_line('a')// &
+            '  end subroutine show'//new_line('a')// &
+            '  subroutine bump(b)'//new_line('a')// &
+            '    class(base), intent(inout) :: b'//new_line('a')// &
+            '    b%i = b%i + 100'//new_line('a')// &
+            '  end subroutine bump'//new_line('a')// &
+            'end module shapes'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use shapes'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type(child) :: c'//new_line('a')// &
+            '  type(base) :: b, arr(3)'//new_line('a')// &
+            '  type(holder) :: h'//new_line('a')// &
+            '  c%i = 4'//new_line('a')// &
+            '  c%j = 9'//new_line('a')// &
+            '  b = c%base'//new_line('a')// &
+            '  print *, b%i, b%x'//new_line('a')// &
+            '  call show(c%base)'//new_line('a')// &
+            '  c%base = base(11, 1.5)'//new_line('a')// &
+            '  print *, c%i, c%x, c%j'//new_line('a')// &
+            '  h%b = c%base'//new_line('a')// &
+            '  arr(2) = h%b'//new_line('a')// &
+            '  arr(3) = base(7, 2.5)'//new_line('a')// &
+            '  b = arr(3)'//new_line('a')// &
+            '  print *, h%b%i, arr(2)%i, b%i, b%x, h%k'//new_line('a')// &
+            '  call bump(arr(2))'//new_line('a')// &
+            '  call bump(h%b)'//new_line('a')// &
+            '  call show(arr(2))'//new_line('a')// &
+            '  call show(h%b)'//new_line('a')// &
+            'end program main'
+
+        test_derived_subobject_values = expect_output_matches_gfortran(source, &
+            'derived_subobject_values')
+    end function test_derived_subobject_values
 
 end subroutine case_test_session_derived_type_compiler
