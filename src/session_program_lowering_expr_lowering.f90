@@ -1636,6 +1636,10 @@ contains
             if (.not. allocated(node%name)) return
             if (is_contained_function_reference(node, context)) then
                 matches = contained_function_kind(context, node%name) == want_kind
+                if (.not. matches .and. (want_kind == VALUE_I8 .or. &
+                                         want_kind == VALUE_I16)) &
+                    matches = narrow_function_result_kind(context, node%name) &
+                              == want_kind
                 return
             end if
             if (want_kind == VALUE_I64 .and. &
@@ -1659,6 +1663,35 @@ contains
                 array_access_value_kind(node, context) == want_kind
         end select
     end function operand_has_value_kind
+
+    integer function narrow_function_result_kind(context, name) result(value_kind)
+        ! An integer(1)/(2) function result is computed as i32, so
+        ! contained_function_kind reports VALUE_I32. The declared kind
+        ! still sets the width of the value.
+        type(lowering_context_t), intent(in) :: context
+        character(len=*), intent(in) :: name
+        type(function_def_node), pointer :: fn_node
+        character(len=:), allocatable :: kind_error
+        integer :: node_index, derived_index, i
+
+        value_kind = 0
+        node_index = visible_nested_procedure_node(context, name)
+        if (node_index <= 0) node_index = visible_same_unit_procedure_node(context, name)
+        if (node_index <= 0) then
+            do i = 1, context%function_count
+                if (same_name(context%function_names(i), name)) then
+                    node_index = context%function_node_indices(i)
+                    exit
+                end if
+            end do
+        end if
+        if (node_index <= 0) return
+        fn_node => get_node_as_function_def(context%arena, node_index)
+        if (.not. associated(fn_node)) return
+        call function_value_kind(fn_node, context, value_kind, derived_index, &
+                                 kind_error, node_index, keep_narrow_integer=.true.)
+        if (len_trim(kind_error) > 0) value_kind = 0
+    end function narrow_function_result_kind
 
     logical function is_i64_binary_op(arena, node_index, context)
         ! Returns true when node_index is a binary op with at least one i64 operand.
