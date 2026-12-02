@@ -113,6 +113,106 @@ contains
         symbol_index = index
     end subroutine scalar_character_cstring_symbol
 
+    subroutine character_cstring_array_symbol(arena, node_index, context, &
+                                              symbol_index, error_msg)
+        ! Index of a CSTRARRAY actual: a rank-1 TARGET array of length-one
+        ! characters (F2023 18.2.3.5). Zero when the actual is no array.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(out) :: symbol_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: name, name_error
+        integer :: index
+
+        symbol_index = 0
+        call set_empty(error_msg)
+        if (.not. is_identifier(arena, node_index)) return
+        call get_identifier_name(arena, node_index, name, name_error)
+        if (len_trim(name_error) > 0) return
+        index = find_symbol_compat(context, name)
+        if (index <= 0) return
+        if (context%symbols(index)%value_kind /= VALUE_CHARACTER) return
+        if (.not. context%symbols(index)%is_array) return
+        if (context%symbols(index)%character_length /= 1) then
+            error_msg = 'c_f_strpointer cstrarray must have character length 1'
+            return
+        end if
+        if (context%symbols(index)%array_rank /= 1) then
+            error_msg = 'c_f_strpointer cstrarray must have rank 1'
+            return
+        end if
+        if (.not. context%symbols(index)%is_target .and. &
+            .not. context%symbols(index)%is_dummy_argument) then
+            error_msg = 'c_f_strpointer cstrarray must have the TARGET attribute'
+            return
+        end if
+        symbol_index = index
+    end subroutine character_cstring_array_symbol
+
+    subroutine lower_c_f_strpointer_array(arena, arg_indices, array_index, &
+                                          context, error_msg)
+        ! The view starts at the first array element. NCHARS defaults to the
+        ! array size and may not exceed it.
+        type(ast_arena_t), intent(in) :: arena
+        integer, allocatable, intent(in) :: arg_indices(:)
+        integer, intent(in) :: array_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: data_ptr, max_chars, length
+        character(len=:), allocatable :: name
+        integer :: symbol_index, array_size
+        integer(c_int64_t) :: cap
+        logical :: is_constant
+
+        array_size = context%symbols(array_index)%array_size
+        if (size(arg_indices) >= 3) then
+            call try_const_int64(arena, arg_indices(3), cap, is_constant)
+            if (is_constant .and. array_size > 0) then
+                if (cap > int(array_size, c_int64_t)) then
+                    error_msg = 'c_f_strpointer nchars exceeds the size of cstrarray'
+                    return
+                end if
+            end if
+            call lower_i64_expression(arena, arg_indices(3), context, max_chars, &
+                                      error_msg)
+            if (len_trim(error_msg) > 0) return
+        else
+            if (array_size <= 0) then
+                error_msg = 'c_f_strpointer with an assumed-size cstrarray '// &
+                            'requires the nchars argument'
+                return
+            end if
+            max_chars = i64_immediate(context%session, int(array_size, c_int64_t))
+        end if
+        if (.not. is_identifier(arena, arg_indices(2))) then
+            error_msg = 'c_f_strpointer fstrptr must be a character pointer'
+            return
+        end if
+        call get_identifier_name(arena, arg_indices(2), name, error_msg)
+        if (len_trim(error_msg) > 0) return
+        symbol_index = find_symbol_compat(context, name)
+        if (symbol_index <= 0) then
+            error_msg = 'c_f_strpointer fstrptr was not declared: '//trim(name)
+            return
+        end if
+        if (.not. context%symbols(symbol_index)%is_deferred_character) then
+            error_msg = 'c_f_strpointer fstrptr must be a deferred-length '// &
+                        'character pointer: '//trim(name)
+            return
+        end if
+        data_ptr = context%symbols(array_index)%element_address
+        if (.not. emit_strnlen(context%session, data_ptr, max_chars, length, &
+                               error_msg)) return
+        if (.not. emit_ptr_store(context%session, data_ptr, &
+                context%symbols(symbol_index)%deferred_data, error_msg)) return
+        if (.not. emit_i64_store(context%session, length, &
+                context%symbols(symbol_index)%deferred_length, error_msg)) return
+        context%symbols(symbol_index)%value = data_ptr
+        context%symbols(symbol_index)%has_character_value = .true.
+        call set_empty(error_msg)
+    end subroutine lower_c_f_strpointer_array
+
     subroutine lower_c_f_strpointer(arena, arg_indices, context, error_msg)
         ! c_f_strpointer(cstring, fstrptr [, nchars]): associate a
         ! deferred-length character pointer with borrowed C character storage.
@@ -124,7 +224,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: data_ptr, max_chars, length
         character(len=:), allocatable :: name
-        integer :: symbol_index, cstring_index
+        integer :: symbol_index, cstring_index, array_index
 
         call set_empty(error_msg)
         if (.not. allocated(arg_indices)) then
@@ -140,6 +240,14 @@ contains
         ! is optional there; a c_ptr cstring has no length metadata at all.
         call scalar_character_cstring_symbol(arena, arg_indices(1), context, &
                                              cstring_index)
+        call character_cstring_array_symbol(arena, arg_indices(1), context, &
+                                            array_index, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (array_index > 0) then
+            call lower_c_f_strpointer_array(arena, arg_indices, array_index, &
+                                            context, error_msg)
+            return
+        end if
         if (cstring_index <= 0 .and. size(arg_indices) < 3) then
             error_msg = 'c_f_strpointer with a c_ptr cstring requires the '// &
                         'nchars argument'

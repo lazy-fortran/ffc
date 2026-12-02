@@ -12216,23 +12216,19 @@ contains
                 call lower_assumed_shape_declaration(node, context, value_kind, &
                     error_msg)
                 if (len_trim(error_msg) > 0) return
-                if (node%is_multi_declaration .and. allocated(node%var_names)) then
-                    do i = 1, size(node%var_names)
-                        derived_type_index = find_symbol_compat(context, &
-                            node%var_names(i))
-                        if (derived_type_index > 0) &
-                            context%symbols(derived_type_index)%is_target = .true.
-                    end do
-                else if (allocated(node%var_name)) then
-                    derived_type_index = find_symbol_compat(context, node%var_name)
-                    if (derived_type_index > 0) &
-                        context%symbols(derived_type_index)%is_target = .true.
-                end if
+                call mark_declared_targets(node, context)
                 return
             end if
             call declaration_value_kind(node, value_kind, error_msg, context, &
                 node_index)
             if (len_trim(error_msg) > 0) return
+            ! A character TARGET array has ordinary character array storage.
+            if (value_kind == VALUE_CHARACTER .and. .not. node%is_pointer) then
+                call lower_character_array_declaration(node, context, error_msg)
+                if (len_trim(error_msg) > 0) return
+                call mark_declared_targets(node, context)
+                return
+            end if
             call lower_pointer_target_array(node, context, value_kind, error_msg)
             return
         end if
@@ -12452,6 +12448,22 @@ contains
             error_msg = 'scalar declaration did not expose a variable name'
         end if
     end subroutine lower_declaration_entities
+
+    subroutine mark_declared_targets(node, context)
+        type(declaration_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        integer :: i, index
+
+        if (node%is_multi_declaration .and. allocated(node%var_names)) then
+            do i = 1, size(node%var_names)
+                index = find_symbol_compat(context, node%var_names(i))
+                if (index > 0) context%symbols(index)%is_target = .true.
+            end do
+        else if (allocated(node%var_name)) then
+            index = find_symbol_compat(context, node%var_name)
+            if (index > 0) context%symbols(index)%is_target = .true.
+        end if
+    end subroutine mark_declared_targets
 
     ! A bare DIMENSION statement: it carries the array shape (is_array with
     ! dimension_indices) but names no type, so the variable's type comes from a
