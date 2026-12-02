@@ -132,6 +132,8 @@ contains
         ! Host-associate module-scope named constants and enumerators (#1826).
         call bind_module_constants_in_context(context, error_msg)
         if (len_trim(error_msg) > 0) return
+        call import_host_module_renames(context, error_msg)
+        if (len_trim(error_msg) > 0) return
 
         if (allocated(node%body_indices)) then
             call lower_procedure_body(arena, node%body_indices, context, value, &

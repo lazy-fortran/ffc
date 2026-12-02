@@ -2018,6 +2018,11 @@ contains
         call set_empty(error_msg)
         if (.not. module_exports_procedure(arena, module_name, remote_name)) return
         if (contained_function_kind(context, local_name) /= 0) then
+            ! Two scoping units may both rename one procedure to one name.
+            if (aliases_procedure(context, local_name, remote_name)) then
+                found = .true.
+                return
+            end if
             error_msg = 'duplicate use rename local name: '//local_name
             return
         end if
@@ -2025,6 +2030,69 @@ contains
         if (len_trim(error_msg) > 0) return
         found = .true.
     end subroutine import_renamed_procedure
+
+    logical function aliases_procedure(context, local_name, remote_name)
+        type(lowering_context_t), intent(in) :: context
+        character(len=*), intent(in) :: local_name, remote_name
+        integer :: i
+
+        aliases_procedure = .false.
+        do i = 1, context%proc_alias_count
+            if (.not. same_name(context%proc_alias_locals(i), local_name)) cycle
+            aliases_procedure = same_name(context%proc_alias_targets(i), &
+                                          remote_name)
+            return
+        end do
+    end function aliases_procedure
+
+    subroutine import_host_module_renames(context, error_msg)
+        ! The renames in a module's own USE statements belong to that module's
+        ! scope, so they are bound in each of its procedures.
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer, allocatable :: units(:)
+        integer :: u, j, export_idx
+
+        call set_empty(error_msg)
+        if (len_trim(context%current_host_module) == 0) return
+        associate (arena => context%arena)
+            select type (root => arena%entries(context%root_index)%node)
+            type is (program_node)
+                if (allocated(root%body_indices)) units = root%body_indices
+            type is (multi_unit_container_node)
+                if (allocated(root%body_indices)) units = root%body_indices
+            type is (module_node)
+                units = [context%root_index]
+            end select
+            if (.not. allocated(units)) return
+            do u = 1, size(units)
+                if (.not. node_exists(arena, units(u))) cycle
+                select type (mod_node => arena%entries(units(u))%node)
+                type is (module_node)
+                    if (.not. allocated(mod_node%name)) cycle
+                    if (.not. same_name(mod_node%name, &
+                        context%current_host_module)) cycle
+                    if (.not. allocated(mod_node%declaration_indices)) cycle
+                    do j = 1, size(mod_node%declaration_indices)
+                        if (.not. node_exists(arena, &
+                            mod_node%declaration_indices(j))) cycle
+                        select type (use_node => &
+                                arena%entries(mod_node%declaration_indices(j))%node)
+                        type is (use_statement_node)
+                            if (.not. allocated(use_node%rename_list)) cycle
+                            if (.not. allocated(use_node%module_name)) cycle
+                            export_idx = find_module_export_index(context, &
+                                lowercase_text(use_node%module_name))
+                            if (export_idx <= 0) cycle
+                            call import_use_renames(arena, export_idx, &
+                                use_node, context, error_msg)
+                            if (len_trim(error_msg) > 0) return
+                        end select
+                    end do
+                end select
+            end do
+        end associate
+    end subroutine import_host_module_renames
 
     subroutine import_renamed_parameter(decl, local_name, value_kind, context, &
             error_msg)
