@@ -10,7 +10,8 @@ module ffc_case_test_session_integer_pow_compiler
 end module ffc_case_test_session_integer_pow_compiler
 
 subroutine case_test_session_integer_pow_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: expect_exit_status, expect_output, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -25,6 +26,7 @@ subroutine case_test_session_integer_pow_compiler()
     if (.not. test_integer_pow_variable_base()) all_passed = .false.
     if (.not. test_integer_pow_runtime_exponent()) all_passed = .false.
     if (.not. test_integer_quotient_in_real_context()) all_passed = .false.
+    if (.not. test_integer8_pow_and_literals()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: integer ** and integer quotients keep integer semantics'
@@ -128,5 +130,25 @@ contains
             '   3.00000000       1.5000000000000000     '//new_line('a'), &
             '/tmp/ffc_session_int_quotient_real_test')
     end function test_integer_quotient_in_real_context
+
+    logical function test_integer8_pow_and_literals()
+        ! integer(8) powers wrap modulo 2**64 and a kind-suffixed literal
+        ! makes its expression integer(8).
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer, parameter :: ik = selected_int_kind(18)'//new_line('a')// &
+            '  integer(ik) :: n, m'//new_line('a')// &
+            '  integer :: i'//new_line('a')// &
+            '  i = 3'//new_line('a')// &
+            '  m = -2_ik'//new_line('a')// &
+            '  n = 2_ik**40'//new_line('a')// &
+            '  print *, n, m**i, 3_ik**i, 2_ik**(-1), (-1_ik)**i, n**2'// &
+            new_line('a')// &
+            '  print *, 3_8 + i, 5_8, i + 4000000000_8'//new_line('a')// &
+            'end program main'
+
+        test_integer8_pow_and_literals = &
+            expect_output_matches_gfortran(source, 'integer8_pow_and_literals')
+    end function test_integer8_pow_and_literals
 
 end subroutine case_test_session_integer_pow_compiler

@@ -1571,6 +1571,22 @@ contains
             return
         end if
         if (.not. node_exists(arena, node_index)) return
+        if (is_literal(arena, node_index)) then
+            ! A kind-suffixed integer literal such as 3_8 or 3_ik.
+            associate (lit => arena%entries(node_index)%node)
+                if (.not. lit%resolved_type_found) return
+                if (lit%resolved_type_kind /= TINT) return
+                select case (lit%resolved_kind_value)
+                case (1)
+                    matches = want_kind == VALUE_I8
+                case (2)
+                    matches = want_kind == VALUE_I16
+                case (8)
+                    matches = want_kind == VALUE_I64
+                end select
+            end associate
+            return
+        end if
         if (is_binary_op(arena, node_index)) then
             block
                 integer :: left_index, right_index, line, column
@@ -1741,12 +1757,17 @@ contains
             if (len_trim(error_msg) > 0) return
             call lower_i64_expression(arena, bin_right, context, rhs, error_msg)
             if (len_trim(error_msg) > 0) return
+            if (trim(bin_op) == '**') then
+                if (.not. emit_c_i64_call(context%session, '_ffc_ipow_i64', &
+                                          [lhs, rhs], value, error_msg)) return
+                return
+            end if
             call integer_opcode(bin_op, opcode, error_msg)
             if (len_trim(error_msg) > 0) then
                 call unsupported_feature_error('integer(8) operator', &
                                                bin_line, bin_col, &
                                                'direct LIRIC session supports '// &
-                                               '+, -, *, and / for integer(8) '// &
+                                               '+, -, *, / and ** for integer(8) '// &
                                                'expressions', error_msg)
                 return
             end if

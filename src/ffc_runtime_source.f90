@@ -2028,6 +2028,52 @@ contains
             '}'//NL
         text = text//NL
         text = text// &
+            '/* The same for integer(8), with products modulo 2**64. */'//NL
+        text = text// &
+            'long long _ffc_ipow_i64(long long base, long long e) {'//NL
+        text = text// &
+            '    unsigned long long result = 1ull;'//NL
+        text = text// &
+            '    unsigned long long factor = (unsigned long long)base;'//NL
+        text = text//NL
+        text = text// &
+            '    if (e < 0) {'//NL
+        text = text// &
+            '        if (base == 1) {'//NL
+        text = text// &
+            '            return 1;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (base == -1) {'//NL
+        text = text// &
+            '            return (e % 2 == 0) ? 1 : -1;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        return 0;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    while (e > 0) {'//NL
+        text = text// &
+            '        if (e & 1) {'//NL
+        text = text// &
+            '            result *= factor;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        factor *= factor;'//NL
+        text = text// &
+            '        e >>= 1;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return (long long)result;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
             '/* ---- Formatted output transfer ----------------------------- */'//NL
         text = text//NL
         text = text// &

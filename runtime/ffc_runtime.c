@@ -1043,6 +1043,30 @@ int _ffc_ipow_i32(int base, int e) {
     return (int)result;
 }
 
+/* The same for integer(8), with products modulo 2**64. */
+long long _ffc_ipow_i64(long long base, long long e) {
+    unsigned long long result = 1ull;
+    unsigned long long factor = (unsigned long long)base;
+
+    if (e < 0) {
+        if (base == 1) {
+            return 1;
+        }
+        if (base == -1) {
+            return (e % 2 == 0) ? 1 : -1;
+        }
+        return 0;
+    }
+    while (e > 0) {
+        if (e & 1) {
+            result *= factor;
+        }
+        factor *= factor;
+        e >>= 1;
+    }
+    return (long long)result;
+}
+
 /* ---- Formatted output transfer ----------------------------- */
 
 /* Formatted WRITE and PRINT interpret their format at run time
