@@ -1372,8 +1372,8 @@ contains
 
     recursive logical function operand_has_value_kind(arena, node_index, context, want_kind) &
             result(matches)
-        ! True when node_index is a scalar identifier or an array-element
-        ! access whose declared value kind is want_kind. Used to route a
+        ! True when node_index is a scalar identifier, an array-element
+        ! access or a function call whose declared value kind is want_kind. Used to route a
         ! comparison or arithmetic operand of a non-default integer kind
         ! (integer(1)/(2)/(8)) through its matching width path even when the
         ! operand is a subscripted array reference rather than a bare name.
@@ -1382,7 +1382,7 @@ contains
         type(lowering_context_t), intent(in) :: context
         integer, intent(in) :: want_kind
         character(len=:), allocatable :: id_name, err
-        integer :: sym
+        integer :: sym, external_index
         logical :: left_match, right_match
 
         matches = .false.
@@ -1416,9 +1416,19 @@ contains
                 derived_component_access_kind(arena, node, context) == want_kind
         type is (call_or_subscript_node)
             if (node%base_expr_index > 0) return
-            if (is_contained_function_reference(node, context)) return
+            if (.not. allocated(node%name)) return
+            if (is_contained_function_reference(node, context)) then
+                matches = contained_function_kind(context, node%name) == want_kind
+                return
+            end if
             if (.not. (node%is_array_access .or. &
-                       is_declared_array_element_ref(node, context))) return
+                       is_declared_array_element_ref(node, context))) then
+                external_index = external_procedure_index(context, node%name)
+                if (external_index <= 0) return
+                matches = context%external_procedures(external_index)% &
+                    return_value_kind == want_kind
+                return
+            end if
             matches = &
                 array_access_value_kind(node, context) == want_kind
         end select
