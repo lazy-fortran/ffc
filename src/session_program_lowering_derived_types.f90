@@ -988,6 +988,8 @@ contains
             deallocate(context%derived_types(type_index)%component_has_default)
         if (allocated(context%derived_types(type_index)%component_default_value)) &
             deallocate(context%derived_types(type_index)%component_default_value)
+        if (allocated(context%derived_types(type_index)%component_default_index)) &
+            deallocate(context%derived_types(type_index)%component_default_index)
         if (allocated(context%derived_types(type_index)%component_array_size)) &
             deallocate(context%derived_types(type_index)%component_array_size)
         if (allocated(context%derived_types(type_index)%component_value_kind)) &
@@ -1310,6 +1312,7 @@ contains
                     comp_char_length=parent%component_char_length(c), &
                     is_alloc_array=parent%component_is_alloc_array(c), &
                     alloc_rank=parent%component_alloc_rank(c), &
+                    default_index=parent%component_default_index(c), &
                     comp_dim1=parent%component_dim1(c), &
                     is_pointer=parent%component_is_pointer(c))
                 if (len_trim(error_msg) > 0) return
@@ -1453,6 +1456,99 @@ contains
         end select
     end subroutine fold_component_default
 
+    subroutine check_array_component_default(context, component, value_kind, &
+                                             array_size, alloc_array, error_msg)
+        ! A fixed-size array component may default to an array constructor of
+        ! array_size constants or to one constant for every element.
+        type(lowering_context_t), intent(in) :: context
+        type(declaration_node), intent(in) :: component
+        integer, intent(in) :: value_kind, array_size
+        logical, intent(in) :: alloc_array
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer(c_int64_t), allocatable :: words(:)
+
+        call set_empty(error_msg)
+        select case (value_kind)
+        case (VALUE_I32, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
+        case default
+            error_msg = 'unsupported element kind'
+        end select
+        if (alloc_array .or. component%is_pointer) error_msg = 'not fixed-size'
+        if (len_trim(error_msg) == 0) &
+            call fold_array_default(context, component%initializer_index, &
+                                    value_kind, array_size, words, error_msg)
+        if (len_trim(error_msg) > 0) then
+            call unsupported_feature_error( &
+                'derived type array component initializer', component%line, &
+                component%column, 'only a fixed-size integer, real or '// &
+                'logical array component defaulting to an array constructor '// &
+                'of constants or to one constant is supported', error_msg)
+        end if
+    end subroutine check_array_component_default
+
+    module subroutine array_default_words(context, type_index, comp_index, &
+                                          words, error_msg)
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: type_index
+        integer, intent(in) :: comp_index
+        integer(c_int64_t), allocatable, intent(out) :: words(:)
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        associate (dt => context%derived_types(type_index))
+            call fold_array_default(context, &
+                dt%component_default_index(comp_index), &
+                dt%component_value_kind(comp_index), &
+                dt%component_array_size(comp_index), words, error_msg)
+        end associate
+    end subroutine array_default_words
+
+    subroutine fold_array_default(context, init_index, value_kind, count, &
+                                  words, error_msg)
+        ! The i32 slot words of an array default, element by element; an f64
+        ! element spans two words, low half first.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: init_index, value_kind, count
+        integer(c_int64_t), allocatable, intent(out) :: words(:)
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer, allocatable :: flat(:)
+        integer(c_int64_t) :: raw
+        integer :: e, width
+
+        width = merge(2, 1, value_kind == VALUE_F64)
+        allocate (words(count*width))
+        call set_empty(error_msg)
+        select type (init => context%arena%entries(init_index)%node)
+        type is (array_literal_node)
+            if (.not. allocated(init%element_indices)) then
+                error_msg = 'empty array component default'
+                return
+            end if
+            allocate (flat(0))
+            call flatten_constructor_elements(context%arena, &
+                                              init%element_indices, flat, &
+                                              error_msg)
+            if (len_trim(error_msg) > 0) return
+        class default
+            flat = [(init_index, e = 1, count)]
+        end select
+        if (size(flat) /= count) then
+            error_msg = 'array component default has the wrong size'
+            return
+        end if
+        do e = 1, count
+            call fold_component_default(context, flat(e), value_kind, raw, &
+                                        error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (width == 2) then
+                words(2*e - 1) = int(transfer(raw, 0_c_int32_t), c_int64_t)
+                words(2*e) = int(transfer(ishft(raw, -32), 0_c_int32_t), &
+                                 c_int64_t)
+            else
+                words(e) = raw
+            end if
+        end do
+    end subroutine fold_array_default
+
     subroutine character_default_words(context, type_index, comp_index, words, &
                                        error_msg)
         ! Pack a character component's folded default into the i32 words its
@@ -1515,6 +1611,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
         logical :: fixed_char_array
         logical :: comp_pointer
         integer :: char_length
+        integer :: default_index
         if (.not. node_exists(context%arena, component_index)) then
             error_msg = 'derived type component index does not reference an AST node'
             return
@@ -1640,15 +1737,14 @@ subroutine collect_component_declaration(component_index, parent_line, &
                 if (len_trim(error_msg) > 0) return
                 array_size = character_component_slots(char_length)
             end if
+            default_index = 0
             if (component%has_initializer .and. component%initializer_index > 0) then
                 if (component%is_array) then
-                    call unsupported_feature_error( &
-                        'derived type array component initializer', &
-                        component%line, component%column, 'array components '// &
-                        'cannot carry a default initialiser', error_msg)
-                    return
-                end if
-                if (comp_pointer) then
+                    call check_array_component_default(context, component, &
+                        value_kind, array_size, comp_alloc_array, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    default_index = component%initializer_index
+                else if (comp_pointer) then
                     ! A scalar data pointer may be default-initialised only to
                     ! NULL().  Its storage is zeroed by the indirect-component
                     ! default path; it must not be sent through integer literal
@@ -1691,7 +1787,8 @@ subroutine collect_component_declaration(component_index, parent_line, &
                                                alloc_rank=merge( &
                                                    component_alloc_array_rank(component), &
                                                    0, comp_alloc_array), &
-                                               is_pointer=comp_pointer)
+                                               is_pointer=comp_pointer, &
+                                           default_index=default_index)
                     if (len_trim(error_msg) > 0) return
                 end do
             else if (allocated(component%var_name)) then
@@ -1707,7 +1804,8 @@ subroutine collect_component_declaration(component_index, parent_line, &
                                            alloc_rank=merge( &
                                                component_alloc_array_rank(component), &
                                                0, comp_alloc_array), &
-                                           is_pointer=comp_pointer)
+                                           is_pointer=comp_pointer, &
+                                           default_index=default_index)
             else
                 error_msg = 'derived type component declaration did not expose a name'
                 return
@@ -2285,7 +2383,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
                                      value_kind, error_msg, comp_type_index, &
                                      is_allocatable, comp_char_length, &
                                      is_alloc_array, alloc_rank, comp_dim1, &
-                                     is_pointer, is_polymorphic)
+                                     is_pointer, is_polymorphic, default_index)
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: type_index
         character(len=*), intent(in) :: name
@@ -2314,6 +2412,8 @@ subroutine collect_component_declaration(component_index, parent_line, &
         ! also marks fixed-length character arrays, whose component_array_size
         ! stores element count rather than scalar-character slot count.
         integer, intent(in), optional :: comp_dim1
+        ! Initializer of a fixed-size array component's default.
+        integer, intent(in), optional :: default_index
         integer :: component_index
 
         if (find_derived_component(context, type_index, name) > 0) then
@@ -2330,6 +2430,10 @@ subroutine collect_component_declaration(component_index, parent_line, &
             has_default
         context%derived_types(type_index)%component_default_value(component_index) = &
             default_value
+        context%derived_types(type_index)%component_default_index(component_index) = 0
+        if (present(default_index)) &
+            context%derived_types(type_index)%component_default_index( &
+                component_index) = default_index
         context%derived_types(type_index)%component_array_size(component_index) = &
             array_size
         context%derived_types(type_index)%component_value_kind(component_index) = &
@@ -2390,6 +2494,8 @@ subroutine collect_component_declaration(component_index, parent_line, &
                 deallocate(context%derived_types(type_index)%component_has_default)
             if (allocated(context%derived_types(type_index)%component_default_value)) &
                 deallocate(context%derived_types(type_index)%component_default_value)
+            if (allocated(context%derived_types(type_index)%component_default_index)) &
+                deallocate(context%derived_types(type_index)%component_default_index)
             if (allocated(context%derived_types(type_index)%component_array_size)) &
                 deallocate(context%derived_types(type_index)%component_array_size)
             if (allocated(context%derived_types(type_index)%component_value_kind)) &
@@ -2413,6 +2519,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
             allocate(context%derived_types(type_index)%component_names(8))
             allocate(context%derived_types(type_index)%component_has_default(8))
             allocate(context%derived_types(type_index)%component_default_value(8))
+            allocate(context%derived_types(type_index)%component_default_index(8))
             allocate(context%derived_types(type_index)%component_array_size(8))
             allocate(context%derived_types(type_index)%component_value_kind(8))
             allocate(context%derived_types(type_index)%component_type_index(8))
@@ -2425,6 +2532,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
             allocate(context%derived_types(type_index)%component_dim1(8))
             context%derived_types(type_index)%component_has_default = .false.
             context%derived_types(type_index)%component_default_value = 0_c_int64_t
+            context%derived_types(type_index)%component_default_index = 0
             context%derived_types(type_index)%component_array_size = 1
             context%derived_types(type_index)%component_value_kind = VALUE_I32
             context%derived_types(type_index)%component_type_index = 0
@@ -2449,6 +2557,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
             logical, allocatable :: old_hd(:)
             integer(c_int64_t), allocatable :: old_dv(:)
             integer, allocatable :: old_as(:)
+            integer, allocatable :: old_di(:)
             integer, allocatable :: old_vk(:)
             integer, allocatable :: old_ti(:)
             logical, allocatable :: old_ia(:)
@@ -2461,6 +2570,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
             associate (dt => context%derived_types(type_index))
                 old_hd = dt%component_has_default
                 old_dv = dt%component_default_value
+                old_di = dt%component_default_index
                 old_as = dt%component_array_size
                 old_vk = dt%component_value_kind
                 old_ti = dt%component_type_index
@@ -2473,6 +2583,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
                 old_d1 = dt%component_dim1
                 deallocate(dt%component_has_default)
                 deallocate(dt%component_default_value)
+                deallocate(dt%component_default_index)
                 deallocate(dt%component_array_size)
                 deallocate(dt%component_value_kind)
                 deallocate(dt%component_type_index)
@@ -2485,6 +2596,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
                 deallocate(dt%component_dim1)
                 allocate(dt%component_has_default(new_size))
                 allocate(dt%component_default_value(new_size))
+                allocate(dt%component_default_index(new_size))
                 allocate(dt%component_array_size(new_size))
                 allocate(dt%component_value_kind(new_size))
                 allocate(dt%component_type_index(new_size))
@@ -2497,6 +2609,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
                 allocate(dt%component_dim1(new_size))
                 dt%component_has_default = .false.
                 dt%component_default_value = 0_c_int64_t
+                dt%component_default_index = 0
                 dt%component_array_size = 1
                 dt%component_value_kind = VALUE_I32
                 dt%component_type_index = 0
@@ -2509,6 +2622,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
                 dt%component_dim1 = 0
                 dt%component_has_default(1:old_size) = old_hd
                 dt%component_default_value(1:old_size) = old_dv
+                dt%component_default_index(1:old_size) = old_di
                 dt%component_array_size(1:old_size) = old_as
                 dt%component_value_kind(1:old_size) = old_vk
                 dt%component_type_index(1:old_size) = old_ti

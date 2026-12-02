@@ -494,6 +494,9 @@ module session_program_lowering_types
         character(len=64), allocatable :: component_names(:)
         logical, allocatable :: component_has_default(:)
         integer(c_int64_t), allocatable :: component_default_value(:)
+        ! AST index of a fixed-size array component's default initializer, an
+        ! array constructor or a scalar broadcast to every element; 0 otherwise.
+        integer, allocatable :: component_default_index(:)
         integer, allocatable :: component_array_size(:)
         ! Scalar value kind of each component (VALUE_I32, VALUE_F64, VALUE_F32,
         ! VALUE_LOGICAL, VALUE_C_PTR, or VALUE_DERIVED for a nested derived

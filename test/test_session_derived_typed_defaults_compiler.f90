@@ -10,7 +10,8 @@ module ffc_case_test_session_derived_typed_defaults_compiler
 end module ffc_case_test_session_derived_typed_defaults_compiler
 
 subroutine case_test_session_derived_typed_defaults_compiler()
-    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -26,6 +27,7 @@ subroutine case_test_session_derived_typed_defaults_compiler()
     if (.not. test_nonconstant_default_rejected()) all_passed = .false.
     if (.not. test_incompatible_c_ptr_default_rejected()) all_passed = .false.
     if (.not. test_incompatible_character_default_rejected()) all_passed = .false.
+    if (.not. test_array_component_defaults()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: typed derived component defaults lower through direct LIRIC'
@@ -172,5 +174,37 @@ contains
             source, 'derived type component initializer', &
             scratch_path('ffc_derived_typed_defaults_char_bad'))
     end function test_incompatible_character_default_rejected
+
+    logical function test_array_component_defaults()
+        ! Fixed-size array components take an array constructor or one constant
+        ! as default, also through type extension.
+        character(len=*), parameter :: source = &
+            'module m3'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type :: t'//new_line('a')// &
+            '    integer :: a(2) = [1, -2]'//new_line('a')// &
+            '    real :: b(3) = 0.5'//new_line('a')// &
+            '    real(8) :: d(2) = [1.5d0, 2.5d0]'//new_line('a')// &
+            '    logical :: f(2) = [.true., .false.]'//new_line('a')// &
+            '    integer :: n = 4'//new_line('a')// &
+            '  end type'//new_line('a')// &
+            '  type, extends(t) :: u'//new_line('a')// &
+            '    integer :: c(3) = 3'//new_line('a')// &
+            '  end type'//new_line('a')// &
+            'end module'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use m3'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type(t) :: x'//new_line('a')// &
+            '  type(u) :: z'//new_line('a')// &
+            '  print *, x%a(1), x%a(2), x%b(1), x%b(3), x%d(1), x%d(2), x%f(1), x%f(2), x%n'//new_line('a')// &
+            '  print *, z%a(1), z%a(2), z%d(2), z%c(1), z%c(3), z%n'//new_line('a')// &
+            '  x%a(2) = 7'//new_line('a')// &
+            '  print *, x%a(1), x%a(2)'//new_line('a')// &
+            'end program main'
+
+        test_array_component_defaults = expect_output_matches_gfortran(source, &
+            'derived_array_component_defaults')
+    end function test_array_component_defaults
 
 end subroutine case_test_session_derived_typed_defaults_compiler

@@ -30,6 +30,14 @@ contains
                                          error_msg)
             return
         end if
+        if (allocated(context%derived_types(type_index)%component_default_index)) then
+            if (context%derived_types(type_index)% &
+                    component_default_index(comp_index) > 0) then
+                call array_default_words(context, type_index, comp_index, words, &
+                                         error_msg)
+                return
+            end if
+        end if
         raw = context%derived_types(type_index)%component_default_value(comp_index)
         if (value_kind == VALUE_F64 .or. value_kind == VALUE_C_PTR) then
             halves(1) = transfer(raw, halves(1))
