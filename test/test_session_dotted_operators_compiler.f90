@@ -10,7 +10,7 @@ module ffc_case_test_session_dotted_operators_compiler
 end module ffc_case_test_session_dotted_operators_compiler
 
 subroutine case_test_session_dotted_operators_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: expect_exit_status, expect_output
     implicit none
     save
 
@@ -22,11 +22,26 @@ subroutine case_test_session_dotted_operators_compiler()
     if (.not. test_integer_dotted()) all_passed = .false.
     if (.not. test_integer_dotted_uppercase()) all_passed = .false.
     if (.not. test_real_dotted()) all_passed = .false.
+    if (.not. test_print_dotted_and_not()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: .eq./.ne./.lt./.gt./.le./.ge. lower like symbolic operators'
 
 contains
+
+    logical function test_print_dotted_and_not()
+        ! Dotted relations after integer literals and .NOT. print as logicals.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  logical :: l = .false.'//new_line('a')// &
+            '  print *, 1.lt.2, 3.ge.4, .not. 1.ne.1'//new_line('a')// &
+            '  print *, .NOT. l'//new_line('a')// &
+            'end program main'
+
+        test_print_dotted_and_not = expect_output(source, &
+            ' T F T'//new_line('a')//' T'//new_line('a'), &
+            '/tmp/ffc_session_dotted_print_test')
+    end function test_print_dotted_and_not
 
     logical function test_integer_dotted()
         character(len=*), parameter :: source = &

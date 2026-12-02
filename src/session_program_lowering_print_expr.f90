@@ -852,9 +852,9 @@ contains
         is_logical = .false.
         call get_binary_op_info(arena, node_index, op, l, r, ln, cn, qerr)
         if (.not. allocated(op)) return
-        select case (trim(op))
+        select case (lowercase_text(trim(op)))
         case ('>', '.gt.', '>=', '.ge.', '<', '.lt.', '<=', '.le.', &
-              '==', '=', '.eq.', '/=', '!=', '.ne.', &
+              '==', '=', '.eq.', '/=', '!=', '.ne.', '.not.', 'not', &
               '.and.', '.or.', '.eqv.', '.neqv.', 'and', 'or', 'eqv', 'neqv')
             is_logical = .true.
         case default
