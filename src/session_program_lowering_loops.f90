@@ -19,23 +19,26 @@ contains
         end if
         call lower_counted_loop(arena, node%var_name, node%start_expr_index, &
             node%end_expr_index, node%step_expr_index, &
-            node%line, node%column, emit_do_body, context, &
+            node%line, node%column, do_loop_body_t(node%body_indices), context, &
             value, error_msg, node%construct_name)
-    contains
-        recursive subroutine emit_do_body(ctx, terminated, err)
-            type(lowering_context_t), intent(inout) :: ctx
-            logical, intent(out) :: terminated
-            character(len=:), allocatable, intent(out) :: err
-            type(lr_operand_desc_t) :: body_value
-
-            terminated = .false.
-            call set_empty(err)
-            if (allocated(node%body_indices)) then
-                call lower_statement_list(arena, node%body_indices, ctx, &
-                    body_value, terminated, err)
-            end if
-        end subroutine emit_do_body
     end subroutine lower_do_loop
+
+    recursive module subroutine emit_do_loop_body(this, arena, context, &
+            terminated, error_msg)
+        class(do_loop_body_t), intent(in) :: this
+        type(ast_arena_t), intent(in) :: arena
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(out) :: terminated
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: body_value
+
+        terminated = .false.
+        call set_empty(error_msg)
+        if (allocated(this%body_indices)) then
+            call lower_statement_list(arena, this%body_indices, context, &
+                body_value, terminated, error_msg)
+        end if
+    end subroutine emit_do_loop_body
 
     subroutine lower_infinite_loop(arena, node, context, value, error_msg)
         type(ast_arena_t), intent(in) :: arena
@@ -157,9 +160,9 @@ contains
 
     recursive module subroutine lower_counted_loop(arena, var_name, start_expr_index, &
             end_expr_index, step_expr_index, line, column, &
-            body_emit, context, value, error_msg, construct_name)
+            body, context, value, error_msg, construct_name)
         ! Emit the LIRIC scaffold for a counted loop over var_name: induction
-        ! phi, exit test, body, latch increment. body_emit fills the body block
+        ! phi, exit test, body, latch increment. body fills the body block
         ! and reports whether it terminated (e.g. stop/return); DO and FORALL
         ! reuse the same scaffold with different bodies.
         type(ast_arena_t), intent(in) :: arena
@@ -169,7 +172,7 @@ contains
         integer, intent(in) :: step_expr_index
         integer, intent(in) :: line
         integer, intent(in) :: column
-        procedure(counted_loop_body_i) :: body_emit
+        class(counted_loop_body_t), intent(in) :: body
         character(len=*), intent(in), optional :: construct_name
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
@@ -382,7 +385,7 @@ contains
         end if
         call begin_loop_branch_target(context, branch_target, exit_block, &
             latch_block, construct_name)
-        call body_emit(context, body_terminated, error_msg)
+        call body%emit(arena, context, body_terminated, error_msg)
         call end_loop_branch_target(context, branch_target, error_msg)
         if (len_trim(error_msg) > 0) return
         body_exited = context%current_block_exited_loop
