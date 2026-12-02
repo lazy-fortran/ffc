@@ -16,7 +16,8 @@ subroutine case_test_session_derived_alloc_component_assignment_compiler()
     ! scalar allocatable component, a rank-1 allocatable array component, an
     ! unallocated component (which stays unallocated in the destination), and a
     ! generic function result assigned into a declared variable.
-    use ffc_test_support, only: scratch_path, expect_output
+    use ffc_test_support, only: scratch_path, expect_output, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -29,6 +30,7 @@ subroutine case_test_session_derived_alloc_component_assignment_compiler()
     if (.not. test_array_component_deep_copy()) all_passed = .false.
     if (.not. test_unallocated_component_stays_unallocated()) all_passed = .false.
     if (.not. test_function_result_assignment()) all_passed = .false.
+    if (.not. test_nested_component_deep_copy()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: derived assignment deep-copies allocatable components'
@@ -138,5 +140,45 @@ contains
             source, '           4           5'//new_line('a'), &
             scratch_path('ffc_derived_assign_result'))
     end function test_function_result_assignment
+
+    logical function test_nested_component_deep_copy()
+        ! Allocatable components inside a nested derived component and
+        ! inside elements of a derived array component are copied deeply
+        ! too, and self-assignment keeps the value.
+        character(len=*), parameter :: source = &
+            'program p'//new_line('a')// &
+            '  type :: leaf'//new_line('a')// &
+            '    character(len=:), allocatable :: name'//new_line('a')// &
+            '    real, allocatable :: w(:)'//new_line('a')// &
+            '    integer, allocatable :: s'//new_line('a')// &
+            '  end type'//new_line('a')// &
+            '  type :: tree'//new_line('a')// &
+            '    type(leaf) :: kids(2)'//new_line('a')// &
+            '    type(leaf) :: top'//new_line('a')// &
+            '    integer :: n = 0'//new_line('a')// &
+            '  end type'//new_line('a')// &
+            '  type(tree) :: a, b'//new_line('a')// &
+            '  a%top%name = "root"'//new_line('a')// &
+            '  allocate(a%top%w(3)); a%top%w = [1.0, 2.0, 3.0]'//new_line('a')// &
+            '  allocate(a%top%s); a%top%s = 5'//new_line('a')// &
+            '  a%kids(1)%name = "k1"'//new_line('a')// &
+            '  allocate(a%kids(2)%w(1)); a%kids(2)%w = 9.0'//new_line('a')// &
+            '  b = a'//new_line('a')// &
+            '  a%top%name = "changed"'//new_line('a')// &
+            '  a%top%w(1) = -1.0'//new_line('a')// &
+            '  a%top%s = 6'//new_line('a')// &
+            '  a%kids(2)%w(1) = -9.0'//new_line('a')// &
+            '  a%kids(1)%name = "zz"'//new_line('a')// &
+            '  print *, b%top%name, " ", b%top%w, b%top%s'//new_line('a')// &
+            '  print *, b%kids(1)%name, " ", b%kids(2)%w'//new_line('a')// &
+            '  b = b'//new_line('a')// &
+            '  print *, b%top%name, " ", a%top%name, a%top%w(1), a%top%s'//new_line('a')// &
+            '  b = a'//new_line('a')// &
+            '  print *, b%kids(1)%name, b%kids(2)%w, b%top%s'//new_line('a')// &
+            'end program'
+
+        test_nested_component_deep_copy = expect_output_matches_gfortran( &
+            source, 'nested_component_deep_copy')
+    end function test_nested_component_deep_copy
 
 end subroutine case_test_session_derived_alloc_component_assignment_compiler
