@@ -1,4 +1,6 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_whole_array_minmax_compiler, only: &
+        case_test_session_whole_array_minmax_compiler
     use ffc_case_test_session_whole_array_not_compiler, only: &
         case_test_session_whole_array_not_compiler
     use ffc_case_test_session_whole_array_ops_compiler, only: &
@@ -15,6 +17,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_whole_array_minmax_compiler")
+            call case_test_session_whole_array_minmax_compiler()
         case ("test_session_whole_array_not_compiler")
             call case_test_session_whole_array_not_compiler()
         case ("test_session_whole_array_ops_compiler")

@@ -1,4 +1,6 @@
 module ffc_suite_group_05
+    use ffc_case_test_session_contained_call_operand_compiler, only: &
+        case_test_session_contained_call_operand_compiler
     use ffc_case_test_session_container_contained_fn_compiler, only: &
         case_test_session_container_contained_fn_compiler
     use ffc_case_test_session_corpus_gaps_609_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_05
         case_test_session_derived_scalar_initializer_compiler
     use ffc_case_test_session_derived_section_assumed_shape_compiler, only: &
         case_test_session_derived_section_assumed_shape_compiler
-    use ffc_case_test_session_derived_type_compiler, only: &
-        case_test_session_derived_type_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_contained_call_operand_compiler")
+            call case_test_session_contained_call_operand_compiler()
         case ("test_session_container_contained_fn_compiler")
             call case_test_session_container_contained_fn_compiler()
         case ("test_session_corpus_gaps_609_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_derived_scalar_initializer_compiler()
         case ("test_session_derived_section_assumed_shape_compiler")
             call case_test_session_derived_section_assumed_shape_compiler()
-        case ("test_session_derived_type_compiler")
-            call case_test_session_derived_type_compiler()
         case default
             matched = .false.
         end select
