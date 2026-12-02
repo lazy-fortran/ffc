@@ -632,7 +632,7 @@ subroutine case_test_session_c_interop_compiler()
         'end program main', &
         '                    3'//new_line('a')// &
         ' a'//new_line('a'), &
-        '/tmp/ffc_session_c_loc_character_test')) stop 20
+        scratch_path('ffc_session_c_loc_character_test'))) stop 20
 
     ! C_F_STRPOINTER on C_LOC of TARGET character storage: the view stops at
     ! the C null or after NCHARS characters and aliases the source
@@ -653,7 +653,59 @@ subroutine case_test_session_c_interop_compiler()
         '           2 ab'//new_line('a')// &
         ' Xb'//new_line('a')// &
         '           1 X'//new_line('a'), &
-        '/tmp/ffc_session_c_f_strpointer_cptr_test')) stop 21
+        scratch_path('ffc_session_c_f_strpointer_cptr_test'))) stop 21
+
+    ! C_F_STRPOINTER on a TARGET array of C_CHAR: the view starts at the first
+    ! element, stops at the C null or NCHARS, which defaults to the array
+    ! size, and aliases the array (F2023 18.2.3.5, #796).
+    if (.not. expect_output( &
+        'program p'//new_line('a')// &
+        'use iso_c_binding,only:c_char,c_f_strpointer,c_null_char'//new_line('a')// &
+        'character(kind=c_char,len=1),target :: a(3), w(5)'//new_line('a')// &
+        'character(kind=c_char,len=:),pointer :: pstr'//new_line('a')// &
+        'a=[''a'',''b'',c_null_char]'//new_line('a')// &
+        'call c_f_strpointer(a,pstr)'//new_line('a')// &
+        'print *,len(pstr),pstr'//new_line('a')// &
+        'pstr(2:2) = ''Z'''//new_line('a')// &
+        'print *, a(2)'//new_line('a')// &
+        'w = [''h'',''e'',''l'',''l'',''o'']'//new_line('a')// &
+        'call c_f_strpointer(w,pstr)'//new_line('a')// &
+        'print *,len(pstr),pstr'//new_line('a')// &
+        'call c_f_strpointer(w,pstr,2)'//new_line('a')// &
+        'print *,len(pstr),pstr'//new_line('a')// &
+        'end program p', &
+        '           2 ab'//new_line('a')// &
+        ' Z'//new_line('a')// &
+        '           5 hello'//new_line('a')// &
+        '           2 he'//new_line('a'), &
+        scratch_path('ffc_session_c_f_strpointer_array_test'))) stop 22
+    if (.not. expect_error_contains( &
+        'program p'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'character(kind=c_char,len=1) :: a(3)'//new_line('a')// &
+        'character(kind=c_char,len=:),pointer :: pstr'//new_line('a')// &
+        'call c_f_strpointer(a,pstr)'//new_line('a')// &
+        'end program p', &
+        'must have the TARGET attribute', &
+        scratch_path('ffc_session_c_f_strpointer_array_reject_23'))) stop 23
+    if (.not. expect_error_contains( &
+        'program p'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'character(kind=c_char,len=2),target :: a(3)'//new_line('a')// &
+        'character(kind=c_char,len=:),pointer :: pstr'//new_line('a')// &
+        'call c_f_strpointer(a,pstr)'//new_line('a')// &
+        'end program p', &
+        'must have character length 1', &
+        scratch_path('ffc_session_c_f_strpointer_array_reject_24'))) stop 24
+    if (.not. expect_error_contains( &
+        'program p'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'character(kind=c_char,len=1),target :: a(3)'//new_line('a')// &
+        'character(kind=c_char,len=:),pointer :: pstr'//new_line('a')// &
+        'call c_f_strpointer(a,pstr,4)'//new_line('a')// &
+        'end program p', &
+        'nchars exceeds the size', &
+        scratch_path('ffc_session_c_f_strpointer_array_reject_25'))) stop 25
 
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

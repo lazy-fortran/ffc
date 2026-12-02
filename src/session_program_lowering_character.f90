@@ -1500,6 +1500,7 @@ contains
         character(len=:), allocatable :: bin_op, bin_err
         integer :: bin_left, bin_right, bin_line, bin_col
         character(len=:), allocatable :: lit_value, lit_type, lit_err
+        type(declaration_binding_t) :: binding
 
         ok = .false.
         if (.not. node_exists(arena, node_index)) return
@@ -1523,6 +1524,17 @@ contains
             if (len_trim(lit_err) > 0) return
             call strip_literal_quotes(lit_value, piece)
             accumulated = piece
+            ok = .true.
+            return
+        end if
+
+        if (is_identifier(arena, node_index)) then
+            call get_identifier_name(arena, node_index, piece, lit_err)
+            if (len_trim(lit_err) > 0) return
+            call resolve_name_at_node(arena, node_index, piece, binding, lit_err)
+            if (len_trim(lit_err) == 0 .and. binding%found) return
+            if (c_character_constant_code(piece) < 0) return
+            accumulated = achar(c_character_constant_code(piece))
             ok = .true.
         end if
     end subroutine concat_character_literals
