@@ -1,4 +1,6 @@
 module ffc_suite_group_15
+    use ffc_case_test_session_sum_expr_compiler, only: &
+        case_test_session_sum_expr_compiler
     use ffc_case_test_session_symbol_table, only: &
         case_test_session_symbol_table
     use ffc_case_test_session_target_attribute_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_15
         case_test_session_whole_array_minmax_compiler
     use ffc_case_test_session_whole_array_not_compiler, only: &
         case_test_session_whole_array_not_compiler
-    use ffc_case_test_session_whole_array_ops_compiler, only: &
-        case_test_session_whole_array_ops_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_sum_expr_compiler")
+            call case_test_session_sum_expr_compiler()
         case ("test_session_symbol_table")
             call case_test_session_symbol_table()
         case ("test_session_target_attribute_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_whole_array_minmax_compiler()
         case ("test_session_whole_array_not_compiler")
             call case_test_session_whole_array_not_compiler()
-        case ("test_session_whole_array_ops_compiler")
-            call case_test_session_whole_array_ops_compiler()
         case default
             matched = .false.
         end select

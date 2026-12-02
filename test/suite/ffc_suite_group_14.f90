@@ -1,4 +1,6 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_scalar_intrinsics_compiler, only: &
+        case_test_session_scalar_intrinsics_compiler
     use ffc_case_test_session_scalar_pointer_compiler, only: &
         case_test_session_scalar_pointer_compiler
     use ffc_case_test_session_scalar_print_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_14
         case_test_session_submodule_compiler
     use ffc_case_test_session_subroutine_return_compiler, only: &
         case_test_session_subroutine_return_compiler
-    use ffc_case_test_session_sum_expr_compiler, only: &
-        case_test_session_sum_expr_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_scalar_intrinsics_compiler")
+            call case_test_session_scalar_intrinsics_compiler()
         case ("test_session_scalar_pointer_compiler")
             call case_test_session_scalar_pointer_compiler()
         case ("test_session_scalar_print_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_submodule_compiler()
         case ("test_session_subroutine_return_compiler")
             call case_test_session_subroutine_return_compiler()
-        case ("test_session_sum_expr_compiler")
-            call case_test_session_sum_expr_compiler()
         case default
             matched = .false.
         end select
