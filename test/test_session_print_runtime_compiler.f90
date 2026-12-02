@@ -183,7 +183,8 @@ contains
         write (unit, '(a)') '}'
         close (unit)
 
-        status = status_of('cc -o '//exe//' '//driver//' '//link_input)
+        status = status_of('cc -o '//exe//' '//driver//' '//link_input// &
+            ' -lm')
         if (status /= 0) then
             print *, 'FAIL: the output driver does not build'
             return
