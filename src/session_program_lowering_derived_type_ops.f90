@@ -3440,6 +3440,32 @@ contains
         call emit_typed_component_load(context, comp_kind, addr, value, error_msg)
     end subroutine lower_derived_component_element_load
 
+    logical function derived_subobject_target(context, type_index, comp_index, &
+                                              name)
+        ! A plain scalar derived component, or a parent component (which has
+        ! no component entry of its own).
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: type_index, comp_index
+        character(len=*), intent(in) :: name
+
+        derived_subobject_target = .false.
+        if (type_index <= 0) return
+        if (comp_index <= 0) then
+            derived_subobject_target = parent_component_type(context, type_index, &
+                                                             name) > 0
+            return
+        end if
+        if (context%derived_types(type_index)%component_type_index(comp_index) &
+            <= 0) return
+        if (component_is_indirect(context, type_index, comp_index)) return
+        if (component_is_polymorphic(context, type_index, comp_index)) return
+        if (context%derived_types(type_index)%component_array_size(comp_index) /= &
+            total_component_slots(context, &
+                context%derived_types(type_index)%component_type_index(comp_index))) &
+            return
+        derived_subobject_target = .true.
+    end function derived_subobject_target
+
     subroutine lower_derived_component_assignment(arena, node, target, context, &
                                                   value, error_msg)
         type(ast_arena_t), intent(in) :: arena
@@ -3459,6 +3485,14 @@ contains
         comp_index = 0
         if (type_index > 0) comp_index = find_derived_component(context, type_index, &
             target%component_name)
+        if (derived_subobject_target(context, type_index, comp_index, &
+                                     target%component_name)) then
+            value = i32_immediate(context%session, 0_c_int64_t)
+            call lower_derived_subobject_assignment(arena, node%target_index, &
+                node%value_index, derived_designator_type(arena, &
+                node%target_index, context), context, error_msg)
+            return
+        end if
         if (component_access_is_alloc_array(arena, target, context) .or. &
             component_alloc_rank_at(context, type_index, comp_index) == 2) then
             value = i32_immediate(context%session, 0_c_int64_t)
@@ -6615,6 +6649,14 @@ contains
         if (len_trim(error_msg) > 0) return
         comp_index = find_derived_component(context, base_type, node%component_name)
         if (comp_index <= 0) then
+            ! A parent component shares the address of its extension.
+            type_index = parent_component_type(context, base_type, &
+                                               node%component_name)
+            if (type_index > 0) then
+                addr = base_addr
+                call set_empty(error_msg)
+                return
+            end if
             error_msg = 'component is not declared for type '// &
                 trim(context%derived_types(base_type)%name)//': '// &
                 trim(node%component_name)

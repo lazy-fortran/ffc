@@ -57,8 +57,135 @@ contains
             call lower_derived_scalar_copy(context, symbol_index, src_index, &
                                            error_msg)
             if (len_trim(error_msg) == 0) handled = .true.
+            return
+        end if
+
+        if (derived_designator_type(arena, value_index, context) == type_index) &
+            then
+            call copy_derived_designator(arena, value_index, &
+                context%symbols(symbol_index)%element_address, type_index, &
+                context, error_msg)
+            handled = len_trim(error_msg) == 0
         end if
     end subroutine lower_derived_whole_assignment
+
+    integer function derived_designator_type(arena, node_index, context) &
+            result(type_index)
+        ! Type of a scalar derived subobject designator: a derived component
+        ! (also a parent component), an element of a derived array or of a
+        ! derived array component. 0 for anything else.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        integer :: symbol_index
+
+        type_index = 0
+        if (.not. node_exists(arena, node_index)) return
+        select type (node => arena%entries(node_index)%node)
+        type is (component_access_node)
+            type_index = component_base_type_index(arena, node_index, context)
+        type is (call_or_subscript_node)
+            if (.not. allocated(node%arg_indices)) return
+            if (node%base_expr_index > 0) then
+                type_index = component_base_type_index(arena, node_index, context)
+                return
+            end if
+            if (.not. allocated(node%name)) return
+            symbol_index = find_symbol_compat(context, node%name)
+            if (symbol_index <= 0) return
+            if (.not. context%symbols(symbol_index)%is_derived) return
+            if (.not. context%symbols(symbol_index)%is_array) return
+            type_index = context%symbols(symbol_index)%derived_type_index
+        end select
+    end function derived_designator_type
+
+    subroutine copy_derived_designator(arena, source_index, dest_address, &
+                                       type_index, context, error_msg)
+        ! Intrinsic assignment of the derived value designated by source_index
+        ! to the instance at dest_address: allocatable components of the
+        ! destination are released and those of the source are copied deeply.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: source_index
+        type(lr_operand_desc_t), intent(in) :: dest_address
+        integer, intent(in) :: type_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: source_address
+        integer :: source_type
+
+        call derived_instance_addr(arena, source_index, context, source_address, &
+                                   source_type, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call copy_derived_instance(context, dest_address, source_address, &
+                                   type_index, error_msg)
+    end subroutine copy_derived_designator
+
+    subroutine copy_derived_instance(context, dest_address, source_address, &
+                                     type_index, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(in) :: dest_address, source_address
+        integer, intent(in) :: type_index
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        call release_derived_array_element_components(context, dest_address, &
+            type_index, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_memcpy(context%session, dest_address, source_address, &
+                i64_immediate(context%session, &
+                    int(total_component_slots(context, type_index), &
+                        c_int64_t) * 4_c_int64_t), error_msg)) return
+        call deep_copy_derived_array_element_components(context, dest_address, &
+            source_address, type_index, error_msg)
+    end subroutine copy_derived_instance
+
+    subroutine lower_derived_subobject_assignment(arena, target_index, &
+                                                  value_index, type_index, &
+                                                  context, error_msg)
+        ! Assignment to a derived component or element, x%c = expr. The value
+        ! is evaluated (into a temporary when it has no variable of its own)
+        ! before the destination is defined.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: target_index, value_index, type_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: source_address, dest_address
+        integer :: value_type, temp_index, dest_type
+        logical :: handled
+
+        value_type = derived_value_type(arena, value_index, context)
+        if (value_type > 0) then
+            if (value_type /= type_index) then
+                error_msg = 'derived assignment value has another type than '// &
+                    'the variable'
+                return
+            end if
+            call define_derived_temporary(context, value_type, temp_index, &
+                                          error_msg)
+            if (len_trim(error_msg) > 0) return
+            call lower_derived_value_into(arena, value_index, context, &
+                                          temp_index, handled, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. handled) then
+                error_msg = 'derived assignment value cannot be evaluated'
+                return
+            end if
+            source_address = context%symbols(temp_index)%element_address
+        else
+            call derived_instance_addr(arena, value_index, context, &
+                                       source_address, value_type, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (value_type /= type_index) then
+                error_msg = 'derived assignment value has another type than '// &
+                    'the variable'
+                return
+            end if
+        end if
+        call derived_instance_addr(arena, target_index, context, dest_address, &
+                                   dest_type, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call copy_derived_instance(context, dest_address, source_address, &
+                                   type_index, error_msg)
+    end subroutine lower_derived_subobject_assignment
 
     recursive subroutine lower_derived_value_into(arena, value_index, context, &
                                                   symbol_index, handled, &
