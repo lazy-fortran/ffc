@@ -33,6 +33,8 @@ module ffc_suite_group_07
         case_test_session_if_merge_fixed_array_compiler
     use ffc_case_test_session_image_control_compiler, only: &
         case_test_session_image_control_compiler
+    use ffc_case_test_session_image_inquiry_compiler, only: &
+        case_test_session_image_inquiry_compiler
     use ffc_case_test_session_implicit_dimension_data_compiler, only: &
         case_test_session_implicit_dimension_data_compiler
     use ffc_case_test_session_implicit_function_result_compiler, only: &
@@ -107,6 +109,8 @@ contains
             call case_test_session_if_merge_fixed_array_compiler()
         case ("test_session_image_control_compiler")
             call case_test_session_image_control_compiler()
+        case ("test_session_image_inquiry_compiler")
+            call case_test_session_image_inquiry_compiler()
         case ("test_session_implicit_dimension_data_compiler")
             call case_test_session_implicit_dimension_data_compiler()
         case ("test_session_implicit_function_result_compiler")

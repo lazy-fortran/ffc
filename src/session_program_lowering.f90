@@ -3846,6 +3846,14 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_pause
+        module subroutine lower_single_image_inquiry(arena, node, context, value, &
+                                                     error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(call_or_subscript_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: value
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_single_image_inquiry
         module subroutine lower_image_control(arena, node, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(image_control_node), intent(in) :: node
