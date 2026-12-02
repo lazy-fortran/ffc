@@ -177,5 +177,43 @@ subroutine case_test_session_c_interop_compiler()
         '   2.50000000    '//new_line('a'), &
         '/tmp/ffc_session_bindc_interface_result_test')) stop 8
 
+    ! A VALUE dummy of a BIND(C) procedure defined in Fortran is passed as the
+    ! value itself, as for a C callee (F2018 18.3.6).
+    if (.not. expect_output( &
+        'module m'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'contains'//new_line('a')// &
+        'subroutine show(i, x, y, n) bind(c)'//new_line('a')// &
+        'integer(c_int), value :: i'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'real(c_float), value :: y'//new_line('a')// &
+        'integer(c_int) :: n'//new_line('a')// &
+        'n = i + int(x*10) + int(y*100)'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'integer(c_long) function big(k) bind(c)'//new_line('a')// &
+        'integer(c_long), value :: k'//new_line('a')// &
+        'big = k * 3_c_long'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end module'//new_line('a')// &
+        'program main'//new_line('a')// &
+        'use m'//new_line('a')// &
+        'integer(c_int) :: n, j'//new_line('a')// &
+        'integer(c_long) :: r'//new_line('a')// &
+        'real(c_double) :: z'//new_line('a')// &
+        'j = 1'//new_line('a')// &
+        'z = 2.5d0'//new_line('a')// &
+        'call show(j, z, 0.5, n)'//new_line('a')// &
+        'print *, n'//new_line('a')// &
+        'call show(2_c_int, 1d0, 0.25, n)'//new_line('a')// &
+        'print *, n'//new_line('a')// &
+        'r = big(5000000000_c_long)'//new_line('a')// &
+        'print *, r'//new_line('a')// &
+        'end program main', &
+        '          76'//new_line('a')// &
+        '          37'//new_line('a')// &
+        '          15000000000'//new_line('a'), &
+        '/tmp/ffc_session_bindc_value_dummy_test')) stop 9
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

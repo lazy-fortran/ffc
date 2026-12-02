@@ -5063,7 +5063,8 @@ module session_program_lowering_impl
                                                  param_pos, &
                                                  is_optional, &
                                                  is_value, &
-                                                 intent_code)
+                                                 intent_code, &
+                                                 callee_bind_c)
             type(ast_arena_t), intent(in) :: arena
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: callee_name
@@ -5071,6 +5072,7 @@ module session_program_lowering_impl
             logical, intent(out) :: is_optional
             logical, intent(out) :: is_value
             integer, intent(out) :: intent_code
+            logical, intent(out), optional :: callee_bind_c
         end subroutine callee_dummy_contracts
         module subroutine lower_void_subroutine(arena, &
                                                 node, &

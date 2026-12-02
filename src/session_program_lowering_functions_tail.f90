@@ -2199,7 +2199,8 @@ contains
     end subroutine external_dummy_names
 
     subroutine callee_dummy_contracts(arena, context, callee_name, param_pos, &
-                                      is_optional, is_value, intent_code)
+                                      is_optional, is_value, intent_code, &
+                                      callee_bind_c)
         ! The OPTIONAL, VALUE, and INTENT contracts of callee_name's param_pos-th
         ! dummy. They come from the procedure's definition in this unit when it
         ! has one, and otherwise from the .fmod artefact of a separately compiled
@@ -2212,6 +2213,7 @@ contains
         logical, intent(out) :: is_optional
         logical, intent(out) :: is_value
         integer, intent(out) :: intent_code
+        logical, intent(out), optional :: callee_bind_c
         character(len=:), allocatable :: node_type, intent_token
         type(function_def_node), pointer :: fn_node
         type(subroutine_def_node), pointer :: sb_node
@@ -2220,6 +2222,7 @@ contains
         is_optional = .false.
         is_value = .false.
         intent_code = ARG_INTENT_NONE
+        if (present(callee_bind_c)) callee_bind_c = .false.
         if (param_pos < 1) return
         preferred_node = visible_nested_procedure_node(context, callee_name)
         if (preferred_node <= 0) preferred_node = visible_same_unit_procedure_node( &
@@ -2247,6 +2250,8 @@ contains
                     sb_node%body_indices, param_pos, intent_token, is_optional, &
                     is_value)
                 intent_code = arg_intent_code(intent_token)
+                if (present(callee_bind_c)) &
+                    callee_bind_c = has_bind_c(sb_node%bind_c_clause)
                 return
             else if (node_type == 'function_def_node' .or. &
                      node_type == 'function_def') then
@@ -2258,6 +2263,8 @@ contains
                     fn_node%body_indices, param_pos, intent_token, is_optional, &
                     is_value)
                 intent_code = arg_intent_code(intent_token)
+                if (present(callee_bind_c)) &
+                    callee_bind_c = has_bind_c(fn_node%bind_c_clause)
                 return
             end if
         end do
@@ -2268,6 +2275,8 @@ contains
         is_optional = context%external_procedures(idx)%arg_is_optional(param_pos)
         is_value = context%external_procedures(idx)%arg_is_value(param_pos)
         intent_code = context%external_procedures(idx)%arg_intents(param_pos)
+        if (present(callee_bind_c)) &
+            callee_bind_c = context%external_procedures(idx)%is_bind_c
     end subroutine callee_dummy_contracts
 
     integer function arg_intent_code(token) result(code)

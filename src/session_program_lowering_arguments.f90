@@ -3280,14 +3280,15 @@ recursive integer function expression_value_kind(arena, node_index, context, &
         type(lr_operand_desc_t), intent(out) :: arg
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: value
-        logical :: is_optional, is_value
+        logical :: is_optional, is_value, callee_bind_c
         integer :: intent_code, value_kind
 
         call set_empty(error_msg)
         handled_by_value = .false.
         if (param_pos < 1) return
         call callee_dummy_contracts(arena, context, callee_name, param_pos, &
-                                    is_optional, is_value, intent_code)
+                                    is_optional, is_value, intent_code, &
+                                    callee_bind_c)
         if (intent_code == ARG_INTENT_OUT .or. intent_code == ARG_INTENT_INOUT) then
             if (is_literal(arena, node_index)) then
                 error_msg = 'Actual argument to '//intent_text(intent_code)// &
@@ -3302,9 +3303,14 @@ recursive integer function expression_value_kind(arena, node_index, context, &
         call lower_expression_by_kind(arena, node_index, context, value_kind, &
                                       value, error_msg)
         if (len_trim(error_msg) > 0) return
-        call make_reference_argument(context, value_kind, value, arg, error_msg)
-        if (len_trim(error_msg) > 0) return
         handled_by_value = .true.
+        ! A BIND(C) procedure receives an interoperable VALUE scalar in the
+        ! C calling convention, as the value itself (F2018 18.3.6).
+        if (callee_bind_c .and. is_bind_c_direct_value_kind(value_kind)) then
+            arg = value
+            return
+        end if
+        call make_reference_argument(context, value_kind, value, arg, error_msg)
     end subroutine check_dummy_contract_actual
 
     function intent_text(intent_code) result(text)
