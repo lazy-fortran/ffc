@@ -1641,6 +1641,34 @@ contains
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
     end subroutine lower_external_i32_call
 
+    module subroutine lower_c_ptr_result_call(arena, node, ext_idx, context, &
+                                              value, error_msg)
+        ! A BIND(C) function whose result is C_PTR or C_FUNPTR returns a C
+        ! pointer in the integer return register.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        integer, intent(in) :: ext_idx
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t), allocatable :: args(:)
+        integer, allocatable :: copyback_indices(:)
+        integer :: empty_args(0)
+
+        if (allocated(node%arg_indices)) then
+            call prepare_bind_c_args(arena, node%arg_indices, ext_idx, context, &
+                                     args, copyback_indices, error_msg)
+        else
+            call prepare_bind_c_args(arena, empty_args, ext_idx, context, args, &
+                                     copyback_indices, error_msg)
+        end if
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_c_aggregate_call(context%session, &
+                trim(context%external_procedures(ext_idx)%c_name), args, &
+                lr_type_ptr_s(context%session%handle), value, error_msg)) return
+        call copy_back_reference_args(context, args, copyback_indices, error_msg)
+    end subroutine lower_c_ptr_result_call
+
     subroutine lower_external_void_call(arena, node_index, ext_idx, context, &
                                         error_msg)
         ! Lower a CALL to a registered bind(c) subroutine.
