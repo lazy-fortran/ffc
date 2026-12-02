@@ -81,6 +81,70 @@ subroutine case_test_session_goto_compiler()
         '/tmp/ffc_session_computed_goto_oob_test')) stop 1
     print *, 'PASS: out-of-range computed goto falls through'
 
+    ! A GOTO inside a DO body targets a labeled statement of that body.
+    if (.not. expect_output( &
+        'program main'//new_line('a')// &
+        '    implicit none'//new_line('a')// &
+        '    integer :: i, s'//new_line('a')// &
+        '    s = 0'//new_line('a')// &
+        '    do i = 1, 4'//new_line('a')// &
+        '        if (i == 2) goto 10'//new_line('a')// &
+        '        s = s + i'//new_line('a')// &
+        '10      s = s + 100'//new_line('a')// &
+        '    end do'//new_line('a')// &
+        '    print *, s'//new_line('a')// &
+        'end program main', &
+        '         408'//new_line('a'), &
+        '/tmp/ffc_session_goto_do_body_test')) stop 1
+    print *, 'PASS: goto targets a label inside a DO body'
+
+    ! A GOTO leaves a nested loop and keeps real values from the last pass.
+    if (.not. expect_output( &
+        'program main'//new_line('a')// &
+        '    implicit none'//new_line('a')// &
+        '    integer :: i, j'//new_line('a')// &
+        '    real :: x'//new_line('a')// &
+        '    x = 0.0'//new_line('a')// &
+        '    do i = 1, 10'//new_line('a')// &
+        '        do j = 1, 10'//new_line('a')// &
+        '            x = x + 0.5'//new_line('a')// &
+        '            if (i*j > 12) goto 50'//new_line('a')// &
+        '        end do'//new_line('a')// &
+        '    end do'//new_line('a')// &
+        '50  print *, i, j, x'//new_line('a')// &
+        'end program main', &
+        '           2           7   8.50000000    '//new_line('a'), &
+        '/tmp/ffc_session_goto_loop_exit_test')) stop 1
+    print *, 'PASS: goto leaves nested loops with real state intact'
+
+    ! Labels and GOTO work in subroutine and function bodies.
+    if (.not. expect_output( &
+        'integer function f(n)'//new_line('a')// &
+        '    integer :: n'//new_line('a')// &
+        '    f = 0'//new_line('a')// &
+        '    if (n < 0) goto 90'//new_line('a')// &
+        '    f = n * 2'//new_line('a')// &
+        '    return'//new_line('a')// &
+        '90  f = -1'//new_line('a')// &
+        'end function f'//new_line('a')// &
+        'subroutine s(a)'//new_line('a')// &
+        '    real :: a, t'//new_line('a')// &
+        '    t = a'//new_line('a')// &
+        '10  if (t > 20.0) goto 20'//new_line('a')// &
+        '    t = t * 3'//new_line('a')// &
+        '    goto 10'//new_line('a')// &
+        '20  print *, t'//new_line('a')// &
+        'end subroutine s'//new_line('a')// &
+        'program main'//new_line('a')// &
+        '    integer :: f'//new_line('a')// &
+        '    print *, f(3), f(-2)'//new_line('a')// &
+        '    call s(2.5)'//new_line('a')// &
+        'end program main', &
+        '           6          -1'//new_line('a')// &
+        '   22.5000000    '//new_line('a'), &
+        '/tmp/ffc_session_goto_procedure_test')) stop 1
+    print *, 'PASS: goto lowers inside procedure bodies'
+
     ! PAUSE writes its banner to stderr and waits on stdin; end-of-input ends
     ! the job after flushing earlier output, so "after" is never printed (#280).
     if (.not. expect_eof_stderr_and_exit( &

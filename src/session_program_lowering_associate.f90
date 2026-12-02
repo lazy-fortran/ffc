@@ -97,7 +97,7 @@ contains
                         'allocatable array aliases are not supported', error_msg)
                     return
                 end if
-                call materialize_scalar_associate_source(context, src_idx, &
+                call materialize_scalar_symbol(context, src_idx, &
                     error_msg)
                 if (len_trim(error_msg) > 0) return
                 idx = associate_symbol_slot(context, binding)
@@ -283,11 +283,11 @@ contains
         call attach_symbol_binding(context, idx, binding)
     end subroutine bind_associate_name
 
-    subroutine materialize_scalar_associate_source(context, symbol_index, &
+    module subroutine materialize_scalar_symbol(context, symbol_index, &
             error_msg)
-        ! Ordinary local scalars use SSA values until an ASSOCIATE selector
-        ! needs storage. Materialize that value once so the original and the
-        ! associate name share storage for subsequent reads and writes.
+        ! Ordinary local scalars use SSA values until an ASSOCIATE selector or
+        ! a GOTO edge needs storage. Materialize that value once so every
+        ! later read and write goes through the same slot.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: symbol_index
         character(len=:), allocatable, intent(out) :: error_msg
@@ -327,7 +327,7 @@ contains
         current_value = context%symbols(symbol_index)%value
         call store_reference_value(context, symbol_index, &
             current_value, error_msg)
-    end subroutine materialize_scalar_associate_source
+    end subroutine materialize_scalar_symbol
 
     recursive logical function associate_selector_is_array(arena, node_index, &
             context) result(is_arr)
