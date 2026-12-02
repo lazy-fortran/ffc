@@ -1028,6 +1028,11 @@ contains
         kind = VALUE_I32
         if (node%base_expr_index <= 0) return
         if (.not. node_exists(arena, node%base_expr_index)) return
+        if (is_type_bound_method_call(arena, node, context)) then
+            kind = method_call_value_kind(arena, node, context)
+            if (kind == 0) kind = VALUE_I32
+            return
+        end if
         select type (acc => arena%entries(node%base_expr_index)%node)
         type is (component_access_node)
             kind = derived_component_access_kind(arena, acc, context)

@@ -32,6 +32,7 @@ subroutine case_test_session_typebound_override_dispatch_compiler()
     if (.not. test_underscore_escape_boundaries_do_not_collide()) &
         all_passed = .false.
     if (.not. test_duplicate_binding_is_rejected()) all_passed = .false.
+    if (.not. test_deferred_bindings_dispatch()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: type-bound override dispatch'
@@ -442,5 +443,94 @@ contains
             'declares the type-bound procedure "speak" more than once', &
             '/tmp/ffc_tbp_duplicate_binding')
     end function test_duplicate_binding_is_rejected
+
+    logical function test_deferred_bindings_dispatch()
+        ! Deferred function and subroutine bindings of an abstract type take the
+        ! passed object and the result kind from their abstract interface.
+        character(len=*), parameter :: source = &
+            'module shapes'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type, abstract :: shape'//new_line('a')// &
+            '    integer :: id = 0'//new_line('a')// &
+            '  contains'//new_line('a')// &
+            '    procedure(area_i), deferred :: area'//new_line('a')// &
+            '    procedure(scale_i), deferred :: scale'//new_line('a')// &
+            '    procedure :: report'//new_line('a')// &
+            '  end type shape'//new_line('a')// &
+            '  abstract interface'//new_line('a')// &
+            '    real function area_i(s)'//new_line('a')// &
+            '      import :: shape'//new_line('a')// &
+            '      class(shape), intent(in) :: s'//new_line('a')// &
+            '    end function area_i'//new_line('a')// &
+            '    subroutine scale_i(s, f)'//new_line('a')// &
+            '      import :: shape'//new_line('a')// &
+            '      class(shape), intent(inout) :: s'//new_line('a')// &
+            '      real, intent(in) :: f'//new_line('a')// &
+            '    end subroutine scale_i'//new_line('a')// &
+            '  end interface'//new_line('a')// &
+            '  type, extends(shape) :: square'//new_line('a')// &
+            '    real :: a = 1.0'//new_line('a')// &
+            '  contains'//new_line('a')// &
+            '    procedure :: area => square_area'//new_line('a')// &
+            '    procedure :: scale => square_scale'//new_line('a')// &
+            '  end type square'//new_line('a')// &
+            '  type, extends(shape) :: rect'//new_line('a')// &
+            '    real :: w = 1.0, h = 1.0'//new_line('a')// &
+            '  contains'//new_line('a')// &
+            '    procedure :: area => rect_area'//new_line('a')// &
+            '    procedure :: scale => rect_scale'//new_line('a')// &
+            '  end type rect'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine report(s)'//new_line('a')// &
+            '    class(shape), intent(in) :: s'//new_line('a')// &
+            '    print *, s%id, s%area()'//new_line('a')// &
+            '  end subroutine report'//new_line('a')// &
+            '  real function square_area(s)'//new_line('a')// &
+            '    class(square), intent(in) :: s'//new_line('a')// &
+            '    square_area = s%a * s%a'//new_line('a')// &
+            '  end function square_area'//new_line('a')// &
+            '  subroutine square_scale(s, f)'//new_line('a')// &
+            '    class(square), intent(inout) :: s'//new_line('a')// &
+            '    real, intent(in) :: f'//new_line('a')// &
+            '    s%a = s%a * f'//new_line('a')// &
+            '  end subroutine square_scale'//new_line('a')// &
+            '  real function rect_area(s)'//new_line('a')// &
+            '    class(rect), intent(in) :: s'//new_line('a')// &
+            '    rect_area = s%w * s%h'//new_line('a')// &
+            '  end function rect_area'//new_line('a')// &
+            '  subroutine rect_scale(s, f)'//new_line('a')// &
+            '    class(rect), intent(inout) :: s'//new_line('a')// &
+            '    real, intent(in) :: f'//new_line('a')// &
+            '    s%w = s%w * f'//new_line('a')// &
+            '    s%h = s%h * f'//new_line('a')// &
+            '  end subroutine rect_scale'//new_line('a')// &
+            'end module shapes'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use shapes'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  class(shape), allocatable :: s'//new_line('a')// &
+            '  type(square) :: q'//new_line('a')// &
+            '  type(rect) :: r'//new_line('a')// &
+            '  real :: total'//new_line('a')// &
+            '  q%id = 1'//new_line('a')// &
+            '  q%a = 3.0'//new_line('a')// &
+            '  r%id = 2'//new_line('a')// &
+            '  r%w = 2.0'//new_line('a')// &
+            '  r%h = 5.0'//new_line('a')// &
+            '  allocate(s, source=q)'//new_line('a')// &
+            '  call s%scale(2.0)'//new_line('a')// &
+            '  total = s%area()'//new_line('a')// &
+            '  call s%report()'//new_line('a')// &
+            '  deallocate(s)'//new_line('a')// &
+            '  allocate(s, source=r)'//new_line('a')// &
+            '  call s%scale(0.5)'//new_line('a')// &
+            '  total = total + s%area()'//new_line('a')// &
+            '  call s%report()'//new_line('a')// &
+            '  print *, total, s%area() > 2.0'//new_line('a')// &
+            'end program main'
+
+        test_deferred_bindings_dispatch = &
+            expect_output_matches_gfortran(source, 'deferred_bindings_dispatch')
+    end function test_deferred_bindings_dispatch
 
 end subroutine case_test_session_typebound_override_dispatch_compiler

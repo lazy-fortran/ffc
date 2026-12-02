@@ -3022,6 +3022,42 @@ contains
         if (len_trim(err) > 0) is_type_bound_method_call = .true.
     end function is_type_bound_method_call
 
+    integer function method_call_value_kind(arena, node, context) &
+            result(value_kind)
+        ! Result kind of the implementation bound to obj%m(args). Zero when the
+        ! call is not a resolvable type-bound function.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+        integer :: base_var_index, external_index, n
+        character(len=:), allocatable :: impl_name, pass_name, err
+        logical :: found
+
+        value_kind = 0
+        call method_call_info(arena, node, context, base_var_index, impl_name, &
+                              pass_name, found, err)
+        if (.not. found) return
+        value_kind = contained_function_kind(context, impl_name)
+        if (value_kind /= 0) return
+        external_index = external_procedure_index(context, impl_name)
+        if (external_index > 0) then
+            value_kind = context%external_procedures(external_index)%return_value_kind
+            return
+        end if
+        ! A deferred binding resolves to its abstract interface body, which is
+        ! no registered procedure but still declares the result.
+        do n = 1, arena%size
+            if (.not. node_exists(arena, n)) cycle
+            select type (fn => arena%entries(n)%node)
+            type is (function_def_node)
+                if (.not. allocated(fn%name)) cycle
+                if (.not. same_name(fn%name, impl_name)) cycle
+                value_kind = procedure_value_kind(context, n)
+                return
+            end select
+        end do
+    end function method_call_value_kind
+
     subroutine method_call_arg_indices(node, base_var_index, position, combined)
         ! Insert obj (base_var_index) at the pass position; explicit method
         ! arguments fill the remaining slots in order.

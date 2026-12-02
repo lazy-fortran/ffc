@@ -1143,6 +1143,11 @@ contains
                             specific_names_buf = trim(binding%generic_list(g)%s)
                         end if
                     end do
+                else if (binding%is_deferred) then
+                    ! The interface supplies the characteristics of a deferred
+                    ! binding: its passed-object dummy and its result kind.
+                    if (allocated(binding%interface_name)) &
+                        specific_names_buf = trim(binding%interface_name)
                 else
                     specific_names_buf = trim(target_name_buf)
                 end if
