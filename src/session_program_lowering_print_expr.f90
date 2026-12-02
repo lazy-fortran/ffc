@@ -736,12 +736,13 @@ contains
                 return
             end if
             if (allocated(node%name)) then
-                ! ALLOCATED and ASSOCIATED are scalar logical inquiries, not
-                ! integer intrinsics. Route them through the shared logical
-                ! dispatcher so PRINT sees the same descriptor/component state
-                ! as an IF condition.
+                ! ALLOCATED, ASSOCIATED and C_ASSOCIATED are scalar logical
+                ! inquiries, not integer intrinsics. Route them through the
+                ! shared logical dispatcher so PRINT sees the same
+                ! descriptor/component state as an IF condition.
                 if (same_name(node%name, 'allocated') .or. &
-                    same_name(node%name, 'associated')) then
+                    same_name(node%name, 'associated') .or. &
+                    same_name(node%name, 'c_associated')) then
                     call lower_logical_expression(arena, node_index, context, &
                                                   value, error_msg)
                     if (len_trim(error_msg) > 0) return
