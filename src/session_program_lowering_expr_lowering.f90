@@ -519,6 +519,13 @@ contains
                 external_procedure_index(context, node%name) <= 0) then
                 kind = integer_intrinsic_result_kind(arena, node, context)
                 if (kind > 0) return
+                ! The frontend does not know these specific names of REAL and
+                ! types float(i) like its integer argument.
+                select case (lowercase_text(trim(node%name)))
+                case ('float', 'dfloat', 'sngl')
+                    if (.not. is_contained_function_reference(node, context)) &
+                        return
+                end select
             end if
             call call_argument_kinds(arena, node, context, VALUE_I32, &
                                      call_arg_count, call_arg_kinds)

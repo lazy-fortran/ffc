@@ -81,6 +81,8 @@ contains
             '  integer(2) :: i2 = 2_2'//new_line('a')// &
             '  integer(4) :: i4 = 4_4'//new_line('a')// &
             '  integer(8) :: i8 = 8_8'//new_line('a')// &
+            '  real :: x'//new_line('a')// &
+            '  real(8) :: d'//new_line('a')// &
             '  if (float(i1) /= 1.0) stop 1'//new_line('a')// &
             '  if (float(i2) /= 2.0) stop 2'//new_line('a')// &
             '  if (float(i4) /= 4.0) stop 3'//new_line('a')// &
@@ -92,6 +94,9 @@ contains
             '  if (kind(float(i8)) /= kind(1.0)) stop 9'//new_line('a')// &
             '  if (kind(dfloat(i4)) /= kind(1.0_8)) stop 10'//new_line('a')// &
             '  if (dfloat(i4*i2) /= 8.0d0) stop 11'//new_line('a')// &
+            '  x = float(i4)'//new_line('a')// &
+            '  d = dfloat(i2)'//new_line('a')// &
+            '  if (x /= 4.0 .or. d /= 2.0d0) stop 12'//new_line('a')// &
             '  stop 0'//new_line('a')// &
             'end program main'
 
