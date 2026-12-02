@@ -1009,3 +1009,33 @@ float _ffc_cmath4(int op, int part, float re, float im) {
     float complex w = ffc_cmathf(op, CMPLXF(re, im));
     return part ? cimagf(w) : crealf(w);
 }
+
+/* ---- Integer exponentiation ------------------------------ */
+
+/* base**e for default integers (F2018 10.1.5.2.2). A negative
+ * exponent means 1/(base**|e|) in integer division, so only
+ * a base of 1 or -1 yields a nonzero result. Products wrap
+ * modulo 2**32 through unsigned arithmetic instead of being
+ * undefined, as gfortran's results do. */
+int _ffc_ipow_i32(int base, int e) {
+    unsigned int result = 1u;
+    unsigned int factor = (unsigned int)base;
+
+    if (e < 0) {
+        if (base == 1) {
+            return 1;
+        }
+        if (base == -1) {
+            return (e % 2 == 0) ? 1 : -1;
+        }
+        return 0;
+    }
+    while (e > 0) {
+        if (e & 1) {
+            result *= factor;
+        }
+        factor *= factor;
+        e >>= 1;
+    }
+    return (int)result;
+}

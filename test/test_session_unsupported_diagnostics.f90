@@ -41,7 +41,6 @@ subroutine case_test_session_unsupported_diagnostics()
     if (.not. test_external_real_function_call_diagnostic()) all_passed = .false.
     if (.not. test_external_logical_function_call_diagnostic()) &
         all_passed = .false.
-    if (.not. test_integer_exponent_operator_diagnostic()) all_passed = .false.
     if (.not. test_allocate_statement_diagnostic()) all_passed = .false.
     if (.not. test_deallocate_statement_diagnostic()) all_passed = .false.
     if (.not. test_return_statement_lowers()) all_passed = .false.
@@ -68,8 +67,6 @@ subroutine case_test_session_unsupported_diagnostics()
     if (.not. test_cli_external_real_function_call_diagnostic()) &
         all_passed = .false.
     if (.not. test_cli_external_logical_function_call_diagnostic()) &
-        all_passed = .false.
-    if (.not. test_cli_integer_exponent_operator_diagnostic()) &
         all_passed = .false.
     if (.not. test_cli_allocate_statement_diagnostic()) all_passed = .false.
     if (.not. test_cli_deallocate_statement_diagnostic()) all_passed = .false.
@@ -315,18 +312,6 @@ contains
             'unsupported scalar logical function call', &
             '/tmp/ffc_session_external_logical_call_test')
     end function test_external_logical_function_call_diagnostic
-
-    logical function test_integer_exponent_operator_diagnostic()
-        character(len=*), parameter :: source = &
-            'program main'//new_line('a')// &
-            '  integer :: x'//new_line('a')// &
-            '  x = 2 ** (-1)'//new_line('a')// &
-            'end program main'
-
-        test_integer_exponent_operator_diagnostic = expect_error_contains( &
-            source, 'unsupported negative integer exponent', &
-            '/tmp/ffc_session_integer_exponent_operator_test')
-    end function test_integer_exponent_operator_diagnostic
 
     logical function test_allocate_statement_diagnostic()
         character(len=*), parameter :: source = &
@@ -628,19 +613,6 @@ contains
             'unsupported scalar logical function call', &
             '/tmp/ffc_cli_external_logical_call_test')
     end function test_cli_external_logical_function_call_diagnostic
-
-    logical function test_cli_integer_exponent_operator_diagnostic()
-        character(len=*), parameter :: source = &
-            'program main'//new_line('a')// &
-            '  integer :: x'//new_line('a')// &
-            '  x = 2 ** (-1)'//new_line('a')// &
-            'end program main'
-
-        test_cli_integer_exponent_operator_diagnostic = &
-            expect_cli_error_contains(source, &
-            'unsupported negative integer exponent', &
-            '/tmp/ffc_cli_integer_exponent_operator_test')
-    end function test_cli_integer_exponent_operator_diagnostic
 
     logical function test_cli_allocate_statement_diagnostic()
         ! The CLI retries an undeclared allocate target under lazy inference,

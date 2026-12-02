@@ -478,7 +478,16 @@ contains
             if (.not. allocated(node%name)) return
             symbol_index = resolve_symbol_at_node(context, node_index, node%name)
             if (symbol_index > 0) then
-                if (context%symbols(symbol_index)%is_array) return
+                if (is_elementwise_array_operand(context, symbol_index)) then
+                    kind = integer_element_kind(arena, node, symbol_index, context)
+                    return
+                end if
+            end if
+            if (symbol_index <= 0 .and. .not. &
+                is_contained_i32_function(context, node%name) .and. &
+                external_procedure_index(context, node%name) <= 0) then
+                kind = integer_intrinsic_result_kind(arena, node, context)
+                if (kind > 0) return
             end if
             call call_argument_kinds(arena, node, context, VALUE_I32, &
                                      call_arg_count, call_arg_kinds)
@@ -504,6 +513,72 @@ contains
             end select
         end if
     end function integer_operand_kind
+
+    integer function integer_element_kind(arena, node, symbol_index, context) &
+            result(kind)
+        ! a(i, j) with one scalar subscript per dimension is an integer scalar
+        ! of the array's kind. Sections stay array-valued.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        integer, intent(in) :: symbol_index
+        type(lowering_context_t), intent(in) :: context
+        integer :: i
+
+        kind = 0
+        if (.not. allocated(node%arg_indices)) return
+        if (size(node%arg_indices) /= context%symbols(symbol_index)%array_rank) &
+            return
+        do i = 1, size(node%arg_indices)
+            if (.not. node_exists(arena, node%arg_indices(i))) return
+            select type (arg => arena%entries(node%arg_indices(i))%node)
+            type is (range_expression_node)
+                return
+            type is (array_slice_node)
+                return
+            end select
+            if (expression_value_rank(arena, node%arg_indices(i), context) /= 0) &
+                return
+        end do
+        select case (context%symbols(symbol_index)%value_kind)
+        case (VALUE_I8, VALUE_I16, VALUE_I32, VALUE_I64)
+            kind = context%symbols(symbol_index)%value_kind
+        end select
+    end function integer_element_kind
+
+    recursive integer function integer_intrinsic_result_kind(arena, node, &
+                                                             context) result(kind)
+        ! Integer-valued intrinsic references, so that an integer quotient such
+        ! as mod(i, j) / j is not evaluated in real arithmetic (F2018 10.1.5.2.2).
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+        integer :: i, arg_kind
+
+        kind = 0
+        if (.not. allocated(node%arg_indices)) return
+        if (size(node%arg_indices) < 1) return
+        select case (lowercase_text(trim(node%name)))
+        case ('mod', 'modulo', 'abs', 'iabs', 'min', 'max', 'min0', 'max0', &
+                'sign', 'isign', 'dim', 'idim', 'iand', 'ior', 'ieor', 'not', &
+                'ishft', 'ibset', 'ibclr', 'ibits')
+            do i = 1, size(node%arg_indices)
+                arg_kind = integer_operand_kind(arena, node%arg_indices(i), context)
+                if (arg_kind <= 0) then
+                    kind = 0
+                    return
+                end if
+                if (i == 1) then
+                    kind = arg_kind
+                else
+                    kind = wider_integer_kind(kind, arg_kind)
+                end if
+            end do
+        case ('int', 'nint', 'floor', 'ceiling', 'ifix', 'idint', 'idnint', &
+                'len', 'len_trim', 'ichar', 'iachar')
+            ! A KIND= argument may select another integer kind.
+            if (size(node%arg_indices) == 1) kind = VALUE_I32
+        end select
+    end function integer_intrinsic_result_kind
 
     integer function wider_integer_kind(left_kind, right_kind) result(kind)
         integer, intent(in) :: left_kind, right_kind
@@ -623,6 +698,12 @@ contains
                     return
                 end if
             end block
+            ! An integer operation keeps integer semantics and converts its
+            ! result (F2018 10.1.5.2.2), so 7/2 in a real context is 3.0.
+            if (integer_operand_kind(arena, node_index, context) > 0) then
+                call lower_f32_operand(arena, node_index, context, value, error_msg)
+                return
+            end if
             call get_binary_op_info(arena, node_index, bin_op, bin_left, &
                                     bin_right, bin_line, bin_col, error_msg)
             if (len_trim(error_msg) > 0) return
@@ -965,6 +1046,12 @@ contains
                     return
                 end if
             end block
+            ! An integer operation keeps integer semantics and converts its
+            ! result (F2018 10.1.5.2.2), so 7/2 in a real context is 3.0.
+            if (integer_operand_kind(arena, node_index, context) > 0) then
+                call lower_f64_operand(arena, node_index, context, value, error_msg)
+                return
+            end if
             call get_binary_op_info(arena, node_index, bin_op, bin_left, &
                                     bin_right, bin_line, bin_col, error_msg)
             if (len_trim(error_msg) > 0) return

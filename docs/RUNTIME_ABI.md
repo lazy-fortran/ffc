@@ -1004,6 +1004,16 @@ compiler-emitted function still calls `malloc` or `free`.
 | 6004 | release of a pointer that is not live |
 | 6005 | release of storage the descriptor does not own |
 
+### Integer exponentiation
+
+| Symbol | Signature |
+|---|---|
+| `_ffc_ipow_i32` | `int _ffc_ipow_i32(int base, int e)` |
+
+A default-integer `x**n` whose exponent is not a nonnegative literal calls
+this entry. A negative exponent gives `1/(x**|n|)` in integer division, and
+products wrap modulo $2^{32}$.
+
 ## Store width and the declared store type
 
 A store takes its width from the **value** operand, with exactly one narrowing

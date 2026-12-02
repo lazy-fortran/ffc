@@ -69,8 +69,7 @@ contains
         call lower_i32_expression(arena, bin_left, context, lhs, error_msg)
         if (len_trim(error_msg) > 0) return
         if (trim(bin_op) == '**') then
-            call lower_i32_pow(arena, bin_right, bin_line, bin_col, &
-                context, lhs, value, error_msg)
+            call lower_i32_pow(arena, bin_right, context, lhs, value, error_msg)
             return
         end if
         call lower_i32_expression(arena, bin_right, context, rhs, error_msg)
@@ -216,24 +215,18 @@ contains
     use liric_session_bindings, only: LR_OP_MUL
     integer(c_int64_t) :: exponent
     character(len=:), allocatable :: parse_error
-    type(lr_operand_desc_t) :: product
+    type(lr_operand_desc_t) :: product, args(2)
     integer(c_int64_t) :: i
 
     call parse_i32_constant(arena, exp_index, exponent, 'exponent', &
         parse_error)
-    if (len_trim(parse_error) > 0) then
-        call unsupported_feature_error('integer exponent', line, column, &
-            'direct LIRIC session only supports '// &
-            'a non-negative integer literal '// &
-            'exponent', error_msg)
-        return
-    end if
-    if (exponent < 0_c_int64_t) then
-        call unsupported_feature_error('negative integer exponent', line, &
-            column, &
-            'direct LIRIC session only supports '// &
-            'a non-negative integer literal '// &
-            'exponent', error_msg)
+    if (len_trim(parse_error) > 0 .or. exponent < 0_c_int64_t) then
+        call lower_i32_expression(arena, exp_index, context, args(2), error_msg)
+        if (len_trim(error_msg) > 0) return
+        args(1) = base
+        if (.not. emit_c_i32_call(context%session, '_ffc_ipow_i32', args, &
+            value, error_msg)) return
+        call set_empty(error_msg)
         return
     end if
 

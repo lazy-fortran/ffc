@@ -10,7 +10,7 @@ module ffc_case_test_session_integer_pow_compiler
 end module ffc_case_test_session_integer_pow_compiler
 
 subroutine case_test_session_integer_pow_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: expect_exit_status, expect_output
     implicit none
     save
 
@@ -23,9 +23,11 @@ subroutine case_test_session_integer_pow_compiler()
     if (.not. test_integer_pow_one_is_identity()) all_passed = .false.
     if (.not. test_integer_pow_small()) all_passed = .false.
     if (.not. test_integer_pow_variable_base()) all_passed = .false.
+    if (.not. test_integer_pow_runtime_exponent()) all_passed = .false.
+    if (.not. test_integer_quotient_in_real_context()) all_passed = .false.
 
     if (.not. all_passed) stop 1
-    print *, 'PASS: integer ** literal exponent lowers through direct LIRIC'
+    print *, 'PASS: integer ** and integer quotients keep integer semantics'
 
 contains
 
@@ -82,5 +84,49 @@ contains
             source, 27, &
             '/tmp/ffc_session_pow_varbase_test')
     end function test_integer_pow_variable_base
+
+    logical function test_integer_pow_runtime_exponent()
+        ! A negative exponent is 1/(x**|n|) in integer division
+        ! (F2018 10.1.5.2.2). A real destination converts the integer power.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: j, n, k'//new_line('a')// &
+            '  real :: r'//new_line('a')// &
+            '  j = 2'//new_line('a')// &
+            '  n = 4'//new_line('a')// &
+            '  print *, 3**n, (-2)**n, 2**(-1), (-1)**(-3), (-1)**(-4)'// &
+            new_line('a')// &
+            '  k = 0'//new_line('a')// &
+            '  do n = 0, 5'//new_line('a')// &
+            '    k = k + 2**n'//new_line('a')// &
+            '  end do'//new_line('a')// &
+            '  r = j**n'//new_line('a')// &
+            '  print *, k, r'//new_line('a')// &
+            'end program main'
+
+        test_integer_pow_runtime_exponent = expect_output(source, &
+            '          81          16           0          -1           1'// &
+            new_line('a')//'          63   64.0000000    '//new_line('a'), &
+            '/tmp/ffc_session_pow_runtime_test')
+    end function test_integer_pow_runtime_exponent
+
+    logical function test_integer_quotient_in_real_context()
+        ! i / j with integer operands truncates before the real conversion.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: i, j'//new_line('a')// &
+            '  real :: r'//new_line('a')// &
+            '  double precision :: d'//new_line('a')// &
+            '  i = 7'//new_line('a')// &
+            '  j = 2'//new_line('a')// &
+            '  r = i / j'//new_line('a')// &
+            '  d = mod(i, 4) / j + 0.5d0'//new_line('a')// &
+            '  print *, r, d'//new_line('a')// &
+            'end program main'
+
+        test_integer_quotient_in_real_context = expect_output(source, &
+            '   3.00000000       1.5000000000000000     '//new_line('a'), &
+            '/tmp/ffc_session_int_quotient_real_test')
+    end function test_integer_quotient_in_real_context
 
 end subroutine case_test_session_integer_pow_compiler
