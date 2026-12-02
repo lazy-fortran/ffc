@@ -10,7 +10,8 @@ module ffc_case_test_session_whole_array_arithmetic_compiler
 end module ffc_case_test_session_whole_array_arithmetic_compiler
 
 subroutine case_test_session_whole_array_arithmetic_compiler()
-    use ffc_test_support, only: scratch_path, expect_output
+    use ffc_test_support, only: scratch_path, expect_output, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -18,6 +19,7 @@ subroutine case_test_session_whole_array_arithmetic_compiler()
     if (.not. test_rank2_whole_array_arithmetic()) stop 1
     if (.not. test_mixed_kind_whole_array_expressions()) stop 1
     if (.not. test_large_constant_shape_arrays()) stop 1
+    if (.not. test_mixed_kind_print_in_procedure()) stop 1
     print *, 'PASS: whole-array copy and elemental arithmetic lower through direct LIRIC'
 
 contains
@@ -104,5 +106,26 @@ contains
             '   4.00000000       4.00000000               3'//new_line('a'), &
             '/tmp/ffc_session_whole_array_large_test')
     end function test_large_constant_shape_arrays
+
+    logical function test_mixed_kind_print_in_procedure()
+        ! j + 0.5 runs through a real-typed view of j. The operand j must
+        ! still load as the integer array, not through that view.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  call sub()'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine sub()'//new_line('a')// &
+            '    real :: s(3)'//new_line('a')// &
+            '    integer :: j(3)'//new_line('a')// &
+            '    j = [7, 8, 9]'//new_line('a')// &
+            '    s = j - 1'//new_line('a')// &
+            '    print *, s / 2'//new_line('a')// &
+            '    print *, j + 0.5'//new_line('a')// &
+            '    print *, j'//new_line('a')// &
+            '  end subroutine sub'//new_line('a')// &
+            'end program main'
+        test_mixed_kind_print_in_procedure = expect_output_matches_gfortran( &
+            source, 'whole_array_mixed_kind_procedure')
+    end function test_mixed_kind_print_in_procedure
 
 end subroutine case_test_session_whole_array_arithmetic_compiler
