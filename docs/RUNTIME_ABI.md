@@ -1073,6 +1073,18 @@ POPCNT, POPPAR, LEADZ, TRAILZ, SHIFTL, SHIFTR, SHIFTA, MASKL and MASKR are
 `op` 0 to 8. `i` holds the argument of a `bits`-bit integer sign-extended,
 `n` is the shift count, and the result is sign-extended from `bits` bits.
 
+### DATE_AND_TIME
+
+| Symbol | Signature |
+|---|---|
+| `_ffc_dat_snapshot` | `void _ffc_dat_snapshot(void)` |
+| `_ffc_dat_text` | `void _ffc_dat_text(int which, char *dest, long long len)` |
+| `_ffc_dat_values` | `void _ffc_dat_values(int *values)` |
+
+A DATE_AND_TIME call first takes one clock snapshot, then fills DATE
+(`which` 0), TIME (1) and ZONE (2), blank-padded or truncated to `len`, and the
+eight VALUES elements from that snapshot.
+
 ### Real model and Bessel intrinsics
 
 | Symbol | Signature |

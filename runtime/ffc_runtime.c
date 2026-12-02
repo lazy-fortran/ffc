@@ -3311,3 +3311,67 @@ void _ffc_rd_char_array(char *p, long long n, long long len) {
         _ffc_rd_char(p + i * len, len);
     }
 }
+
+/* ---- DATE_AND_TIME --------------------------------------- */
+
+/* DATE_AND_TIME (16.9.59) reads the clock once, in
+ * _ffc_dat_snapshot, so that DATE, TIME, ZONE and VALUES of
+ * one call describe the same instant. _ffc_dat_text fills a
+ * character variable of length len with DATE (which 0),
+ * TIME (1) or ZONE (2), blank-padded or truncated, and
+ * _ffc_dat_values the eight VALUES elements. */
+#include <time.h>
+
+static struct tm ffc_dat_tm;
+static int ffc_dat_ms;
+static int ffc_dat_zone_minutes;
+
+void _ffc_dat_snapshot(void) {
+    struct timespec now;
+    struct tm utc;
+    time_t local_as_utc;
+
+    clock_gettime(CLOCK_REALTIME, &now);
+    localtime_r(&now.tv_sec, &ffc_dat_tm);
+    gmtime_r(&now.tv_sec, &utc);
+    utc.tm_isdst = ffc_dat_tm.tm_isdst;
+    local_as_utc = mktime(&utc);
+    ffc_dat_zone_minutes =
+        (int)(difftime(now.tv_sec, local_as_utc) / 60.0);
+    ffc_dat_ms = (int)(now.tv_nsec / 1000000L);
+}
+
+void _ffc_dat_text(int which, char *dest, long long len) {
+    char text[40];
+    int zone = ffc_dat_zone_minutes;
+    long long i, n;
+
+    if (which == 0) {
+        snprintf(text, sizeof text, "%04d%02d%02d",
+                 ffc_dat_tm.tm_year + 1900, ffc_dat_tm.tm_mon + 1,
+                 ffc_dat_tm.tm_mday);
+    } else if (which == 1) {
+        snprintf(text, sizeof text, "%02d%02d%02d.%03d",
+                 ffc_dat_tm.tm_hour, ffc_dat_tm.tm_min,
+                 ffc_dat_tm.tm_sec, ffc_dat_ms);
+    } else {
+        snprintf(text, sizeof text, "%c%02d%02d",
+                 zone < 0 ? '-' : '+', abs(zone) / 60,
+                 abs(zone) % 60);
+    }
+    n = (long long)strlen(text);
+    for (i = 0; i < len; i++) {
+        dest[i] = i < n ? text[i] : ' ';
+    }
+}
+
+void _ffc_dat_values(int *values) {
+    values[0] = ffc_dat_tm.tm_year + 1900;
+    values[1] = ffc_dat_tm.tm_mon + 1;
+    values[2] = ffc_dat_tm.tm_mday;
+    values[3] = ffc_dat_zone_minutes;
+    values[4] = ffc_dat_tm.tm_hour;
+    values[5] = ffc_dat_tm.tm_min;
+    values[6] = ffc_dat_tm.tm_sec;
+    values[7] = ffc_dat_ms;
+}
