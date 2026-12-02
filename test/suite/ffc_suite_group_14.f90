@@ -1,4 +1,8 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_scalar_print_compiler, only: &
+        case_test_session_scalar_print_compiler
+    use ffc_case_test_session_scalar_procedure_call_compiler, only: &
+        case_test_session_scalar_procedure_call_compiler
     use ffc_case_test_session_scalar_reduction_compiler, only: &
         case_test_session_scalar_reduction_compiler
     use ffc_case_test_session_scope_binding_negative_control_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_14
         case_test_session_sum_expr_compiler
     use ffc_case_test_session_symbol_table, only: &
         case_test_session_symbol_table
-    use ffc_case_test_session_target_attribute_compiler, only: &
-        case_test_session_target_attribute_compiler
-    use ffc_case_test_session_timing_intrinsics_compiler, only: &
-        case_test_session_timing_intrinsics_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_scalar_print_compiler")
+            call case_test_session_scalar_print_compiler()
+        case ("test_session_scalar_procedure_call_compiler")
+            call case_test_session_scalar_procedure_call_compiler()
         case ("test_session_scalar_reduction_compiler")
             call case_test_session_scalar_reduction_compiler()
         case ("test_session_scope_binding_negative_control_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_sum_expr_compiler()
         case ("test_session_symbol_table")
             call case_test_session_symbol_table()
-        case ("test_session_target_attribute_compiler")
-            call case_test_session_target_attribute_compiler()
-        case ("test_session_timing_intrinsics_compiler")
-            call case_test_session_timing_intrinsics_compiler()
         case default
             matched = .false.
         end select

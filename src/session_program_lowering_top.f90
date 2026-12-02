@@ -1146,6 +1146,11 @@ contains
                 call lower_namelist_read(node, context, error_msg)
                 return
             end if
+            if (runtime_read_applies(arena, node, context)) then
+                call lower_runtime_read(arena, node_index, node, context, &
+                                        error_msg)
+                return
+            end if
             if (is_internal_read(node, context)) then
                 call lower_internal_read(arena, node, context, error_msg)
                 return
@@ -1190,11 +1195,11 @@ contains
                 call check_io_spec_types(node%io_control_list, context, error_msg)
                 if (len_trim(error_msg) > 0) return
             end if
-            if (runtime_formatted_write_applies(arena, node, context)) then
+            if (is_namelist_write(node, context)) then
+                call lower_namelist_write(node, context, error_msg)
+            else if (runtime_formatted_write_applies(arena, node, context)) then
                 call lower_runtime_formatted_write(arena, node_index, node, &
                                                    context, error_msg)
-            else if (is_namelist_write(node, context)) then
-                call lower_namelist_write(node, context, error_msg)
             else if (is_internal_write(node, context)) then
                 call lower_internal_write(arena, node, context, error_msg)
             else if (is_stdout_write(node)) then

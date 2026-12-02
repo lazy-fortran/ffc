@@ -470,7 +470,11 @@ A formatted `print` or `write` whose items are all scalars (to standard
 output, an external unit or a scalar internal file) interprets its format at
 run time (see `docs/RUNTIME_ABI.md`, formatted transfer). The format may be a
 character constant, a `FORMAT` statement label or a character variable, and
-`advance='no'` keeps the record open. Statements with array or implied-do items
+`advance='no'` keeps the record open. List-directed `write` to an external unit
+or internal file takes the same path. A formatted or list-directed `read` from
+standard input, an external unit or a scalar internal file into scalar variables
+and elements of default integer and real arrays is interpreted at run time too,
+with `IOSTAT=`, `IOMSG=`, `END=` and `ERR=`. Statements with array or implied-do items
 still expand a constant format at compile time. Decimal and character fields on
 that compile-time path lower to printf-shaped directives. Their minimum digits
 and truncation use the printf precision field:

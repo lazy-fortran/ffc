@@ -933,6 +933,30 @@ format or an item whose type does not match its edit descriptor writes a
 | `_ffc_fmt_end` | `int _ffc_fmt_end(void)` | Runs the remaining control edit descriptors up to the next data edit descriptor, colon or end of format, ends the record and returns the I/O status. |
 | `_ffc_unit_set_sign` | `void _ffc_unit_set_sign(int unit, int plus)` | Records `SIGN='PLUS'` (1) or `SUPPRESS`/`PROCESSOR_DEFINED` (0) from `OPEN`. |
 
+A NULL `fmt` with `fmt_len` -1 selects list-directed output in gfortran's
+layout: a blank starts each record and separates items except two adjacent
+character items, integers are right-justified in 4, 6, 11 or 20 columns by
+kind, and reals take 9 or 17 significant digits in 16 or 25 columns, in F form
+for exponents 0 to the digit count and in 1P E form otherwise.
+
+Formatted and list-directed `READ` (F2018 13.7, 13.10.3) use the same format
+interpreter on whole records. Records shorter than a field are blank padded
+(`PAD='YES'`). List-directed input accepts value separators, null values, `r*c`
+and `r*` repeats, a terminating slash, quoted character constants that may span
+records, and parenthesized complex constants. After an error or end of file the
+remaining items keep their values.
+
+| Symbol | Signature | Contract |
+|---|---|---|
+| `_ffc_rd_begin` | `void _ffc_rd_begin(int unit, const char *fmt, long long fmt_len, int handles)` | Starts input from an external unit and reads its first record. NULL `fmt` with length -1 is list-directed. `handles` is nonzero when the statement has `IOSTAT=`, `END=` or `ERR=`, otherwise `_ffc_rd_end` stops the program on an error or end of file. |
+| `_ffc_rd_begin_internal` | `void _ffc_rd_begin_internal(const char *buf, long long reclen, long long nrec, const char *fmt, long long fmt_len, int handles)` | Starts input from an internal file of `nrec` records of `reclen` characters. |
+| `_ffc_rd_int` | `void _ffc_rd_int(void *p, int kind)` | Integer item of `kind` bytes at `p`. I, B, O, Z and G editing. |
+| `_ffc_rd_real` | `void _ffc_rd_real(void *p, int kind)` | Real item of `kind` 4 or 8. Without a decimal point the last `d` digits are the fraction, and without an exponent the scale factor applies. |
+| `_ffc_rd_complex` | `void _ffc_rd_complex(void *p, int kind)` | Complex item, two reals of `kind` bytes each. |
+| `_ffc_rd_logical` | `void _ffc_rd_logical(void *p, int kind)` | Logical item stored as 1 or 0 in `kind` bytes. |
+| `_ffc_rd_char` | `void _ffc_rd_char(char *p, long long len)` | Character item of length `len`, blank padded. Under `Aw` with `w > len` the rightmost `len` characters are kept. |
+| `_ffc_rd_end` | `int _ffc_rd_end(void)` | Runs trailing control edit descriptors and returns the status: 0, -1 at end of file or 5010 for a value that does not convert. |
+
 ### Preconnected units
 
 Unit 5 is standard input, unit 6 standard output, and unit 0 standard error.

@@ -50,7 +50,7 @@ module ffc_runtime_link
     ! Every runtime entry point the lowerer is allowed to call. Each issue
     ! that moves compiler-emitted code behind the runtime ABI adds its symbols
     ! here and to docs/RUNTIME_ABI.md.
-    character(len=*), parameter :: FFC_RUNTIME_SYMBOLS(46) = &
+    character(len=*), parameter :: FFC_RUNTIME_SYMBOLS(54) = &
         [character(len=32) :: '_ffc_runtime_probe', &
          '_ffc_unit_status', '_ffc_unit_newunit', '_ffc_unit_open', &
          '_ffc_unit_is_open', '_ffc_unit_file', '_ffc_unit_rewind', &
@@ -70,7 +70,10 @@ module ffc_runtime_link
          '_ffc_ipow_i32', '_ffc_bits', &
          '_ffc_fmt_begin', '_ffc_fmt_begin_internal', '_ffc_fmt_end', &
          '_ffc_fmt_int', '_ffc_fmt_real', '_ffc_fmt_complex', &
-         '_ffc_fmt_logical', '_ffc_fmt_char', '_ffc_unit_set_sign']
+         '_ffc_fmt_logical', '_ffc_fmt_char', '_ffc_unit_set_sign', &
+         '_ffc_rd_begin', '_ffc_rd_begin_internal', '_ffc_rd_end', &
+         '_ffc_rd_int', '_ffc_rd_real', '_ffc_rd_complex', &
+         '_ffc_rd_logical', '_ffc_rd_char']
 
 contains
 

@@ -1,8 +1,9 @@
 submodule (session_program_lowering_impl) session_program_lowering_formatted_output
-    !! Formatted PRINT and WRITE through the runtime format interpreter
-    !! (_ffc_fmt_* in runtime/ffc_runtime.c). The format is passed as text,
-    !! so literal formats, FORMAT statements and character-variable formats
-    !! share one path, and edit-descriptor semantics live in one place.
+    !! Formatted PRINT and WRITE, and formatted and list-directed READ,
+    !! through the runtime transfer interpreter (_ffc_fmt_* and _ffc_rd_* in
+    !! runtime/ffc_runtime.c). The format is passed as text, so literal
+    !! formats, FORMAT statements and character-variable formats share one
+    !! path, and edit-descriptor semantics live in one place.
     use ast_nodes_io, only: format_statement_node
     implicit none
 
@@ -54,8 +55,12 @@ contains
     end if
     if (node%format_expr_index <= 0) then
         if (.not. allocated(node%format_spec)) return
-        if (trim(node%format_spec) == '*') return
         if (len_trim(node%format_spec) == 0) return
+        ! List-directed PRINT and WRITE to standard output keep their own
+        ! lowering for now.
+        if (trim(node%format_spec) == '*' .and. &
+            is_stdout_unit_text(node%unit_spec)) return
+        if (.not. format_name_is_character(node%format_spec, context)) return
     end if
     if (allocated(node%specifiers)) then
         do i = 1, size(node%specifiers)
@@ -102,9 +107,9 @@ contains
     if (allocated(node%format_spec)) format_spec = node%format_spec
     format_node = node%format_expr_index
     if (format_node <= 0) format_node = write_specifier_node(node, 'fmt')
-    call runtime_format_operands(arena, node_index, format_spec, &
-                                 format_node, context, fmt_ptr, fmt_len, &
-                                 error_msg)
+    call transfer_format_operands(arena, node_index, format_spec, &
+                                  node%format_expr_index, format_node, &
+                                  context, fmt_ptr, fmt_len, error_msg)
     if (len_trim(error_msg) > 0) return
     unit_node = write_specifier_node(node, 'unit')
     if (unit_node > 0 .and. .not. is_stdout_unit_text(node%unit_spec)) then
@@ -151,6 +156,455 @@ contains
     if (len_trim(error_msg) > 0) return
     call store_write_iostat_success(node, context, error_msg)
     end procedure lower_runtime_formatted_write
+
+    module procedure runtime_read_applies
+    integer :: i, unit_node
+
+    applies = .false.
+    if (allocated(node%namelist_group)) then
+        if (len_trim(node%namelist_group) > 0) return
+    end if
+    if (node%format_expr_index <= 0) then
+        if (.not. allocated(node%format_spec)) return
+        if (len_trim(node%format_spec) == 0) return
+        if (.not. format_name_is_character(node%format_spec, context)) return
+    end if
+    if (allocated(node%specifiers)) then
+        do i = 1, size(node%specifiers)
+            if (.not. allocated(node%specifiers(i)%name)) return
+            select case (node%specifiers(i)%name)
+            case ('unit', 'fmt', 'iostat', 'iomsg', 'end', 'err')
+            case default
+                return
+            end select
+        end do
+    end if
+    unit_node = read_specifier_node(node, 'unit')
+    if (unit_node > 0 .and. .not. is_stdin_unit_text(node%unit_spec)) then
+        if (expression_value_rank(arena, unit_node, context) /= 0) return
+        if (.not. is_character_operand(arena, unit_node, context)) then
+            if (expression_value_kind(arena, unit_node, context, &
+                                      VALUE_I32) /= VALUE_I32) return
+        end if
+    else if (.not. is_stdin_unit_text(node%unit_spec)) then
+        return
+    end if
+    if (allocated(node%var_indices)) then
+        do i = 1, size(node%var_indices)
+            if (.not. runtime_read_item_supported(arena, node%var_indices(i), &
+                                                  context)) return
+        end do
+    end if
+    applies = .true.
+    end procedure runtime_read_applies
+
+    module procedure lower_runtime_read
+    type(lr_operand_desc_t) :: fmt_ptr, fmt_len, unit_op, buf_ptr, buf_len
+    type(lr_operand_desc_t) :: args(4), iargs(6), status, handles
+    type(lr_operand_desc_t), allocatable :: noargs(:)
+    character(len=:), allocatable :: format_spec, iostat_name, iomsg_name
+    character(len=:), allocatable :: end_label, err_label
+    integer :: unit_node, format_node, i
+    logical :: internal
+
+    call set_empty(error_msg)
+    internal = .false.
+    iostat_name = ''
+    iomsg_name = ''
+    end_label = ''
+    err_label = ''
+    if (allocated(node%io_control_list)) then
+        call io_control_value(node%io_control_list, 'iostat', iostat_name)
+        call io_control_value(node%io_control_list, 'iomsg', iomsg_name)
+        call io_control_value(node%io_control_list, 'end', end_label)
+        call io_control_value(node%io_control_list, 'err', err_label)
+    end if
+    if (len_trim(iostat_name) > 0 .or. len_trim(end_label) > 0 .or. &
+        len_trim(err_label) > 0) then
+        handles = i32_immediate(context%session, 1_c_int64_t)
+    else
+        handles = i32_immediate(context%session, 0_c_int64_t)
+    end if
+    format_spec = ''
+    if (allocated(node%format_spec)) format_spec = node%format_spec
+    format_node = node%format_expr_index
+    if (format_node <= 0) format_node = read_specifier_node(node, 'fmt')
+    call transfer_format_operands(arena, node_index, format_spec, &
+                                  node%format_expr_index, format_node, &
+                                  context, fmt_ptr, fmt_len, error_msg)
+    if (len_trim(error_msg) > 0) return
+    unit_node = read_specifier_node(node, 'unit')
+    if (unit_node > 0 .and. .not. is_stdin_unit_text(node%unit_spec)) then
+        if (is_character_operand(arena, unit_node, context)) then
+            call char_expr_operands(arena, unit_node, context, buf_ptr, &
+                                    buf_len, error_msg)
+            if (len_trim(error_msg) > 0) return
+            iargs(1) = buf_ptr
+            if (.not. emit_liric_i32_to_i64(context%session, buf_len, &
+                    iargs(2), error_msg, sign_extend=.true.)) return
+            iargs(3) = i64_immediate(context%session, 1_c_int64_t)
+            iargs(4) = fmt_ptr
+            iargs(5) = fmt_len
+            iargs(6) = handles
+            if (.not. emit_void_call(context%session, &
+                    '_ffc_rd_begin_internal', iargs, error_msg)) return
+            internal = .true.
+        else
+            call lower_expression_by_kind(arena, unit_node, context, &
+                                          VALUE_I32, unit_op, error_msg)
+            if (len_trim(error_msg) > 0) return
+        end if
+    else
+        unit_op = i32_immediate(context%session, 5_c_int64_t)
+    end if
+    if (.not. internal) then
+        args(1) = unit_op
+        args(2) = fmt_ptr
+        args(3) = fmt_len
+        args(4) = handles
+        if (.not. emit_void_call(context%session, '_ffc_rd_begin', args, &
+                                 error_msg)) return
+    end if
+    if (allocated(node%var_indices)) then
+        do i = 1, size(node%var_indices)
+            call emit_runtime_read_item(arena, node%var_indices(i), context, &
+                                        error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+    end if
+    allocate (noargs(0))
+    if (.not. emit_i32_call(context%session, '_ffc_rd_end', noargs, status, &
+                            error_msg)) return
+    call store_io_status(context, iostat_name, iomsg_name, status, error_msg)
+    if (len_trim(error_msg) > 0) return
+    call branch_on_read_status(context, node, end_label, LR_CMP_EQ, -1, &
+                               status, error_msg)
+    if (len_trim(error_msg) > 0) return
+    call branch_on_read_status(context, node, err_label, LR_CMP_SGT, 0, &
+                               status, error_msg)
+    end procedure lower_runtime_read
+
+    logical function format_name_is_character(spec, context) result(ok)
+        ! A bare name in the format position may also be a NAMELIST group
+        ! (F2018 12.6.2.1), which takes the namelist lowering instead.
+        character(len=*), intent(in) :: spec
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: text
+        integer :: sym
+
+        ok = .true.
+        text = trim(adjustl(spec))
+        if (text == '*') return
+        if (scan(text(1:1), '0123456789(''"') > 0) return
+        sym = find_symbol_compat(context, text)
+        ok = sym > 0
+        if (ok) ok = context%symbols(sym)%value_kind == VALUE_CHARACTER
+    end function format_name_is_character
+
+    logical function is_stdin_unit_text(unit_spec) result(is_stdin)
+        character(len=:), allocatable, intent(in) :: unit_spec
+
+        is_stdin = .false.
+        if (.not. allocated(unit_spec)) return
+        is_stdin = trim(adjustl(unit_spec)) == '*'
+    end function is_stdin_unit_text
+
+    integer function read_specifier_node(node, name) result(index)
+        type(read_statement_node), intent(in) :: node
+        character(len=*), intent(in) :: name
+        integer :: i
+
+        index = 0
+        if (.not. allocated(node%specifiers)) return
+        do i = 1, size(node%specifiers)
+            if (.not. allocated(node%specifiers(i)%name)) cycle
+            if (node%specifiers(i)%name == name) then
+                index = node%specifiers(i)%value_node_index
+                return
+            end if
+        end do
+    end function read_specifier_node
+
+    logical function runtime_read_item_supported(arena, item, context) &
+            result(supported)
+        ! Scalar variables of intrinsic type and elements of numeric or
+        ! logical arrays. A character variable needs a declared length,
+        ! because the runtime fills the target in place.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: item
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: name, error_msg
+        integer :: sym, vk
+
+        supported = .false.
+        if (.not. node_exists(arena, item)) return
+        if (is_identifier(arena, item)) then
+            call get_identifier_name(arena, item, name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            sym = resolve_symbol_at_node(context, item, name)
+            if (sym <= 0) return
+            associate (s => context%symbols(sym))
+                if (s%is_array .or. s%is_parameter .or. s%is_derived) return
+                if (s%is_pointer .or. s%is_allocatable) return
+                select case (s%value_kind)
+                case (VALUE_CHARACTER)
+                    supported = .not. s%is_deferred_character .and. &
+                                .not. s%is_runtime_fixed_character .and. &
+                                s%character_length > 0
+                case (VALUE_I8, VALUE_I16, VALUE_I32, VALUE_I64, VALUE_F32, &
+                        VALUE_F64, VALUE_LOGICAL)
+                    supported = .true.
+                end select
+            end associate
+            return
+        end if
+        select type (n => arena%entries(item)%node)
+        type is (call_or_subscript_node)
+            if (.not. n%is_array_access) return
+            if (.not. allocated(n%name)) return
+            sym = find_symbol_compat(context, n%name)
+            if (sym <= 0) return
+            if (.not. context%symbols(sym)%is_array) return
+            if (expression_value_rank(arena, item, context) /= 0) return
+            vk = context%symbols(sym)%value_kind
+            supported = vk == VALUE_I32 .or. vk == VALUE_F32 .or. &
+                        vk == VALUE_F64
+        end select
+    end function runtime_read_item_supported
+
+    subroutine emit_runtime_read_item(arena, item, context, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: item
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: name
+        type(lr_operand_desc_t) :: address
+        integer :: sym, vk
+
+        call set_empty(error_msg)
+        if (is_identifier(arena, item)) then
+            call get_identifier_name(arena, item, name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            sym = resolve_symbol_at_node(context, item, name)
+            if (context%symbols(sym)%value_kind == VALUE_CHARACTER) then
+                call read_fixed_character_symbol(context, sym, error_msg)
+                return
+            end if
+            call scalar_symbol_address(context, sym, address, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call emit_read_call(context, context%symbols(sym)%value_kind, &
+                                address, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call reload_scalar_symbol(context, sym, error_msg)
+            return
+        end if
+        select type (n => arena%entries(item)%node)
+        type is (call_or_subscript_node)
+            sym = find_symbol_compat(context, n%name)
+            vk = context%symbols(sym)%value_kind
+            if (vk == VALUE_I32) then
+                call lower_i32_array_element_address(arena, n, context, &
+                                                     address, error_msg)
+            else
+                call lower_array_element_address_for_kind(arena, n, context, &
+                                                          vk, address, &
+                                                          error_msg)
+            end if
+            if (len_trim(error_msg) > 0) return
+            call emit_read_call(context, vk, address, error_msg)
+        end select
+    end subroutine emit_runtime_read_item
+
+    subroutine emit_read_call(context, vk, address, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: vk
+        type(lr_operand_desc_t), intent(in) :: address
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: args(2)
+        character(len=:), allocatable :: entry
+        integer :: kind_bytes
+
+        select case (vk)
+        case (VALUE_F32)
+            entry = '_ffc_rd_real'
+            kind_bytes = 4
+        case (VALUE_F64)
+            entry = '_ffc_rd_real'
+            kind_bytes = 8
+        case (VALUE_LOGICAL)
+            entry = '_ffc_rd_logical'
+            kind_bytes = 4
+        case (VALUE_I8)
+            entry = '_ffc_rd_int'
+            kind_bytes = 1
+        case (VALUE_I16)
+            entry = '_ffc_rd_int'
+            kind_bytes = 2
+        case (VALUE_I64)
+            entry = '_ffc_rd_int'
+            kind_bytes = 8
+        case default
+            entry = '_ffc_rd_int'
+            kind_bytes = 4
+        end select
+        args(1) = address
+        args(2) = i32_immediate(context%session, int(kind_bytes, c_int64_t))
+        if (.not. emit_void_call(context%session, entry, args, error_msg)) return
+        call set_empty(error_msg)
+    end subroutine emit_read_call
+
+    subroutine scalar_symbol_address(context, sym, address, error_msg)
+        ! The storage of a scalar read target. A register-held local gets a
+        ! stack slot seeded with its current value, since a null value or an
+        ! earlier failure must leave the variable unchanged.
+        use liric_session_memory_bindings, only: emit_i8_alloca, &
+            emit_i16_alloca, emit_i8_store, emit_i16_store
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym
+        type(lr_operand_desc_t), intent(out) :: address
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: previous
+        logical :: ok
+
+        call set_empty(error_msg)
+        if (context%symbols(sym)%has_address) then
+            address = context%symbols(sym)%address
+            return
+        end if
+        previous = context%symbols(sym)%value
+        select case (context%symbols(sym)%value_kind)
+        case (VALUE_I8)
+            ok = emit_i8_alloca(context%session, address, error_msg)
+            if (ok) ok = emit_i8_store(context%session, previous, address, &
+                                       error_msg)
+        case (VALUE_I16)
+            ok = emit_i16_alloca(context%session, address, error_msg)
+            if (ok) ok = emit_i16_store(context%session, previous, address, &
+                                        error_msg)
+        case (VALUE_I64)
+            ok = emit_i64_alloca(context%session, address, error_msg)
+            if (ok) ok = emit_i64_store(context%session, previous, address, &
+                                        error_msg)
+        case (VALUE_F32)
+            ok = emit_liric_f32_alloca(context%session, address, error_msg)
+            if (ok) ok = emit_liric_f32_store(context%session, previous, &
+                                              address, error_msg)
+        case (VALUE_F64)
+            ok = emit_liric_f64_alloca(context%session, address, error_msg)
+            if (ok) ok = emit_liric_f64_store(context%session, previous, &
+                                              address, error_msg)
+        case default
+            ok = emit_i32_alloca(context%session, address, error_msg)
+            if (ok) ok = emit_i32_store(context%session, previous, address, &
+                                        error_msg)
+        end select
+        if (.not. ok) return
+        context%symbols(sym)%address = address
+        context%symbols(sym)%has_address = .true.
+        context%symbols(sym)%is_reference = .true.
+        call set_empty(error_msg)
+    end subroutine scalar_symbol_address
+
+    subroutine reload_scalar_symbol(context, sym, error_msg)
+        use liric_session_memory_bindings, only: emit_i8_load, emit_i16_load
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: value
+        logical :: ok
+
+        associate (s => context%symbols(sym))
+            select case (s%value_kind)
+            case (VALUE_I8)
+                ok = emit_i8_load(context%session, s%address, value, error_msg)
+            case (VALUE_I16)
+                ok = emit_i16_load(context%session, s%address, value, error_msg)
+            case (VALUE_I64)
+                ok = emit_i64_load(context%session, s%address, value, error_msg)
+            case (VALUE_F32)
+                ok = emit_liric_f32_load(context%session, s%address, value, &
+                                         error_msg)
+            case (VALUE_F64)
+                ok = emit_liric_f64_load(context%session, s%address, value, &
+                                         error_msg)
+            case default
+                ok = emit_i32_load(context%session, s%address, value, error_msg)
+            end select
+        end associate
+        if (.not. ok) return
+        context%symbols(sym)%value = value
+        call set_empty(error_msg)
+    end subroutine reload_scalar_symbol
+
+    subroutine read_fixed_character_symbol(context, sym, error_msg)
+        ! The runtime fills a copy of the current value, which the ordinary
+        ! fixed-length assignment then stores, so a null value keeps it.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: buf, length, args(2)
+        integer :: n
+
+        n = context%symbols(sym)%character_length
+        length = i32_immediate(context%session, int(n, c_int64_t))
+        if (.not. emit_alloca_bytes(context%session, &
+                i64_immediate(context%session, int(n + 1, c_int64_t)), buf, &
+                error_msg)) return
+        if (context%symbols(sym)%has_character_value) then
+            if (.not. emit_memcpy(context%session, buf, &
+                    context%symbols(sym)%value, &
+                    i64_immediate(context%session, int(n, c_int64_t)), &
+                    error_msg)) return
+        else
+            call fill_spaces(context, buf, length, error_msg)
+            if (len_trim(error_msg) > 0) return
+        end if
+        args(1) = buf
+        args(2) = i64_immediate(context%session, int(n, c_int64_t))
+        if (.not. emit_void_call(context%session, '_ffc_rd_char', args, &
+                                 error_msg)) return
+        call store_fixed_character_value(context, sym, buf, length, error_msg)
+    end subroutine read_fixed_character_symbol
+
+    subroutine branch_on_read_status(context, node, label, predicate, &
+                                     threshold, status, error_msg)
+        ! END= and ERR= transfer control to their statement label when the
+        ! status shows end of file or an error.
+        type(lowering_context_t), intent(inout) :: context
+        type(read_statement_node), intent(in) :: node
+        character(len=*), intent(in) :: label
+        integer, intent(in) :: predicate, threshold
+        type(lr_operand_desc_t), intent(in) :: status
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: taken
+        integer(c_int32_t) :: target_block, continue_block
+        logical :: found
+
+        call set_empty(error_msg)
+        if (len_trim(label) == 0) return
+        if (.not. context%in_labeled_body) then
+            call unsupported_feature_error('read statement', node%line, &
+                node%column, 'END= and ERR= labels are only lowered inside '// &
+                'a labeled program body', error_msg)
+            return
+        end if
+        target_block = find_label_block(context, trim(label), found)
+        if (.not. found) then
+            error_msg = 'read branch targets undefined statement label: '// &
+                        trim(label)
+            return
+        end if
+        if (.not. emit_liric_i32_icmp(context%session, predicate, status, &
+                i32_immediate(context%session, int(threshold, c_int64_t)), &
+                taken, error_msg)) return
+        continue_block = create_liric_block(context%session)
+        if (.not. emit_liric_condbr(context%session, taken, target_block, &
+                                     continue_block, error_msg)) return
+        if (.not. set_liric_block(context%session, continue_block, error_msg)) &
+            return
+        context%current_block_id = continue_block
+        context%current_block_terminated = .false.
+    end subroutine branch_on_read_status
 
     logical function is_stdout_unit_text(unit_spec) result(is_stdout)
         character(len=:), allocatable, intent(in) :: unit_spec
@@ -369,6 +823,29 @@ contains
                                 error_msg)) return
         call set_empty(error_msg)
     end subroutine emit_runtime_format_end
+
+    subroutine transfer_format_operands(arena, stmt_index, format_spec, &
+                                        format_expr, format_node, context, &
+                                        fmt_ptr, fmt_len, error_msg)
+        ! A NULL format of length -1 tells the runtime to use list-directed
+        ! editing.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: stmt_index, format_expr, format_node
+        character(len=*), intent(in) :: format_spec
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: fmt_ptr, fmt_len
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        call set_empty(error_msg)
+        if (trim(adjustl(format_spec)) == '*' .and. format_expr <= 0) then
+            fmt_ptr = null_ptr_operand(context)
+            fmt_len = i64_immediate(context%session, -1_c_int64_t)
+            return
+        end if
+        call runtime_format_operands(arena, stmt_index, format_spec, &
+                                     format_node, context, fmt_ptr, fmt_len, &
+                                     error_msg)
+    end subroutine transfer_format_operands
 
     subroutine runtime_format_operands(arena, stmt_index, format_spec, &
                                        format_node, context, fmt_ptr, fmt_len, &
