@@ -3425,8 +3425,8 @@ contains
             end do
             if (have_dim) then
                 if (dim_value /= 1_c_int64_t .and. dim_value /= 2_c_int64_t) return
-                extent = merge(d2, d1, dim_value == 1_c_int64_t)
-                if (linear_index >= extent) return
+                extent = merge(d1, d2, dim_value == 1_c_int64_t)
+                if (linear_index >= merge(d2, d1, dim_value == 1_c_int64_t)) return
                 fixed_coord = linear_index
             else
                 if (linear_index >= 2) return
@@ -6184,7 +6184,8 @@ contains
             case default; return
             end select
             if (result_vk /= source_vk) return
-        else if (.not. is_comparison) then
+        else if (.not. is_comparison .and. reduce_op /= DIM_REDUCE_MIN + 2 .and. &
+                 reduce_op /= DIM_REDUCE_MAX + 2) then
             if (source_vk /= VALUE_LOGICAL) return
         end if
         if (reduce_op == DIM_REDUCE_COUNT .and. result_vk /= VALUE_I32) return

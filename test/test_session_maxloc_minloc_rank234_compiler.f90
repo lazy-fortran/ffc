@@ -64,6 +64,22 @@ subroutine case_test_session_maxloc_minloc_rank234_compiler()
         '  print *, hi, lo'//new_line('a')// &
         'end program main'
 
+    ! DIM= reduces along one dimension. A tie keeps the first location.
+    character(len=*), parameter :: rank2_dim_source = &
+        'program main'//new_line('a')// &
+        '  integer :: m(3,2), k(2), j(3)'//new_line('a')// &
+        '  real(8) :: d(2,2)'//new_line('a')// &
+        '  m = reshape([5, 5, 1, 2, 7, 7], [3, 2])'//new_line('a')// &
+        '  d = reshape([1d0, 1d0, -3d0, 2d0], [2, 2])'//new_line('a')// &
+        '  k = maxloc(m, dim=1)'//new_line('a')// &
+        '  j = minloc(m, 2)'//new_line('a')// &
+        '  print *, k, j'//new_line('a')// &
+        '  print *, minloc(m, dim=1), maxloc(m, dim=2), minloc(m, dim=2)'// &
+        new_line('a')// &
+        '  print *, maxloc(d, dim=1), minloc(d, dim=1), maxloc(d, dim=2)'// &
+        new_line('a')// &
+        'end program main'
+
     print *, '=== direct session rank-2/3/4 MAXLOC/MINLOC test ==='
     all_passed = matches_gfortran(rank2_source, &
         scratch_path('ffc_maxloc_minloc_rank2'))
@@ -71,6 +87,8 @@ subroutine case_test_session_maxloc_minloc_rank234_compiler()
         scratch_path('ffc_maxloc_minloc_rank3')) .and. all_passed
     all_passed = matches_gfortran(rank4_source, &
         scratch_path('ffc_maxloc_minloc_rank4')) .and. all_passed
+    all_passed = matches_gfortran(rank2_dim_source, &
+        scratch_path('ffc_maxloc_minloc_rank2_dim')) .and. all_passed
     if (.not. all_passed) stop 1
     print *, 'PASS: rank-2/3/4 coordinate vectors match gfortran'
 
