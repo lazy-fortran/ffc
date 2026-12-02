@@ -40,8 +40,9 @@ contains
             ! element inline (own leading spaces, no record break), so
             ! 'tag', arr and 'tag', arr(lo:hi) both work.
             block
-                logical :: array_handled
+                logical :: array_handled, empty_item
                 array_handled = .false.
+                empty_item = .false.
                 select type (item => arena%entries(node%expression_indices(i))%node)
                 type is (array_slice_node)
                     if (.not. is_character_substring(arena, &
@@ -60,13 +61,16 @@ contains
                 class default
                     call emit_cobound_print_items(arena, &
                         node%expression_indices(i), context, array_handled, &
-                        error_msg)
+                        empty_item, error_msg)
                     if (.not. array_handled .and. len_trim(error_msg) == 0) &
                         call emit_whole_array_print_items(arena, &
                         node%expression_indices(i), context, array_handled, &
                         error_msg, prev_is_char)
                 end select
                 if (len_trim(error_msg) > 0) return
+                ! A zero-size item writes nothing and leaves the separator
+                ! state of the previous item.
+                if (empty_item) cycle
                 if (array_handled) then
                     ! An implied-do reports the separator state of its last
                     ! object through prev_is_char; every other array item ends

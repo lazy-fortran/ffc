@@ -3916,11 +3916,11 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_single_image_inquiry
         module subroutine emit_cobound_print_items(arena, expr_index, context, &
-                                                   handled, error_msg)
+                                                   handled, empty, error_msg)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: expr_index
             type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
+            logical, intent(out) :: handled, empty
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_cobound_print_items
         module subroutine lower_image_control(arena, node, context, error_msg)
