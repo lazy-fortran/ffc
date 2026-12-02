@@ -145,7 +145,7 @@ module session_program_lowering_types
     integer, parameter, public :: F64_INTRINSIC_AINT = 30
     integer, parameter, public :: F64_INTRINSIC_ANINT = 31
     integer, parameter, public :: F64_INTRINSIC_REAL_MODEL = 32
-    character(len=18), parameter, public :: I32_INTRINSIC_NAMES(38) = &
+    character(len=18), parameter, public :: I32_INTRINSIC_NAMES(41) = &
         [character(len=18) :: 'abs', 'min', 'max', 'mod', &
         'iand', 'ior', 'ieor', 'xor', 'not', 'ishft', &
         'ishftc', 'sign', 'int', 'nint', 'floor', &
@@ -154,8 +154,8 @@ module session_program_lowering_types
         'selected_real_kind', 'modulo', 'dim', 'iabs', &
         'ibits', 'ibset', 'ibclr', 'bit_size', &
         'popcnt', 'poppar', 'leadz', 'trailz', 'shiftl', 'shiftr', &
-        'shifta', 'maskl', 'maskr']
-    integer, parameter, public :: I32_INTRINSIC_IDS(38) = &
+        'shifta', 'maskl', 'maskr', 'ifix', 'idint', 'idnint']
+    integer, parameter, public :: I32_INTRINSIC_IDS(41) = &
         [I32_INTRINSIC_ABS, I32_INTRINSIC_MIN, I32_INTRINSIC_MAX, &
         I32_INTRINSIC_MOD, I32_INTRINSIC_IAND, I32_INTRINSIC_IOR, &
         I32_INTRINSIC_IEOR, I32_INTRINSIC_IEOR, I32_INTRINSIC_NOT, &
@@ -173,7 +173,8 @@ module session_program_lowering_types
         I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_BIT_MODEL, &
         I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_BIT_MODEL, &
         I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_BIT_MODEL, &
-        I32_INTRINSIC_BIT_MODEL]
+        I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_INT, I32_INTRINSIC_INT, &
+        I32_INTRINSIC_NINT]
     character(len=12), parameter, public :: F64_INTRINSIC_NAMES(44) = &
         [character(len=12) :: 'abs', 'min', 'max', 'real', &
         'sign', 'sqrt', 'exp', 'log', 'sin', 'cos', &

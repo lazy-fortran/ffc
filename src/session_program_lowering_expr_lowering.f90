@@ -519,13 +519,6 @@ contains
                 external_procedure_index(context, node%name) <= 0) then
                 kind = integer_intrinsic_result_kind(arena, node, context)
                 if (kind > 0) return
-                ! The frontend does not know these specific names of REAL and
-                ! types float(i) like its integer argument.
-                select case (lowercase_text(trim(node%name)))
-                case ('float', 'dfloat', 'sngl')
-                    if (.not. is_contained_function_reference(node, context)) &
-                        return
-                end select
             end if
             call call_argument_kinds(arena, node, context, VALUE_I32, &
                                      call_arg_count, call_arg_kinds)
@@ -998,6 +991,13 @@ contains
             end block
             return
         end if
+        if (same_name(call_name, 'sngl') .and. &
+            .not. is_contained_f32_function(context, call_name) .and. &
+            .not. is_contained_f64_function(context, call_name)) then
+            call lower_legacy_double_narrowing(arena, node, context, value, &
+                                               error_msg)
+            return
+        end if
 
         if ((same_name(call_name, 'amin0') .or. same_name(call_name, 'amin1')) .and. &
             .not. is_contained_f32_function(context, call_name)) then
@@ -1344,6 +1344,19 @@ contains
             .not. is_contained_f64_function(context, call_name)) then
             call lower_legacy_integer_conversion(arena, node, context, .true., &
                                                  value, error_msg)
+            return
+        end if
+        if (same_name(call_name, 'sngl') .and. &
+            .not. is_contained_f32_function(context, call_name) .and. &
+            .not. is_contained_f64_function(context, call_name)) then
+            block
+                type(lr_operand_desc_t) :: narrow_value
+                call lower_legacy_double_narrowing(arena, node, context, &
+                                                   narrow_value, error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_liric_f32_to_f64(context%session, narrow_value, &
+                                                value, error_msg)) return
+            end block
             return
         end if
 

@@ -1055,6 +1055,35 @@ contains
         end if
     end subroutine lower_legacy_integer_conversion
 
+    recursive subroutine lower_legacy_double_narrowing(arena, node, context, &
+                                                       value, error_msg)
+        !! Lower SNGL. Like gfortran, accept a default real argument too.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: wide_value
+
+        if (.not. require_intrinsic_arg_count(node, 1, 1, error_msg)) return
+        select case (expression_value_kind(arena, node%arg_indices(1), context, &
+                                           VALUE_I32))
+        case (VALUE_F32)
+            call lower_f32_intrinsic_arg(arena, node%arg_indices(1), context, &
+                                         value, error_msg)
+            return
+        case (VALUE_F64)
+        case default
+            error_msg = trim(node%name)//' argument must be REAL'
+            return
+        end select
+        call lower_f64_intrinsic_arg(arena, node%arg_indices(1), context, &
+                                     wide_value, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_liric_f64_to_f32(context%session, wide_value, value, &
+                                        error_msg)) return
+    end subroutine lower_legacy_double_narrowing
+
     recursive subroutine lower_f32_intrinsic_arg(arena, node_index, context, value, &
                                                  error_msg)
         ! Lower an argument to an f32 intrinsic. Real literals and f32 variables
@@ -1322,8 +1351,27 @@ contains
         type(lr_operand_desc_t) :: arg
         type(lr_operand_desc_t) :: rounded
         type(lr_operand_desc_t) :: call_args(1)
+        integer :: max_args, required_kind
 
-        if (.not. require_intrinsic_arg_count(node, 1, 2, error_msg)) return
+        ! The specific names IFIX, IDINT and IDNINT take one argument of a
+        ! fixed real kind and no KIND argument.
+        max_args = 2
+        select case (lowercase_text(trim(node%name)))
+        case ('ifix')
+            max_args = 1
+            required_kind = VALUE_F32
+        case ('idint', 'idnint')
+            max_args = 1
+            required_kind = VALUE_F64
+        end select
+        if (.not. require_intrinsic_arg_count(node, 1, max_args, error_msg)) return
+        if (max_args == 1) then
+            if (expression_value_kind(arena, node%arg_indices(1), context, &
+                                      VALUE_I32) /= required_kind) then
+                error_msg = trim(node%name)//' argument has the wrong type'
+                return
+            end if
+        end if
         call lower_f64_intrinsic_arg(arena, node%arg_indices(1), context, arg, &
                                      error_msg)
         if (len_trim(error_msg) > 0) return
