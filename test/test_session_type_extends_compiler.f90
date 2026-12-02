@@ -10,7 +10,8 @@ module ffc_case_test_session_type_extends_compiler
 end module ffc_case_test_session_type_extends_compiler
 
 subroutine case_test_session_type_extends_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: expect_exit_status, expect_error_contains, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -26,6 +27,7 @@ subroutine case_test_session_type_extends_compiler()
     if (.not. test_child_overrides_parent_binding()) all_passed = .false.
     if (.not. test_child_adds_own_binding()) all_passed = .false.
     if (.not. test_missing_parent_diagnostic()) all_passed = .false.
+    if (.not. test_parent_component_access()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: type extension lowers through direct LIRIC'
@@ -212,5 +214,44 @@ contains
             source, 'Parent type not found', &
             '/tmp/ffc_extends_missing_parent_test')
     end function test_missing_parent_diagnostic
+
+    logical function test_parent_component_access()
+        ! c%base and c%mid%base name the parent components of a two-level
+        ! extension (F2023 7.5.7.2). Reads and writes through them reach the
+        ! inherited components.
+        character(len=*), parameter :: source = &
+            'module m'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type :: base'//new_line('a')// &
+            '    integer :: i = 0'//new_line('a')// &
+            '    real :: x = 0.5'//new_line('a')// &
+            '  end type base'//new_line('a')// &
+            '  type, extends(base) :: mid'//new_line('a')// &
+            '    integer :: j = 0'//new_line('a')// &
+            '  end type mid'//new_line('a')// &
+            '  type, extends(mid) :: leaf'//new_line('a')// &
+            '    integer :: k = 0'//new_line('a')// &
+            '  end type leaf'//new_line('a')// &
+            'end module m'//new_line('a')// &
+            'program p'//new_line('a')// &
+            '  use m'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type(leaf) :: c'//new_line('a')// &
+            '  type(mid) :: d'//new_line('a')// &
+            '  c%i = 1'//new_line('a')// &
+            '  c%j = 2'//new_line('a')// &
+            '  c%k = 3'//new_line('a')// &
+            '  c%base%i = c%base%i + 10'//new_line('a')// &
+            '  c%mid%j = c%mid%j * 5'//new_line('a')// &
+            '  c%mid%base%x = 2.25'//new_line('a')// &
+            '  d%base%i = 7'//new_line('a')// &
+            '  print *, c%i, c%j, c%k, c%x'//new_line('a')// &
+            '  print *, c%base%i, c%mid%j, c%mid%base%x, c%mid%i'//new_line('a')// &
+            '  print *, d%i, d%base%i'//new_line('a')// &
+            'end program p'
+
+        test_parent_component_access = &
+            expect_output_matches_gfortran(source, 'parent_component_access')
+    end function test_parent_component_access
 
 end subroutine case_test_session_type_extends_compiler

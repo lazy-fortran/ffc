@@ -6203,6 +6203,15 @@ contains
         component_index = find_derived_component(context, outer_type, &
                                                  node%component_name)
         if (component_index <= 0) then
+            type_index = parent_component_type(context, outer_type, &
+                                               node%component_name)
+            if (type_index > 0) then
+                if (present(owner_type_index)) owner_type_index = outer_type
+                if (present(owner_component_index)) owner_component_index = 0
+                element_base = base_off
+                call set_empty(error_msg)
+                return
+            end if
             error_msg = 'component is not declared for type '// &
                 trim(context%derived_types(outer_type)%name)//': '// &
                 trim(node%component_name)
@@ -6791,6 +6800,30 @@ contains
         call set_empty(error_msg)
     end subroutine store_char_component_value
 
+    integer function parent_component_type(context, type_index, name) &
+            result(ancestor)
+        ! The parent component of an extended type is named after its parent
+        ! type and covers the inherited components, which an extension lays
+        ! out first, so every ancestor starts at the extension's own address.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: type_index
+        character(len=*), intent(in) :: name
+        integer :: t, guard
+
+        ancestor = 0
+        t = type_index
+        do guard = 1, context%derived_type_count
+            if (t <= 0 .or. t > context%derived_type_count) return
+            if (len_trim(context%derived_types(t)%parent_name) == 0) return
+            t = find_derived_type(context, trim(context%derived_types(t)%parent_name))
+            if (t <= 0) return
+            if (same_name(context%derived_types(t)%name, name)) then
+                ancestor = t
+                return
+            end if
+        end do
+    end function parent_component_type
+
     recursive function component_base_type_index(arena, base_index, context) &
             result(type_index)
         ! Derived type index of a component-access base (a plain derived
@@ -6828,7 +6861,11 @@ contains
                 if (outer_type <= 0) return
                 component_index = find_derived_component(context, outer_type, &
                                                          base%component_name)
-                if (component_index <= 0) return
+                if (component_index <= 0) then
+                    type_index = parent_component_type(context, outer_type, &
+                                                       base%component_name)
+                    return
+                end if
                 type_index = context%derived_types(outer_type)% &
                              component_type_index(component_index)
                 return
