@@ -11,7 +11,7 @@ module session_program_lowering_impl
         identifier_node, binary_op_node
     use ast_nodes_transfer, only: nullify_node, entry_node, goto_node, &
         pause_node, continue_node
-    use ast_nodes_parallel, only: image_control_node
+    use ast_nodes_parallel, only: image_control_node, image_selector_node
     use ast_nodes_data, only: declaration_node, parameter_declaration_node, &
         derived_type_node, module_node, &
         type_binding_node, block_data_node
@@ -3923,6 +3923,13 @@ module session_program_lowering_impl
             logical, intent(out) :: handled, empty
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_cobound_print_items
+        module subroutine define_image_selector_stats(arena, node_index, &
+                                                      context, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine define_image_selector_stats
         module subroutine lower_image_control(arena, node, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(image_control_node), intent(in) :: node

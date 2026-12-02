@@ -311,6 +311,56 @@ contains
         call copy_back_reference_args(context, args, copyback, error_msg)
     end subroutine store_old_value
 
+    module procedure define_image_selector_stats
+    ! A coindexed reference on the single image designates a local object,
+    ! so the STAT= of its image selector is 0 (F2023 9.6). Only the
+    ! expressions of this statement are searched, not nested statements.
+    integer, allocatable :: children(:)
+    integer :: i
+
+    call set_empty(error_msg)
+    if (.not. node_exists(arena, node_index)) return
+    children = arena%get_children(node_index)
+    do i = 1, size(children)
+        call define_in_expression(children(i))
+        if (len_trim(error_msg) > 0) return
+    end do
+
+contains
+
+    recursive subroutine define_in_expression(index)
+        integer, intent(in) :: index
+        integer, allocatable :: nested(:)
+        integer :: j
+
+        if (.not. node_exists(arena, index)) return
+        select type (expr => arena%entries(index)%node)
+        type is (image_selector_node)
+            if (expr%stat_index > 0) then
+                call define_success_status(arena, expr%stat_index, &
+                                           'image selector', expr%line, &
+                                           expr%column, context, error_msg)
+                if (len_trim(error_msg) > 0) return
+            end if
+        type is (identifier_node)
+        type is (call_or_subscript_node)
+        type is (component_access_node)
+        type is (binary_op_node)
+        type is (array_slice_node)
+        type is (range_expression_node)
+        type is (array_literal_node)
+        class default
+            return
+        end select
+        nested = arena%get_children(index)
+        do j = 1, size(nested)
+            call define_in_expression(nested(j))
+            if (len_trim(error_msg) > 0) return
+        end do
+    end subroutine define_in_expression
+
+    end procedure define_image_selector_stats
+
     pure function positional_keyword(name, position) result(keyword)
         character(len=*), intent(in) :: name
         integer, intent(in) :: position

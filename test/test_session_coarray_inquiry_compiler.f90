@@ -66,6 +66,37 @@ subroutine case_test_session_coarray_inquiry_compiler()
         '           1           1'//nl, &
         '/tmp/ffc_session_coarray_coindexed')) all_passed = .false.
 
+    ! STAT= of an image selector is 0 on the single image, also inside a
+    ! condition and a loop body.
+    if (.not. expect_output( &
+        'program p'//nl// &
+        '  implicit none'//nl// &
+        '  integer :: x[*]'//nl// &
+        '  integer :: s, t'//nl// &
+        '  real :: a(3)[2,*]'//nl// &
+        '  x = 5'//nl// &
+        '  a = [1.0, 2.0, 3.0]'//nl// &
+        '  x[1] = x + 1'//nl// &
+        '  a(2)[1, 1] = 7.0'//nl// &
+        '  s = -1'//nl// &
+        '  t = -1'//nl// &
+        '  print *, x, x[1], a, a(3)[1,1]'//nl// &
+        '  x[1, stat=s] = x[this_image()] * 2'//nl// &
+        '  print *, x, s'//nl// &
+        '  a(:)[1,1] = 0.5'//nl// &
+        '  if (x[1, stat=t] > 0) print *, a, t'//nl// &
+        '  do s = 1, 2'//nl// &
+        '    t = -s'//nl// &
+        '    print *, x[1, stat=t] + s, t'//nl// &
+        '  end do'//nl// &
+        'end program', &
+        '           6           6   1.00000000       7.00000000       3.00000000       3.00000000    '//nl// &
+        '          12           0'//nl// &
+        '  0.500000000      0.500000000      0.500000000               0'//nl// &
+        '          13           0'//nl// &
+        '          14           0'//nl, &
+        '/tmp/ffc_session_coarray_selector_stat')) all_passed = .false.
+
     if (.not. expect_error_contains( &
         'program main'//nl// &
         '  integer :: x'//nl// &

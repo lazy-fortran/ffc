@@ -1055,6 +1055,8 @@ contains
             end if
         end if
         temp_mark = char_temp_mark(context)
+        call define_image_selector_stats(arena, node_index, context, error_msg)
+        if (len_trim(error_msg) > 0) return
         call lower_statement_body(arena, node_index, context, value, error_msg)
         if (len_trim(error_msg) > 0) then
             context%char_temp_count = min(context%char_temp_count, temp_mark)
