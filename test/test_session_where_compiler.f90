@@ -23,6 +23,8 @@ subroutine case_test_session_where_compiler()
     if (.not. test_where_masked_assignment()) all_passed = .false.
     if (.not. test_where_rank2_masked_assignment()) all_passed = .false.
     if (.not. test_where_elsewhere()) all_passed = .false.
+    if (.not. test_where_mask_evaluated_once()) all_passed = .false.
+    if (.not. test_where_masked_and_nested_elsewhere()) all_passed = .false.
     if (.not. test_where_overlapping_section()) all_passed = .false.
     if (.not. test_where_shape_mismatch_diagnostic()) all_passed = .false.
     if (.not. test_where_array_mask_shape_mismatch_diagnostic()) all_passed = .false.
@@ -105,6 +107,58 @@ contains
         ok = expect_output(source, i12([1, 2, 30, 40]), &
             '/tmp/ffc_where_elsewhere_test')
     end function test_where_elsewhere
+
+    logical function test_where_mask_evaluated_once() result(ok)
+        ! The body changes the mask variable. The ELSEWHERE and the second
+        ! body statement still select by the mask value at the WHERE.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: a(6), b(6), i'//new_line('a')// &
+            '  a = [(i, i=1,6)]'//new_line('a')// &
+            '  b = 0'//new_line('a')// &
+            '  where (a > 3)'//new_line('a')// &
+            '    a = a - 3'//new_line('a')// &
+            '    b = a'//new_line('a')// &
+            '  elsewhere'//new_line('a')// &
+            '    a = a * 10'//new_line('a')// &
+            '  end where'//new_line('a')// &
+            '  print *, a'//new_line('a')// &
+            '  print *, b'//new_line('a')// &
+            'end program main'
+
+        ok = expect_output(source, i12([10, 20, 30, 1, 2, 3])// &
+            i12([0, 0, 0, 1, 2, 3]), '/tmp/ffc_where_mask_once_test')
+    end function test_where_mask_evaluated_once
+
+    logical function test_where_masked_and_nested_elsewhere() result(ok)
+        ! A masked ELSEWHERE selects among the elements not yet selected, and
+        ! an ELSEWHERE inside a nested WHERE stays under the outer mask.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: a(6), b(6), i'//new_line('a')// &
+            '  a = [(i, i=1,6)]'//new_line('a')// &
+            '  b = 0'//new_line('a')// &
+            '  where (a > 4)'//new_line('a')// &
+            '    b = 1'//new_line('a')// &
+            '  elsewhere (a > 2)'//new_line('a')// &
+            '    b = 2'//new_line('a')// &
+            '  elsewhere'//new_line('a')// &
+            '    b = 3'//new_line('a')// &
+            '  end where'//new_line('a')// &
+            '  print *, b'//new_line('a')// &
+            '  where (a > 1)'//new_line('a')// &
+            '    where (b > 2)'//new_line('a')// &
+            '      b = 7'//new_line('a')// &
+            '    elsewhere'//new_line('a')// &
+            '      b = 8'//new_line('a')// &
+            '    end where'//new_line('a')// &
+            '  end where'//new_line('a')// &
+            '  print *, b'//new_line('a')// &
+            'end program main'
+
+        ok = expect_output(source, i12([3, 3, 2, 2, 1, 1])// &
+            i12([3, 7, 8, 8, 8, 8]), '/tmp/ffc_where_masked_elsewhere_test')
+    end function test_where_masked_and_nested_elsewhere
 
     logical function test_where_overlapping_section() result(ok)
         ! WHERE whose right-hand side is a reversed section of the target

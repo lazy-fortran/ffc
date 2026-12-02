@@ -1,5 +1,13 @@
 submodule (session_program_lowering_impl) session_program_lowering_where
     implicit none
+
+    ! Per-element i1 selection of one WHERE level, already combined with the
+    ! enclosing control mask, and the mask expressions it was built from.
+    type :: where_mask_t
+        type(lr_operand_desc_t), allocatable :: cond(:)
+        integer, allocatable :: exprs(:)
+    end type where_mask_t
+
 contains
     ! WHERE construct and statement: masked elementwise array assignment.
     !
@@ -16,7 +24,7 @@ contains
         type(where_stmt_node), intent(in) :: node
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: masks(1)
+        type(where_mask_t) :: none, active, pending
 
         call set_empty(error_msg)
         if (node%mask_expr_index <= 0) then
@@ -27,75 +35,81 @@ contains
             error_msg = 'WHERE statement requires an assignment'
             return
         end if
-        masks(1) = node%mask_expr_index
-        call lower_where_masked_assignment(arena, node%assignment_index, masks, &
-                                           context, error_msg)
+        call where_evaluate_mask(arena, node%mask_expr_index, none, context, &
+                                 active, pending, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call lower_where_selected_assignment(arena, node%assignment_index, &
+                                             active, context, error_msg)
     end subroutine lower_where_stmt
 
     subroutine lower_where_construct(arena, node, context, error_msg)
-        ! WHERE (mask) body [ELSEWHERE body] END WHERE.
-        ! The body runs where the mask is true; a final unmasked ELSEWHERE runs
-        ! the complement. The body may nest further WHERE constructs/statements,
-        ! whose masks AND with the enclosing mask element-wise. Masked ELSEWHERE
-        ! is out of scope and produces a clean diagnostic.
         type(ast_arena_t), intent(in) :: arena
         type(where_node), intent(in) :: node
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: i
-        integer :: outer_masks(1)
+        type(where_mask_t) :: none
+
+        call lower_where_construct_under(arena, node, none, context, error_msg)
+    end subroutine lower_where_construct
+
+    recursive subroutine lower_where_construct_under(arena, node, control, &
+                                                     context, error_msg)
+        ! Each mask is evaluated once, when its WHERE or ELSEWHERE statement is
+        ! reached, so assignments in the construct cannot change which
+        ! elements later statements select (Fortran 2018 clause 10.2.3.2).
+        type(ast_arena_t), intent(in) :: arena
+        type(where_node), intent(in) :: node
+        type(where_mask_t), intent(in) :: control
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(where_mask_t) :: active, pending, clause_pending
+        integer :: i, j
 
         call set_empty(error_msg)
         if (node%mask_expr_index <= 0) then
             error_msg = 'WHERE construct requires a mask expression'
             return
         end if
-
-        if (allocated(node%elsewhere_clauses)) then
-            do i = 1, size(node%elsewhere_clauses)
-                if (node%elsewhere_clauses(i)%mask_index > 0) then
-                    call unsupported_feature_error('masked elsewhere', &
-                        get_node_line(arena, node%mask_expr_index), &
-                        get_node_column(arena, node%mask_expr_index), &
-                        'ffc direct-session supports only a final unmasked '// &
-                        'ELSEWHERE', error_msg)
-                    return
-                end if
-            end do
-        end if
-
-        outer_masks(1) = node%mask_expr_index
+        call where_evaluate_mask(arena, node%mask_expr_index, control, context, &
+                                 active, pending, error_msg)
+        if (len_trim(error_msg) > 0) return
         if (allocated(node%where_body_indices)) then
             do i = 1, size(node%where_body_indices)
                 call lower_where_body_statement(arena, &
-                    node%where_body_indices(i), outer_masks, context, error_msg)
+                    node%where_body_indices(i), active, context, error_msg)
                 if (len_trim(error_msg) > 0) return
             end do
         end if
 
-        if (allocated(node%elsewhere_clauses)) then
-            do i = 1, size(node%elsewhere_clauses)
-                call lower_where_elsewhere_body(arena, &
-                    node%elsewhere_clauses(i), node%mask_expr_index, context, &
-                    error_msg)
+        if (.not. allocated(node%elsewhere_clauses)) return
+        do i = 1, size(node%elsewhere_clauses)
+            if (node%elsewhere_clauses(i)%mask_index > 0) then
+                call where_evaluate_mask(arena, &
+                    node%elsewhere_clauses(i)%mask_index, pending, context, &
+                    active, clause_pending, error_msg)
+                if (len_trim(error_msg) > 0) return
+                pending = clause_pending
+            else
+                active = pending
+            end if
+            if (.not. allocated(node%elsewhere_clauses(i)%body_indices)) cycle
+            do j = 1, size(node%elsewhere_clauses(i)%body_indices)
+                call lower_where_body_statement(arena, &
+                    node%elsewhere_clauses(i)%body_indices(j), active, &
+                    context, error_msg)
                 if (len_trim(error_msg) > 0) return
             end do
-        end if
-    end subroutine lower_where_construct
+        end do
+    end subroutine lower_where_construct_under
 
     recursive subroutine lower_where_body_statement(arena, stmt_index, &
-                                                    masks, context, error_msg)
-        ! Lower one WHERE body statement under the conjunction of enclosing
-        ! masks. An array assignment is applied where every mask is true; a
-        ! nested WHERE construct/statement extends the mask list with its own
-        ! mask and recurses over its body.
+                                                    control, context, error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: stmt_index
-        integer, intent(in) :: masks(:)
+        type(where_mask_t), intent(in) :: control
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
-        integer, allocatable :: nested_masks(:)
-        integer :: i, mask_count
+        type(where_mask_t) :: active, pending
 
         call set_empty(error_msg)
         if (.not. node_exists(arena, stmt_index)) then
@@ -104,44 +118,21 @@ contains
         end if
         select type (stmt => arena%entries(stmt_index)%node)
         type is (where_node)
-            if (stmt%mask_expr_index <= 0) then
-                error_msg = 'nested WHERE construct requires a mask expression'
-                return
-            end if
-            if (allocated(stmt%elsewhere_clauses)) then
-                call unsupported_feature_error('nested elsewhere', &
-                    get_node_line(arena, stmt_index), &
-                    get_node_column(arena, stmt_index), &
-                    'ffc direct-session does not support ELSEWHERE in a '// &
-                    'nested WHERE', error_msg)
-                return
-            end if
-            mask_count = size(masks)
-            allocate (nested_masks(mask_count + 1))
-            if (mask_count > 0) nested_masks(1:mask_count) = masks
-            nested_masks(mask_count + 1) = stmt%mask_expr_index
-            if (allocated(stmt%where_body_indices)) then
-                do i = 1, size(stmt%where_body_indices)
-                    call lower_where_body_statement(arena, &
-                        stmt%where_body_indices(i), nested_masks, context, &
-                        error_msg)
-                    if (len_trim(error_msg) > 0) return
-                end do
-            end if
+            call lower_where_construct_under(arena, stmt, control, context, &
+                                             error_msg)
         type is (where_stmt_node)
             if (stmt%mask_expr_index <= 0 .or. stmt%assignment_index <= 0) then
                 error_msg = 'nested WHERE statement is incomplete'
                 return
             end if
-            mask_count = size(masks)
-            allocate (nested_masks(mask_count + 1))
-            if (mask_count > 0) nested_masks(1:mask_count) = masks
-            nested_masks(mask_count + 1) = stmt%mask_expr_index
-            call lower_where_masked_assignment(arena, stmt%assignment_index, &
-                                               nested_masks, context, error_msg)
+            call where_evaluate_mask(arena, stmt%mask_expr_index, control, &
+                                     context, active, pending, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call lower_where_selected_assignment(arena, stmt%assignment_index, &
+                                                 active, context, error_msg)
         type is (assignment_node)
-            call lower_where_masked_assignment(arena, stmt_index, masks, &
-                                               context, error_msg)
+            call lower_where_selected_assignment(arena, stmt_index, control, &
+                                                 context, error_msg)
         class default
             call unsupported_feature_error('where body statement', &
                 get_node_line(arena, stmt_index), &
@@ -151,81 +142,108 @@ contains
         end select
     end subroutine lower_where_body_statement
 
-    subroutine lower_where_elsewhere_body(arena, clause, mask_index, context, &
-                                          error_msg)
+    subroutine where_evaluate_mask(arena, mask_index, control, context, active, &
+                                   pending, error_msg)
+        ! active = control .and. mask, pending = control .and. .not. mask, per
+        ! element. Without a control mask the control is all true.
         type(ast_arena_t), intent(in) :: arena
-        type(elsewhere_clause_t), intent(in) :: clause
         integer, intent(in) :: mask_index
+        type(where_mask_t), intent(in) :: control
         type(lowering_context_t), intent(inout) :: context
+        type(where_mask_t), intent(out) :: active
+        type(where_mask_t), intent(out) :: pending
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: j
+        type(lr_operand_desc_t) :: value, negated, as_i32
+        integer :: i, n, sym
 
         call set_empty(error_msg)
-        if (.not. allocated(clause%body_indices)) return
-        do j = 1, size(clause%body_indices)
-            call lower_where_complement_assignment(arena, &
-                clause%body_indices(j), mask_index, context, error_msg)
+        n = where_mask_element_count(arena, mask_index, context, sym)
+        if (sym > 0) then
+            call where_mask_shape_check(arena, mask_index, sym, context, &
+                                        error_msg)
             if (len_trim(error_msg) > 0) return
+        end if
+        if (allocated(control%cond)) then
+            if (n > 0 .and. n /= size(control%cond)) then
+                error_msg = 'WHERE masks require conforming shapes'
+                return
+            end if
+            n = size(control%cond)
+        else
+            if (n <= 0) then
+                ! Reports why this mask form is not lowered.
+                call lower_where_mask_element(arena, mask_index, 0, context, &
+                                              value, error_msg)
+                if (len_trim(error_msg) == 0) &
+                    error_msg = 'WHERE mask shape is not known at compile time'
+                return
+            end if
+        end if
+        allocate (active%exprs(0))
+        if (allocated(control%exprs)) active%exprs = control%exprs
+        active%exprs = [active%exprs, mask_index]
+        pending%exprs = active%exprs
+        allocate (active%cond(n), pending%cond(n))
+        do i = 0, n - 1
+            call lower_where_mask_element(arena, mask_index, i, context, value, &
+                                          error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_liric_i1_to_i32(context%session, value, as_i32, &
+                                          error_msg)) return
+            if (.not. emit_liric_i32_icmp(context%session, LR_CMP_EQ, as_i32, &
+                    i32_immediate(context%session, 0_c_int64_t), negated, &
+                    error_msg)) return
+            if (allocated(control%cond)) then
+                if (.not. emit_i32_binary(context%session, LR_OP_AND, &
+                        control%cond(i + 1), value, active%cond(i + 1), &
+                        error_msg)) return
+                if (.not. emit_i32_binary(context%session, LR_OP_AND, &
+                        control%cond(i + 1), negated, pending%cond(i + 1), &
+                        error_msg)) return
+            else
+                active%cond(i + 1) = value
+                pending%cond(i + 1) = negated
+            end if
         end do
-    end subroutine lower_where_elsewhere_body
+    end subroutine where_evaluate_mask
 
-    subroutine lower_where_masked_assignment(arena, assign_index, masks, &
-                                             context, error_msg)
-        ! WHERE body assignment: apply the right-hand side where every
-        ! enclosing mask is true and keep the current element elsewhere.
+    integer function where_mask_element_count(arena, mask_index, context, &
+                                              sym) result(n)
         type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: assign_index
-        integer, intent(in) :: masks(:)
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-
-        call lower_where_selected_assignment(arena, assign_index, masks, &
-                                             .false., context, error_msg)
-    end subroutine lower_where_masked_assignment
-
-    subroutine lower_where_complement_assignment(arena, assign_index, &
-                                                 mask_index, context, error_msg)
-        ! ELSEWHERE body: the complement of the WHERE mask. The kept branch
-        ! preserves the WHERE-true result computed in the prior pass.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: assign_index
         integer, intent(in) :: mask_index
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-        integer :: complement_masks(1)
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(out) :: sym
+        character(len=:), allocatable :: bin_op, err
+        integer :: bin_left, bin_right, bin_line, bin_col, value_kind
 
-        complement_masks(1) = mask_index
-        call lower_where_selected_assignment(arena, assign_index, &
-                                             complement_masks, .true., context, &
-                                             error_msg)
-    end subroutine lower_where_complement_assignment
+        n = 0
+        sym = 0
+        if (.not. is_binary_op(arena, mask_index)) return
+        call get_binary_op_info(arena, mask_index, bin_op, bin_left, bin_right, &
+                                bin_line, bin_col, err)
+        if (len_trim(err) > 0) return
+        call where_mask_operand_kind(arena, bin_left, bin_right, context, &
+                                     value_kind, sym, err)
+        if (len_trim(err) > 0) return
+        n = context%symbols(sym)%array_size
+    end function where_mask_element_count
 
-    subroutine lower_where_selected_assignment(arena, assign_index, masks, &
-                                               complement, context, error_msg)
-        ! The one masked array assignment WHERE and ELSEWHERE share:
-        !   lhs(i) := mask(i) ? rhs(i) : lhs(i)          (complement = .false.)
-        !   lhs(i) := mask(i) ? lhs(i) : rhs(i)          (complement = .true.)
+    subroutine lower_where_selected_assignment(arena, assign_index, mask, &
+                                               context, error_msg)
+        ! lhs(i) := mask(i) ? rhs(i) : lhs(i)
         !
-        ! Every mask value, right-hand-side element, and kept current element
-        ! is produced before the first store, so the assignment behaves as if
-        ! the mask and the right-hand side were fully evaluated before any
-        ! element of the target changed (Fortran 2018 clause 10.2.3.1). A mask
-        ! or a right-hand side that overlaps the target -- `where (m == 1)
-        ! a = a(n:1:-1)` -- therefore reads pre-assignment values regardless of
-        ! traversal order.
-        !
-        ! The iteration comes from the target's array-expression plan, so the
-        ! shape, the element type, and the column-major linear index are the
-        ! same ones every other array expression uses.
+        ! Every right-hand-side element and kept current element is produced
+        ! before the first store, so a right-hand side that overlaps the
+        ! target -- `where (m == 1) a = a(n:1:-1)` -- reads pre-assignment
+        ! values regardless of traversal order (Fortran 2018 clause 10.2.3.1).
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: assign_index
-        integer, intent(in) :: masks(:)
-        logical, intent(in) :: complement
+        type(where_mask_t), intent(in) :: mask
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
         type(array_expr_plan_t) :: plan
         type(lr_operand_desc_t), allocatable :: selected(:)
-        type(lr_operand_desc_t) :: cond, rhs_val, cur_val
+        type(lr_operand_desc_t) :: rhs_val, cur_val
         integer :: target_symbol, value_index, i, n
 
         call set_empty(error_msg)
@@ -236,18 +254,19 @@ contains
         call build_array_expression(context, target_symbol, value_index, plan, &
                                     error_msg)
         if (len_trim(error_msg) > 0) return
-        do i = 1, size(masks)
-            call where_mask_shape_check(arena, masks(i), target_symbol, &
+        do i = 1, size(mask%exprs)
+            call where_mask_shape_check(arena, mask%exprs(i), target_symbol, &
                                         context, error_msg)
             if (len_trim(error_msg) > 0) return
         end do
         n = plan%element_count()
+        if (n /= size(mask%cond)) then
+            error_msg = 'WHERE mask and assignment target do not conform'
+            return
+        end if
         allocate (selected(n))
 
         do i = 0, n - 1
-            call lower_where_mask_conjunction(arena, masks, i, context, cond, &
-                                              error_msg)
-            if (len_trim(error_msg) > 0) return
             call lower_array_elementwise_value(arena, value_index, &
                                                target_symbol, i, context, &
                                                rhs_val, error_msg)
@@ -255,13 +274,8 @@ contains
             call load_array_linear_element(context, target_symbol, &
                                            int(i, c_int64_t), cur_val, error_msg)
             if (len_trim(error_msg) > 0) return
-            if (complement) then
-                call select_value(context, cond, cur_val, rhs_val, &
-                                  selected(i + 1), error_msg)
-            else
-                call select_value(context, cond, rhs_val, cur_val, &
-                                  selected(i + 1), error_msg)
-            end if
+            call select_value(context, mask%cond(i + 1), rhs_val, cur_val, &
+                              selected(i + 1), error_msg)
             if (len_trim(error_msg) > 0) return
         end do
 
@@ -307,32 +321,6 @@ contains
                                            error_msg)
         end if
     end subroutine where_mask_shape_check
-
-    subroutine lower_where_mask_conjunction(arena, masks, linear_index, &
-                                            context, cond, error_msg)
-        ! AND the per-element values of every enclosing mask into one i1.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: masks(:)
-        integer, intent(in) :: linear_index
-        type(lowering_context_t), intent(inout) :: context
-        type(lr_operand_desc_t), intent(out) :: cond
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: next, combined
-        integer :: m
-
-        call set_empty(error_msg)
-        call lower_where_mask_element(arena, masks(1), linear_index, context, &
-                                      cond, error_msg)
-        if (len_trim(error_msg) > 0) return
-        do m = 2, size(masks)
-            call lower_where_mask_element(arena, masks(m), linear_index, &
-                                          context, next, error_msg)
-            if (len_trim(error_msg) > 0) return
-            if (.not. emit_i32_binary(context%session, LR_OP_AND, cond, next, &
-                                      combined, error_msg)) return
-            cond = combined
-        end do
-    end subroutine lower_where_mask_conjunction
 
     subroutine where_assignment_target(arena, assign_index, context, &
                                        target_symbol, value_index, error_msg)
