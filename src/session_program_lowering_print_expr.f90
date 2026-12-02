@@ -80,7 +80,7 @@ contains
                     call lower_print_char_expr(arena, node_index, context, error_msg)
                     return
                 end if
-                if (is_complex_valued(arena, node_index, context, VALUE_C8)) then
+                if (complex_value_kind(arena, node_index, context) == VALUE_C8) then
                 call eval_c8_rhs(arena, node_index, context, re_val, im_val, &
                                  error_msg)
                 if (len_trim(error_msg) > 0) return
@@ -88,7 +88,7 @@ contains
                                                    im_val, error_msg)) return
                 return
             end if
-            if (is_complex_valued(arena, node_index, context, VALUE_C4)) then
+            if (complex_value_kind(arena, node_index, context) == VALUE_C4) then
                 call eval_c4_rhs(arena, node_index, context, re_val, im_val, &
                                  error_msg)
                 if (len_trim(error_msg) > 0) return
@@ -504,7 +504,7 @@ contains
                     end if
                 end if
             end block
-            if (is_complex_valued(arena, node_index, context, VALUE_C8)) then
+            if (complex_value_kind(arena, node_index, context) == VALUE_C8) then
                 call eval_c8_rhs(arena, node_index, context, re_val, im_val, &
                                  error_msg)
                 if (len_trim(error_msg) > 0) return
@@ -512,7 +512,7 @@ contains
                                                    im_val, error_msg)) return
                 return
             end if
-            if (is_complex_valued(arena, node_index, context, VALUE_C4)) then
+            if (complex_value_kind(arena, node_index, context) == VALUE_C4) then
                 call eval_c4_rhs(arena, node_index, context, re_val, im_val, &
                                  error_msg)
                 if (len_trim(error_msg) > 0) return

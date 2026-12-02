@@ -237,6 +237,7 @@ module session_program_lowering_impl
     use ffc_strings, only: set_empty
     use ast_arena_source_text, only: get_source_text
     use fortfront_compiler, only: query_io_statement, io_statement_query_t, &
+        query_resolved_type, resolved_type_query_t, &
         IO_STATEMENT_FORMAT, IO_STATEMENT_WRITE, IO_STATEMENT_READ
     use ast_base, only: LITERAL_STRING
     use ffc_fortfront_queries, only: node_exists, get_node_type_at, &
@@ -411,7 +412,7 @@ module session_program_lowering_impl
     public :: is_alloc_array_result_call, is_char_expr_call
     public :: is_character_concat, is_character_operand
     public :: is_character_substring, is_complex_component_extract
-    public :: is_complex_valued, is_contained_deferred_char_function
+    public :: is_complex_valued, complex_value_kind, is_contained_deferred_char_function
     public :: is_contained_f32_function, is_contained_f64_function
     public :: is_contained_function_reference
     public :: is_allocatable_element_ref, is_declared_array_element_ref
@@ -730,14 +731,20 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_c8_assignment
-        recursive module function is_complex_valued(arena, node_index, context, &
-                                                    want_kind) result(is_c)
+        recursive module function is_complex_valued(arena, node_index, context) &
+                result(is_c)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: want_kind
             logical :: is_c
         end function is_complex_valued
+        recursive module function complex_value_kind(arena, node_index, &
+                                                     context) result(vk)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(in) :: context
+            integer :: vk
+        end function complex_value_kind
         recursive module subroutine eval_c4_rhs(arena, rhs_index, context, &
                                                 re_val, im_val, error_msg)
             type(ast_arena_t), intent(in) :: arena
