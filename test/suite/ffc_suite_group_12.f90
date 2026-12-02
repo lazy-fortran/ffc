@@ -1,4 +1,8 @@
 module ffc_suite_group_12
+    use ffc_case_test_session_real_parameter_compiler, only: &
+        case_test_session_real_parameter_compiler
+    use ffc_case_test_session_real_pow_compiler, only: &
+        case_test_session_real_pow_compiler
     use ffc_case_test_session_real_to_integer_literal_compiler, only: &
         case_test_session_real_to_integer_literal_compiler
     use ffc_case_test_session_real_transcendental_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_12
         case_test_session_reject_result_01_compiler
     use ffc_case_test_session_reject_round2_compiler, only: &
         case_test_session_reject_round2_compiler
-    use ffc_case_test_session_reject_storage_01_compiler, only: &
-        case_test_session_reject_storage_01_compiler
-    use ffc_case_test_session_reject_text_helpers, only: &
-        case_test_session_reject_text_helpers
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_real_parameter_compiler")
+            call case_test_session_real_parameter_compiler()
+        case ("test_session_real_pow_compiler")
+            call case_test_session_real_pow_compiler()
         case ("test_session_real_to_integer_literal_compiler")
             call case_test_session_real_to_integer_literal_compiler()
         case ("test_session_real_transcendental_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_reject_result_01_compiler()
         case ("test_session_reject_round2_compiler")
             call case_test_session_reject_round2_compiler()
-        case ("test_session_reject_storage_01_compiler")
-            call case_test_session_reject_storage_01_compiler()
-        case ("test_session_reject_text_helpers")
-            call case_test_session_reject_text_helpers()
         case default
             matched = .false.
         end select

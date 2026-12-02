@@ -1,4 +1,8 @@
 module ffc_suite_group_09
+    use ffc_case_test_session_literal_kind_parameter_compiler, only: &
+        case_test_session_literal_kind_parameter_compiler
+    use ffc_case_test_session_logical_allocatable_compiler, only: &
+        case_test_session_logical_allocatable_compiler
     use ffc_case_test_session_logical_array_compiler, only: &
         case_test_session_logical_array_compiler
     use ffc_case_test_session_logical_function_print_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_09
         case_test_session_module_internal_proc_compiler
     use ffc_case_test_session_module_multi_name_var_compiler, only: &
         case_test_session_module_multi_name_var_compiler
-    use ffc_case_test_session_module_parameter_kind_compiler, only: &
-        case_test_session_module_parameter_kind_compiler
-    use ffc_case_test_session_module_procedure_compiler, only: &
-        case_test_session_module_procedure_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_literal_kind_parameter_compiler")
+            call case_test_session_literal_kind_parameter_compiler()
+        case ("test_session_logical_allocatable_compiler")
+            call case_test_session_logical_allocatable_compiler()
         case ("test_session_logical_array_compiler")
             call case_test_session_logical_array_compiler()
         case ("test_session_logical_function_print_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_module_internal_proc_compiler()
         case ("test_session_module_multi_name_var_compiler")
             call case_test_session_module_multi_name_var_compiler()
-        case ("test_session_module_parameter_kind_compiler")
-            call case_test_session_module_parameter_kind_compiler()
-        case ("test_session_module_procedure_compiler")
-            call case_test_session_module_procedure_compiler()
         case default
             matched = .false.
         end select

@@ -1,4 +1,8 @@
 module ffc_suite_group_10
+    use ffc_case_test_session_module_parameter_kind_compiler, only: &
+        case_test_session_module_parameter_kind_compiler
+    use ffc_case_test_session_module_procedure_compiler, only: &
+        case_test_session_module_procedure_compiler
     use ffc_case_test_session_module_variable_compiler, only: &
         case_test_session_module_variable_compiler
     use ffc_case_test_session_module_visibility_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_10
         case_test_session_pointer_array_rank2_compiler
     use ffc_case_test_session_pointer_associated2_compiler, only: &
         case_test_session_pointer_associated2_compiler
-    use ffc_case_6060197a4bcf6129f05a0604, only: &
-        case_test_session_pointer_derived_component_rank234_compiler
-    use ffc_case_test_session_pointer_function_result_compiler, only: &
-        case_test_session_pointer_function_result_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_module_parameter_kind_compiler")
+            call case_test_session_module_parameter_kind_compiler()
+        case ("test_session_module_procedure_compiler")
+            call case_test_session_module_procedure_compiler()
         case ("test_session_module_variable_compiler")
             call case_test_session_module_variable_compiler()
         case ("test_session_module_visibility_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_pointer_array_rank2_compiler()
         case ("test_session_pointer_associated2_compiler")
             call case_test_session_pointer_associated2_compiler()
-        case ("test_session_pointer_derived_component_rank234_compiler")
-            call case_test_session_pointer_derived_component_rank234_compiler()
-        case ("test_session_pointer_function_result_compiler")
-            call case_test_session_pointer_function_result_compiler()
         case default
             matched = .false.
         end select

@@ -3860,6 +3860,14 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_image_control
+        module subroutine lower_collective_call(arena, name, arg_indices, &
+                                                context, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            character(len=*), intent(in) :: name
+            integer, intent(in) :: arg_indices(:)
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_collective_call
     end interface
     ! WHERE and whole-array elemental helpers are defined in a typed
     ! descendant. Keep the contracts explicit: ancestor lowering calls
@@ -13601,6 +13609,12 @@ contains
             call lower_random_seed(arena, arg_indices, context, error_msg)
             return
         end if
+        if (is_collective_subroutine(call_name) .and. &
+            external_procedure_index(context, call_name) <= 0) then
+            call lower_collective_call(arena, lowercase_text(trim(call_name)), &
+                                       arg_indices, context, error_msg)
+            return
+        end if
         if (is_method_subroutine_call(call_name)) then
             call lower_method_subroutine_call(arena, call_name, arg_indices, &
                 context, error_msg)
@@ -13640,6 +13654,17 @@ contains
             return
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
     end subroutine lower_subroutine_call
+
+    logical function is_collective_subroutine(name)
+        character(len=*), intent(in) :: name
+
+        select case (lowercase_text(trim(name)))
+        case ('co_sum', 'co_min', 'co_max', 'co_broadcast', 'co_reduce')
+            is_collective_subroutine = .true.
+        case default
+            is_collective_subroutine = .false.
+        end select
+    end function is_collective_subroutine
 
     subroutine lower_exit_intrinsic(arena, arg_indices, context, error_msg)
         type(ast_arena_t), intent(in) :: arena

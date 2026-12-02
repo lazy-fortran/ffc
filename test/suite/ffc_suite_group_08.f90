@@ -1,4 +1,8 @@
 module ffc_suite_group_08
+    use ffc_case_test_session_integer8_loop_accumulation_compiler, only: &
+        case_test_session_integer8_loop_accumulation_compiler
+    use ffc_case_test_session_integer_call_real_operand_compiler, only: &
+        case_test_session_integer_call_real_operand_compiler
     use ffc_case_test_session_integer_character_width_compiler, only: &
         case_test_session_integer_character_width_compiler
     use ffc_case_test_session_integer_function_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_08
         case_test_session_lazy_toplevel_function_compiler
     use ffc_case_test_session_libm_extra_compiler, only: &
         case_test_session_libm_extra_compiler
-    use ffc_case_test_session_literal_kind_parameter_compiler, only: &
-        case_test_session_literal_kind_parameter_compiler
-    use ffc_case_test_session_logical_allocatable_compiler, only: &
-        case_test_session_logical_allocatable_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_integer8_loop_accumulation_compiler")
+            call case_test_session_integer8_loop_accumulation_compiler()
+        case ("test_session_integer_call_real_operand_compiler")
+            call case_test_session_integer_call_real_operand_compiler()
         case ("test_session_integer_character_width_compiler")
             call case_test_session_integer_character_width_compiler()
         case ("test_session_integer_function_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_lazy_toplevel_function_compiler()
         case ("test_session_libm_extra_compiler")
             call case_test_session_libm_extra_compiler()
-        case ("test_session_literal_kind_parameter_compiler")
-            call case_test_session_literal_kind_parameter_compiler()
-        case ("test_session_logical_allocatable_compiler")
-            call case_test_session_logical_allocatable_compiler()
         case default
             matched = .false.
         end select

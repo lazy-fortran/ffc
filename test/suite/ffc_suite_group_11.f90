@@ -1,4 +1,8 @@
 module ffc_suite_group_11
+    use ffc_case_6060197a4bcf6129f05a0604, only: &
+        case_test_session_pointer_derived_component_rank234_compiler
+    use ffc_case_test_session_pointer_function_result_compiler, only: &
+        case_test_session_pointer_function_result_compiler
     use ffc_case_test_session_pointer_intent_in_target_arg_compiler, only: &
         case_test_session_pointer_intent_in_target_arg_compiler
     use ffc_case_test_session_pointer_proc_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_11
         case_test_session_real_literal_print_compiler
     use ffc_case_test_session_real_loop_accumulation_compiler, only: &
         case_test_session_real_loop_accumulation_compiler
-    use ffc_case_test_session_real_parameter_compiler, only: &
-        case_test_session_real_parameter_compiler
-    use ffc_case_test_session_real_pow_compiler, only: &
-        case_test_session_real_pow_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_pointer_derived_component_rank234_compiler")
+            call case_test_session_pointer_derived_component_rank234_compiler()
+        case ("test_session_pointer_function_result_compiler")
+            call case_test_session_pointer_function_result_compiler()
         case ("test_session_pointer_intent_in_target_arg_compiler")
             call case_test_session_pointer_intent_in_target_arg_compiler()
         case ("test_session_pointer_proc_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_real_literal_print_compiler()
         case ("test_session_real_loop_accumulation_compiler")
             call case_test_session_real_loop_accumulation_compiler()
-        case ("test_session_real_parameter_compiler")
-            call case_test_session_real_parameter_compiler()
-        case ("test_session_real_pow_compiler")
-            call case_test_session_real_pow_compiler()
         case default
             matched = .false.
         end select
