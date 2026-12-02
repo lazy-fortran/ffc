@@ -579,7 +579,7 @@ contains
                 'shiftr', 'shifta', 'bit_size')
             ! The kind of I alone (16.9).
             kind = integer_operand_kind(arena, node%arg_indices(1), context)
-        case ('popcnt', 'poppar', 'leadz', 'trailz')
+        case ('popcnt', 'poppar', 'leadz', 'trailz', 'exponent')
             kind = VALUE_I32
         case ('mod', 'modulo', 'abs', 'iabs', 'min', 'max', 'min0', 'max0', &
                 'sign', 'isign', 'dim', 'idim', 'iand', 'ior', 'ieor', 'not')

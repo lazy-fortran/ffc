@@ -547,8 +547,17 @@ contains
             call lower_f32_libm_call(arena, node, 'tanf', 1, context, value, &
                                      error_msg)
         case (F64_INTRINSIC_ATAN)
-            call lower_f32_libm_call(arena, node, 'atanf', 1, context, value, &
-                                     error_msg)
+            ! ATAN(Y, X) is ATAN2(Y, X) (16.9.21).
+            if (size(node%arg_indices) == 2) then
+                call lower_f32_libm_call(arena, node, 'atan2f', 2, context, &
+                                         value, error_msg)
+            else
+                call lower_f32_libm_call(arena, node, 'atanf', 1, context, &
+                                         value, error_msg)
+            end if
+        case (F64_INTRINSIC_REAL_MODEL)
+            call lower_real_model_intrinsic(arena, node, VALUE_F32, context, &
+                                            value, error_msg)
         case (F64_INTRINSIC_ATAN2)
             call lower_f32_libm_call(arena, node, 'atan2f', 2, context, value, &
                                      error_msg)
@@ -1099,8 +1108,16 @@ contains
             call lower_f64_libm_call(arena, node, 'tan', 1, context, value, &
                                      error_msg)
         case (F64_INTRINSIC_ATAN)
-            call lower_f64_libm_call(arena, node, 'atan', 1, context, value, &
-                                     error_msg)
+            if (size(node%arg_indices) == 2) then
+                call lower_f64_libm_call(arena, node, 'atan2', 2, context, &
+                                         value, error_msg)
+            else
+                call lower_f64_libm_call(arena, node, 'atan', 1, context, &
+                                         value, error_msg)
+            end if
+        case (F64_INTRINSIC_REAL_MODEL)
+            call lower_real_model_intrinsic(arena, node, VALUE_F64, context, &
+                                            value, error_msg)
         case (F64_INTRINSIC_ATAN2)
             call lower_f64_libm_call(arena, node, 'atan2', 2, context, value, &
                                      error_msg)
@@ -1721,6 +1738,70 @@ contains
         call lower_f64_intrinsic_arg(arena, argument_index, context, value, &
                                      error_msg)
     end subroutine lower_f64_real_intrinsic
+
+    ! The real model functions, real DIM and the Bessel functions through
+    ! _ffc_real4/_ffc_real8. Op codes follow the name order.
+    subroutine lower_real_model_intrinsic(arena, node, vk, context, value, &
+                                          error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        integer, intent(in) :: vk
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=12), parameter :: names(13) = [character(len=12) :: &
+            'fraction', 'spacing', 'rrspacing', 'nearest', 'scale', &
+            'set_exponent', 'dim', 'bessel_j0', 'bessel_j1', 'bessel_y0', &
+            'bessel_y1', 'bessel_jn', 'bessel_yn']
+        type(lr_operand_desc_t) :: args(3)
+        integer :: op, x_arg, y_arg
+
+        do op = 0, size(names) - 1
+            if (same_name(node%name, trim(names(op + 1)))) exit
+        end do
+        select case (op)
+        case (0:2, 7:10)
+            if (.not. require_intrinsic_arg_count(node, 1, 1, error_msg)) return
+            x_arg = node%arg_indices(1)
+            y_arg = 0
+        case (11:12)
+            if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) return
+            x_arg = node%arg_indices(2)
+            y_arg = node%arg_indices(1)
+        case default
+            if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) return
+            x_arg = node%arg_indices(1)
+            y_arg = node%arg_indices(2)
+        end select
+        args(1) = i32_immediate(context%session, int(op, c_int64_t))
+        if (vk == VALUE_F32) then
+            call lower_f32_intrinsic_arg(arena, x_arg, context, args(2), &
+                                         error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (y_arg > 0) then
+                call lower_f32_intrinsic_arg(arena, y_arg, context, args(3), &
+                                             error_msg)
+                if (len_trim(error_msg) > 0) return
+            else
+                args(3) = liric_f32_immediate(context%session, 0.0_c_float)
+            end if
+            if (.not. emit_liric_f32_call(context%session, '_ffc_real4', args, &
+                                          value, error_msg)) return
+        else
+            call lower_f64_intrinsic_arg(arena, x_arg, context, args(2), &
+                                         error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (y_arg > 0) then
+                call lower_f64_intrinsic_arg(arena, y_arg, context, args(3), &
+                                             error_msg)
+                if (len_trim(error_msg) > 0) return
+            else
+                args(3) = liric_f64_immediate(context%session, 0.0_c_double)
+            end if
+            if (.not. emit_liric_f64_call(context%session, '_ffc_real8', args, &
+                                          value, error_msg)) return
+        end if
+    end subroutine lower_real_model_intrinsic
 
     subroutine lower_f64_libm_call(arena, node, libm_name, arg_count, context, &
                                    value, error_msg)

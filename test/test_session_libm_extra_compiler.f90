@@ -33,6 +33,7 @@ subroutine case_test_session_libm_extra_compiler()
     if (.not. test_gamma_five()) all_passed = .false.
     if (.not. test_log_gamma_one()) all_passed = .false.
     if (.not. test_hypot_three_four()) all_passed = .false.
+    if (.not. test_real_model_and_bessel()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: extended libm intrinsics lower through libm'
@@ -131,5 +132,29 @@ contains
             '   5.00000000    ', &
             scratch_path('ffc_session_hypot_test'))
     end function test_hypot_three_four
+
+    ! Real model functions, real DIM, ATAN(Y, X) and Bessel functions
+    ! (16.9) of both real kinds.
+    logical function test_real_model_and_bessel()
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  real :: x = 0.5'//new_line('a')// &
+            '  real(8) :: y = 2.5d0'//new_line('a')// &
+            '  print *, fraction(y), exponent(y), fraction(x), exponent(x)'// &
+            new_line('a')// &
+            '  print *, spacing(1.0), nearest(1.0, 1.0), spacing(y), '// &
+            'nearest(y, -1d0)'//new_line('a')// &
+            '  print *, scale(1.0, 3), set_exponent(y, 1), rrspacing(y)'// &
+            new_line('a')// &
+            '  print *, dim(y, 1d0), dim(x, 0.75), atan(1.0, 2.0), atan(y, 1d0)'// &
+            new_line('a')// &
+            '  print *, bessel_j0(y), bessel_y1(y), bessel_jn(2, y)'// &
+            new_line('a')// &
+            '  print *, exponent(0.0), fraction(0d0), spacing(0d0)'//new_line('a')// &
+            'end program main'
+
+        test_real_model_and_bessel = &
+            expect_output_matches_gfortran(source, 'real_model_and_bessel')
+    end function test_real_model_and_bessel
 
 end subroutine case_test_session_libm_extra_compiler
