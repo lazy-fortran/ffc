@@ -10,7 +10,8 @@ module ffc_case_test_session_generic_interface_compiler
 end module ffc_case_test_session_generic_interface_compiler
 
 subroutine case_test_session_generic_interface_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: expect_exit_status, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -27,6 +28,7 @@ subroutine case_test_session_generic_interface_compiler()
     if (.not. test_generic_rank_dispatch()) all_passed = .false.
     if (.not. test_procedure_declaration_specific()) all_passed = .false.
     if (.not. test_procedure_declaration_direct_call()) all_passed = .false.
+    if (.not. test_generic_literal_actuals()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: generic interfaces resolve to correct specific procedures'
@@ -280,5 +282,39 @@ contains
         test_procedure_declaration_direct_call = expect_exit_status( &
             source, 9, '/tmp/ffc_session_generic_proc_decl_call')
     end function test_procedure_declaration_direct_call
+
+    logical function test_generic_literal_actuals()
+        ! Character and default-real literal actuals select their specifics.
+        character(len=*), parameter :: source = &
+            'module gs'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  interface show'//new_line('a')// &
+            '    module procedure show_i, show_r, show_c'//new_line('a')// &
+            '  end interface'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine show_i(x)'//new_line('a')// &
+            '    integer, intent(in) :: x'//new_line('a')// &
+            '    print *, ''int'', x'//new_line('a')// &
+            '  end subroutine show_i'//new_line('a')// &
+            '  subroutine show_r(x)'//new_line('a')// &
+            '    real, intent(in) :: x'//new_line('a')// &
+            '    print *, ''real'', x'//new_line('a')// &
+            '  end subroutine show_r'//new_line('a')// &
+            '  subroutine show_c(x)'//new_line('a')// &
+            '    character(*), intent(in) :: x'//new_line('a')// &
+            '    print *, ''char '', x'//new_line('a')// &
+            '  end subroutine show_c'//new_line('a')// &
+            'end module gs'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use gs'//new_line('a')// &
+            '  call show(''z'')'//new_line('a')// &
+            '  call show(2.5)'//new_line('a')// &
+            '  call show(''a''//''b'')'//new_line('a')// &
+            '  call show(1)'//new_line('a')// &
+            'end program main'
+
+        test_generic_literal_actuals = expect_output_matches_gfortran( &
+            source, 'generic_literal_actuals')
+    end function test_generic_literal_actuals
 
 end subroutine case_test_session_generic_interface_compiler
