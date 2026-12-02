@@ -651,26 +651,27 @@ contains
                 'or MOLD=', error_msg)
             return
         end if
-        if (.not. is_identifier(arena, source_expr)) then
-            if (copy_values) then
-                call unsupported_feature_error('allocate statement', node%line, &
-                    node%column, 'SOURCE= for a scalar derived or class '// &
-                    'allocatable must name a variable', error_msg)
-            else
-                call unsupported_feature_error('allocate statement', node%line, &
-                    node%column, 'MOLD= for a scalar derived or class '// &
-                    'allocatable must name a variable', error_msg)
+        if (is_identifier(arena, source_expr)) then
+            call get_identifier_name(arena, source_expr, source_name, &
+                                     error_msg)
+            if (len_trim(error_msg) > 0) return
+            source_sym = find_symbol_compat(context, source_name)
+            if (source_sym <= 0) then
+                error_msg = 'allocate SOURCE= references an undeclared '// &
+                    'variable: '//trim(source_name)
+                return
             end if
-            return
-        end if
-        call get_identifier_name(arena, source_expr, source_name, &
-                                 error_msg)
-        if (len_trim(error_msg) > 0) return
-        source_sym = find_symbol_compat(context, source_name)
-        if (source_sym <= 0) then
-            error_msg = 'allocate SOURCE= references an undeclared variable: '// &
-                trim(source_name)
-            return
+        else
+            call allocate_source_temporary(arena, source_expr, copy_values, &
+                                           context, source_sym, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (source_sym <= 0) then
+                call unsupported_feature_error('allocate statement', node%line, &
+                    node%column, 'SOURCE= or MOLD= for a scalar derived or '// &
+                    'class allocatable must be a derived value', error_msg)
+                return
+            end if
+            source_name = context%symbols(source_sym)%name
         end if
         if (.not. context%symbols(source_sym)%is_derived) then
             error_msg = 'allocate SOURCE= for "'// &
@@ -708,6 +709,10 @@ contains
             if (.not. emit_memcpy(context%session, data_ptr, &
                     context%symbols(source_sym)%element_address, size_bytes, &
                     error_msg)) return
+            call deep_copy_derived_array_element_components(context, data_ptr, &
+                context%symbols(source_sym)%element_address, source_type_index, &
+                error_msg)
+            if (len_trim(error_msg) > 0) return
         end if
 
         context%symbols(target_sym)%element_address = data_ptr
@@ -717,6 +722,49 @@ contains
         call record_class_allocation(context, target_sym, data_ptr, dynamic_id, &
                                      error_msg)
     end subroutine lower_derived_allocate_source
+
+    subroutine allocate_source_temporary(arena, source_expr, copy_values, &
+                                         context, source_sym, error_msg)
+        ! A SOURCE= or MOLD= expression that is not a variable: a structure
+        ! constructor, a derived function result or defined operation, or a
+        ! derived component or element. It gets a temporary of its type,
+        ! which holds its value for SOURCE=. source_sym stays 0 for any other
+        ! expression.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: source_expr
+        logical, intent(in) :: copy_values
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(out) :: source_sym
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: type_index
+        logical :: handled
+        type(lr_operand_desc_t) :: source_address
+
+        source_sym = 0
+        call set_empty(error_msg)
+        type_index = derived_value_type(arena, source_expr, context)
+        if (type_index > 0) then
+            call define_derived_temporary(context, type_index, source_sym, &
+                                          error_msg)
+            if (len_trim(error_msg) > 0 .or. .not. copy_values) return
+            call lower_derived_value_into(arena, source_expr, context, &
+                                          source_sym, handled, error_msg)
+            if (len_trim(error_msg) == 0 .and. .not. handled) source_sym = 0
+            return
+        end if
+        type_index = derived_designator_type(arena, source_expr, context)
+        if (type_index <= 0) return
+        call define_derived_temporary(context, type_index, source_sym, error_msg)
+        if (len_trim(error_msg) > 0 .or. .not. copy_values) return
+        call derived_instance_addr(arena, source_expr, context, source_address, &
+                                   type_index, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_memcpy(context%session, &
+                context%symbols(source_sym)%element_address, source_address, &
+                i64_immediate(context%session, int(total_component_slots( &
+                    context, type_index), c_int64_t) * 4_c_int64_t), &
+                error_msg)) return
+    end subroutine allocate_source_temporary
 
     integer function type_binding_slot(context, type_index, method_name) &
             result(slot)

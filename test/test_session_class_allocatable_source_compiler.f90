@@ -11,7 +11,7 @@ end module ffc_case_test_session_class_allocatable_source_compiler
 
 subroutine case_test_session_class_allocatable_source_compiler()
     use ffc_test_support, only: scratch_path, expect_output, expect_error_contains, &
-        expect_exit_status
+        expect_exit_status, expect_output_matches_gfortran
     implicit none
     save
 
@@ -28,6 +28,7 @@ subroutine case_test_session_class_allocatable_source_compiler()
     if (.not. test_typebound_dispatch_through_allocatable()) all_passed = .false.
     if (.not. test_reallocate_changes_dynamic_type()) all_passed = .false.
     if (.not. test_final_runs_once_on_deallocate()) all_passed = .false.
+    if (.not. test_source_expressions()) all_passed = .false.
     if (.not. test_incompatible_source_is_rejected()) all_passed = .false.
     if (.not. test_double_deallocate_is_rejected()) all_passed = .false.
 
@@ -343,5 +344,81 @@ contains
         test_double_deallocate_is_rejected = expect_error_contains(source, &
             'not currently allocated', scratch_path('ffc_class_alloc_doublefree'))
     end function test_double_deallocate_is_rejected
+
+    logical function test_source_expressions()
+        ! SOURCE= and MOLD= may be a structure constructor, a function
+        ! result or a component. SOURCE= copies allocatable components
+        ! deeply, so the later change of b%c%w leaves s unchanged.
+        character(len=*), parameter :: source = &
+            'module shapes'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type, abstract :: shape'//new_line('a')// &
+            '    integer :: id = 0'//new_line('a')// &
+            '  contains'//new_line('a')// &
+            '    procedure(area_i), deferred :: area'//new_line('a')// &
+            '  end type shape'//new_line('a')// &
+            '  abstract interface'//new_line('a')// &
+            '    real function area_i(s)'//new_line('a')// &
+            '      import :: shape'//new_line('a')// &
+            '      class(shape), intent(in) :: s'//new_line('a')// &
+            '    end function area_i'//new_line('a')// &
+            '  end interface'//new_line('a')// &
+            '  type, extends(shape) :: sq'//new_line('a')// &
+            '    real :: a'//new_line('a')// &
+            '  contains'//new_line('a')// &
+            '    procedure :: area => sq_area'//new_line('a')// &
+            '  end type sq'//new_line('a')// &
+            '  type, extends(shape) :: circ'//new_line('a')// &
+            '    real :: r'//new_line('a')// &
+            '    real, allocatable :: w(:)'//new_line('a')// &
+            '  contains'//new_line('a')// &
+            '    procedure :: area => c_area'//new_line('a')// &
+            '  end type circ'//new_line('a')// &
+            '  type :: box'//new_line('a')// &
+            '    type(circ) :: c'//new_line('a')// &
+            '  end type box'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  real function sq_area(s)'//new_line('a')// &
+            '    class(sq), intent(in) :: s'//new_line('a')// &
+            '    sq_area = s%a**2'//new_line('a')// &
+            '  end function sq_area'//new_line('a')// &
+            '  real function c_area(s)'//new_line('a')// &
+            '    class(circ), intent(in) :: s'//new_line('a')// &
+            '    c_area = 3.0*s%r**2 + s%w(1) + s%w(2)'//new_line('a')// &
+            '  end function c_area'//new_line('a')// &
+            '  function unit_square() result(q)'//new_line('a')// &
+            '    type(sq) :: q'//new_line('a')// &
+            '    q%id = 7'//new_line('a')// &
+            '    q%a = 1.0'//new_line('a')// &
+            '  end function unit_square'//new_line('a')// &
+            'end module shapes'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use shapes'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  class(shape), allocatable :: s'//new_line('a')// &
+            '  type(box) :: b'//new_line('a')// &
+            '  allocate(s, source=sq(1, 2.0))'//new_line('a')// &
+            '  print *, s%id, s%area()'//new_line('a')// &
+            '  deallocate(s)'//new_line('a')// &
+            '  allocate(s, source=unit_square())'//new_line('a')// &
+            '  print *, s%id, s%area()'//new_line('a')// &
+            '  deallocate(s)'//new_line('a')// &
+            '  b%c%id = 3'//new_line('a')// &
+            '  b%c%r = 1.0'//new_line('a')// &
+            '  b%c%w = [0.5, 0.25]'//new_line('a')// &
+            '  allocate(s, source=b%c)'//new_line('a')// &
+            '  b%c%w(1) = 100.0'//new_line('a')// &
+            '  print *, s%id, s%area()'//new_line('a')// &
+            '  deallocate(s)'//new_line('a')// &
+            '  allocate(s, mold=sq(0, 0.0))'//new_line('a')// &
+            '  select type (s)'//new_line('a')// &
+            '  type is (sq)'//new_line('a')// &
+            '    print *, "mold gives sq"'//new_line('a')// &
+            '  end select'//new_line('a')// &
+            'end program main'
+
+        test_source_expressions = expect_output_matches_gfortran(source, &
+            'class_alloc_source_expressions')
+    end function test_source_expressions
 
 end subroutine case_test_session_class_allocatable_source_compiler
