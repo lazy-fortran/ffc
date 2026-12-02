@@ -6,7 +6,6 @@ ACCEPTED	fortfront/examples/f90/abstract_dispatch_target_query.f90
 ACCEPTED	fortfront/examples/f90/abstract_select_type_dispatch_contract.f90
 REJECTED	fortfront/examples/f90/abstract_select_type_dispatch_refusals.f90
 REJECTED	fortfront/examples/f90/abstract_select_type_function_dispatch.f90
-REJECTED	fortfront/examples/f90/allocation_ownership_query.f90
 ACCEPTED	fortfront/examples/f90/api_pipeline_minimal_program.f90
 ACCEPTED	fortfront/examples/f90/arithmetic_if_expression_complex.f90
 ACCEPTED	fortfront/examples/f90/arithmetic_if_inline_comment.f90
@@ -503,17 +502,7 @@ ACCEPTED	fortfront/examples/f90/nullify_basic.f90
 ACCEPTED	fortfront/examples/f90/nullify_in_if_block.f90
 REJECTED	fortfront/examples/f90/operator_6.f90
 ACCEPTED	fortfront/examples/f90/operator_6_corrected.f90
-REJECTED	fortfront/examples/f90/owned_array_class_is_binding_identity.f90
-REJECTED	fortfront/examples/f90/owned_array_class_is_dispatch.f90
-REJECTED	fortfront/examples/f90/owned_array_class_is_dynamic_identity.f90
-REJECTED	fortfront/examples/f90/owned_array_class_is_explicit_pass.f90
-REJECTED	fortfront/examples/f90/owned_array_class_is_generic_dispatch.f90
-ACCEPTED	fortfront/examples/f90/ownership_deep_assignment_facts.f90
 REJECTED	fortfront/examples/f90/ownership_dispatch_metadata.f90
-REJECTED	fortfront/examples/f90/ownership_dynamic_identity_facts.f90
-REJECTED	fortfront/examples/f90/ownership_event_sequence_facts.f90
-REJECTED	fortfront/examples/f90/ownership_lifetime_facts.f90
-REJECTED	fortfront/examples/f90/ownership_reallocation_facts.f90
 ACCEPTED	fortfront/examples/f90/parameter_attributes_simple.f90
 REJECTED	fortfront/examples/f90/parameter_save.f90
 ACCEPTED	fortfront/examples/f90/pause_in_if_block.f90
@@ -521,7 +510,6 @@ ACCEPTED	fortfront/examples/f90/pause_with_string_in_loop.f90
 ACCEPTED	fortfront/examples/f90/pause_without_message.f90
 REJECTED	fortfront/examples/f90/pdt_33.f90
 ACCEPTED	fortfront/examples/f90/placement_sections_corrected.f90
-REJECTED	fortfront/examples/f90/polymorphic_allocation_facts.f90
 REJECTED	fortfront/examples/f90/polymorphic_array_storage_query.f90
 ACCEPTED	fortfront/examples/f90/polymorphic_assignment_replay_facts.f90
 REJECTED	fortfront/examples/f90/pr104351.f90
@@ -589,9 +577,7 @@ REJECTED	fortfront/examples/f90/select_rank_facts.f90
 ACCEPTED	fortfront/examples/f90/select_rank_simple.f90
 REJECTED	fortfront/examples/f90/select_type_arm_facts.f90
 ACCEPTED	fortfront/examples/f90/select_type_associate_facts.f90
-REJECTED	fortfront/examples/f90/select_type_component_binding.f90
 REJECTED	fortfront/examples/f90/select_type_component_dispatch.f90
-REJECTED	fortfront/examples/f90/select_type_component_generic_dispatch.f90
 REJECTED	fortfront/examples/f90/select_type_component_path.f90
 REJECTED	fortfront/examples/f90/select_type_dispatch_facts.f90
 REJECTED	fortfront/examples/f90/select_type_generic_dispatch.f90
@@ -614,7 +600,6 @@ ACCEPTED	fortfront/examples/f90/trivia_leading_comment.f90
 ACCEPTED	fortfront/examples/f90/type_bound_call_base_oracle.f90
 REJECTED	fortfront/examples/f90/type_bound_call_query.f90
 REJECTED	fortfront/examples/f90/type_bound_dispatch_signature.f90
-REJECTED	fortfront/examples/f90/type_bound_generic_dispatch_ambiguous.f90
 ACCEPTED	fortfront/examples/f90/type_bound_generic_dispatch_query.f90
 REJECTED	fortfront/examples/f90/type_bound_nested_receiver_query.f90
 REJECTED	fortfront/examples/f90/type_decl_4.f90
