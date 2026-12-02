@@ -101,8 +101,21 @@ contains
         end if
         return
     end if
+    select type (node => arena%entries(node_index)%node)
+    type is (component_access_node)
+        block
+            type(lr_operand_desc_t) :: address
+            call lower_derived_component_address(arena, node, context, &
+                address, error_msg, 'c_ptr component')
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_ptr_load(context%session, address, value, &
+                error_msg)) return
+            call set_empty(error_msg)
+        end block
+        return
+    end select
     error_msg = 'direct LIRIC session c_ptr expression supports c_null_ptr, '// &
-        'a c_ptr variable, or c_loc(x)'
+        'a c_ptr variable, a c_ptr component, or c_loc(x)'
     end procedure lower_c_ptr_expression
 
     module procedure lower_c_loc
