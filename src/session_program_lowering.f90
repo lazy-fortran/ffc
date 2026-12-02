@@ -7186,6 +7186,29 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: extent_i32
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine alloc_runtime_extent_i32
+        module subroutine lower_allocate_i32_extents(extents, symbol_index, &
+                                                     context, error_msg)
+            type(lr_operand_desc_t), intent(in) :: extents(:)
+            integer, intent(in) :: symbol_index
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_allocate_i32_extents
+        module subroutine try_lower_runtime_elemental_assignment(arena, node, &
+                target_sym, context, handled, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(assignment_node), intent(in) :: node
+            integer, intent(in) :: target_sym
+            type(lowering_context_t), intent(inout) :: context
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine try_lower_runtime_elemental_assignment
+        module subroutine alloc_runtime_element_count_i32(context, sym, &
+                                                          count_i32, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: sym
+            type(lr_operand_desc_t), intent(out) :: count_i32
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine alloc_runtime_element_count_i32
         module subroutine load_alloc_element_runtime(context, &
                                                      sym, &
                                                      vk, &
@@ -12999,6 +13022,9 @@ contains
             end if
             call lower_allocatable_runtime_whole_copy(arena, node, symbol_index, &
                 context, handled, error_msg)
+            if (handled .or. len_trim(error_msg) > 0) return
+            call try_lower_runtime_elemental_assignment(arena, node, &
+                symbol_index, context, handled, error_msg)
             if (handled .or. len_trim(error_msg) > 0) return
             if (node_exists(arena, node%value_index)) then
                 select type (rhs => arena%entries(node%value_index)%node)

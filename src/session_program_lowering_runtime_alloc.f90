@@ -24,6 +24,30 @@ contains
         call set_empty(error_msg)
     end subroutine alloc_runtime_extent_i32
 
+    module subroutine alloc_runtime_element_count_i32(context, sym, count_i32, &
+                                                      error_msg)
+        ! Element count of an allocatable of any rank: the product of the
+        ! extents in its canonical descriptor.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym
+        type(lr_operand_desc_t), intent(out) :: count_i32
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: extent, partial
+        integer :: d
+
+        call alloc_runtime_extent_i32(context, sym, count_i32, error_msg)
+        if (len_trim(error_msg) > 0) return
+        do d = 2, context%symbols(sym)%array_rank
+            call allocatable_descriptor_extent_i32(context, sym, d, extent, &
+                                                   error_msg)
+            if (len_trim(error_msg) > 0) return
+            partial = count_i32
+            if (.not. emit_i32_binary(context%session, LR_OP_MUL, partial, extent, &
+                    count_i32, error_msg)) return
+        end do
+        call set_empty(error_msg)
+    end subroutine alloc_runtime_element_count_i32
+
     subroutine load_alloc_element_runtime(context, sym, vk, index_i32, value, &
                                           error_msg)
         ! Load one element of a rank-1 allocatable at a runtime 0-based i32 index

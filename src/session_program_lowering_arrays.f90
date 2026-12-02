@@ -3137,6 +3137,10 @@ contains
                                                       error_msg)
             if (len_trim(error_msg) > 0) return
             if (runtime_handled) return
+            call try_lower_runtime_elemental_assignment(arena, node, &
+                symbol_index, context, runtime_handled, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (runtime_handled) return
             call unsupported_feature_error('whole-array assignment', node%line, &
                 node%column, 'runtime-sized local array assignment supports a '// &
                 'scalar broadcast or a whole-array copy of the same kind', &

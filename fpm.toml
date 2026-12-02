@@ -547,6 +547,10 @@ path = "src/session_program_lowering_runtime_alloc.f90"
 role = "test-fixture"
 
 [[extra.fo.inputs]]
+path = "src/session_program_lowering_runtime_elemental.f90"
+role = "test-fixture"
+
+[[extra.fo.inputs]]
 path = "src/session_program_lowering_save.f90"
 role = "test-fixture"
 
