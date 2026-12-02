@@ -263,6 +263,12 @@ contains
             call lower_btest_intrinsic(arena, node, context, value, error_msg)
             return
         end if
+        if (is_lexical_compare_name(call_name) .and. .not. &
+            is_contained_logical_function(context, call_name)) then
+            call lower_lexical_compare(arena, node, call_name, context, value, &
+                                       error_msg)
+            return
+        end if
         if (same_name(call_name, 'dot_product') .and. .not. &
             is_contained_logical_function(context, call_name)) then
             call lower_logical_dot_product_intrinsic(arena, node, context, &
@@ -2333,5 +2339,57 @@ contains
         call set_empty(error_msg)
     end subroutine lower_i16_array_element
 
+
+    logical function is_lexical_compare_name(name)
+        character(len=*), intent(in) :: name
+
+        is_lexical_compare_name = same_name(name, 'lge') .or. &
+            same_name(name, 'lgt') .or. same_name(name, 'lle') .or. &
+            same_name(name, 'llt')
+    end function is_lexical_compare_name
+
+    subroutine lower_lexical_compare(arena, node, call_name, context, value, &
+                                     error_msg)
+        ! LGE, LGT, LLE and LLT compare in the ASCII collating sequence
+        ! (F2018 16.9.112-115), which is the collating sequence of the
+        ! default character kind here, so they are the relational operators.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        character(len=*), intent(in) :: call_name
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: a_data, a_len, b_data, b_len, cmp
+        integer(c_int) :: pred
+
+        if (.not. allocated(node%arg_indices)) then
+            error_msg = trim(call_name)//' requires two character arguments'
+            return
+        end if
+        if (size(node%arg_indices) /= 2) then
+            error_msg = trim(call_name)//' requires two character arguments'
+            return
+        end if
+        call char_expr_operands(arena, node%arg_indices(1), context, a_data, &
+                                a_len, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call char_expr_operands(arena, node%arg_indices(2), context, b_data, &
+                                b_len, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call char_compare(context, a_data, a_len, b_data, b_len, cmp, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (same_name(call_name, 'lge')) then
+            pred = LR_CMP_SGE
+        else if (same_name(call_name, 'lgt')) then
+            pred = LR_CMP_SGT
+        else if (same_name(call_name, 'lle')) then
+            pred = LR_CMP_SLE
+        else
+            pred = LR_CMP_SLT
+        end if
+        if (.not. emit_liric_i32_icmp(context%session, pred, cmp, &
+                i32_immediate(context%session, 0_c_int64_t), value, &
+                error_msg)) return
+    end subroutine lower_lexical_compare
 
 end submodule expr_lowering

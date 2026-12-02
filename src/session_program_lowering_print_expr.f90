@@ -390,6 +390,11 @@ contains
                 if (same_name(node%name, 'allocated') .or. &
                     same_name(node%name, 'associated') .or. &
                     same_name(node%name, 'c_associated') .or. &
+                    ((same_name(node%name, 'lge') .or. &
+                      same_name(node%name, 'lgt') .or. &
+                      same_name(node%name, 'lle') .or. &
+                      same_name(node%name, 'llt')) .and. .not. &
+                     is_contained_function_reference(node, context)) .or. &
                     (same_name(node%name, 'btest') .and. .not. &
                      is_contained_function_reference(node, context))) then
                     call lower_logical_expression(arena, node_index, context, &

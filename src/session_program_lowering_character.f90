@@ -2342,6 +2342,13 @@ contains
             end select
             return
         end if
+        if (is_named_char_call(arena, node_index, 'new_line')) then
+            ! NEW_LINE of the ASCII kind is ACHAR(10) (F2018 16.9.140).
+            call single_char_operands(context, &
+                                      i32_immediate(context%session, 10_c_int64_t), &
+                                      data_ptr, length, error_msg)
+            return
+        end if
         if (is_named_char_call(arena, node_index, 'adjustl')) then
             select type (n => arena%entries(node_index)%node)
             type is (call_or_subscript_node)
@@ -2793,6 +2800,7 @@ contains
         end if
         if (is_named_char_call(arena, node_index, 'achar') .or. &
             is_named_char_call(arena, node_index, 'char') .or. &
+            is_named_char_call(arena, node_index, 'new_line') .or. &
             is_named_char_call(arena, node_index, 'adjustl') .or. &
             is_named_char_call(arena, node_index, 'adjustr') .or. &
             is_named_char_call(arena, node_index, 'repeat')) then
@@ -2821,6 +2829,7 @@ contains
                             is_trim_call(arena, node_index, context) .or. &
                             is_named_char_call(arena, node_index, 'achar') .or. &
                             is_named_char_call(arena, node_index, 'char') .or. &
+                            is_named_char_call(arena, node_index, 'new_line') .or. &
                             is_named_char_call(arena, node_index, 'adjustl') .or. &
                             is_named_char_call(arena, node_index, 'adjustr') .or. &
                             is_named_char_call(arena, node_index, 'repeat') .or. &
