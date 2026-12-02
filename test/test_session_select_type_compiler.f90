@@ -33,6 +33,7 @@ subroutine case_test_session_select_type_compiler()
     if (.not. test_host_select_type_class_is()) all_passed = .false.
     if (.not. test_host_select_type_type_is()) all_passed = .false.
     if (.not. test_host_select_type_extension()) all_passed = .false.
+    if (.not. test_type_inquiry_intrinsics()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: class(*) and select type lower through direct LIRIC'
@@ -268,5 +269,50 @@ contains
             '  end subroutine probe'//new_line('a')// &
             'end program main'
     end function two_arm_source
+
+    logical function test_type_inquiry_intrinsics()
+        ! SAME_TYPE_AS and EXTENDS_TYPE_OF on monomorphic objects, class dummies
+        ! and a class allocatable compare dynamic types.
+        character(len=*), parameter :: source = &
+            'module shapes1'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type :: base'//new_line('a')// &
+            '    integer :: id = 0'//new_line('a')// &
+            '  end type'//new_line('a')// &
+            '  type, extends(base) :: child'//new_line('a')// &
+            '    real :: r = 1.0'//new_line('a')// &
+            '  end type'//new_line('a')// &
+            '  type, extends(child) :: grandchild'//new_line('a')// &
+            '  end type'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine check(x, y)'//new_line('a')// &
+            '    class(base), intent(in) :: x, y'//new_line('a')// &
+            '    if (same_type_as(x, y)) then'//new_line('a')// &
+            '      print *, ''same'''//new_line('a')// &
+            '    else if (extends_type_of(x, y)) then'//new_line('a')// &
+            '      print *, ''x extends y'''//new_line('a')// &
+            '    else'//new_line('a')// &
+            '      print *, ''unrelated or y extends x'', extends_type_of(y, x)'//new_line('a')// &
+            '    end if'//new_line('a')// &
+            '  end subroutine'//new_line('a')// &
+            'end module'//new_line('a')// &
+            'program g1'//new_line('a')// &
+            '  use shapes1'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type(base) :: b'//new_line('a')// &
+            '  type(child) :: c'//new_line('a')// &
+            '  type(grandchild) :: g'//new_line('a')// &
+            '  class(base), allocatable :: p'//new_line('a')// &
+            '  allocate (grandchild :: p)'//new_line('a')// &
+            '  call check(b, b)'//new_line('a')// &
+            '  call check(g, b)'//new_line('a')// &
+            '  call check(c, g)'//new_line('a')// &
+            '  call check(p, c)'//new_line('a')// &
+            '  print *, same_type_as(p, g), extends_type_of(p, c), extends_type_of(c, p)'//new_line('a')// &
+            'end program'
+
+        test_type_inquiry_intrinsics = expect_output_matches_gfortran(source, &
+            'select_type_type_inquiry')
+    end function test_type_inquiry_intrinsics
 
 end subroutine case_test_session_select_type_compiler

@@ -263,6 +263,13 @@ contains
             call lower_btest_intrinsic(arena, node, context, value, error_msg)
             return
         end if
+        if ((same_name(call_name, 'same_type_as') .or. &
+             same_name(call_name, 'extends_type_of')) .and. .not. &
+            is_contained_logical_function(context, call_name)) then
+            call lower_type_inquiry(arena, node, call_name, context, value, &
+                                    error_msg)
+            return
+        end if
         if (is_lexical_compare_name(call_name) .and. .not. &
             is_contained_logical_function(context, call_name)) then
             call lower_lexical_compare(arena, node, call_name, context, value, &
@@ -2365,6 +2372,106 @@ contains
         call set_empty(error_msg)
     end subroutine lower_i16_array_element
 
+
+    subroutine lower_type_inquiry(arena, node, call_name, context, value, &
+                                  error_msg)
+        ! SAME_TYPE_AS and EXTENDS_TYPE_OF compare dynamic types (F2018
+        ! 16.9.165, 16.9.76). Every dynamic type an argument can have is a
+        ! registered extension of its declared type, so the test is a fixed
+        ! set of identity comparisons.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        character(len=*), intent(in) :: call_name
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: name
+        type(lr_operand_desc_t) :: dyn(2), id_a, id_m, cmp, bit, both, pair, acc
+        integer :: syms(2), i, ta, tm
+        logical :: extends, poly(2)
+
+        call set_empty(error_msg)
+        extends = same_name(call_name, 'extends_type_of')
+        if (.not. allocated(node%arg_indices)) then
+            error_msg = trim(call_name)//' requires two arguments'
+            return
+        end if
+        if (size(node%arg_indices) /= 2) then
+            error_msg = trim(call_name)//' requires two arguments'
+            return
+        end if
+        do i = 1, 2
+            syms(i) = 0
+            if (is_identifier(arena, node%arg_indices(i))) then
+                call identifier_name(arena, node%arg_indices(i), name, &
+                                     error_msg)
+                if (len_trim(error_msg) > 0) return
+                syms(i) = find_symbol_compat(context, name)
+            end if
+            if (syms(i) <= 0) then
+                call unsupported_feature_error(trim(call_name), node%line, &
+                    node%column, 'arguments must be derived-type variables', &
+                    error_msg)
+                return
+            end if
+            if (context%symbols(syms(i))%derived_type_index <= 0) then
+                call unsupported_feature_error(trim(call_name), node%line, &
+                    node%column, 'arguments must be derived-type variables', &
+                    error_msg)
+                return
+            end if
+            poly(i) = context%symbols(syms(i))%is_polymorphic .and. &
+                      context%symbols(syms(i))%has_dynamic_type_address
+            call class_actual_dynamic_type(context, syms(i), dyn(i), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        if (.not. extends) then
+            if (.not. emit_liric_i64_icmp(context%session, LR_CMP_EQ, dyn(1), &
+                    dyn(2), cmp, error_msg)) return
+            if (.not. emit_liric_i1_to_i32(context%session, cmp, value, &
+                                           error_msg)) return
+            return
+        end if
+        value = i32_immediate(context%session, 0_c_int64_t)
+        do ta = 1, context%derived_type_count
+            if (.not. candidate_type(1, ta)) cycle
+            do tm = 1, context%derived_type_count
+                if (.not. candidate_type(2, tm)) cycle
+                if (.not. derived_type_extends(context, ta, tm)) cycle
+                call type_identity(context, ta, id_a, error_msg)
+                if (len_trim(error_msg) > 0) return
+                call type_identity(context, tm, id_m, error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_liric_i64_icmp(context%session, LR_CMP_EQ, &
+                        dyn(1), id_a, cmp, error_msg)) return
+                if (.not. emit_liric_i1_to_i32(context%session, cmp, both, &
+                                               error_msg)) return
+                if (.not. emit_liric_i64_icmp(context%session, LR_CMP_EQ, &
+                        dyn(2), id_m, cmp, error_msg)) return
+                if (.not. emit_liric_i1_to_i32(context%session, cmp, bit, &
+                                               error_msg)) return
+                if (.not. emit_i32_binary(context%session, LR_OP_AND, both, &
+                        bit, pair, error_msg)) return
+                if (.not. emit_i32_binary(context%session, LR_OP_OR, value, &
+                        pair, acc, error_msg)) return
+                value = acc
+            end do
+        end do
+
+    contains
+
+        logical function candidate_type(arg, t)
+            integer, intent(in) :: arg, t
+            integer :: declared
+
+            declared = context%symbols(syms(arg))%derived_type_index
+            if (poly(arg)) then
+                candidate_type = derived_type_extends(context, t, declared)
+            else
+                candidate_type = t == declared
+            end if
+        end function candidate_type
+    end subroutine lower_type_inquiry
 
     logical function is_lexical_compare_name(name)
         character(len=*), intent(in) :: name
