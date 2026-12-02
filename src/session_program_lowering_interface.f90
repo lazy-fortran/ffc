@@ -555,7 +555,7 @@ contains
         ! operand of known type matches only a dummy of that type or of an
         ! ancestor. Assignment between two derived operands has intrinsic
         ! assignment as its alternative (F2023 10.2.1.4), so it never falls
-        ! back.
+        ! back, and neither does one between two intrinsic operands.
         type(lowering_context_t), intent(in) :: context
         character(len=*), intent(in) :: op_token
         integer, intent(in) :: left_kind, right_kind
@@ -572,6 +572,10 @@ contains
         allow_fallback = is_assignment .or. is_named_operator_token(token)
         if (is_assignment .and. left_kind == VALUE_DERIVED .and. &
             right_kind == VALUE_DERIVED) allow_fallback = .false.
+        ! Without a derived side the assignment is intrinsic (F2023 C1503
+        ! forbids redefining it), e.g. a component store inside a specific.
+        if (is_assignment .and. left_kind /= VALUE_DERIVED .and. &
+            right_kind /= VALUE_DERIVED) allow_fallback = .false.
         do i = 1, context%operator_count
             if (context%operators(i)%is_assignment .neqv. is_assignment) cycle
             if (.not. same_name(context%operators(i)%operator_name, token)) cycle
@@ -1744,6 +1748,29 @@ contains
         destination%external_procedures(1:source%external_procedure_count) = &
             source%external_procedures(1:source%external_procedure_count)
     end subroutine copy_external_procedures
+
+    subroutine copy_callable_tables(source, destination)
+        ! Generic names, defined operators and USE renames are scoping units'
+        ! callable names. A procedure body lowers in a child context and
+        ! needs them as much as the host does.
+        type(lowering_context_t), intent(in) :: source
+        type(lowering_context_t), intent(inout) :: destination
+
+        call copy_external_procedures(source, destination)
+        destination%generic_count = source%generic_count
+        if (source%generic_count > 0) destination%generics = &
+            source%generics(1:source%generic_count)
+        destination%operator_count = source%operator_count
+        if (source%operator_count > 0) destination%operators = &
+            source%operators(1:source%operator_count)
+        destination%proc_alias_count = source%proc_alias_count
+        if (source%proc_alias_count > 0) then
+            destination%proc_alias_locals = &
+                source%proc_alias_locals(1:source%proc_alias_count)
+            destination%proc_alias_targets = &
+                source%proc_alias_targets(1:source%proc_alias_count)
+        end if
+    end subroutine copy_callable_tables
 
  function degeneric_call_name(context, name, call_arg_count, call_arg_kinds, &
                                 call_arg_ranks) &
