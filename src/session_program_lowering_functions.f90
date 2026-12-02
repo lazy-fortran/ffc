@@ -1926,8 +1926,17 @@ contains
             end if
             if (value_kind <= 0) cycle
             select case (value_kind)
-            case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, VALUE_LOGICAL, &
-                  VALUE_CHARACTER, VALUE_DEFERRED_CHARACTER_RESULT)
+            case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
+                if (binding_names_dummy(arena, binding, name)) then
+                    call register_host_global_symbol(context, binding, name, &
+                                                     value_kind, error_msg, &
+                                                     dummy_slot=.true.)
+                else
+                    call register_host_global_symbol(context, binding, name, &
+                                                     value_kind, error_msg)
+                end if
+                if (len_trim(error_msg) > 0) return
+            case (VALUE_CHARACTER, VALUE_DEFERRED_CHARACTER_RESULT)
                 if (value_kind == VALUE_DEFERRED_CHARACTER_RESULT) &
                     value_kind = VALUE_CHARACTER
                 call register_host_global_symbol(context, binding, name, &
@@ -2015,8 +2024,71 @@ contains
             binding%scope_node_index, index)
     end subroutine register_host_proc_pointer_global
 
+    logical function binding_names_dummy(arena, binding, name)
+        type(ast_arena_t), intent(in) :: arena
+        type(declaration_binding_t), intent(in) :: binding
+        character(len=*), intent(in) :: name
+        integer, allocatable :: params(:)
+        character(len=:), allocatable :: param, param_error
+        integer :: i
+
+        binding_names_dummy = .false.
+        if (.not. node_exists(arena, binding%scope_node_index)) return
+        select type (scope => arena%entries(binding%scope_node_index)%node)
+        type is (function_def_node)
+            if (allocated(scope%param_indices)) params = scope%param_indices
+        type is (subroutine_def_node)
+            if (allocated(scope%param_indices)) params = scope%param_indices
+        end select
+        if (.not. allocated(params)) return
+        do i = 1, size(params)
+            call parameter_name(arena, params(i), param, param_error)
+            if (len_trim(param_error) > 0) cycle
+            if (same_name(param, name)) then
+                binding_names_dummy = .true.
+                return
+            end if
+        end do
+    end function binding_names_dummy
+
+    subroutine materialize_host_dummy_slots(context, error_msg)
+        ! A contained procedure reaches a host dummy through the address its
+        ! host published; the host itself keeps its own parameter binding.
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: i
+
+        call set_empty(error_msg)
+        do i = 1, context%symbol_count
+            if (.not. context%symbols(i)%has_host_dummy_slot) cycle
+            if (context%symbols(i)%binding_scope_index == &
+                context%current_proc_node_index) cycle
+            if (.not. emit_ptr_load(context%session, &
+                context%symbols(i)%host_dummy_slot, &
+                context%symbols(i)%address, error_msg)) return
+        end do
+    end subroutine materialize_host_dummy_slots
+
+    subroutine publish_host_dummy_addresses(context, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: i
+
+        call set_empty(error_msg)
+        do i = 1, context%symbol_count
+            if (.not. context%symbols(i)%has_host_dummy_slot) cycle
+            if (.not. context%symbols(i)%is_dummy_argument) cycle
+            if (.not. context%symbols(i)%has_address) cycle
+            if (context%symbols(i)%binding_scope_index /= &
+                context%current_proc_node_index) cycle
+            if (.not. emit_ptr_store(context%session, &
+                context%symbols(i)%address, &
+                context%symbols(i)%host_dummy_slot, error_msg)) return
+        end do
+    end subroutine publish_host_dummy_addresses
+
     subroutine register_host_global_symbol(context, binding, name, value_kind, &
-                                           error_msg)
+                                           error_msg, dummy_slot)
         use, intrinsic :: iso_c_binding, only: c_bool, c_char, c_double, c_float, &
             c_int8_t, c_int32_t, c_int64_t, c_size_t, c_loc, c_ptr
         type(lowering_context_t), intent(inout) :: context
@@ -2024,8 +2096,10 @@ contains
         character(len=*), intent(in) :: name
         integer, intent(in) :: value_kind
         character(len=:), allocatable, intent(out) :: error_msg
+        logical, intent(in), optional :: dummy_slot
         character(len=:), allocatable :: global_name
         character(kind=c_char), allocatable :: c_name(:)
+        logical :: is_slot
         integer(c_int32_t), target :: init_i32
         integer(c_int8_t), target :: init_i8(32)
         integer(c_int64_t), target :: init_i64
@@ -2075,6 +2149,13 @@ contains
             error_msg = 'unsupported host-associated scalar: '//trim(name)
             return
         end select
+        is_slot = .false.
+        if (present(dummy_slot)) is_slot = dummy_slot
+        if (is_slot) then
+            global_type = lr_type_ptr_s(context%session%handle)
+            init_ptr = c_loc(init_i64)
+            init_size = 8_c_size_t
+        end if
         global_id = lr_session_global(context%session%handle, c_name, global_type, &
             c_false_local, init_ptr, init_size)
         if (global_id < 0_c_int32_t) then
@@ -2100,6 +2181,11 @@ contains
         context%symbols(index)%address%payload = int(global_id, c_int64_t)
         context%symbols(index)%address%typ = lr_type_ptr_s(context%session%handle)
         context%symbols(index)%address%global_offset = 0_c_int64_t
+        if (is_slot) then
+            context%symbols(index)%has_host_dummy_slot = .true.
+            context%symbols(index)%host_dummy_slot = &
+                context%symbols(index)%address
+        end if
         select case (value_kind)
         case (VALUE_I32, VALUE_LOGICAL)
             context%symbols(index)%value = i32_immediate(context%session, 0_c_int64_t)
@@ -3605,6 +3691,8 @@ contains
 
         call materialize_host_character_globals(context, error_msg)
         if (len_trim(error_msg) > 0) return
+        call materialize_host_dummy_slots(context, error_msg)
+        if (len_trim(error_msg) > 0) return
 
         host_character_result = .false.
         if (result_binding_index > 0) then
@@ -3776,6 +3864,8 @@ contains
                                               return_value_kind=value_kind, &
                                               external_abi=context%current_proc_bind_c)
         end if
+        if (len_trim(error_msg) > 0) return
+        call publish_host_dummy_addresses(context, error_msg)
         if (len_trim(error_msg) > 0) return
 
         ! Rebind every assumed-shape dummy from its descriptor parameter (#334).

@@ -261,6 +261,10 @@ module session_program_lowering_types
         ! caller, so scope exit never finalizes it (#403) and a data-pointer
         ! result may legitimately return it (#407).
         logical :: is_dummy_argument = .false.
+        ! A host dummy argument seen by an internal procedure: the host stores
+        ! the dummy's address into this pointer global on entry.
+        logical :: has_host_dummy_slot = .false.
+        type(lr_operand_desc_t) :: host_dummy_slot
         ! Temporary by-value override used while inlining a statement function;
         ! it is resolved by its synthetic name until the body expression is
         ! restored (#332).

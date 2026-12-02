@@ -1,4 +1,6 @@
 module ffc_suite_group_13
+    use ffc_case_test_session_reject_round2_compiler, only: &
+        case_test_session_reject_round2_compiler
     use ffc_case_test_session_reject_storage_01_compiler, only: &
         case_test_session_reject_storage_01_compiler
     use ffc_case_test_session_reject_text_helpers, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_13
         case_test_session_scalar_finalizer_compiler
     use ffc_case_test_session_scalar_intrinsics_compiler, only: &
         case_test_session_scalar_intrinsics_compiler
-    use ffc_case_test_session_scalar_pointer_compiler, only: &
-        case_test_session_scalar_pointer_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_reject_round2_compiler")
+            call case_test_session_reject_round2_compiler()
         case ("test_session_reject_storage_01_compiler")
             call case_test_session_reject_storage_01_compiler()
         case ("test_session_reject_text_helpers")
@@ -135,8 +137,6 @@ contains
             call case_test_session_scalar_finalizer_compiler()
         case ("test_session_scalar_intrinsics_compiler")
             call case_test_session_scalar_intrinsics_compiler()
-        case ("test_session_scalar_pointer_compiler")
-            call case_test_session_scalar_pointer_compiler()
         case default
             matched = .false.
         end select
