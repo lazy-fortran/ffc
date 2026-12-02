@@ -359,6 +359,15 @@ contains
             return
         end if
     end if
+    if (inquiry == 'image_status') then
+        ! Image 1 is executing, so its status is 0 (F2023 16.9.98). A TEAM
+        ! argument names the initial team or a team containing only image 1.
+        call lower_i32_expression(arena, node%arg_indices(1), context, value, &
+                                  error_msg)
+        if (len_trim(error_msg) > 0) return
+        value = i32_immediate(context%session, 0_c_int64_t)
+        return
+    end if
     if (inquiry == 'num_images' .or. nargs == 0 .or. nargs > 2) then
         call unsupported_feature_error(trim(node%name)//' argument', &
             node%line, node%column, 'direct LIRIC session supports '// &
@@ -396,28 +405,36 @@ contains
 
     module procedure emit_cobound_print_items
     ! LCOBOUND, UCOBOUND, COSHAPE and THIS_IMAGE of a coarray without DIM are
-    ! rank-one arrays of corank elements.
+    ! rank-one arrays of corank elements. FAILED_IMAGES and STOPPED_IMAGES
+    ! are empty.
     type(lr_operand_desc_t), allocatable :: lowers(:), uppers(:)
     type(lr_operand_desc_t) :: element, extent
     character(len=:), allocatable :: inquiry
     integer :: i
 
     handled = .false.
+    empty = .false.
     call set_empty(error_msg)
     if (.not. node_exists(arena, expr_index)) return
     select type (call_node => arena%entries(expr_index)%node)
     type is (call_or_subscript_node)
         if (.not. allocated(call_node%name)) return
-        if (.not. allocated(call_node%arg_indices)) return
-        if (size(call_node%arg_indices) /= 1) return
         inquiry = lowercase_text(trim(call_node%name))
+        if (is_contained_i32_function(context, inquiry)) return
+        if (external_procedure_index(context, inquiry) > 0) return
         select case (inquiry)
+        case ('failed_images', 'stopped_images')
+            ! No image fails or stops while image 1 executes, so both lists
+            ! are empty and print nothing.
+            handled = .true.
+            empty = .true.
+            return
         case ('lcobound', 'ucobound', 'coshape', 'this_image')
         case default
             return
         end select
-        if (is_contained_i32_function(context, inquiry)) return
-        if (external_procedure_index(context, inquiry) > 0) return
+        if (.not. allocated(call_node%arg_indices)) return
+        if (size(call_node%arg_indices) /= 1) return
         handled = .true.
         call coarray_cobounds(arena, call_node%arg_indices(1), context, lowers, &
                               uppers, error_msg)

@@ -62,6 +62,21 @@ subroutine case_test_session_image_inquiry_compiler()
         '   7.50000000    '//nl, &
         scratch_path('ffc_session_image_inquiry_size'))) all_passed = .false.
 
+    ! Image 1 is running, and no image has failed or stopped.
+    if (.not. expect_output( &
+        'program main'//nl// &
+        '  implicit none'//nl// &
+        '  integer :: k'//nl// &
+        '  k = 1'//nl// &
+        '  print *, image_status(k), image_status(1) + 5'//nl// &
+        '  print *, ''lists:'', failed_images(), stopped_images(), ''|'''//nl// &
+        '  if (image_status(this_image()) == 0) print *, ''running'''//nl// &
+        'end program main', &
+        '           0           5'//nl// &
+        ' lists:|'//nl// &
+        ' running'//nl, &
+        '/tmp/ffc_session_image_status')) all_passed = .false.
+
     if (.not. all_passed) stop 1
     print *, 'PASS: single-image THIS_IMAGE and NUM_IMAGES lower through direct LIRIC session'
 end subroutine case_test_session_image_inquiry_compiler
