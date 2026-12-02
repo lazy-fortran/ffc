@@ -6346,6 +6346,12 @@ module session_program_lowering_impl
         end subroutine lower_select_type_runtime
     end interface
     interface
+        module subroutine expand_subroutine_entries(context, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine expand_subroutine_entries
+    end interface
+    interface
         integer module function common_kind_bytes(value_kind) result(sz)
             integer, intent(in) :: value_kind
         end function common_kind_bytes

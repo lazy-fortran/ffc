@@ -799,6 +799,192 @@ contains
         call set_empty(error_msg)
     end subroutine register_internal_function_name
 
+    module subroutine expand_subroutine_entries(context, error_msg)
+        ! Each ENTRY of a subroutine becomes a subroutine of its own: the
+        ! entry's dummies, the host's specification part and the statements
+        ! after the ENTRY, which execution reaches when called by that name
+        ! (F2018 15.6.2.6). It is listed right after its host, so every later
+        ! pass sees an ordinary procedure.
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(subroutine_def_node) :: host, clone
+        type(entry_node) :: entry
+        integer, allocatable :: body(:), params(:)
+        integer :: n, n0, p, i, count
+
+        call set_empty(error_msg)
+        n0 = context%arena%size
+        do n = 1, n0
+            if (.not. node_exists(context%arena, n)) cycle
+            select type (sb => context%arena%entries(n)%node)
+            type is (subroutine_def_node)
+                host = sb
+            class default
+                cycle
+            end select
+            if (.not. allocated(host%body_indices)) cycle
+            do p = size(host%body_indices), 1, -1
+                if (.not. node_exists(context%arena, host%body_indices(p))) cycle
+                select type (en => context%arena%entries(host%body_indices(p))%node)
+                type is (entry_node)
+                    entry = en
+                class default
+                    cycle
+                end select
+                if (.not. allocated(entry%name)) cycle
+                call entry_dummies(context%arena, host, entry, params, error_msg)
+                if (len_trim(error_msg) > 0) return
+                allocate (body(size(host%body_indices)))
+                count = 0
+                do i = 1, size(host%body_indices)
+                    if (is_entry_at(host%body_indices(i))) cycle
+                    if (i > p .neqv. is_specification_statement_at( &
+                            context%arena, host%body_indices(i))) then
+                        count = count + 1
+                        body(count) = host%body_indices(i)
+                    end if
+                end do
+                clone = host
+                clone%name = trim(entry%name)
+                clone%param_indices = params
+                if (allocated(clone%param_intents)) deallocate (clone%param_intents)
+                clone%body_indices = body(1:count)
+                deallocate (body)
+                call context%arena%push(clone, 'subroutine_def')
+                call list_after(context%arena, n, context%arena%size)
+            end do
+            ! ENTRY statements do nothing when execution reaches them.
+            count = 0
+            do i = 1, size(host%body_indices)
+                if (is_entry_at(host%body_indices(i))) cycle
+                count = count + 1
+                host%body_indices(count) = host%body_indices(i)
+            end do
+            if (count == size(host%body_indices)) cycle
+            select type (sb => context%arena%entries(n)%node)
+            type is (subroutine_def_node)
+                sb%body_indices = host%body_indices(1:count)
+            end select
+        end do
+
+    contains
+
+        logical function is_entry_at(index)
+            integer, intent(in) :: index
+
+            is_entry_at = .false.
+            if (.not. node_exists(context%arena, index)) return
+            select type (en => context%arena%entries(index)%node)
+            type is (entry_node)
+                is_entry_at = .true.
+            end select
+        end function is_entry_at
+    end subroutine expand_subroutine_entries
+
+    subroutine entry_dummies(arena, host, entry, params, error_msg)
+        ! An entry dummy reuses the host's dummy of that name, or is built
+        ! from the host's type declaration of that name.
+        type(ast_arena_t), intent(inout) :: arena
+        type(subroutine_def_node), intent(in) :: host
+        type(entry_node), intent(in) :: entry
+        integer, allocatable, intent(out) :: params(:)
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: names(:), text
+        type(parameter_declaration_node) :: dummy
+        integer :: i, j, count, open_pos, close_pos
+
+        call set_empty(error_msg)
+        allocate (params(0))
+        if (.not. allocated(entry%params_text)) return
+        open_pos = index(entry%params_text, '(')
+        close_pos = index(entry%params_text, ')', back=.true.)
+        if (open_pos == 0 .or. close_pos <= open_pos + 1) return
+        text = entry%params_text(open_pos + 1:close_pos - 1)
+        call split_csv(text, names, count)
+        deallocate (params)
+        allocate (params(count))
+        do i = 1, count
+            params(i) = 0
+            if (allocated(host%param_indices)) then
+                do j = 1, size(host%param_indices)
+                    select type (hp => arena%entries(host%param_indices(j))%node)
+                    type is (parameter_declaration_node)
+                        if (same_name(hp%name, trim(adjustl(names(i))))) &
+                            params(i) = host%param_indices(j)
+                    type is (identifier_node)
+                        if (same_name(hp%name, trim(adjustl(names(i))))) &
+                            params(i) = host%param_indices(j)
+                    end select
+                end do
+            end if
+            if (params(i) > 0) cycle
+            if (allocated(host%body_indices)) then
+                do j = 1, size(host%body_indices)
+                    if (.not. node_exists(arena, host%body_indices(j))) cycle
+                    select type (decl => arena%entries(host%body_indices(j))%node)
+                    type is (declaration_node)
+                        if (.not. declaration_declares_name(decl, &
+                            lowercase_text(trim(adjustl(names(i)))))) cycle
+                        dummy = parameter_declaration_node()
+                        dummy%name = trim(adjustl(names(i)))
+                        dummy%type_name = 'integer'
+                        if (allocated(decl%type_name)) dummy%type_name = decl%type_name
+                        dummy%kind_value = decl%kind_value
+                        dummy%has_kind = decl%has_kind
+                        dummy%is_array = decl%is_array
+                        if (allocated(decl%dimension_indices)) &
+                            dummy%dimension_indices = decl%dimension_indices
+                        call arena%push(dummy, 'parameter_declaration')
+                        params(i) = arena%size
+                        exit
+                    end select
+                end do
+            end if
+            if (params(i) == 0) then
+                error_msg = 'ENTRY dummy needs a type declaration: '// &
+                            trim(adjustl(names(i)))
+                return
+            end if
+        end do
+    end subroutine entry_dummies
+
+    subroutine list_after(arena, host_index, new_index)
+        ! Insert new_index after host_index in the unit list holding it.
+        type(ast_arena_t), intent(inout) :: arena
+        integer, intent(in) :: host_index, new_index
+        integer :: k
+
+        do k = 1, arena%size
+            if (.not. node_exists(arena, k)) cycle
+            select type (c => arena%entries(k)%node)
+            type is (multi_unit_container_node)
+                if (insert_after(c%body_indices)) return
+            type is (program_node)
+                if (insert_after(c%body_indices)) return
+            type is (module_node)
+                if (insert_after(c%procedure_indices)) return
+            type is (subroutine_def_node)
+                if (insert_after(c%body_indices)) return
+            type is (function_def_node)
+                if (insert_after(c%body_indices)) return
+            end select
+        end do
+
+    contains
+
+        logical function insert_after(list)
+            integer, allocatable, intent(inout) :: list(:)
+            integer :: at
+
+            insert_after = .false.
+            if (.not. allocated(list)) return
+            at = findloc(list, host_index, dim=1)
+            if (at == 0) return
+            list = [list(1:at), new_index, list(at + 1:)]
+            insert_after = .true.
+        end function insert_after
+    end subroutine list_after
+
     subroutine register_function_entry_names(arena, node_index, context, error_msg)
         type(ast_arena_t), intent(inout) :: arena
         integer, intent(in) :: node_index
