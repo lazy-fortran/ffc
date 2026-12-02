@@ -1732,6 +1732,7 @@ contains
             destination%module_exports(i) = source%module_exports(i)
             destination%module_export_count = i
         end do
+        destination%current_host_module = source%current_host_module
     end subroutine copy_module_exports
 
     subroutine copy_declaration_registry(source, destination)
@@ -3112,11 +3113,13 @@ contains
             error_msg = ff_error
             return
         end if
+        context%current_host_module = trim(mod_name)
         do p = 1, size(proc_indices)
             call lower_one_module_procedure(arena, proc_indices(p), &
                                             trim(mod_name), context, error_msg)
-            if (len_trim(error_msg) > 0) return
+            if (len_trim(error_msg) > 0) exit
         end do
+        context%current_host_module = ''
     end subroutine lower_one_module_unit_procedures
 
     subroutine lower_one_module_procedure(arena, node_index, module_name, &

@@ -264,11 +264,13 @@ contains
         call bind_submodule_parent(arena, submodule_index, parent_module, &
                                    proc_indices, context, error_msg)
         if (len_trim(error_msg) > 0) return
+        context%current_host_module = trim(parent_module)
         do p = 1, size(proc_indices)
             call lower_one_submodule_procedure(arena, proc_indices(p), &
                                                parent_module, context, error_msg)
-            if (len_trim(error_msg) > 0) return
+            if (len_trim(error_msg) > 0) exit
         end do
+        context%current_host_module = ''
     end subroutine lower_one_submodule_procedures
 
     subroutine bind_submodule_parent(arena, submodule_index, parent_module, &
