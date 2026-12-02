@@ -86,6 +86,27 @@ subroutine case_test_session_integer_kind_i8_i16_compiler()
         'end program main', &
         'i16_mul')) all_passed = .false.
 
+    ! Procedures print integer(1), (2) and (8) locals with their formats too.
+    if (.not. matches_gfortran( &
+        'program main'//new_line('a')// &
+        '  call show'//new_line('a')// &
+        '  print *, f8()'//new_line('a')// &
+        'contains'//new_line('a')// &
+        '  integer(8) function f8()'//new_line('a')// &
+        '    f8 = 3000000000_8'//new_line('a')// &
+        '  end function f8'//new_line('a')// &
+        'end program main'//new_line('a')// &
+        'subroutine show'//new_line('a')// &
+        '  integer(8) :: k8'//new_line('a')// &
+        '  integer(1) :: b'//new_line('a')// &
+        '  integer(2) :: h'//new_line('a')// &
+        '  k8 = 7_8'//new_line('a')// &
+        '  b = -3_1'//new_line('a')// &
+        '  h = 1000_2'//new_line('a')// &
+        '  print *, k8, b, h'//new_line('a')// &
+        'end subroutine show', &
+        'kinds_in_procedures')) all_passed = .false.
+
     if (.not. all_passed) stop 1
     print *, 'PASS: integer(1)/integer(2) lower through direct LIRIC session'
 
