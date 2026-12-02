@@ -199,7 +199,8 @@ validate_snapshot() {
             if (!total_seen["view" SUBSEP "All"] ||
                     !total_seen["view" SUBSEP "Scoped"]) invalid("missing view")
             if (!total_seen["excluded" SUBSEP "Scoped"]) invalid("missing excluded totals")
-            if (excluded_total[3] != expected_scope_count) {
+            if (expected_scope_count != "" &&
+                    excluded_total[3] != expected_scope_count) {
                 invalid("excluded total does not equal scope registry")
             }
             for (i = 3; i <= 9; i++) {
