@@ -2682,10 +2682,10 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_i32_expression
-        module subroutine lower_i32_pow(arena, exp_index, line, column, context, &
-                                        base, value, error_msg)
+        module subroutine lower_i32_pow(arena, exp_index, context, base, value, &
+                                        error_msg)
             type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: exp_index, line, column
+            integer, intent(in) :: exp_index
             type(lowering_context_t), intent(inout) :: context
             type(lr_operand_desc_t), intent(in) :: base
             type(lr_operand_desc_t), intent(out) :: value

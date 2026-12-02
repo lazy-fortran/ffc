@@ -358,8 +358,7 @@ contains
                 if (.not. emit_liric_f64_call(context%session, 'pow', call_args, &
                         value, error_msg)) return
             else
-                call lower_i32_pow(arena, right, line, column, context, lhs, value, &
-                    error_msg)
+                call lower_i32_pow(arena, right, context, lhs, value, error_msg)
             end if
             return
         end if
@@ -711,8 +710,8 @@ contains
                 end if
             case default
                 if (trim(bin_op) == '**') then
-                    call lower_i32_pow(arena, bin_right, bin_line, bin_col, &
-                                       context, lhs, value, error_msg)
+                    call lower_i32_pow(arena, bin_right, context, lhs, value, &
+                                       error_msg)
                     return
                 end if
                 call lower_reduction_arg_element(arena, bin_right, linear_index, &

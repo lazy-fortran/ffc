@@ -2846,8 +2846,8 @@ contains
                 return
             case default
                 if (trim(bin_op) == '**') then
-                    call lower_i32_pow(arena, bin_right, bin_line, bin_col, &
-                                       context, lhs, value, error_msg)
+                    call lower_i32_pow(arena, bin_right, context, lhs, value, &
+                                       error_msg)
                     return
                 end if
                 call lower_array_elementwise_value(arena, bin_right, &

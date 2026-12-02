@@ -1963,6 +1963,63 @@ contains
             '    return part ? cimagf(w) : crealf(w);'//NL
         text = text// &
             '}'//NL
+        text = text//NL
+        text = text// &
+            '/* ---- Integer exponentiation ------------------------------ */'//NL
+        text = text//NL
+        text = text// &
+            '/* base**e for default integers (F2018 10.1.5.2.2). A negative'//NL
+        text = text// &
+            ' * exponent means 1/(base**|e|) in integer division, so only'//NL
+        text = text// &
+            ' * a base of 1 or -1 yields a nonzero result. Products wrap'//NL
+        text = text// &
+            ' * modulo 2**32 through unsigned arithmetic instead of being'//NL
+        text = text// &
+            ' * undefined, as gfortran''s results do. */'//NL
+        text = text// &
+            'int _ffc_ipow_i32(int base, int e) {'//NL
+        text = text// &
+            '    unsigned int result = 1u;'//NL
+        text = text// &
+            '    unsigned int factor = (unsigned int)base;'//NL
+        text = text//NL
+        text = text// &
+            '    if (e < 0) {'//NL
+        text = text// &
+            '        if (base == 1) {'//NL
+        text = text// &
+            '            return 1;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (base == -1) {'//NL
+        text = text// &
+            '            return (e % 2 == 0) ? 1 : -1;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        return 0;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    while (e > 0) {'//NL
+        text = text// &
+            '        if (e & 1) {'//NL
+        text = text// &
+            '            result *= factor;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        factor *= factor;'//NL
+        text = text// &
+            '        e >>= 1;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return (int)result;'//NL
+        text = text// &
+            '}'//NL
     end subroutine ffc_runtime_source_text
 
 end module ffc_runtime_source
