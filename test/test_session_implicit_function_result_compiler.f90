@@ -75,6 +75,19 @@ subroutine case_test_session_implicit_function_result_compiler()
         'end subroutine s', &
         'implicit_locals')) all_passed = .false.
 
+    ! External functions with untyped dummies and results.
+    if (.not. matches_gfortran( &
+        'program main'//new_line('a')// &
+        '  print *, g(5), f(2.0)'//new_line('a')// &
+        'end program main'//new_line('a')// &
+        'function g(m)'//new_line('a')// &
+        '  g = m / 2'//new_line('a')// &
+        'end function g'//new_line('a')// &
+        'real function f(a)'//new_line('a')// &
+        '  f = a * 2.5'//new_line('a')// &
+        'end function f', &
+        'implicit_external')) all_passed = .false.
+
     ! IMPLICIT statements change the letter map.
     if (.not. matches_gfortran( &
         'program main'//new_line('a')// &
