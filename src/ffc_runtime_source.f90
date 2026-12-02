@@ -185,6 +185,8 @@ contains
         text = text// &
             '    int sign_plus;'//NL
         text = text// &
+            '    int stream;'//NL
+        text = text// &
             '    char path[FFC_PATH_MAX];'//NL
         text = text// &
             '};'//NL
@@ -473,6 +475,8 @@ contains
             '    ffc_units[unit].connected = 1;'//NL
         text = text// &
             '    ffc_units[unit].sign_plus = 0;'//NL
+        text = text// &
+            '    ffc_units[unit].stream = 0;'//NL
         text = text// &
             '    if (n > 0) {'//NL
         text = text// &
@@ -1146,59 +1150,6 @@ contains
             '}'//NL
         text = text//NL
         text = text// &
-            '/* Unformatted scalar transfer writes memory without list-directed'//NL
-        text = text// &
-            ' * separators or a record terminator. */'//NL
-        text = text// &
-            'static int ffc_write_unformatted_value('//NL
-        text = text// &
-            '    FILE *fp, const void *value, size_t size) {'//NL
-        text = text// &
-            '    if (fp == NULL || value == NULL ||'//NL
-        text = text// &
-            '        fwrite(value, size, 1, fp) != 1) {'//NL
-        text = text// &
-            '        ffc_unit_last_status = FFC_IOSTAT_WRITE;'//NL
-        text = text// &
-            '        return FFC_IOSTAT_WRITE;'//NL
-        text = text// &
-            '    }'//NL
-        text = text// &
-            '    ffc_unit_last_status = 0;'//NL
-        text = text// &
-            '    return 0;'//NL
-        text = text// &
-            '}'//NL
-        text = text//NL
-        text = text// &
-            'int _ffc_write_unformatted_i8(FILE *fp, signed char value) {'//NL
-        text = text// &
-            '    return ffc_write_unformatted_value(fp, &value, sizeof value);'//NL
-        text = text// &
-            '}'//NL
-        text = text//NL
-        text = text// &
-            'int _ffc_write_unformatted_i16(FILE *fp, short value) {'//NL
-        text = text// &
-            '    return ffc_write_unformatted_value(fp, &value, sizeof value);'//NL
-        text = text// &
-            '}'//NL
-        text = text//NL
-        text = text// &
-            'int _ffc_write_unformatted_i32(FILE *fp, int value) {'//NL
-        text = text// &
-            '    return ffc_write_unformatted_value(fp, &value, sizeof value);'//NL
-        text = text// &
-            '}'//NL
-        text = text//NL
-        text = text// &
-            'int _ffc_write_unformatted_i64(FILE *fp, long long value) {'//NL
-        text = text// &
-            '    return ffc_write_unformatted_value(fp, &value, sizeof value);'//NL
-        text = text// &
-            '}'//NL
-        text = text//NL
-        text = text// &
             '/* ---- IOSTAT and IOMSG (issue #427) ------------------------ */'//NL
         text = text//NL
         text = text// &
@@ -1325,6 +1276,10 @@ contains
             '    case FFC_IOSTAT_READ_VALUE:'//NL
         text = text// &
             '        return ffc_read_msg;'//NL
+        text = text// &
+            '    case 5016:'//NL
+        text = text// &
+            '        return "I/O past end of record on unformatted file";'//NL
         text = text// &
             '    default:'//NL
         text = text// &
@@ -6573,6 +6528,315 @@ contains
             '    values[6] = ffc_dat_tm.tm_sec;'//NL
         text = text// &
             '    values[7] = ffc_dat_ms;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* ---- Unformatted transfer ---------------------------------- */'//NL
+        text = text//NL
+        text = text// &
+            '/* An unformatted READ or WRITE moves the internal representation'//NL
+        text = text// &
+            ' * of its items (F2018 12.3.3, 12.6.4.5.3). On a sequential unit'//NL
+        text = text// &
+            ' * each statement is one record framed by 4-byte length markers'//NL
+        text = text// &
+            ' * before and after its data, the layout gfortran writes. ACCESS='//NL
+        text = text// &
+            ' * ''STREAM'' has no framing. A statement runs as _ffc_uf_begin,'//NL
+        text = text// &
+            ' * one _ffc_uf_item per item and _ffc_uf_end. */'//NL
+        text = text//NL
+        text = text// &
+            '#define FFC_IOSTAT_SHORT_RECORD 5016'//NL
+        text = text// &
+            '#define FFC_UF_DEPTH 8'//NL
+        text = text//NL
+        text = text// &
+            'struct ffc_uf {'//NL
+        text = text// &
+            '    FILE *fp;'//NL
+        text = text// &
+            '    int write;'//NL
+        text = text// &
+            '    int stream;'//NL
+        text = text// &
+            '    int handles;'//NL
+        text = text// &
+            '    int status;'//NL
+        text = text// &
+            '    char *buf;'//NL
+        text = text// &
+            '    long long len;'//NL
+        text = text// &
+            '    long long cap;'//NL
+        text = text// &
+            '    long long pos;'//NL
+        text = text// &
+            '};'//NL
+        text = text//NL
+        text = text// &
+            'static struct ffc_uf ffc_ufs[FFC_UF_DEPTH];'//NL
+        text = text// &
+            'static int ffc_uf_depth = 0;'//NL
+        text = text//NL
+        text = text// &
+            '/* ACCESS=''STREAM'' from OPEN. */'//NL
+        text = text// &
+            'void _ffc_unit_set_stream(int unit) {'//NL
+        text = text// &
+            '    if (ffc_unit_valid(unit)) {'//NL
+        text = text// &
+            '        ffc_units[unit].stream = 1;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static struct ffc_uf *ffc_uf_top(void) {'//NL
+        text = text// &
+            '    if (ffc_uf_depth <= 0) {'//NL
+        text = text// &
+            '        ffc_fmt_fatal("unformatted transfer item outside I/O");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return &ffc_ufs[ffc_uf_depth - 1];'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_uf_reserve(struct ffc_uf *u, long long n) {'//NL
+        text = text// &
+            '    if (n <= u->cap) {'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    while (u->cap < n) {'//NL
+        text = text// &
+            '        u->cap = u->cap ? 2 * u->cap : 256;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    u->buf = realloc(u->buf, (size_t)u->cap);'//NL
+        text = text// &
+            '    if (u->buf == NULL) {'//NL
+        text = text// &
+            '        ffc_fmt_fatal("out of memory");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_uf_fail(struct ffc_uf *u, int status) {'//NL
+        text = text// &
+            '    if (u->status == 0) {'//NL
+        text = text// &
+            '        u->status = status;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Reads one framed record of a sequential unit into u->buf. */'//NL
+        text = text// &
+            'static void ffc_uf_read_record(struct ffc_uf *u) {'//NL
+        text = text// &
+            '    int head, tail;'//NL
+        text = text// &
+            '    if (fread(&head, sizeof head, 1, u->fp) != 1) {'//NL
+        text = text// &
+            '        ffc_uf_fail(u, FFC_IOSTAT_END);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (head < 0) {'//NL
+        text = text// &
+            '        ffc_uf_fail(u, FFC_IOSTAT_SHORT_RECORD);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_uf_reserve(u, head);'//NL
+        text = text// &
+            '    if ((long long)fread(u->buf, 1, (size_t)head, u->fp) !='//NL
+        text = text// &
+            '            head ||'//NL
+        text = text// &
+            '        fread(&tail, sizeof tail, 1, u->fp) != 1 ||'//NL
+        text = text// &
+            '        tail != head) {'//NL
+        text = text// &
+            '        ffc_uf_fail(u, FFC_IOSTAT_SHORT_RECORD);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    u->len = head;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_uf_begin(int unit, int write, int handles) {'//NL
+        text = text// &
+            '    struct ffc_uf *u;'//NL
+        text = text// &
+            '    if (ffc_uf_depth >= FFC_UF_DEPTH) {'//NL
+        text = text// &
+            '        ffc_fmt_fatal("unformatted transfers nested too deeply");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    u = &ffc_ufs[ffc_uf_depth++];'//NL
+        text = text// &
+            '    u->write = write;'//NL
+        text = text// &
+            '    u->handles = handles;'//NL
+        text = text// &
+            '    u->status = 0;'//NL
+        text = text// &
+            '    u->len = 0;'//NL
+        text = text// &
+            '    u->pos = 0;'//NL
+        text = text// &
+            '    u->fp = write ? _ffc_unit_file(unit)'//NL
+        text = text// &
+            '                  : _ffc_unit_file_read(unit);'//NL
+        text = text// &
+            '    u->stream = ffc_unit_valid(unit) && ffc_units[unit].stream;'//NL
+        text = text// &
+            '    if (u->fp == NULL) {'//NL
+        text = text// &
+            '        ffc_uf_fail(u, ffc_unit_last_status'//NL
+        text = text// &
+            '                           ? ffc_unit_last_status'//NL
+        text = text// &
+            '                           : FFC_IOSTAT_NOUNIT);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (!write && !u->stream) {'//NL
+        text = text// &
+            '        ffc_uf_read_record(u);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* n bytes at p: appended to the record on output, taken from it'//NL
+        text = text// &
+            ' * on input. */'//NL
+        text = text// &
+            'void _ffc_uf_item(void *p, long long n) {'//NL
+        text = text// &
+            '    struct ffc_uf *u = ffc_uf_top();'//NL
+        text = text// &
+            '    if (u->status != 0 || n <= 0) {'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (u->write) {'//NL
+        text = text// &
+            '        if (u->stream) {'//NL
+        text = text// &
+            '            if ((long long)fwrite(p, 1, (size_t)n, u->fp) != n) {'//NL
+        text = text// &
+            '                ffc_uf_fail(u, FFC_IOSTAT_WRITE);'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            return;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        ffc_uf_reserve(u, u->len + n);'//NL
+        text = text// &
+            '        memcpy(u->buf + u->len, p, (size_t)n);'//NL
+        text = text// &
+            '        u->len += n;'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (u->stream) {'//NL
+        text = text// &
+            '        if ((long long)fread(p, 1, (size_t)n, u->fp) != n) {'//NL
+        text = text// &
+            '            ffc_uf_fail(u, FFC_IOSTAT_END);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (u->pos + n > u->len) {'//NL
+        text = text// &
+            '        ffc_uf_fail(u, FFC_IOSTAT_SHORT_RECORD);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    memcpy(p, u->buf + u->pos, (size_t)n);'//NL
+        text = text// &
+            '    u->pos += n;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'int _ffc_uf_end(void) {'//NL
+        text = text// &
+            '    struct ffc_uf *u = ffc_uf_top();'//NL
+        text = text// &
+            '    int status;'//NL
+        text = text// &
+            '    if (u->write && !u->stream && u->status == 0) {'//NL
+        text = text// &
+            '        int marker = (int)u->len;'//NL
+        text = text// &
+            '        if (fwrite(&marker, sizeof marker, 1, u->fp) != 1 ||'//NL
+        text = text// &
+            '            (long long)fwrite(u->buf, 1, (size_t)u->len, u->fp) !='//NL
+        text = text// &
+            '                u->len ||'//NL
+        text = text// &
+            '            fwrite(&marker, sizeof marker, 1, u->fp) != 1) {'//NL
+        text = text// &
+            '            ffc_uf_fail(u, FFC_IOSTAT_WRITE);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    status = u->status;'//NL
+        text = text// &
+            '    ffc_uf_depth--;'//NL
+        text = text// &
+            '    ffc_unit_last_status = status;'//NL
+        text = text// &
+            '    if (status != 0 && !u->handles) {'//NL
+        text = text// &
+            '        ffc_fmt_fatal(ffc_iostat_text(status));'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return status;'//NL
         text = text// &
             '}'//NL
     end subroutine ffc_runtime_source_text

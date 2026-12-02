@@ -59,8 +59,6 @@ module ffc_runtime_link
          '_ffc_write_i32', '_ffc_write_i64', '_ffc_write_boz', &
          '_ffc_write_f64', &
          '_ffc_write_str', '_ffc_write_text', &
-         '_ffc_write_unformatted_i8', '_ffc_write_unformatted_i16', &
-         '_ffc_write_unformatted_i32', '_ffc_write_unformatted_i64', &
          '_ffc_random_seed_size', '_ffc_random_seed_put', &
          '_ffc_random_seed_get', '_ffc_random_seed_default', &
          '_ffc_dat_snapshot', '_ffc_dat_text', '_ffc_dat_values', &
@@ -76,7 +74,9 @@ module ffc_runtime_link
          '_ffc_rd_begin', '_ffc_rd_begin_internal', '_ffc_rd_end', &
          '_ffc_rd_int', '_ffc_rd_real', '_ffc_rd_complex', &
          '_ffc_rd_logical', '_ffc_rd_char', '_ffc_fmt_array', &
-         '_ffc_fmt_char_array', '_ffc_rd_array', '_ffc_rd_char_array']
+         '_ffc_fmt_char_array', '_ffc_rd_array', '_ffc_rd_char_array', &
+         '_ffc_unit_set_stream', '_ffc_uf_begin', '_ffc_uf_item', &
+         '_ffc_uf_end']
 
 contains
 

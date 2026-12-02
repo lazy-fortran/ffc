@@ -896,20 +896,21 @@ with blanks and minimum-count zeros, and emits width-many stars on overflow.
 Zero width chooses the smallest field; zero with a zero minimum digit count
 uses a blank field (one blank when width is zero). The call is fixed-arity.
 
-### Scalar unformatted output
+### Unformatted transfer
 
-A stream-opened unit may use list-directed syntax to write scalar integer or
-logical values as unformatted bytes. The compiler selects the entry point from
-the declared kind, and each function writes exactly one value with `fwrite`.
+An unformatted `READ` or `WRITE` moves the internal representation of its items
+(F2018 12.3.3, 12.6.4.5.3). On a sequential unit each statement is one record
+framed by 4-byte length markers before and after its data, which is gfortran's
+layout, so files are exchangeable with gfortran. `ACCESS='STREAM'` has no
+framing. An input list longer than its record fails with status 5016, and end
+of file gives -1.
 
-| Symbol | Signature |
-|---|---|
-| `_ffc_write_unformatted_i8` | `int _ffc_write_unformatted_i8(FILE *fp, signed char value)` |
-| `_ffc_write_unformatted_i16` | `int _ffc_write_unformatted_i16(FILE *fp, short value)` |
-| `_ffc_write_unformatted_i32` | `int _ffc_write_unformatted_i32(FILE *fp, int value)` |
-| `_ffc_write_unformatted_i64` | `int _ffc_write_unformatted_i64(FILE *fp, long long value)` |
-
-The functions return 0 on success and update the runtime I/O status on failure.
+| Symbol | Signature | Contract |
+|---|---|---|
+| `_ffc_unit_set_stream` | `void _ffc_unit_set_stream(int unit)` | Records `ACCESS='STREAM'` from `OPEN`. |
+| `_ffc_uf_begin` | `void _ffc_uf_begin(int unit, int write, int handles)` | Starts a transfer. A sequential `READ` reads its whole record here. `handles` as for `_ffc_rd_begin`. |
+| `_ffc_uf_item` | `void _ffc_uf_item(void *p, long long n)` | `n` bytes at `p`, appended to the output record or taken from the input record. |
+| `_ffc_uf_end` | `int _ffc_uf_end(void)` | Writes the framed output record and returns the status. |
 
 ### Formatted transfer
 

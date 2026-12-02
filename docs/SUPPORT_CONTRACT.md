@@ -478,7 +478,10 @@ standard input, an external unit or a scalar internal file into scalar
 variables, elements of default integer and real arrays and the array forms
 above is interpreted at run time too, with `IOSTAT=`, `IOMSG=`, `END=` and
 `ERR=`. Statements with other array-valued items still expand a constant format
-at compile time. Decimal and character fields on
+at compile time. Unformatted `read` and `write` on sequential and stream
+units take the same item forms and are interpreted by the runtime with
+gfortran's record layout. Other unformatted statements, for example with `REC=`
+or `POS=`, are rejected with a diagnostic. Decimal and character fields on
 that compile-time path lower to printf-shaped directives. Their minimum digits
 and truncation use the printf precision field:
 
