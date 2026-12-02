@@ -1447,7 +1447,8 @@ contains
         if (len_trim(error_msg) > 0) return
         var%kind = fmod_variable_kind_token(type_name)
         if (len_trim(module_name) > 0) then
-            var%c_name = module_procedure_mangled(trim(module_name), trim(name))
+            var%c_name = module_variable_global_name(arena, node_index, &
+                                                     trim(module_name), trim(name))
         end if
     end subroutine build_fmod_variable
 

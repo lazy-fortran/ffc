@@ -619,7 +619,8 @@ contains
             return
         end if
         call set_empty(error_msg)
-        mangled = module_procedure_mangled(module_name, trim(var_name))
+        mangled = module_variable_global_name(arena, var_idx, module_name, &
+            var_name)
         call to_c_chars(mangled, c_name)
         if (value_kind == VALUE_PROC_PTR) then
             allocate(init_char(8))
@@ -683,6 +684,34 @@ contains
         end if
         call set_empty(error_msg)
     end subroutine emit_module_variable_global
+
+    module function module_variable_global_name(arena, var_idx, module_name, &
+                                                var_name) result(name)
+        ! A BIND(C) module variable is the C global named by its binding label
+        ! (F2018 18.10.2), every other one has the module-mangled name.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: var_idx
+        character(len=*), intent(in) :: module_name, var_name
+        character(len=:), allocatable :: name
+        character(len=:), allocatable :: label
+
+        name = module_procedure_mangled(module_name, trim(var_name))
+        if (.not. node_exists(arena, var_idx)) return
+        select type (decl => arena%entries(var_idx)%node)
+        type is (declaration_node)
+            if (.not. decl%is_bind_c) return
+            name = lowercase_text(trim(var_name))
+            if (allocated(decl%bind_name)) then
+                label = trim(adjustl(decl%bind_name))
+                if (len(label) >= 2) then
+                    if (scan(label(1:1), '"''') == 1) &
+                        label = label(2:len(label) - 1)
+                end if
+                label = trim(adjustl(label))
+                if (len(label) > 0) name = label
+            end if
+        end select
+    end function module_variable_global_name
 
     subroutine emit_module_allocatable_descriptor_global(var_name, module_name, &
                                                          context, error_msg)
@@ -832,7 +861,8 @@ contains
             error_msg = 'unsupported module array kind for global emission'
             return
         end select
-        mangled = module_procedure_mangled(module_name, trim(var_name))
+        mangled = module_variable_global_name(arena, var_idx, module_name, &
+            var_name)
         call to_c_chars(mangled, c_name)
         gtype = lr_type_array_s(context%session%handle, elem_type, &
                                 int(array_size, c_int64_t))
@@ -893,7 +923,8 @@ contains
             init_size = int(array_size, c_size_t) * 8_c_size_t
             init_ptr = c_loc(c8_re)
         end if
-        mangled = module_procedure_mangled(module_name, trim(var_name))
+        mangled = module_variable_global_name(arena, var_idx, module_name, &
+            var_name)
         imaginary_mangled = trim(mangled)//'__im'
         call to_c_chars(mangled, c_name)
         gtype = lr_type_array_s(context%session%handle, elem_type, &
@@ -1196,7 +1227,8 @@ contains
                                                        init_slots, error_msg)
             if (len_trim(error_msg) > 0) return
         end if
-        mangled = module_procedure_mangled(module_name, trim(var_name))
+        mangled = module_variable_global_name(arena, var_idx, module_name, &
+            var_name)
         call to_c_chars(mangled, c_name)
         gtype = lr_type_array_s(context%session%handle, &
                                 lr_type_i32_s(context%session%handle), &
@@ -1415,7 +1447,8 @@ contains
                 context%symbols(sym_idx)%has_binding .or. &
                 context%symbols(sym_idx)%is_parameter) return
         end if
-        mangled = module_procedure_mangled(module_name, trim(var_name))
+        mangled = module_variable_global_name(arena, var_idx, module_name, &
+            var_name)
         call to_c_chars(mangled, c_name)
         global_id = lr_session_intern(context%session%handle, c_name)
         if (global_id < 0_c_int32_t) then
