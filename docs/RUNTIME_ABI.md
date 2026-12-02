@@ -835,6 +835,7 @@ The complete runtime ABI. Adding an entry point means editing
 | `_ffc_random_seed_put` | `void _ffc_random_seed_put(const int *seed)` | `RANDOM_SEED(PUT=)`. Restarts the generator from `seed[0]`, so an identical PUT replays an identical sequence. Null is ignored. |
 | `_ffc_random_seed_get` | `void _ffc_random_seed_get(int *seed)` | `RANDOM_SEED(GET=)`. Writes the current seed into `seed[0]`. Null is ignored. |
 | `_ffc_random_seed_default` | `void _ffc_random_seed_default(void)` | Argument-less `RANDOM_SEED()`. Resets the generator to the processor's default seed, which repeats across runs (permitted by F2018 16.9.155). |
+| `_ffc_cmath4`, `_ffc_cmath8` | `float _ffc_cmath4(int op, int part, float re, float im)`, `double _ffc_cmath8(int op, int part, double re, double im)` | Component `part` (0 real, 1 imaginary) of the elemental complex intrinsic `op` (1 SIN, 2 COS, 3 TAN, 4 EXP, 5 LOG, 6 SQRT, 7 SINH, 8 COSH, 9 TANH, 10 ASIN, 11 ACOS, 12 ATAN, 13 ASINH, 14 ACOSH, 15 ATANH) of `re + i*im`, computed with the C99 `<complex.h>` function of that precision. |
 
 ### File-unit state (#396)
 

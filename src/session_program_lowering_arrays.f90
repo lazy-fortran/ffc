@@ -1743,6 +1743,19 @@ contains
         class default
         end select
 
+        ! KIND of any other expression is the kind of its type (16.9.108).
+        k = complex_value_kind(arena, arg_index, context)
+        if (k == 0) k = scalar_real_expr_kind(arena, arg_index, context)
+        if (k == VALUE_C4 .or. k == VALUE_F32) then
+            constant_value = 4_c_int64_t
+            call set_empty(error_msg)
+            return
+        end if
+        if (k == VALUE_C8 .or. k == VALUE_F64) then
+            constant_value = 8_c_int64_t
+            call set_empty(error_msg)
+            return
+        end if
         error_msg = 'kind argument is not a literal or named entity'
     end subroutine eval_kind_of_arg
 

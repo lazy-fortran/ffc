@@ -949,3 +949,63 @@ int _ffc_dealloc(void *p, int owns) {
     ffc_alloc_last_status = 0;
     return 0;
 }
+
+/* ---- Elemental complex math intrinsics -------------------- */
+
+/* op selects SIN, COS, TAN, EXP, LOG, SQRT, SINH, COSH, TANH,
+ * ASIN, ACOS, ATAN, ASINH, ACOSH, ATANH (1..15), part selects
+ * the real (0) or imaginary (1) component of the result. The
+ * C99 functions are the ones gfortran calls, so results agree
+ * bit for bit. One component per call keeps the ABI to scalar
+ * floating-point arguments and results on every target. */
+#include <complex.h>
+
+static double complex ffc_cmath(int op, double complex z) {
+    switch (op) {
+    case 1: return csin(z);
+    case 2: return ccos(z);
+    case 3: return ctan(z);
+    case 4: return cexp(z);
+    case 5: return clog(z);
+    case 6: return csqrt(z);
+    case 7: return csinh(z);
+    case 8: return ccosh(z);
+    case 9: return ctanh(z);
+    case 10: return casin(z);
+    case 11: return cacos(z);
+    case 12: return catan(z);
+    case 13: return casinh(z);
+    case 14: return cacosh(z);
+    default: return catanh(z);
+    }
+}
+
+static float complex ffc_cmathf(int op, float complex z) {
+    switch (op) {
+    case 1: return csinf(z);
+    case 2: return ccosf(z);
+    case 3: return ctanf(z);
+    case 4: return cexpf(z);
+    case 5: return clogf(z);
+    case 6: return csqrtf(z);
+    case 7: return csinhf(z);
+    case 8: return ccoshf(z);
+    case 9: return ctanhf(z);
+    case 10: return casinf(z);
+    case 11: return cacosf(z);
+    case 12: return catanf(z);
+    case 13: return casinhf(z);
+    case 14: return cacoshf(z);
+    default: return catanhf(z);
+    }
+}
+
+double _ffc_cmath8(int op, int part, double re, double im) {
+    double complex w = ffc_cmath(op, CMPLX(re, im));
+    return part ? cimag(w) : creal(w);
+}
+
+float _ffc_cmath4(int op, int part, float re, float im) {
+    float complex w = ffc_cmathf(op, CMPLXF(re, im));
+    return part ? cimagf(w) : crealf(w);
+}

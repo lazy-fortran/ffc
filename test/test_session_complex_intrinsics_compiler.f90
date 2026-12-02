@@ -142,6 +142,92 @@ subroutine case_test_session_complex_intrinsics_compiler()
         'end program main', &
         'complex_print_kind')) all_passed = .false.
 
+    ! Elemental complex intrinsics follow the C99 functions gfortran calls.
+    if (.not. matches_gfortran( &
+        'program main'//new_line('a')// &
+        '  complex :: z'//new_line('a')// &
+        '  z = (0.5, -1.25)'//new_line('a')// &
+        '  print *, sin(z)'//new_line('a')// &
+        '  print *, cos(z)'//new_line('a')// &
+        '  print *, tan(z)'//new_line('a')// &
+        '  print *, exp(z)'//new_line('a')// &
+        '  print *, log(z)'//new_line('a')// &
+        '  print *, sqrt(z)'//new_line('a')// &
+        '  print *, sinh(z)'//new_line('a')// &
+        '  print *, cosh(z)'//new_line('a')// &
+        '  print *, tanh(z)'//new_line('a')// &
+        '  print *, asin(z)'//new_line('a')// &
+        '  print *, acos(z)'//new_line('a')// &
+        '  print *, atan(z)'//new_line('a')// &
+        '  print *, asinh(z)'//new_line('a')// &
+        '  print *, acosh(z)'//new_line('a')// &
+        '  print *, atanh(z)'//new_line('a')// &
+        'end program main', &
+        'complex_math4')) all_passed = .false.
+
+    if (.not. matches_gfortran( &
+        'program main'//new_line('a')// &
+        '  complex(8) :: z'//new_line('a')// &
+        '  z = (-0.75d0, 2.0d0)'//new_line('a')// &
+        '  print *, sin(z)'//new_line('a')// &
+        '  print *, cos(z)'//new_line('a')// &
+        '  print *, tan(z)'//new_line('a')// &
+        '  print *, exp(z)'//new_line('a')// &
+        '  print *, log(z)'//new_line('a')// &
+        '  print *, sqrt(z)'//new_line('a')// &
+        '  print *, sinh(z)'//new_line('a')// &
+        '  print *, cosh(z)'//new_line('a')// &
+        '  print *, tanh(z)'//new_line('a')// &
+        '  print *, asin(z)'//new_line('a')// &
+        '  print *, acos(z)'//new_line('a')// &
+        '  print *, atan(z)'//new_line('a')// &
+        '  print *, asinh(z)'//new_line('a')// &
+        '  print *, acosh(z)'//new_line('a')// &
+        '  print *, atanh(z)'//new_line('a')// &
+        'end program main', &
+        'complex_math8')) all_passed = .false.
+
+    ! Components and KIND of a complex intrinsic result keep the argument kind,
+    ! also for a kind named through an iso_fortran_env rename.
+    if (.not. matches_gfortran( &
+        'program main'//new_line('a')// &
+        '  use, intrinsic :: iso_fortran_env, only: wp => real64'//new_line('a')// &
+        '  complex(wp) :: z'//new_line('a')// &
+        '  real(wp) :: r'//new_line('a')// &
+        '  z = (1.0_wp, 2.0_wp)'//new_line('a')// &
+        '  r = real(sin(z), wp)'//new_line('a')// &
+        '  print *, r, aimag(sin(z))'//new_line('a')// &
+        '  print *, z*2, kind(sin(z)), kind(aimag(z*2))'//new_line('a')// &
+        '  print *, conjg(exp(z))'//new_line('a')// &
+        'end program main', &
+        'complex_math_parts')) all_passed = .false.
+
+    ! gfortran.dg/associate_79.f90 (#803).
+    if (.not. matches_gfortran( &
+        'program demo'//new_line('a')// &
+        '  use, intrinsic :: iso_fortran_env, only: wp => real64'//new_line('a')// &
+        '  implicit none'//new_line('a')// &
+        '  complex(wp) :: z'//new_line('a')// &
+        '  real(wp) :: re_ref, im_ref'//new_line('a')// &
+        '  z = (1.0_wp, 2.0_wp)'//new_line('a')// &
+        '  re_ref = real (sin (z), wp)'//new_line('a')// &
+        '  im_ref = aimag (sin (z))'//new_line('a')// &
+        '  associate (k => myfunc (z))'//new_line('a')// &
+        '    if (kind (k%re) /= kind (1.0_wp)) stop 1'//new_line('a')// &
+        '    if (kind (k%im) /= kind (1.0_wp)) stop 2'//new_line('a')// &
+        '    if (kind (aimag (k)) /= kind (1.0_wp)) stop 3'//new_line('a')// &
+        '    if (abs (k%re - re_ref) > 1.0e-12_wp) stop 4'//new_line('a')// &
+        '    if (abs (k%im - im_ref) > 1.0e-12_wp) stop 5'//new_line('a')// &
+        '    if (abs (aimag (k) - im_ref) > 1.0e-12_wp) stop 6'//new_line('a')// &
+        '  end associate'//new_line('a')// &
+        'contains'//new_line('a')// &
+        '  complex(wp) function myfunc (x)'//new_line('a')// &
+        '    complex(wp), intent(in) :: x'//new_line('a')// &
+        '    myfunc = sin (x)'//new_line('a')// &
+        '  end function myfunc'//new_line('a')// &
+        'end program demo', &
+        'associate_79')) all_passed = .false.
+
     if (.not. all_passed) stop 1
     print *, 'PASS: scalar complex intrinsics match gfortran'
 

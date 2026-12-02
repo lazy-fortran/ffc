@@ -275,6 +275,11 @@ contains
                 call lower_print_logical_value(context, value, error_msg)
                 return
             end if
+            if (is_scalar_complex_intrinsic(arena, node, node_index, context)) then
+                call lower_print_complex_value(arena, node_index, context, &
+                                               error_msg)
+                return
+            end if
             if (allocated(node%name)) then
                 if (is_contained_complex_function(context, node%name)) then
                     call lower_print_complex_result_call(arena, node_index, &
@@ -705,6 +710,11 @@ contains
                 end if
                 return
             end if
+            if (is_scalar_complex_intrinsic(arena, node, node_index, context)) then
+                call lower_print_complex_value(arena, node_index, context, &
+                                               error_msg)
+                return
+            end if
             if (allocated(node%name)) then
                 if (is_contained_complex_function(context, node%name)) then
                     call lower_print_complex_result_call(arena, node_index, &
@@ -903,6 +913,28 @@ contains
                                              context%i32_print_format_id, value, &
                                              error_msg)) return
     end subroutine lower_print_expression_value
+
+    subroutine lower_print_complex_value(arena, node_index, context, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: re_val, im_val
+
+        if (complex_value_kind(arena, node_index, context) == VALUE_C8) then
+            call eval_c8_rhs(arena, node_index, context, re_val, im_val, &
+                             error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_complex8_print_call(context%session, re_val, &
+                                               im_val, error_msg)) return
+        else
+            call eval_c4_rhs(arena, node_index, context, re_val, im_val, &
+                             error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_complex4_print_call(context%session, re_val, &
+                                               im_val, error_msg)) return
+        end if
+    end subroutine lower_print_complex_value
 
     subroutine lower_emulated_real16_print(context, value, error_msg)
         type(lowering_context_t), intent(inout) :: context
