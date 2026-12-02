@@ -10,7 +10,8 @@ module ffc_case_test_session_operator_overload_compiler
 end module ffc_case_test_session_operator_overload_compiler
 
 subroutine case_test_session_operator_overload_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: expect_exit_status, expect_output, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -24,6 +25,7 @@ subroutine case_test_session_operator_overload_compiler()
     if (.not. test_unary_operator()) all_passed = .false.
     if (.not. test_logical_operator()) all_passed = .false.
     if (.not. test_overloaded_assignment()) all_passed = .false.
+    if (.not. test_print_real_operator_result()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: user-defined operators and assignment dispatch to specifics'
@@ -171,5 +173,42 @@ contains
         test_overloaded_assignment = expect_exit_status( &
             source, 42, '/tmp/ffc_session_op_assignment')
     end function test_overloaded_assignment
+
+    logical function test_print_real_operator_result()
+        ! A real defined-operator result printed directly keeps its real kind.
+        character(len=*), parameter :: source = &
+            'module vm'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type v2'//new_line('a')// &
+            '    real :: x, y'//new_line('a')// &
+            '  end type v2'//new_line('a')// &
+            '  interface operator(.dot.)'//new_line('a')// &
+            '    module procedure vdot'//new_line('a')// &
+            '  end interface'//new_line('a')// &
+            '  interface operator(.ddot.)'//new_line('a')// &
+            '    module procedure vddot'//new_line('a')// &
+            '  end interface'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  real function vdot(a, b)'//new_line('a')// &
+            '    type(v2), intent(in) :: a, b'//new_line('a')// &
+            '    vdot = a%x*b%x + a%y*b%y'//new_line('a')// &
+            '  end function vdot'//new_line('a')// &
+            '  double precision function vddot(a, b)'//new_line('a')// &
+            '    type(v2), intent(in) :: a, b'//new_line('a')// &
+            '    vddot = dble(a%x)*b%x + dble(a%y)*b%y + 0.25d0'//new_line('a')// &
+            '  end function vddot'//new_line('a')// &
+            'end module vm'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use vm'//new_line('a')// &
+            '  type(v2) :: a, b'//new_line('a')// &
+            '  a = v2(1.0, 2.0)'//new_line('a')// &
+            '  b = v2(3.0, 4.0)'//new_line('a')// &
+            '  print *, a .dot. b'//new_line('a')// &
+            '  print *, a .ddot. b'//new_line('a')// &
+            'end program main'
+
+        test_print_real_operator_result = expect_output_matches_gfortran( &
+            source, 'op_print_real')
+    end function test_print_real_operator_result
 
 end subroutine case_test_session_operator_overload_compiler
