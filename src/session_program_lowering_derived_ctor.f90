@@ -555,22 +555,39 @@ contains
         call set_empty(error_msg)
     end subroutine lower_derived_alloc_array_copy
 
-    subroutine release_derived_array_element_components(context, element_address, &
-                                                        type_index, error_msg)
-        ! Release allocatable component data in one destination element before
-        ! its inline descriptors are overwritten by intrinsic assignment.
+    recursive subroutine release_derived_array_element_components(context, &
+                                                                  element_address, &
+                                                                  type_index, &
+                                                                  error_msg)
+        ! Release allocatable component data in one destination instance
+        ! before its inline descriptors are overwritten by intrinsic
+        ! assignment, also inside nested derived components.
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(in) :: element_address
         integer, intent(in) :: type_index
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: descriptor, data_ptr
-        integer :: c, slot
+        type(lr_operand_desc_t) :: descriptor, data_ptr, inner_address
+        integer :: c, slot, e
 
         call set_empty(error_msg)
         do c = 1, context%derived_types(type_index)%component_count
+            slot = component_start_slot(context, type_index, c)
+            if (inline_derived_elements(context, type_index, c) > 0) then
+                do e = 0, inline_derived_elements(context, type_index, c) - 1
+                    if (.not. emit_ptr_offset(context%session, element_address, &
+                            int(slot + e*inline_derived_slots(context, &
+                                type_index, c), c_int64_t)*4_c_int64_t, &
+                            inner_address, error_msg)) return
+                    call release_derived_array_element_components(context, &
+                        inner_address, &
+                        context%derived_types(type_index)%component_type_index(c), &
+                        error_msg)
+                    if (len_trim(error_msg) > 0) return
+                end do
+                cycle
+            end if
             if (.not. component_is_allocatable(context, type_index, c) .and. &
                 .not. component_is_alloc_array(context, type_index, c)) cycle
-            slot = component_start_slot(context, type_index, c)
             if (.not. emit_ptr_offset(context%session, element_address, &
                     int(slot * 4, c_int64_t), descriptor, error_msg)) return
             if (.not. emit_ptr_load(context%session, descriptor, data_ptr, &
@@ -579,12 +596,44 @@ contains
         end do
     end subroutine release_derived_array_element_components
 
-    subroutine deep_copy_derived_array_element_components(context, dest_address, &
-                                                          source_address, type_index, &
-                                                          error_msg)
-        ! Re-own allocatable component data after the flat slot copy. The
-        ! descriptor layout is shared with allocatable arrays: pointer at byte
-        ! zero and extent at byte eight. A null source remains unallocated.
+    integer function inline_derived_elements(context, type_index, comp_index) &
+            result(count)
+        ! Number of derived instances a component stores inline: 1 for a
+        ! scalar derived component, the element count for an explicit-shape
+        ! derived array component, 0 for every other component.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: type_index, comp_index
+        integer :: inner_slots
+
+        count = 0
+        if (context%derived_types(type_index)%component_type_index(comp_index) &
+            <= 0) return
+        if (component_is_indirect(context, type_index, comp_index)) return
+        if (component_is_alloc_array(context, type_index, comp_index)) return
+        if (component_is_polymorphic(context, type_index, comp_index)) return
+        inner_slots = inline_derived_slots(context, type_index, comp_index)
+        if (inner_slots <= 0) return
+        count = context%derived_types(type_index)%component_array_size(comp_index) &
+            / inner_slots
+    end function inline_derived_elements
+
+    integer function inline_derived_slots(context, type_index, comp_index)
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: type_index, comp_index
+
+        inline_derived_slots = total_component_slots(context, &
+            context%derived_types(type_index)%component_type_index(comp_index))
+    end function inline_derived_slots
+
+    recursive subroutine deep_copy_derived_array_element_components(context, &
+                                                                    dest_address, &
+                                                                    source_address, &
+                                                                    type_index, &
+                                                                    error_msg)
+        ! Re-own allocatable component data after the flat slot copy, also
+        ! inside nested derived components. The descriptor layout is shared
+        ! with allocatable arrays: pointer at byte zero and extent at byte
+        ! eight. A null source remains unallocated.
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(in) :: dest_address, source_address
         integer, intent(in) :: type_index
@@ -592,18 +641,39 @@ contains
         type(lr_operand_desc_t) :: source_desc, dest_desc, source_data, new_data
         type(lr_operand_desc_t) :: extent, bytes, condition
         integer(c_int32_t) :: copy_block, merge_block
-        integer :: c, slot, elem_bytes, inner_bytes
+        integer :: c, slot, elem_bytes, inner_bytes, e
+        integer(c_int64_t) :: offset
 
         call set_empty(error_msg)
         do c = 1, context%derived_types(type_index)%component_count
+            slot = component_start_slot(context, type_index, c)
+            if (inline_derived_elements(context, type_index, c) > 0) then
+                do e = 0, inline_derived_elements(context, type_index, c) - 1
+                    offset = int(slot + e*inline_derived_slots(context, &
+                        type_index, c), c_int64_t)*4_c_int64_t
+                    if (.not. emit_ptr_offset(context%session, source_address, &
+                            offset, source_desc, error_msg)) return
+                    if (.not. emit_ptr_offset(context%session, dest_address, &
+                            offset, dest_desc, error_msg)) return
+                    call deep_copy_derived_array_element_components(context, &
+                        dest_desc, source_desc, &
+                        context%derived_types(type_index)%component_type_index(c), &
+                        error_msg)
+                    if (len_trim(error_msg) > 0) return
+                end do
+                cycle
+            end if
             if (.not. component_is_allocatable(context, type_index, c) .and. &
                 .not. component_is_alloc_array(context, type_index, c)) cycle
-            if (component_is_alloc_char(context, type_index, c)) cycle
-            slot = component_start_slot(context, type_index, c)
-            if (.not. emit_ptr_offset(context%session, source_address, &
-                    int(slot * 4, c_int64_t), source_desc, error_msg)) return
             if (.not. emit_ptr_offset(context%session, dest_address, &
                     int(slot * 4, c_int64_t), dest_desc, error_msg)) return
+            if (component_is_alloc_char(context, type_index, c)) then
+                call reown_alloc_char_component(context, dest_desc, error_msg)
+                if (len_trim(error_msg) > 0) return
+                cycle
+            end if
+            if (.not. emit_ptr_offset(context%session, source_address, &
+                    int(slot * 4, c_int64_t), source_desc, error_msg)) return
             if (.not. emit_ptr_load(context%session, source_desc, source_data, &
                                     error_msg)) return
             if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, source_data, &
@@ -650,14 +720,12 @@ contains
     end subroutine deep_copy_derived_array_element_components
 
     subroutine lower_derived_scalar_copy(context, dest_index, src_index, error_msg)
-        ! Copy a derived scalar slot-by-slot. Raw i32 slots preserve every
-        ! component kind (int, real f32/f64 spans, logical, character bytes,
-        ! nested aggregates) since the layout is identical for both operands.
+        ! Intrinsic assignment of one derived scalar variable to another of
+        ! the same type. Self-assignment changes nothing.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: dest_index, src_index
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: type_index, slots, s, c
-        type(lr_operand_desc_t) :: src_addr, dst_addr, val
+        integer :: type_index, c
 
         call set_empty(error_msg)
         type_index = context%symbols(dest_index)%derived_type_index
@@ -669,33 +737,10 @@ contains
                 return
             end if
         end do
-        slots = total_component_slots(context, type_index)
-        ! The destination's own allocatable character data is released before
-        ! its descriptor is overwritten, so each owned buffer is freed exactly
-        ! once (#402). Self-assignment keeps its data and needs no release.
-        if (dest_index /= src_index) then
-            call release_derived_alloc_char_components(context, dest_index, &
-                                                       type_index, error_msg)
-            if (len_trim(error_msg) > 0) return
-        end if
-        do s = 0, slots - 1
-            if (.not. emit_i32_array_element_addr(context%session, &
-                    context%symbols(src_index)%array_size, &
-                    context%symbols(src_index)%element_address, &
-                    i32_immediate(context%session, int(s, c_int64_t)), &
-                    src_addr, error_msg)) return
-            if (.not. emit_i32_load(context%session, src_addr, val, error_msg)) &
-                return
-            if (.not. emit_i32_array_element_addr(context%session, &
-                    context%symbols(dest_index)%array_size, &
-                    context%symbols(dest_index)%element_address, &
-                    i32_immediate(context%session, int(s, c_int64_t)), &
-                    dst_addr, error_msg)) return
-            if (.not. emit_i32_store(context%session, val, dst_addr, error_msg)) &
-                return
-        end do
-        call deep_copy_alloc_components(context, dest_index, src_index, &
-                                        type_index, error_msg)
+        if (dest_index == src_index) return
+        call copy_derived_instance(context, &
+            context%symbols(dest_index)%element_address, &
+            context%symbols(src_index)%element_address, type_index, error_msg)
         if (len_trim(error_msg) > 0) return
         call apply_nested_defined_assignments(context, &
             context%symbols(dest_index)%element_address, &
@@ -854,157 +899,6 @@ contains
             end select
         end do
     end function specific_argument_derived_type
-
-    subroutine deep_copy_alloc_components(context, dest_index, src_index, &
-                                          type_index, error_msg)
-        ! Give the destination independent ownership of every allocatable
-        ! component the raw slot copy left aliasing the source: allocate fresh
-        ! storage of the same byte span, copy the contents, and overwrite the
-        ! destination's inline data pointer. An unallocated source component
-        ! leaves the copied null pointer in place.
-        type(lowering_context_t), intent(inout) :: context
-        integer, intent(in) :: dest_index, src_index, type_index
-        character(len=:), allocatable, intent(out) :: error_msg
-        integer :: c, elem_bytes, inner_bytes
-        logical :: is_array_comp
-        type(lr_operand_desc_t) :: char_slot
-
-        call set_empty(error_msg)
-        do c = 1, context%derived_types(type_index)%component_count
-            is_array_comp = component_is_alloc_array(context, type_index, c)
-            if (.not. is_array_comp .and. &
-                .not. component_is_allocatable(context, type_index, c)) cycle
-            if (component_is_alloc_char(context, type_index, c)) then
-                ! A deferred-length character component's byte span lives in its
-                ! inline descriptor, not in a fixed element size, so it re-owns
-                ! its data through the character descriptor path (#402).
-                call alloc_char_component_slot_address(context, dest_index, &
-                    type_index, c, char_slot, error_msg)
-                if (len_trim(error_msg) > 0) return
-                call reown_alloc_char_component(context, char_slot, error_msg)
-                if (len_trim(error_msg) > 0) return
-                cycle
-            end if
-            elem_bytes = int(allocatable_elem_size( &
-                             component_kind(context, type_index, c)))
-            if (is_array_comp) then
-                inner_bytes = alloc_derived_inner_bytes(context, type_index, c)
-                if (inner_bytes > 0) elem_bytes = inner_bytes
-            end if
-            call deep_copy_one_alloc_component(context, dest_index, src_index, &
-                type_index, c, is_array_comp, elem_bytes, error_msg)
-            if (len_trim(error_msg) > 0) return
-        end do
-    end subroutine deep_copy_alloc_components
-
-    subroutine deep_copy_one_alloc_component(context, dest_index, src_index, &
-            type_index, comp_index, is_array_comp, elem_bytes, error_msg)
-        ! Reallocate and copy one allocatable component under a runtime null
-        ! guard: when the source pointer is null the destination keeps the null
-        ! the slot copy already stored.
-        type(lowering_context_t), intent(inout) :: context
-        integer, intent(in) :: dest_index, src_index, type_index, comp_index
-        logical, intent(in) :: is_array_comp
-        integer, intent(in) :: elem_bytes
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: src_desc, dst_desc, src_data, new_data
-        type(lr_operand_desc_t) :: extent64, bytes64, condition
-        integer(c_int32_t) :: copy_block, merge_block
-        integer :: slot
-
-        slot = component_start_slot(context, type_index, comp_index)
-        if (.not. emit_i32_array_element_addr(context%session, &
-                context%symbols(src_index)%array_size, &
-                context%symbols(src_index)%element_address, &
-                i32_immediate(context%session, int(slot, c_int64_t)), &
-                src_desc, error_msg)) return
-        if (.not. emit_i32_array_element_addr(context%session, &
-                context%symbols(dest_index)%array_size, &
-                context%symbols(dest_index)%element_address, &
-                i32_immediate(context%session, int(slot, c_int64_t)), &
-                dst_desc, error_msg)) return
-        if (.not. emit_ptr_load(context%session, src_desc, src_data, error_msg)) &
-            return
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, src_data, &
-                null_ptr_operand(context), condition, error_msg)) return
-
-        copy_block = create_liric_block(context%session)
-        merge_block = create_liric_block(context%session)
-        if (.not. emit_liric_condbr(context%session, condition, copy_block, &
-                merge_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, copy_block, error_msg)) return
-        context%current_block_id = copy_block
-        context%current_block_terminated = .false.
-        if (is_array_comp) then
-            if (.not. emit_i64_load_at(context%session, src_desc, 8_c_int64_t, &
-                    extent64, error_msg)) return
-            if (.not. emit_i64_binary(context%session, LR_OP_MUL, extent64, &
-                    i64_immediate(context%session, int(elem_bytes, c_int64_t)), &
-                    bytes64, error_msg)) return
-        else
-            bytes64 = i64_immediate(context%session, int(elem_bytes, c_int64_t))
-        end if
-        if (.not. emit_malloc(context%session, bytes64, new_data, error_msg)) return
-        if (.not. emit_memcpy(context%session, new_data, src_data, bytes64, &
-                error_msg)) return
-        if (.not. emit_ptr_store(context%session, new_data, dst_desc, error_msg)) &
-            return
-        if (.not. emit_liric_br(context%session, merge_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, merge_block, error_msg)) return
-        context%current_block_id = merge_block
-        context%current_block_terminated = .false.
-        call set_empty(error_msg)
-    end subroutine deep_copy_one_alloc_component
-
-    subroutine alloc_char_component_slot_address(context, symbol_index, &
-                                                 type_index, comp_index, addr, &
-                                                 error_msg)
-        ! Address of the inline character descriptor of component comp_index in
-        ! the derived scalar held by symbol_index.
-        type(lowering_context_t), intent(inout) :: context
-        integer, intent(in) :: symbol_index, type_index, comp_index
-        type(lr_operand_desc_t), intent(out) :: addr
-        character(len=:), allocatable, intent(out) :: error_msg
-
-        call set_empty(error_msg)
-        if (.not. emit_i32_array_element_addr(context%session, &
-                context%symbols(symbol_index)%array_size, &
-                context%symbols(symbol_index)%element_address, &
-                i32_immediate(context%session, &
-                    int(component_start_slot(context, type_index, comp_index), &
-                        c_int64_t)), addr, error_msg)) return
-    end subroutine alloc_char_component_slot_address
-
-    subroutine release_derived_alloc_char_components(context, symbol_index, &
-                                                     type_index, error_msg)
-        ! free() every allocatable character component of a derived scalar and
-        ! clear its descriptor. free(NULL) is a no-op, so an unallocated
-        ! component is handled without a branch.
-        use, intrinsic :: iso_c_binding, only: c_int64_t
-        type(lowering_context_t), intent(inout) :: context
-        integer, intent(in) :: symbol_index, type_index
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: addr, data_ptr
-        integer :: c
-
-        call set_empty(error_msg)
-        do c = 1, context%derived_types(type_index)%component_count
-            if (.not. component_is_alloc_char(context, type_index, c)) cycle
-            call alloc_char_component_slot_address(context, symbol_index, &
-                                                   type_index, c, addr, error_msg)
-            if (len_trim(error_msg) > 0) return
-            if (.not. emit_ptr_load(context%session, addr, data_ptr, error_msg)) &
-                return
-            if (.not. emit_free(context%session, data_ptr, error_msg)) return
-            if (.not. emit_ptr_store(context%session, null_ptr_operand(context), &
-                                     addr, error_msg)) return
-            if (.not. emit_i64_store_at(context%session, &
-                    i64_immediate(context%session, 0_c_int64_t), addr, &
-                    8_c_int64_t, error_msg)) return
-        end do
-    end subroutine release_derived_alloc_char_components
 
     subroutine lower_derived_constructor_assignment(arena, call_index, context, &
             symbol_index, type_index, handled, error_msg)

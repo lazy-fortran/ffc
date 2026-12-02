@@ -9370,7 +9370,7 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_derived_array_whole_assignment
-        module subroutine deep_copy_derived_array_element_components(context, &
+        recursive module subroutine deep_copy_derived_array_element_components(context, &
                                                                      dest_address, &
                                                                      source_address, &
                                                                      type_index, &
