@@ -2401,17 +2401,19 @@ contains
         if (is_identifier(arena, node_index)) then
             call get_identifier_name(arena, node_index, id_name, error_msg)
             if (len_trim(error_msg) > 0) return
-            ! C_NULL_CHAR is a named ISO_C_BINDING constant, but its semantic
-            ! value is a single zero byte rather than a regular character
-            ! variable in the lowering symbol table.  Materialising an empty
-            ! literal gives the same pointer-to-terminator representation and
-            ! lets concatenation build the required C string (#584).
-            if (same_name(id_name, 'c_null_char')) then
-                call char_literal_operands(context, '""', data_ptr, length, &
-                                           error_msg)
-                return
-            end if
             symbol_index = find_symbol_compat(context, id_name)
+            if (symbol_index <= 0) then
+                block
+                    integer :: code
+                    code = c_character_constant_code(id_name)
+                    if (code >= 0) then
+                        call single_char_operands(context, &
+                            i32_immediate(context%session, int(code, c_int64_t)), &
+                            data_ptr, length, error_msg)
+                        return
+                    end if
+                end block
+            end if
             if (symbol_index <= 0 .or. &
                 context%symbols(max(symbol_index, 1))%value_kind /= &
                 VALUE_CHARACTER) then
@@ -2788,13 +2790,12 @@ contains
         if (.not. is_identifier(arena, node_index)) return
         call get_identifier_name(arena, node_index, name, name_error)
         if (len_trim(name_error) > 0) return
-        if (same_name(name, 'c_null_char')) then
-            is_char = .true.
-            return
-        end if
         symbol_index = resolve_symbol_at_node(context, node_index, name)
-        if (symbol_index > 0) is_char = &
-            context%symbols(symbol_index)%value_kind == VALUE_CHARACTER
+        if (symbol_index > 0) then
+            is_char = context%symbols(symbol_index)%value_kind == VALUE_CHARACTER
+        else
+            is_char = c_character_constant_code(name) >= 0
+        end if
     end function is_direct_character_operand
 
     logical function is_char_expr_call(arena, node_index, context)
@@ -2951,7 +2952,6 @@ contains
         type(lr_operand_desc_t), intent(out) :: out_length
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: code
-        type(lr_operand_desc_t) :: buf
 
         if (.not. allocated(node%arg_indices)) then
             error_msg = 'achar requires one integer argument'
@@ -2960,6 +2960,19 @@ contains
         call lower_i32_expression(arena, node%arg_indices(1), context, code, &
                                   error_msg)
         if (len_trim(error_msg) > 0) return
+        call single_char_operands(context, code, out_data, out_length, error_msg)
+    end subroutine lower_achar_deferred
+
+    subroutine single_char_operands(context, code, out_data, out_length, &
+                                    error_msg)
+        ! A length-1 character whose byte is the low 8 bits of code.
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(in) :: code
+        type(lr_operand_desc_t), intent(out) :: out_data
+        type(lr_operand_desc_t), intent(out) :: out_length
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: buf
+
         ! 2 bytes: the character plus a null terminator.
         if (context%in_internal_function) then
             if (.not. emit_malloc(context%session, &
@@ -2979,7 +2992,34 @@ contains
         out_data = buf
         out_length = i32_immediate(context%session, 1_c_int64_t)
         call set_empty(error_msg)
-    end subroutine lower_achar_deferred
+    end subroutine single_char_operands
+
+    integer function c_character_constant_code(name) result(code)
+        ! Character code of an ISO_C_BINDING named character constant, or -1
+        ! (F2018 18.2.2, table 18.1).
+        character(len=*), intent(in) :: name
+
+        select case (lowercase_text(trim(name)))
+        case ('c_null_char')
+            code = 0
+        case ('c_alert')
+            code = 7
+        case ('c_backspace')
+            code = 8
+        case ('c_horizontal_tab')
+            code = 9
+        case ('c_new_line')
+            code = 10
+        case ('c_vertical_tab')
+            code = 11
+        case ('c_form_feed')
+            code = 12
+        case ('c_carriage_return')
+            code = 13
+        case default
+            code = -1
+        end select
+    end function c_character_constant_code
 
     subroutine lower_iachar_intrinsic(arena, node, context, value, error_msg)
         ! iachar(c): the ASCII code of the first byte of c.
