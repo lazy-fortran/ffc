@@ -12,7 +12,7 @@ end module ffc_case_test_session_allocatable_rank2_compiler
 subroutine case_test_session_allocatable_rank2_compiler()
     ! Rank-2 integer allocatable: allocate(a(m,n)), a(i,j) element access
     ! (#244 slice B2e). Fill in loops, read back, sum, and check via stop code.
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
             'end program main'
 
         test_element_write_read = expect_exit_status( &
-            source, 17, '/tmp/ffc_alloc2d_single')
+            source, 17, scratch_path('ffc_alloc2d_single'))
     end function test_element_write_read
 
     logical function test_fill_and_sum()
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_fill_and_sum = expect_exit_status( &
-            source, 39, '/tmp/ffc_alloc2d_sum')
+            source, 39, scratch_path('ffc_alloc2d_sum'))
     end function test_fill_and_sum
 
     logical function test_whole_array_print()
@@ -100,7 +100,7 @@ contains
             ' m          11          21          31          12          22'// &
             '          32 end'//new_line('a')// &
             '           7           7           7           9'//new_line('a'), &
-            '/tmp/ffc_alloc_rank2_print_test')
+            scratch_path('ffc_alloc_rank2_print_test'))
     end function test_whole_array_print
 
 end subroutine case_test_session_allocatable_rank2_compiler

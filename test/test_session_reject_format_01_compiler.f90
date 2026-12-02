@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_format_01_compiler
 end module ffc_case_test_session_reject_format_01_compiler
 
 subroutine case_test_session_reject_format_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
 
         test_noncharacter_format_tag_rejected = expect_error_contains( &
             source, 'Invalid expression in the FORMAT tag', &
-            '/tmp/ffc_session_format_tag_reject')
+            scratch_path('ffc_session_format_tag_reject'))
     end function test_noncharacter_format_tag_rejected
 
     logical function test_character_format_tag_accepted()
@@ -60,7 +60,7 @@ contains
             'end program main'
 
         test_character_format_tag_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_format_tag_accept')
+            source, 0, scratch_path('ffc_session_format_tag_accept'))
     end function test_character_format_tag_accepted
 
     logical function test_zero_scale_factor_rejected()
@@ -74,7 +74,7 @@ contains
 
         test_zero_scale_factor_rejected = expect_error_contains( &
             source, 'Expected P edit descriptor', &
-            '/tmp/ffc_session_format_zero_reject')
+            scratch_path('ffc_session_format_zero_reject'))
     end function test_zero_scale_factor_rejected
 
     logical function test_p_edit_descriptor_accepted()
@@ -86,7 +86,7 @@ contains
             'end program main'
 
         test_p_edit_descriptor_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_format_zero_accept')
+            source, 0, scratch_path('ffc_session_format_zero_accept'))
     end function test_p_edit_descriptor_accepted
 
     logical function test_nonconstant_asynchronous_rejected()
@@ -105,7 +105,7 @@ contains
 
         test_nonconstant_asynchronous_rejected = expect_error_contains( &
             source, 'must be an intrinsic function', &
-            '/tmp/ffc_session_format_async_reject')
+            scratch_path('ffc_session_format_async_reject'))
     end function test_nonconstant_asynchronous_rejected
 
     logical function test_constant_asynchronous_accepted()
@@ -118,7 +118,7 @@ contains
             'end program main'
 
         test_constant_asynchronous_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_format_async_accept')
+            source, 0, scratch_path('ffc_session_format_async_accept'))
     end function test_constant_asynchronous_accepted
 
     logical function test_unbalanced_format_string_rejected()
@@ -133,7 +133,7 @@ contains
 
         test_unbalanced_format_string_rejected = expect_error_contains( &
             source, 'Unexpected end of format string', &
-            '/tmp/ffc_session_format_paren_reject')
+            scratch_path('ffc_session_format_paren_reject'))
     end function test_unbalanced_format_string_rejected
 
     logical function test_balanced_format_string_accepted()
@@ -148,7 +148,7 @@ contains
             'end program main'
 
         test_balanced_format_string_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_format_paren_accept')
+            source, 0, scratch_path('ffc_session_format_paren_accept'))
     end function test_balanced_format_string_accepted
 
 end subroutine case_test_session_reject_format_01_compiler

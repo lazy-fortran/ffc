@@ -10,7 +10,7 @@ module ffc_case_test_session_logical_literal_print_compiler
 end module ffc_case_test_session_logical_literal_print_compiler
 
 subroutine case_test_session_logical_literal_print_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -20,7 +20,7 @@ subroutine case_test_session_logical_literal_print_compiler()
         'program main'//new_line('a')// &
         '  print *, .true.'//new_line('a')// &
         'end program main', ' T'//new_line('a'), &
-        '/tmp/ffc_session_logical_literal_print_test')) stop 1
+        scratch_path('ffc_session_logical_literal_print_test'))) stop 1
 
     print *, 'PASS: logical literal print lowers through direct LIRIC session'
 end subroutine case_test_session_logical_literal_print_compiler

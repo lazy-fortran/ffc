@@ -10,7 +10,7 @@ module ffc_case_test_session_alternate_return_compiler
 end module ffc_case_test_session_alternate_return_compiler
 
 subroutine case_test_session_alternate_return_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -38,7 +38,7 @@ subroutine case_test_session_alternate_return_compiler()
         '    end subroutine s'//new_line('a')// &
         'end program main', &
         '           1'//new_line('a')//'           2'//new_line('a'), &
-        '/tmp/ffc_session_altret_two_slots_test')) stop 1
+        scratch_path('ffc_session_altret_two_slots_test'))) stop 1
     print *, 'PASS: two alternate returns branch to distinct labels'
 
     ! A plain RETURN in a subroutine with alternate-return slots continues at
@@ -62,7 +62,7 @@ subroutine case_test_session_alternate_return_compiler()
         '    end subroutine s'//new_line('a')// &
         'end program main', &
         '           7'//new_line('a'), &
-        '/tmp/ffc_session_altret_plain_return_test')) stop 1
+        scratch_path('ffc_session_altret_plain_return_test'))) stop 1
     print *, 'PASS: plain return falls through to the statement after the call'
 
     ! RETURN 3 with only two alternate-return slots is a diagnostic.
@@ -82,7 +82,7 @@ subroutine case_test_session_alternate_return_compiler()
         '    end subroutine s'//new_line('a')// &
         'end program main', &
         'alternate return', &
-        '/tmp/ffc_session_altret_out_of_range_test')) stop 1
+        scratch_path('ffc_session_altret_out_of_range_test'))) stop 1
     print *, 'PASS: out-of-range alternate return is rejected'
 
     print *, 'PASS: alternate returns lower through direct LIRIC session'

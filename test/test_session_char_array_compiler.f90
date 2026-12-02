@@ -10,7 +10,7 @@ module ffc_case_test_session_char_array_compiler
 end module ffc_case_test_session_char_array_compiler
 
 subroutine case_test_session_char_array_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -49,7 +49,7 @@ contains
 
         test_elements_are_contiguous_at_declared_stride = expect_output( &
             source, ' [aaabbbcccddd]'//new_line('a'), &
-            '/tmp/ffc_session_char_array_stride_test')
+            scratch_path('ffc_session_char_array_stride_test'))
     end function test_elements_are_contiguous_at_declared_stride
 
     logical function test_element_lengths_are_the_declared_length()
@@ -72,7 +72,7 @@ contains
             '           1           5 [apple]'//new_line('a')// &
             '           2           5 [fig  ]'//new_line('a')// &
             '           3           5 [peach]'//new_line('a'), &
-            '/tmp/ffc_session_char_array_len_test')
+            scratch_path('ffc_session_char_array_len_test'))
     end function test_element_lengths_are_the_declared_length
 
     logical function test_rank1_element_assign_print()
@@ -87,7 +87,7 @@ contains
 
         test_rank1_element_assign_print = expect_output( &
             source, ' de   '//new_line('a'), &
-            '/tmp/ffc_session_char_array_rank1_test')
+            scratch_path('ffc_session_char_array_rank1_test'))
     end function test_rank1_element_assign_print
 
     logical function test_rank1_loop_whole_array_print()
@@ -104,7 +104,7 @@ contains
 
         test_rank1_loop_whole_array_print = expect_output( &
             source, ' x  yy x  x  '//new_line('a'), &
-            '/tmp/ffc_session_char_array_whole_test')
+            scratch_path('ffc_session_char_array_whole_test'))
     end function test_rank1_loop_whole_array_print
 
     logical function test_rank2_multi_item_print()
@@ -118,7 +118,7 @@ contains
 
         test_rank2_multi_item_print = expect_output( &
             source, ' cc  aa  '//new_line('a'), &
-            '/tmp/ffc_session_char_array_rank2_test')
+            scratch_path('ffc_session_char_array_rank2_test'))
     end function test_rank2_multi_item_print
 
     logical function test_whole_array_after_literal()
@@ -133,7 +133,7 @@ contains
 
         test_whole_array_after_literal = expect_output( &
             source, ' tag:a  bb ccc'//new_line('a'), &
-            '/tmp/ffc_session_char_array_after_literal_test')
+            scratch_path('ffc_session_char_array_after_literal_test'))
     end function test_whole_array_after_literal
 
 end subroutine case_test_session_char_array_compiler

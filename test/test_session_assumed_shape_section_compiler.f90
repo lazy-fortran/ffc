@@ -10,7 +10,7 @@ module ffc_case_test_session_assumed_shape_section_compiler
 end module ffc_case_test_session_assumed_shape_section_compiler
 
 subroutine case_test_session_assumed_shape_section_compiler()
-    use ffc_test_support, only: expect_output, expect_output_matches_gfortran
+    use ffc_test_support, only: scratch_path, expect_output, expect_output_matches_gfortran
     implicit none
     save
 
@@ -118,7 +118,7 @@ contains
             '          90'//new_line('a')
 
         test_rank1_integer_section = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_section_r1i')
+            scratch_path('ffc_session_assumed_shape_section_r1i'))
     end function test_rank1_integer_section
 
     logical function test_rank2_column_section()
@@ -144,7 +144,7 @@ contains
             '           0           1           2          21          22'//new_line('a')
 
         test_rank2_column_section = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_section_r2c')
+            scratch_path('ffc_session_assumed_shape_section_r2c'))
     end function test_rank2_column_section
 
     logical function test_rank1_real_section()
@@ -165,7 +165,7 @@ contains
             '           2   6.00000000    '//new_line('a')
 
         test_rank1_real_section = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_section_r1f')
+            scratch_path('ffc_session_assumed_shape_section_r1f'))
     end function test_rank1_real_section
 
 end subroutine case_test_session_assumed_shape_section_compiler

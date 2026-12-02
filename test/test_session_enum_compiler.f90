@@ -10,7 +10,7 @@ module ffc_case_test_session_enum_compiler
 end module ffc_case_test_session_enum_compiler
 
 subroutine case_test_session_enum_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -28,7 +28,7 @@ subroutine case_test_session_enum_compiler()
         '    print *, color, GREEN'//new_line('a')// &
         'end program main', &
         '           1           2'//new_line('a'), &
-        '/tmp/ffc_session_enum_explicit_test')) stop 1
+        scratch_path('ffc_session_enum_explicit_test'))) stop 1
     print *, 'PASS: explicit enumerator values bind as constants'
 
     ! Implicit values start at 0 and increment; multiple names per line.
@@ -40,7 +40,7 @@ subroutine case_test_session_enum_compiler()
         '    print *, a, b, c'//new_line('a')// &
         'end program main', &
         '           0           1           2'//new_line('a'), &
-        '/tmp/ffc_session_enum_implicit_test')) stop 1
+        scratch_path('ffc_session_enum_implicit_test'))) stop 1
     print *, 'PASS: implicit enumerator values count from zero'
 
     ! Mixed explicit and implicit values resume from the last explicit value.
@@ -52,7 +52,7 @@ subroutine case_test_session_enum_compiler()
         '    print *, x, y, z, w'//new_line('a')// &
         'end program main', &
         '          10          11          20          21'//new_line('a'), &
-        '/tmp/ffc_session_enum_mixed_test')) stop 1
+        scratch_path('ffc_session_enum_mixed_test'))) stop 1
     print *, 'PASS: mixed enumerator values resume from explicit value'
 
     ! Enumerators work as select case selectors and in expressions.
@@ -71,7 +71,7 @@ subroutine case_test_session_enum_compiler()
         '    end select'//new_line('a')// &
         'end program main', &
         '           4'//new_line('a'), &
-        '/tmp/ffc_session_enum_select_test')) stop 1
+        scratch_path('ffc_session_enum_select_test'))) stop 1
     print *, 'PASS: enumerators drive select case and expressions'
 
     print *, 'PASS: enum/enumerator lower through direct LIRIC session'

@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path(os.environ.get("FFC_PARITY_WORK", "/var/tmp/ffc-goal/perf/cnname"))
+WORK = Path(os.environ.get("FFC_PARITY_WORK", f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/cnname"))
 REPORT = WORK / "report.tsv"
 FALSIFY = False
 

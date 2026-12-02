@@ -10,7 +10,7 @@ module ffc_case_test_session_runtime_array_section_broadcast_compiler
 end module ffc_case_test_session_runtime_array_section_broadcast_compiler
 
 subroutine case_test_session_runtime_array_section_broadcast_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -47,6 +47,6 @@ subroutine case_test_session_runtime_array_section_broadcast_compiler()
 
     print *, '=== direct session runtime array-section broadcast test ==='
     if (.not. expect_output(source, expected, &
-            '/tmp/ffc_session_runtime_array_section_broadcast')) stop 1
+            scratch_path('ffc_session_runtime_array_section_broadcast'))) stop 1
     print *, 'PASS: runtime array-section scalar broadcast preserves section shape'
 end subroutine case_test_session_runtime_array_section_broadcast_compiler

@@ -16,7 +16,7 @@ subroutine case_test_session_derived_alloc_component_compiler()
     ! component's inline data pointer starts null and is restored to null after
     ! deallocate. Covers a module-defined type mixing a defaulted scalar with
     ! allocatable components.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
 
         test_integer_lifecycle = expect_output( &
             source, '          43'//new_line('a'), &
-            '/tmp/ffc_derived_alloc_int')
+            scratch_path('ffc_derived_alloc_int'))
     end function test_integer_lifecycle
 
     logical function test_module_mixed_components()
@@ -82,7 +82,7 @@ contains
 
         test_module_mixed_components = expect_output( &
             source, '   5.00000000     T           7'//new_line('a'), &
-            '/tmp/ffc_derived_alloc_mixed')
+            scratch_path('ffc_derived_alloc_mixed'))
     end function test_module_mixed_components
 
     logical function test_unallocated_after_deallocate()
@@ -100,7 +100,7 @@ contains
             'end program main'
 
         test_unallocated_after_deallocate = expect_exit_status( &
-            source, 0, '/tmp/ffc_derived_alloc_dealloc')
+            source, 0, scratch_path('ffc_derived_alloc_dealloc'))
     end function test_unallocated_after_deallocate
 
 end subroutine case_test_session_derived_alloc_component_compiler

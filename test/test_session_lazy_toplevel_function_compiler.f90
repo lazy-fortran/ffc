@@ -10,6 +10,7 @@ module ffc_case_test_session_lazy_toplevel_function_compiler
 end module ffc_case_test_session_lazy_toplevel_function_compiler
 
 subroutine case_test_session_lazy_toplevel_function_compiler()
+    use ffc_test_support, only: scratch_path
     !! A lazy (.lf) program with a bare top-level function called from top-level
     !! statements must lower and run. Lazy-mode standardization wraps the
     !! function and the caller in a synthetic __MULTI_UNIT__ program and restates
@@ -108,9 +109,9 @@ contains
         integer :: unit, exit_stat, cmd_stat
 
         ok = .false.
-        src_path = '/tmp/'//stem//'.lf'
-        exe_path = '/tmp/'//stem//'.exe'
-        out_path = '/tmp/'//stem//'.out'
+        src_path = scratch_path(stem//'.lf')
+        exe_path = scratch_path(stem//'.exe')
+        out_path = scratch_path(stem//'.out')
         call execute_command_line('rm -f '//src_path//' '//exe_path//' '//out_path)
 
         open (newunit=unit, file=src_path, status='replace', action='write')
@@ -152,8 +153,8 @@ contains
         integer :: unit, exit_stat, cmd_stat
 
         ok = .false.
-        src_path = '/tmp/'//stem//'.lf'
-        exe_path = '/tmp/'//stem//'.exe'
+        src_path = scratch_path(stem//'.lf')
+        exe_path = scratch_path(stem//'.exe')
         call execute_command_line('rm -f '//src_path//' '//exe_path)
 
         open (newunit=unit, file=src_path, status='replace', action='write')

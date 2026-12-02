@@ -10,7 +10,7 @@ module ffc_case_test_session_non_integer_procedure_compiler
 end module ffc_case_test_session_non_integer_procedure_compiler
 
 subroutine case_test_session_non_integer_procedure_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
 
         test_real_subroutine = expect_output(source, &
             '   2.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_real_sub_test')
+            scratch_path('ffc_session_real_sub_test'))
     end function test_real_subroutine
 
     logical function test_logical_subroutine()
@@ -68,7 +68,7 @@ contains
             'end program main'
 
         test_logical_subroutine = expect_output(source, '           1'//new_line('a'), &
-            '/tmp/ffc_session_logical_sub_test')
+            scratch_path('ffc_session_logical_sub_test'))
     end function test_logical_subroutine
 
     logical function test_real_function()
@@ -87,7 +87,7 @@ contains
 
         test_real_function = expect_output(source, &
             '   4.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_real_fn_test')
+            scratch_path('ffc_session_real_fn_test'))
     end function test_real_function
 
     logical function test_mixed_real_logical_function()
@@ -116,7 +116,7 @@ contains
 
         test_mixed_real_logical_function = expect_output( &
             source, '   2.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_mixed_fn_test')
+            scratch_path('ffc_session_mixed_fn_test'))
     end function test_mixed_real_logical_function
 
     logical function test_logical_function()
@@ -143,7 +143,7 @@ contains
             'end program main'
 
         test_logical_function = expect_output(source, '           1'//new_line('a'), &
-            '/tmp/ffc_session_logical_fn_test')
+            scratch_path('ffc_session_logical_fn_test'))
     end function test_logical_function
 
 end subroutine case_test_session_non_integer_procedure_compiler

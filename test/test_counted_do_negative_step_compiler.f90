@@ -10,7 +10,7 @@ module ffc_case_test_counted_do_negative_step_compiler
 end module ffc_case_test_counted_do_negative_step_compiler
 
 subroutine case_test_counted_do_negative_step_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -40,7 +40,7 @@ contains
             'end program main'
 
         test_negative_literal_step_descends = expect_exit_status( &
-            source, 55, '/tmp/ffc_do_neg_step_test')
+            source, 55, scratch_path('ffc_do_neg_step_test'))
     end function test_negative_literal_step_descends
 
     logical function test_negative_step_skip_two()
@@ -56,7 +56,7 @@ contains
             'end program main'
 
         test_negative_step_skip_two = expect_exit_status( &
-            source, 30, '/tmp/ffc_do_neg_step_skip2_test')
+            source, 30, scratch_path('ffc_do_neg_step_skip2_test'))
     end function test_negative_step_skip_two
 
 end subroutine case_test_counted_do_negative_step_compiler

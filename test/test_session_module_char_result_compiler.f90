@@ -10,7 +10,7 @@ module ffc_case_test_session_module_char_result_compiler
 end module ffc_case_test_session_module_char_result_compiler
 
 subroutine case_test_session_module_char_result_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -47,7 +47,7 @@ contains
 
         test_module_deferred_char_result = expect_output( &
             source, ' hello'//new_line('a'), &
-            '/tmp/ffc_session_module_deferred_char_result_test')
+            scratch_path('ffc_session_module_deferred_char_result_test'))
     end function test_module_deferred_char_result
 
     logical function test_module_runtime_length_char_result()
@@ -71,7 +71,7 @@ contains
 
         test_module_runtime_length_char_result = expect_output( &
             source, ' abc'//new_line('a'), &
-            '/tmp/ffc_session_module_runtime_char_result_test')
+            scratch_path('ffc_session_module_runtime_char_result_test'))
     end function test_module_runtime_length_char_result
 
 end subroutine case_test_session_module_char_result_compiler

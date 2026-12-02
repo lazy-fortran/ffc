@@ -10,7 +10,7 @@ module ffc_case_test_session_logical_function_print_compiler
 end module ffc_case_test_session_logical_function_print_compiler
 
 subroutine case_test_session_logical_function_print_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -47,7 +47,7 @@ contains
 
         test_module_logical_function_print = expect_output( &
             source, ' T F'//new_line('a'), &
-            '/tmp/ffc_session_logical_module_function_print_test')
+            scratch_path('ffc_session_logical_module_function_print_test'))
     end function test_module_logical_function_print
 
     logical function test_contained_logical_function_print()
@@ -64,7 +64,7 @@ contains
 
         test_contained_logical_function_print = expect_output( &
             source, ' T'//new_line('a'), &
-            '/tmp/ffc_session_logical_contained_function_print_test')
+            scratch_path('ffc_session_logical_contained_function_print_test'))
     end function test_contained_logical_function_print
 
 end subroutine case_test_session_logical_function_print_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_counted_do_compiler
 end module ffc_case_test_counted_do_compiler
 
 subroutine case_test_counted_do_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -28,7 +28,7 @@ subroutine case_test_counted_do_compiler()
         '  end do'//new_line('a')// &
         '  stop total'//new_line('a')// &
         'end program main', 6, &
-        '/tmp/ffc_counted_do_test')) stop 1
+        scratch_path('ffc_counted_do_test'))) stop 1
 
     if (.not. test_runtime_positive_step()) stop 1
     if (.not. test_runtime_negative_step()) stop 1
@@ -54,7 +54,7 @@ contains
         ! 1 + 3 + 5 + 7 + 9 = 25
         test_runtime_positive_step = expect_exit_status( &
             source, 25, &
-            '/tmp/ffc_counted_do_runtime_pos_test')
+            scratch_path('ffc_counted_do_runtime_pos_test'))
     end function test_runtime_positive_step
 
     logical function test_runtime_negative_step()
@@ -74,7 +74,7 @@ contains
         ! 5 + 4 + 3 + 2 + 1 = 15
         test_runtime_negative_step = expect_exit_status( &
             source, 15, &
-            '/tmp/ffc_counted_do_runtime_neg_test')
+            scratch_path('ffc_counted_do_runtime_neg_test'))
     end function test_runtime_negative_step
 
 end subroutine case_test_counted_do_compiler

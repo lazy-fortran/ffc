@@ -15,7 +15,7 @@ subroutine case_test_session_pdt_inheritance_compiler()
     ! formals followed by its own, so one instance of the child pins one
     ! instance of the parent: the parent instance is laid out first and the
     ! child inherits its components ahead of its own.
-    use ffc_test_support, only: expect_output, &
+    use ffc_test_support, only: scratch_path, expect_output, &
         expect_error_contains
     implicit none
     save
@@ -66,7 +66,7 @@ contains
 
         test_defaulted_parameters_inherit_components = expect_output( &
             source, '          42'//new_line('a'), &
-            '/tmp/ffc_pdt_inherit_defaults')
+            scratch_path('ffc_pdt_inherit_defaults'))
     end function test_defaulted_parameters_inherit_components
 
     logical function test_explicit_parent_and_own_actuals()
@@ -96,7 +96,7 @@ contains
             source, &
             '         320'//new_line('a')// &
             '         140'//new_line('a'), &
-            '/tmp/ffc_pdt_inherit_actuals')
+            scratch_path('ffc_pdt_inherit_actuals'))
     end function test_explicit_parent_and_own_actuals
 
     logical function test_excess_actuals_still_rejected()
@@ -118,7 +118,7 @@ contains
 
         test_excess_actuals_still_rejected = expect_error_contains( &
             source, 'too many actual type parameters', &
-            '/tmp/ffc_pdt_inherit_excess')
+            scratch_path('ffc_pdt_inherit_excess'))
     end function test_excess_actuals_still_rejected
 
 end subroutine case_test_session_pdt_inheritance_compiler

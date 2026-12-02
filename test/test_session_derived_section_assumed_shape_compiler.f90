@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_section_assumed_shape_compiler
 end module ffc_case_test_session_derived_section_assumed_shape_compiler
 
 subroutine case_test_session_derived_section_assumed_shape_compiler()
-    use ffc_test_support, only: expect_error_contains, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -116,7 +116,7 @@ contains
         test_forwarded_rank_mismatch = expect_error_contains(source, &
             'assumed-shape derived array dummy of rank 1 received '// &
             'an actual of rank 2', &
-            '/var/tmp/ffc_derived_identity_forwarded_rank_mismatch')
+            '/var'//scratch_path('ffc_derived_identity_forwarded_rank_mismatch'))
     end function test_forwarded_rank_mismatch
 
     logical function test_forwarded_intrinsic_rank_mismatch()
@@ -140,7 +140,7 @@ contains
 
         test_forwarded_intrinsic_rank_mismatch = expect_error_contains(source, &
             'assumed-shape dummy of rank 1 received an actual of rank 2', &
-            '/var/tmp/ffc_derived_identity_intrinsic_rank_mismatch')
+            '/var'//scratch_path('ffc_derived_identity_intrinsic_rank_mismatch'))
     end function test_forwarded_intrinsic_rank_mismatch
 
     logical function test_partial_section_refused()
@@ -161,7 +161,7 @@ contains
 
         test_partial_section_refused = expect_error_contains(source, &
             'array-valued actual has no statically known extent in inspect', &
-            '/var/tmp/ffc_derived_identity_partial_section')
+            '/var'//scratch_path('ffc_derived_identity_partial_section'))
     end function test_partial_section_refused
 
 end subroutine case_test_session_derived_section_assumed_shape_compiler

@@ -10,6 +10,7 @@ module ffc_case_test_session_complex_cast_compiler
 end module ffc_case_test_session_complex_cast_compiler
 
 subroutine case_test_session_complex_cast_compiler()
+    use ffc_test_support, only: scratch_path
     ! Verify complex scalar assignments that widen an integer/real component
     ! or convert between complex kinds match gfortran: cmplx() with integer
     ! and mixed integer/real arguments, integer/real-to-complex implicit
@@ -111,7 +112,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_cxcast_'//trim(stem)
+        base = scratch_path('ffc_cxcast_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -138,7 +139,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

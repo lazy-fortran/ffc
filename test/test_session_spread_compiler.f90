@@ -10,7 +10,7 @@ module ffc_case_test_session_spread_compiler
 end module ffc_case_test_session_spread_compiler
 
 subroutine case_test_session_spread_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -51,7 +51,7 @@ contains
             '           1'//new_line('a')// &
             '           2'//new_line('a')// &
             '           3'//new_line('a'), &
-            '/tmp/ffc_session_spread_dim2_test')
+            scratch_path('ffc_session_spread_dim2_test'))
     end function test_spread_dim2
 
     ! spread(a, 1, 2) replicates along a new leading dimension: s(i,j) = a(j),
@@ -77,7 +77,7 @@ contains
             '           2'//new_line('a')// &
             '           3'//new_line('a')// &
             '           3'//new_line('a'), &
-            '/tmp/ffc_session_spread_dim1_test')
+            scratch_path('ffc_session_spread_dim1_test'))
     end function test_spread_dim1
 
     ! spread keeps the source element kind for real arrays.
@@ -100,7 +100,7 @@ contains
             '   2.50000000    '//new_line('a')// &
             '   1.50000000    '//new_line('a')// &
             '   2.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_spread_real_test')
+            scratch_path('ffc_session_spread_real_test'))
     end function test_spread_real
 
 end subroutine case_test_session_spread_compiler

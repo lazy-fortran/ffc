@@ -10,7 +10,7 @@ module ffc_case_test_session_whole_array_not_compiler
 end module ffc_case_test_session_whole_array_not_compiler
 
 subroutine case_test_session_whole_array_not_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
 
         test_rank1_logical_not = expect_output( &
             source, ' F T F'//new_line('a'), &
-            '/tmp/ffc_wa_not_rank1_test')
+            scratch_path('ffc_wa_not_rank1_test'))
     end function test_rank1_logical_not
 
     logical function test_rank2_logical_not()
@@ -53,7 +53,7 @@ contains
 
         test_rank2_logical_not = expect_output( &
             source, ' F T F T'//new_line('a'), &
-            '/tmp/ffc_wa_not_rank2_test')
+            scratch_path('ffc_wa_not_rank2_test'))
     end function test_rank2_logical_not
 
     logical function test_not_of_comparison_mask()
@@ -69,7 +69,7 @@ contains
 
         test_not_of_comparison_mask = expect_output( &
             source, ' T T F T'//new_line('a'), &
-            '/tmp/ffc_wa_not_compare_test')
+            scratch_path('ffc_wa_not_compare_test'))
     end function test_not_of_comparison_mask
 
     logical function test_not_of_allocatable_real_mask()
@@ -85,7 +85,7 @@ contains
 
         test_not_of_allocatable_real_mask = expect_output( &
             source, ' T F T'//new_line('a'), &
-            '/tmp/ffc_wa_not_alloc_real_compare_test')
+            scratch_path('ffc_wa_not_alloc_real_compare_test'))
     end function test_not_of_allocatable_real_mask
 
     logical function test_any_of_logical_not()
@@ -97,7 +97,7 @@ contains
             'end program main'
 
         test_any_of_logical_not = expect_output( &
-            source, ' T T'//new_line('a'), '/tmp/ffc_wa_any_not_test')
+            source, ' T T'//new_line('a'), scratch_path('ffc_wa_any_not_test'))
     end function test_any_of_logical_not
 
     logical function test_real_division_scalar_broadcast()
@@ -113,7 +113,7 @@ contains
 
         test_real_division_scalar_broadcast = expect_output( &
             source, '   5.00000000       2.50000000       2.00000000    ' &
-            //new_line('a'), '/tmp/ffc_wa_div_scalar_broadcast_test')
+            //new_line('a'), scratch_path('ffc_wa_div_scalar_broadcast_test'))
     end function test_real_division_scalar_broadcast
 
 end subroutine case_test_session_whole_array_not_compiler

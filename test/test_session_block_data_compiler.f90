@@ -10,7 +10,7 @@ module ffc_case_test_session_block_data_compiler
 end module ffc_case_test_session_block_data_compiler
 
 subroutine case_test_session_block_data_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -55,7 +55,7 @@ contains
             '         999'//new_line('a')
 
         test_integer_common_initialized = expect_output( &
-            source, expected, '/tmp/ffc_session_block_data_int')
+            source, expected, scratch_path('ffc_session_block_data_int'))
     end function test_integer_common_initialized
 
     logical function test_mixed_common_initialized()
@@ -83,7 +83,7 @@ contains
             '   3.50000000       7.19999981    '//new_line('a')
 
         test_mixed_common_initialized = expect_output( &
-            source, expected, '/tmp/ffc_session_block_data_mixed')
+            source, expected, scratch_path('ffc_session_block_data_mixed'))
     end function test_mixed_common_initialized
 
     logical function test_common_assignment_writes_through()
@@ -107,7 +107,7 @@ contains
             '          42'//new_line('a')
 
         test_common_assignment_writes_through = expect_output( &
-            source, expected, '/tmp/ffc_session_block_data_write')
+            source, expected, scratch_path('ffc_session_block_data_write'))
     end function test_common_assignment_writes_through
 
     logical function test_common_declared_after_common_statement()
@@ -134,7 +134,7 @@ contains
             '           6'//new_line('a')
 
         test_common_declared_after_common_statement = expect_output( &
-            source, expected, '/tmp/ffc_session_block_data_order')
+            source, expected, scratch_path('ffc_session_block_data_order'))
     end function test_common_declared_after_common_statement
 
     logical function test_common_array_shared_across_units()
@@ -162,7 +162,7 @@ contains
             '          10          20          30'//new_line('a')
 
         test_common_array_shared_across_units = expect_output( &
-            source, expected, '/tmp/ffc_session_block_data_array_shared')
+            source, expected, scratch_path('ffc_session_block_data_array_shared'))
     end function test_common_array_shared_across_units
 
     logical function test_zero_size_common_array()
@@ -179,7 +179,7 @@ contains
             'end program main'
 
         test_zero_size_common_array = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_common_zero_size')
+            source, 0, scratch_path('ffc_session_common_zero_size'))
     end function test_zero_size_common_array
 
     logical function test_do_loop_over_common_variable()
@@ -201,7 +201,7 @@ contains
             '           6'//new_line('a')
 
         test_do_loop_over_common_variable = expect_output( &
-            source, expected, '/tmp/ffc_session_block_data_do_loop')
+            source, expected, scratch_path('ffc_session_block_data_do_loop'))
     end function test_do_loop_over_common_variable
 
     logical function test_whole_array_data_statement()
@@ -226,7 +226,7 @@ contains
             '           7           8           9'//new_line('a')
 
         test_whole_array_data_statement = expect_output( &
-            source, expected, '/tmp/ffc_session_block_data_whole_array')
+            source, expected, scratch_path('ffc_session_block_data_whole_array'))
     end function test_whole_array_data_statement
 
     logical function test_array_section_data_statement()
@@ -256,7 +256,7 @@ contains
             '   1.50000000       2.50000000    '//new_line('a')
 
         test_array_section_data_statement = expect_output( &
-            source, expected, '/tmp/ffc_session_block_data_section')
+            source, expected, scratch_path('ffc_session_block_data_section'))
     end function test_array_section_data_statement
 
     logical function test_array_element_data_statement()
@@ -285,7 +285,7 @@ contains
             '           0           8           0          42'//new_line('a')
 
         test_array_element_data_statement = expect_output( &
-            source, expected, '/tmp/ffc_session_block_data_element')
+            source, expected, scratch_path('ffc_session_block_data_element'))
     end function test_array_element_data_statement
 
 end subroutine case_test_session_block_data_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_reshape_compiler
 end module ffc_case_test_session_reshape_compiler
 
 subroutine case_test_session_reshape_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -64,7 +64,7 @@ contains
             '           2'//new_line('a')// &
             '           4'//new_line('a')// &
             '           6'//new_line('a'), &
-            '/tmp/ffc_session_reshape_ident_test')
+            scratch_path('ffc_session_reshape_ident_test'))
     end function test_identifier_source_rank2
 
     ! Rank-3 reshape uses the existing pad cycling and order permutation.
@@ -92,7 +92,7 @@ contains
             '           8'//new_line('a')// &
             '           4'//new_line('a')// &
             '           9'//new_line('a'), &
-            '/tmp/ffc_session_reshape_rank3_integer_test')
+            scratch_path('ffc_session_reshape_rank3_integer_test'))
     end function test_integer_rank3_with_pad_and_order
 
     ! reshape of an inline array literal into a rank-2 target.
@@ -111,7 +111,7 @@ contains
             '          20'//new_line('a')// &
             '          30'//new_line('a')// &
             '          40'//new_line('a'), &
-            '/tmp/ffc_session_reshape_literal_test')
+            scratch_path('ffc_session_reshape_literal_test'))
     end function test_literal_source_rank2
 
     ! reshape of a real array literal: element kind follows the target.
@@ -126,7 +126,7 @@ contains
         test_real_literal_source_rank2 = expect_output( &
             source, '   1.50000000    '//new_line('a')// &
             '   4.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_reshape_real_test')
+            scratch_path('ffc_session_reshape_real_test'))
     end function test_real_literal_source_rank2
 
     ! A real rank-3 target follows the same typed element conversion path.
@@ -142,7 +142,7 @@ contains
         test_real_literal_source_rank3 = expect_output( &
             source, '   1.50000000    '//new_line('a')// &
             '   8.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_reshape_rank3_real_test')
+            scratch_path('ffc_session_reshape_rank3_real_test'))
     end function test_real_literal_source_rank3
 
     ! reshape of a zero-sized array expression (shape(1) has zero elements)
@@ -157,7 +157,7 @@ contains
             'end program main'
         test_zero_sized_expression_source = expect_output( &
             source, '           0'//new_line('a'), &
-            '/tmp/ffc_session_reshape_zero_expr_test')
+            scratch_path('ffc_session_reshape_zero_expr_test'))
     end function test_zero_sized_expression_source
 
     ! Whole-array assignment of a zero-sized reshape result stays a no-op.
@@ -171,7 +171,7 @@ contains
             'end program main'
         test_zero_sized_assignment = expect_output( &
             source, '           0'//new_line('a'), &
-            '/tmp/ffc_session_reshape_zero_assign_test')
+            scratch_path('ffc_session_reshape_zero_assign_test'))
     end function test_zero_sized_assignment
 
 
@@ -192,7 +192,7 @@ contains
             '           8'//new_line('a')// &
             '           7'//new_line('a')// &
             '           8'//new_line('a'), &
-            '/tmp/ffc_session_reshape_pad_test')
+            scratch_path('ffc_session_reshape_pad_test'))
     end function test_pad_from_zero_sized_source
 
     ! order=[2, 1] fills the result with the second dimension varying fastest,
@@ -218,7 +218,7 @@ contains
             '           4'//new_line('a')// &
             '           5'//new_line('a')// &
             '           6'//new_line('a'), &
-            '/tmp/ffc_session_reshape_order_test')
+            scratch_path('ffc_session_reshape_order_test'))
     end function test_order_permutation_rank2
 
     ! The identity order is equivalent to omitting order entirely.
@@ -237,7 +237,7 @@ contains
             '           2'//new_line('a')// &
             '           3'//new_line('a')// &
             '           4'//new_line('a'), &
-            '/tmp/ffc_session_reshape_order_identity_test')
+            scratch_path('ffc_session_reshape_order_identity_test'))
     end function test_order_identity_rank2
 
     ! Flattening a rank-2 array back to rank-1 keeps column-major order.
@@ -260,7 +260,7 @@ contains
             '           4'//new_line('a')// &
             '           5'//new_line('a')// &
             '           6'//new_line('a'), &
-            '/tmp/ffc_session_reshape_flatten_test')
+            scratch_path('ffc_session_reshape_flatten_test'))
     end function test_rank2_source_to_rank1
 
     ! pad supplies the elements past the source, cycling in element order.
@@ -283,7 +283,7 @@ contains
             '           4'//new_line('a')// &
             '           9'//new_line('a')// &
             '           8'//new_line('a'), &
-            '/tmp/ffc_session_reshape_padcycle_test')
+            scratch_path('ffc_session_reshape_padcycle_test'))
     end function test_pad_cycling_rank2
 
     ! order must be a permutation of the target dimensions.
@@ -296,7 +296,7 @@ contains
             'end program main'
         test_invalid_order_is_rejected = expect_error_contains( &
             source, 'reshape order must be a permutation', &
-            '/tmp/ffc_session_reshape_bad_order_test')
+            scratch_path('ffc_session_reshape_bad_order_test'))
     end function test_invalid_order_is_rejected
 
     ! A negative extent in shape is not a valid array shape.
@@ -309,7 +309,7 @@ contains
             'end program main'
         test_negative_extent_is_rejected = expect_error_contains( &
             source, 'reshape shape extents must not be negative', &
-            '/tmp/ffc_session_reshape_negative_extent_test')
+            scratch_path('ffc_session_reshape_negative_extent_test'))
     end function test_negative_extent_is_rejected
 
     ! Too few source elements and no pad is a size error.
@@ -322,7 +322,7 @@ contains
             'end program main'
         test_short_source_without_pad_is_rejected = expect_error_contains( &
             source, 'reshape requires source and target arrays of equal size', &
-            '/tmp/ffc_session_reshape_short_source_test')
+            scratch_path('ffc_session_reshape_short_source_test'))
     end function test_short_source_without_pad_is_rejected
 
     ! An implied-DO constructor as SOURCE, with and without ORDER=.
@@ -340,7 +340,7 @@ contains
             '           6'//new_line('a')// &
             '          10          30          50          20          40'// &
             '          60'//new_line('a'), &
-            '/tmp/ffc_session_reshape_implied_do_test')
+            scratch_path('ffc_session_reshape_implied_do_test'))
     end function test_implied_do_source
 
 end subroutine case_test_session_reshape_compiler

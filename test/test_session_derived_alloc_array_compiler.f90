@@ -54,7 +54,7 @@ contains
 
         test_rank1 = expect_output(source, &
             '           3          60'//new_line('a'), &
-            '/tmp/ffc_derived_alloc_array_rank1')
+            scratch_path('ffc_derived_alloc_array_rank1'))
     end function test_rank1
 
     logical function test_rank2_bounds()
@@ -87,7 +87,7 @@ contains
             '           1           2           1           4           8'// &
             '        1212'//new_line('a')// &
             '           1           2         101         102'//new_line('a'), &
-            '/tmp/ffc_derived_alloc_array_rank2')
+            scratch_path('ffc_derived_alloc_array_rank2'))
     end function test_rank2_bounds
 
     logical function test_reallocate()
@@ -108,7 +108,7 @@ contains
             'end program main'
 
         test_reallocate = expect_exit_status(source, 0, &
-                                              '/tmp/ffc_derived_alloc_array_realloc')
+                                              scratch_path('ffc_derived_alloc_array_realloc'))
     end function test_reallocate
 
     logical function test_deep_copy()
@@ -240,7 +240,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

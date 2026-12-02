@@ -10,6 +10,7 @@ module ffc_case_test_session_array_literal_print_compiler
 end module ffc_case_test_session_array_literal_print_compiler
 
 subroutine case_test_session_array_literal_print_compiler()
+    use ffc_test_support, only: scratch_path
     ! Verify list-directed print of an inline array constructor [e1, e2, ...]
     ! lowers through the direct LIRIC session and prints byte-for-byte like
     ! gfortran. Each element (literal, variable, or non-contained function call)
@@ -92,7 +93,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_arrlit_'//trim(stem)
+        base = scratch_path('ffc_arrlit_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -119,7 +120,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

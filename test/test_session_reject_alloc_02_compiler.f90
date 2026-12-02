@@ -14,7 +14,7 @@ subroutine case_test_session_reject_alloc_02_compiler()
     ! and an errmsg= specifier must name a scalar default CHARACTER variable.
     ! Array or wrong-typed status targets are rejected with a source
     ! diagnostic; the corrected scalar neighbours still compile and run.
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -49,7 +49,7 @@ contains
             'end program main'
 
         test_array_stat_rejected = expect_error_contains( &
-            source, STAT_FRAGMENT, '/tmp/ffc_session_reject_alloc02_stat_array')
+            source, STAT_FRAGMENT, scratch_path('ffc_session_reject_alloc02_stat_array'))
     end function test_array_stat_rejected
 
     logical function test_character_stat_rejected()
@@ -61,7 +61,7 @@ contains
             'end program main'
 
         test_character_stat_rejected = expect_error_contains( &
-            source, STAT_FRAGMENT, '/tmp/ffc_session_reject_alloc02_stat_char')
+            source, STAT_FRAGMENT, scratch_path('ffc_session_reject_alloc02_stat_char'))
     end function test_character_stat_rejected
 
     logical function test_array_errmsg_rejected()
@@ -76,7 +76,7 @@ contains
 
         test_array_errmsg_rejected = expect_error_contains( &
             source, ERRMSG_FRAGMENT, &
-            '/tmp/ffc_session_reject_alloc02_errmsg_array')
+            scratch_path('ffc_session_reject_alloc02_errmsg_array'))
     end function test_array_errmsg_rejected
 
     logical function test_integer_errmsg_rejected()
@@ -90,7 +90,7 @@ contains
 
         test_integer_errmsg_rejected = expect_error_contains( &
             source, ERRMSG_FRAGMENT, &
-            '/tmp/ffc_session_reject_alloc02_errmsg_int')
+            scratch_path('ffc_session_reject_alloc02_errmsg_int'))
     end function test_integer_errmsg_rejected
 
     logical function test_scalar_stat_accepted()
@@ -104,7 +104,7 @@ contains
             'end program main'
 
         test_scalar_stat_accepted = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_alloc02_stat_ok')
+            source, 3, scratch_path('ffc_session_alloc02_stat_ok'))
     end function test_scalar_stat_accepted
 
     logical function test_scalar_stat_and_errmsg_accepted()
@@ -120,7 +120,7 @@ contains
             'end program main'
 
         test_scalar_stat_and_errmsg_accepted = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_alloc02_stat_errmsg_ok')
+            source, 5, scratch_path('ffc_session_alloc02_stat_errmsg_ok'))
     end function test_scalar_stat_and_errmsg_accepted
 
 end subroutine case_test_session_reject_alloc_02_compiler

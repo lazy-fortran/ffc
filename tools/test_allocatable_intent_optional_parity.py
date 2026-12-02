@@ -25,6 +25,7 @@ Rows gfortran itself refuses are `REF_FAIL` (reported, skipped, never a pass).
 Run:  python3 tools/test_allocatable_intent_optional_parity.py
 """
 from __future__ import annotations
+import os
 
 import hashlib
 import subprocess
@@ -33,8 +34,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/alio")
-REPORT = Path("/var/tmp/ffc-goal/perf/alio/report.tsv")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/alio")
+REPORT = WORK / "report.tsv"
 
 A1 = "integer, allocatable :: a(:)"
 HELP_SUB = (

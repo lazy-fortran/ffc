@@ -10,7 +10,7 @@ module ffc_case_test_session_whole_array_arithmetic_compiler
 end module ffc_case_test_session_whole_array_arithmetic_compiler
 
 subroutine case_test_session_whole_array_arithmetic_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
 
         test_rank2_whole_array_arithmetic = expect_output( &
             source, '         126'//new_line('a'), &
-            '/tmp/ffc_session_whole_array_arithmetic_test')
+            scratch_path('ffc_session_whole_array_arithmetic_test'))
     end function test_rank2_whole_array_arithmetic
 
     logical function test_mixed_kind_whole_array_expressions()
@@ -84,7 +84,7 @@ contains
             '0.75000000000000000     '//new_line('a')// &
             '  0.500000000      -1.00000000       1.50000000       2.00000000'// &
             '       1.00000000      -2.00000000       3.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_whole_array_mixed_kind_test')
+            scratch_path('ffc_session_whole_array_mixed_kind_test'))
     end function test_mixed_kind_whole_array_expressions
 
 end subroutine case_test_session_whole_array_arithmetic_compiler

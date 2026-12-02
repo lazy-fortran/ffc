@@ -12,13 +12,15 @@ end module ffc_case_test_session_formatted_read_al_compiler
 subroutine case_test_session_formatted_read_al_compiler()
     ! Fixed-width A and L edit descriptors on a formatted file-unit READ
     ! (#434). Values and IOSTAT classifications match gfortran.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
     character(len=1), parameter :: q = achar(39)
-    character(len=*), parameter :: data_path = '/tmp/ffc_formatted_read_al.dat'
+    character(len=:), allocatable :: data_path
     logical :: all_passed
+
+    data_path = scratch_path('ffc_formatted_read_al.dat')
 
     print *, '=== direct session formatted-read A/L compiler test ==='
 
@@ -77,7 +79,7 @@ contains
             ' F'//nl// &
             ' BADL'//nl// &
             ' EOFR'//nl, &
-            '/tmp/ffc_formatted_read_al')
+            scratch_path('ffc_formatted_read_al'))
     end function test_read_al_fields
 
     logical function test_read_al_groups()
@@ -98,7 +100,7 @@ contains
 
         test_read_al_groups = expect_output(source, &
             ' ab  '//nl//' cd  '//nl//' ef  '//nl, &
-            '/tmp/ffc_formatted_read_al_groups')
+            scratch_path('ffc_formatted_read_al_groups'))
     end function test_read_al_groups
 
 end subroutine case_test_session_formatted_read_al_compiler

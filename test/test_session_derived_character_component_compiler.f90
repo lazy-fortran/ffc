@@ -18,7 +18,7 @@ subroutine case_test_session_derived_character_component_compiler()
     ! size are all supported
     ! (#265); fixed character ARRAY size() is supported while element access
     ! remains deliberately outside this slice.
-    use ffc_test_support, only: expect_no_error, &
+    use ffc_test_support, only: scratch_path, expect_no_error, &
         expect_output
     implicit none
     save
@@ -57,7 +57,7 @@ contains
             'end program main'
 
         test_character_component_type_lowers = expect_no_error( &
-            source, '/tmp/ffc_derived_char_component_test')
+            source, scratch_path('ffc_derived_char_component_test'))
     end function test_character_component_type_lowers
 
     logical function test_nested_character_component_lowers()
@@ -78,7 +78,7 @@ contains
             'end program main'
 
         test_nested_character_component_lowers = expect_no_error( &
-            source, '/tmp/ffc_derived_nested_char_component_test')
+            source, scratch_path('ffc_derived_nested_char_component_test'))
     end function test_nested_character_component_lowers
 
     logical function test_character_component_read_write()
@@ -105,7 +105,7 @@ contains
             ' Grace Ho'//new_line('a')
 
         test_character_component_read_write = expect_output( &
-            source, expected, '/tmp/ffc_derived_char_component_rw_test')
+            source, expected, scratch_path('ffc_derived_char_component_rw_test'))
     end function test_character_component_read_write
 
     logical function test_character_component_rhs_expression()
@@ -127,7 +127,7 @@ contains
             ' Ada     '//new_line('a')
 
         test_character_component_rhs_expression = expect_output( &
-            source, expected, '/tmp/ffc_derived_char_component_rhs_test')
+            source, expected, scratch_path('ffc_derived_char_component_rhs_test'))
     end function test_character_component_rhs_expression
 
     logical function test_character_component_constructor()
@@ -148,7 +148,7 @@ contains
             ' Ada                7'//new_line('a')
 
         test_character_component_constructor = expect_output( &
-            source, expected, '/tmp/ffc_derived_char_component_ctor_test')
+            source, expected, scratch_path('ffc_derived_char_component_ctor_test'))
     end function test_character_component_constructor
 
     logical function test_character_component_argument()
@@ -172,7 +172,7 @@ contains
             ' Hello, Ada'//new_line('a')
 
         test_character_component_argument = expect_output( &
-            source, expected, '/tmp/ffc_derived_char_component_arg_test')
+            source, expected, scratch_path('ffc_derived_char_component_arg_test'))
     end function test_character_component_argument
 
     logical function test_character_array_component_size()
@@ -190,7 +190,7 @@ contains
             '           2'//new_line('a')
 
         test_character_array_component_size = expect_output( &
-            source, expected, '/tmp/ffc_derived_char_array_component_size_test')
+            source, expected, scratch_path('ffc_derived_char_array_component_size_test'))
     end function test_character_array_component_size
 
 end subroutine case_test_session_derived_character_component_compiler

@@ -22,7 +22,7 @@
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-SCRATCH_ROOT=${TMPDIR:-/var/tmp/ert}
+SCRATCH_ROOT=${TMPDIR:-/tmp}
 mkdir -p "$SCRATCH_ROOT"
 WORK=$(mktemp -d "$SCRATCH_ROOT/ffc-pause-parity.XXXXXX")
 cleanup() { rm -rf "$WORK"; }

@@ -10,25 +10,19 @@ module ffc_case_test_conformance_manifest_validation
 end module ffc_case_test_conformance_manifest_validation
 
 subroutine case_test_conformance_manifest_validation()
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
     character(len=*), parameter :: SCRIPT = &
         'scripts/conformance_gauntlet.sh'
-    character(len=*), parameter :: FIXTURE_DIR = &
-        '/tmp/ffc_manifest_validation_fixtures'
-    character(len=*), parameter :: XFAIL_MANIFEST = &
-        '/tmp/ffc_manifest_validation_xfail.txt'
-    character(len=*), parameter :: SKIP_MANIFEST = &
-        '/tmp/ffc_manifest_validation_skip.txt'
-    character(len=*), parameter :: REPORT = &
-        '/tmp/ffc_manifest_validation.jsonl'
-    character(len=*), parameter :: FAILURE_LOG = &
-        '/tmp/ffc_manifest_validation_failure.log'
-    character(len=*), parameter :: AUDIT_MANIFEST = &
-        '/tmp/ffc_manifest_validation_audit.txt'
-    character(len=*), parameter :: FAKE_BIN_DIR = &
-        '/tmp/ffc_manifest_validation_bin'
+    character(len=:), allocatable :: FIXTURE_DIR
+    character(len=:), allocatable :: XFAIL_MANIFEST
+    character(len=:), allocatable :: SKIP_MANIFEST
+    character(len=:), allocatable :: REPORT
+    character(len=:), allocatable :: FAILURE_LOG
+    character(len=:), allocatable :: AUDIT_MANIFEST
+    character(len=:), allocatable :: FAKE_BIN_DIR
     character(len=64), parameter :: DIAGNOSTICS(7) = [character(len=64) :: &
         'reason is required', &
         'owner or scope is required', &
@@ -39,6 +33,14 @@ subroutine case_test_conformance_manifest_validation()
         'malformed delimiter']
     integer :: case_number
     logical :: passed
+
+    FIXTURE_DIR = scratch_path('ffc_manifest_validation_fixtures')
+    XFAIL_MANIFEST = scratch_path('ffc_manifest_validation_xfail.txt')
+    SKIP_MANIFEST = scratch_path('ffc_manifest_validation_skip.txt')
+    REPORT = scratch_path('ffc_manifest_validation.jsonl')
+    FAILURE_LOG = scratch_path('ffc_manifest_validation_failure.log')
+    AUDIT_MANIFEST = scratch_path('ffc_manifest_validation_audit.txt')
+    FAKE_BIN_DIR = scratch_path('ffc_manifest_validation_bin')
 
     passed = .true.
     call write_fixture()

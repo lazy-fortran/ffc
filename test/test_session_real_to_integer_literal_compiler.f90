@@ -10,7 +10,7 @@ module ffc_case_test_session_real_to_integer_literal_compiler
 end module ffc_case_test_session_real_to_integer_literal_compiler
 
 subroutine case_test_session_real_to_integer_literal_compiler()
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -42,7 +42,7 @@ contains
 
         test_simple_real_to_int = expect_output(source, &
             '           2           2           2'//new_line('a'), &
-            '/tmp/ffc_real_to_int_simple_test')
+            scratch_path('ffc_real_to_int_simple_test'))
     end function test_simple_real_to_int
 
     logical function test_real_dot_no_digit_after()
@@ -56,7 +56,7 @@ contains
             'end program main'
 
         test_real_dot_no_digit_after = expect_exit_status(source, 0, &
-            '/tmp/ffc_real_dot_test')
+            scratch_path('ffc_real_dot_test'))
     end function test_real_dot_no_digit_after
 
     logical function test_real_d_exponent()
@@ -70,7 +70,7 @@ contains
             'end program main'
 
         test_real_d_exponent = expect_exit_status(source, 0, &
-            '/tmp/ffc_real_d_exp_test')
+            scratch_path('ffc_real_d_exp_test'))
     end function test_real_d_exponent
 
     logical function test_real_with_kind_suffix()
@@ -84,7 +84,7 @@ contains
             'end program main'
 
         test_real_with_kind_suffix = expect_exit_status(source, 0, &
-            '/tmp/ffc_real_kind_test')
+            scratch_path('ffc_real_kind_test'))
     end function test_real_with_kind_suffix
 
     logical function test_boz_integer()
@@ -102,7 +102,7 @@ contains
             'end program main'
 
         test_boz_integer = expect_exit_status(source, 0, &
-            '/tmp/ffc_boz_integer_test')
+            scratch_path('ffc_boz_integer_test'))
     end function test_boz_integer
 
     logical function test_boz_real()
@@ -119,7 +119,7 @@ contains
             'end program main'
 
         test_boz_real = expect_output(source, '   1.82168800E-44'//new_line('a'), &
-            '/tmp/ffc_boz_real_test')
+            scratch_path('ffc_boz_real_test'))
     end function test_boz_real
 
     logical function test_exponentiation_real()
@@ -135,7 +135,7 @@ contains
             'end program main'
 
         test_exponentiation_real = expect_exit_status(source, 0, &
-            '/tmp/ffc_exponent_real_test')
+            scratch_path('ffc_exponent_real_test'))
     end function test_exponentiation_real
 
 end subroutine case_test_session_real_to_integer_literal_compiler

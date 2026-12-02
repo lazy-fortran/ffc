@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_pointer_component_compiler
 end module ffc_case_test_session_derived_pointer_component_compiler
 
 subroutine case_test_session_derived_pointer_component_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -33,7 +33,7 @@ subroutine case_test_session_derived_pointer_component_compiler()
         'if (associated(b%p)) stop 2'//new_line('a')// &
         'stop t'//new_line('a')// &
         'end program main', 42, &
-        '/tmp/ffc_session_derived_pointer_component_test')) stop 1
+        scratch_path('ffc_session_derived_pointer_component_test'))) stop 1
 
     ! A read through the component observes a later write to the target.
     if (.not. expect_exit_status( &
@@ -47,7 +47,7 @@ subroutine case_test_session_derived_pointer_component_compiler()
         't = 9'//new_line('a')// &
         'stop b%p'//new_line('a')// &
         'end program main', 9, &
-        '/tmp/ffc_session_derived_pointer_component_read')) stop 1
+        scratch_path('ffc_session_derived_pointer_component_read'))) stop 1
 
     ! Intrinsic assignment of the derived object copies association, not
     ! pointee storage: c%p aliases the same target as b%p.
@@ -64,7 +64,7 @@ subroutine case_test_session_derived_pointer_component_compiler()
         'c%p = 33'//new_line('a')// &
         'stop t'//new_line('a')// &
         'end program main', 33, &
-        '/tmp/ffc_session_derived_pointer_component_assign')) stop 1
+        scratch_path('ffc_session_derived_pointer_component_assign'))) stop 1
 
     ! Association of a pointer component to a non-TARGET is rejected.
     if (.not. expect_error_contains( &
@@ -76,7 +76,7 @@ subroutine case_test_session_derived_pointer_component_compiler()
         'integer :: i'//new_line('a')// &
         'b%p => i'//new_line('a')// &
         'end program main', 'right of => is not a target or pointer', &
-        '/tmp/ffc_session_derived_pointer_component_negative')) stop 1
+        scratch_path('ffc_session_derived_pointer_component_negative'))) stop 1
 
     print *, 'PASS: scalar derived-type pointer components'
 end subroutine case_test_session_derived_pointer_component_compiler

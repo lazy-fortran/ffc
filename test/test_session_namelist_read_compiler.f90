@@ -18,7 +18,7 @@ subroutine case_test_session_namelist_read_compiler()
     !
     ! Every expected string below is the byte-exact output of the same program
     ! compiled with gfortran, so the test is an independent oracle.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -55,7 +55,9 @@ contains
     ! member. gfortran prints exactly the expected bytes below.
     logical function test_read_reordered_partial_group()
         character(len=64) :: lines(6)
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  integer :: n_steps'//new_line('a')// &
             '  real :: beta'//new_line('a')// &
@@ -70,7 +72,7 @@ contains
             '  flag = .false.'//new_line('a')// &
             '  gamma = 9.5'//new_line('a')// &
             '  label = ''zzz'''//new_line('a')// &
-            '  open(unit=11, file=''/tmp/ffc_nml_read_in1.nml'', '// &
+            '  open(unit=11, file='''//scratch_path('ffc_nml_read_in1.nml')//''', '// &
             'status=''old'')'//new_line('a')// &
             '  read(11, nml=params, iostat=ios)'//new_line('a')// &
             '  close(11)'//new_line('a')// &
@@ -86,13 +88,13 @@ contains
         lines(4) = '  label = ''abc'','
         lines(5) = '  n_steps = 7'
         lines(6) = '/'
-        call write_fixture('/tmp/ffc_nml_read_in1.nml', lines, 6)
+        call write_fixture(scratch_path('ffc_nml_read_in1.nml'), lines, 6)
 
         test_read_reordered_partial_group = expect_output(source, &
             '           0           7'//new_line('a')// &
             '   2.50000000       9.50000000    '//new_line('a')// &
             ' abc     '//new_line('a')// &
-            ' FLAG TRUE'//new_line('a'), '/tmp/ffc_nml_read_ok')
+            ' FLAG TRUE'//new_line('a'), scratch_path('ffc_nml_read_ok'))
     end function test_read_reordered_partial_group
 
     ! The file holds a different group: IOSTAT is nonzero and the members keep
@@ -103,11 +105,11 @@ contains
         lines(1) = '&other'
         lines(2) = '  n_steps = 7'
         lines(3) = '/'
-        call write_fixture('/tmp/ffc_nml_read_in2.nml', lines, 3)
+        call write_fixture(scratch_path('ffc_nml_read_in2.nml'), lines, 3)
 
         test_unknown_group_reports_iostat = &
-            expect_iostat_failure('/tmp/ffc_nml_read_in2.nml', &
-                                  '/tmp/ffc_nml_read_bad_group')
+            expect_iostat_failure(scratch_path('ffc_nml_read_in2.nml'), &
+                                  scratch_path('ffc_nml_read_bad_group'))
     end function test_unknown_group_reports_iostat
 
     ! A name that is not a member of the group is a namelist input error.
@@ -117,11 +119,11 @@ contains
         lines(1) = '&params'
         lines(2) = '  oops = 7'
         lines(3) = '/'
-        call write_fixture('/tmp/ffc_nml_read_in3.nml', lines, 3)
+        call write_fixture(scratch_path('ffc_nml_read_in3.nml'), lines, 3)
 
         test_unknown_member_reports_iostat = &
-            expect_iostat_failure('/tmp/ffc_nml_read_in3.nml', &
-                                  '/tmp/ffc_nml_read_bad_member')
+            expect_iostat_failure(scratch_path('ffc_nml_read_in3.nml'), &
+                                  scratch_path('ffc_nml_read_bad_member'))
     end function test_unknown_member_reports_iostat
 
     ! A value that does not convert to the member's declared type is an error.
@@ -131,11 +133,11 @@ contains
         lines(1) = '&params'
         lines(2) = '  n_steps = abc'
         lines(3) = '/'
-        call write_fixture('/tmp/ffc_nml_read_in4.nml', lines, 3)
+        call write_fixture(scratch_path('ffc_nml_read_in4.nml'), lines, 3)
 
         test_type_mismatch_reports_iostat = &
-            expect_iostat_failure('/tmp/ffc_nml_read_in4.nml', &
-                                  '/tmp/ffc_nml_read_bad_value')
+            expect_iostat_failure(scratch_path('ffc_nml_read_in4.nml'), &
+                                  scratch_path('ffc_nml_read_bad_value'))
     end function test_type_mismatch_reports_iostat
 
     ! Shared negative driver: the read reports a nonzero IOSTAT and leaves the

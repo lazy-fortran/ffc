@@ -10,7 +10,7 @@ module ffc_case_test_session_polymorphic_array_compiler
 end module ffc_case_test_session_polymorphic_array_compiler
 
 subroutine case_test_session_polymorphic_array_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -66,7 +66,7 @@ contains
 
         test_base_actual_unchanged = expect_output(source, &
             '           3           1           2           3'// &
-            new_line('a'), '/tmp/ffc_polyarr_base')
+            new_line('a'), scratch_path('ffc_polyarr_base'))
     end function test_base_actual_unchanged
 
     logical function test_extension_actual_uses_concrete_stride()
@@ -97,7 +97,7 @@ contains
 
         test_extension_actual_uses_concrete_stride = expect_output(source, &
             '           3          10          20          30'// &
-            new_line('a'), '/tmp/ffc_polyarr_stride')
+            new_line('a'), scratch_path('ffc_polyarr_stride'))
     end function test_extension_actual_uses_concrete_stride
 
     logical function test_extension_components_are_addressable()
@@ -128,7 +128,7 @@ contains
 
         test_extension_components_are_addressable = expect_output(source, &
             '           1           2         103           4           5'// &
-            '           6'//new_line('a'), '/tmp/ffc_polyarr_write')
+            '           6'//new_line('a'), scratch_path('ffc_polyarr_write'))
     end function test_extension_components_are_addressable
 
     logical function test_rank2_extension_actual()
@@ -159,7 +159,7 @@ contains
 
         test_rank2_extension_actual = expect_output(source, &
             '          11          21          12          22'// &
-            new_line('a'), '/tmp/ffc_polyarr_rank2')
+            new_line('a'), scratch_path('ffc_polyarr_rank2'))
     end function test_rank2_extension_actual
 
     logical function test_monomorphic_dummy_is_unaffected()
@@ -186,7 +186,7 @@ contains
 
         test_monomorphic_dummy_is_unaffected = expect_output(source, &
             '           2           4           7'//new_line('a'), &
-            '/tmp/ffc_polyarr_mono')
+            scratch_path('ffc_polyarr_mono'))
     end function test_monomorphic_dummy_is_unaffected
 
     logical function test_rank_mismatch_is_rejected()
@@ -209,7 +209,7 @@ contains
             'end program main'
 
         test_rank_mismatch_is_rejected = expect_error_contains(source, &
-            'assumed-shape derived', '/tmp/ffc_polyarr_rankmismatch')
+            'assumed-shape derived', scratch_path('ffc_polyarr_rankmismatch'))
     end function test_rank_mismatch_is_rejected
 
 end subroutine case_test_session_polymorphic_array_compiler

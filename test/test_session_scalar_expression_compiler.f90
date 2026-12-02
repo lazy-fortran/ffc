@@ -15,7 +15,7 @@ subroutine case_test_session_scalar_expression_compiler()
     !! Every expected value below is what gfortran prints for the same program;
     !! the oracle is the standard's mixed-kind rule (F2018 10.1.5.2.1), not the
     !! shape of ffc's own lowering.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
     logical :: ok
@@ -54,7 +54,7 @@ contains
 
         ! x is strictly greater than a in f64, so gfortran stops with 3.
         ! Narrowing x to f32 makes both sides exactly 0.5 and yields 7.
-        res = expect_exit_status(source, 3, '/tmp/ffc_scalar_expr_cmp_a')
+        res = expect_exit_status(source, 3, scratch_path('ffc_scalar_expr_cmp_a'))
     end function test_wide_comparison_is_not_narrowed
 
     logical function test_mixed_kind_binary_takes_widest() result(res)
@@ -66,7 +66,7 @@ contains
             '  x = 0.1d0'//new_line('a')// &
             '  print *, 2.0*x'//new_line('a')// &
             'end program main', &
-            '  0.20000000000000001     '//new_line('a'), '/tmp/ffc_scalar_expr_mixed')
+            '  0.20000000000000001     '//new_line('a'), scratch_path('ffc_scalar_expr_mixed'))
     end function test_mixed_kind_binary_takes_widest
 
     logical function test_nested_intrinsic_keeps_wide_kind() result(res)
@@ -78,7 +78,7 @@ contains
             '  x = 2.0d0'//new_line('a')// &
             '  print *, sqrt(sqrt(x*1.0))'//new_line('a')// &
             'end program main', &
-            '   1.1892071150027210     '//new_line('a'), '/tmp/ffc_scalar_expr_nested')
+            '   1.1892071150027210     '//new_line('a'), scratch_path('ffc_scalar_expr_nested'))
     end function test_nested_intrinsic_keeps_wide_kind
 
     logical function test_kind_selector_beats_argument_kind() result(res)
@@ -91,7 +91,7 @@ contains
             '  r = real(x, kind=4)'//new_line('a')// &
             '  print *, r'//new_line('a')// &
             'end program main', &
-            '  0.100000001    '//new_line('a'), '/tmp/ffc_scalar_expr_kindsel')
+            '  0.100000001    '//new_line('a'), scratch_path('ffc_scalar_expr_kindsel'))
     end function test_kind_selector_beats_argument_kind
 
     logical function test_single_precision_stays_single() result(res)
@@ -104,7 +104,7 @@ contains
             '  b = 3.0'//new_line('a')// &
             '  print *, a/b'//new_line('a')// &
             'end program main', &
-            '  0.333333343    '//new_line('a'), '/tmp/ffc_scalar_expr_f32')
+            '  0.333333343    '//new_line('a'), scratch_path('ffc_scalar_expr_f32'))
     end function test_single_precision_stays_single
 
     logical function test_integer_operand_promotes_not_narrows() result(res)
@@ -121,7 +121,7 @@ contains
             '  else'//new_line('a')// &
             '    stop 7'//new_line('a')// &
             '  end if'//new_line('a')// &
-            'end program main', 3, '/tmp/ffc_scalar_expr_intcmp')
+            'end program main', 3, scratch_path('ffc_scalar_expr_intcmp'))
     end function test_integer_operand_promotes_not_narrows
 
 end subroutine case_test_session_scalar_expression_compiler

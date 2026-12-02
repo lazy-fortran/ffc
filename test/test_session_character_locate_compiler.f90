@@ -10,7 +10,7 @@ module ffc_case_test_session_character_locate_compiler
 end module ffc_case_test_session_character_locate_compiler
 
 subroutine case_test_session_character_locate_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
     character(len=*), parameter :: source = &
@@ -28,6 +28,6 @@ subroutine case_test_session_character_locate_compiler()
 
     print *, '=== direct session character MINLOC/MAXLOC test ==='
     if (.not. expect_exit_status(source, 0, &
-            '/tmp/ffc_session_character_locate_test')) stop 1
+            scratch_path('ffc_session_character_locate_test'))) stop 1
     print *, 'PASS: character MINLOC/MAXLOC use lexical ordering and masks'
 end subroutine case_test_session_character_locate_compiler

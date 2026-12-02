@@ -10,7 +10,7 @@ module ffc_case_test_session_complex_array_compiler
 end module ffc_case_test_session_complex_array_compiler
 
 subroutine case_test_session_complex_array_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -43,7 +43,7 @@ contains
 
         test_c4_array_element_add = expect_output( &
             source, '             (4.00000000,1.00000000)'//new_line('a'), &
-            '/tmp/ffc_session_c4_array_add_test')
+            scratch_path('ffc_session_c4_array_add_test'))
     end function test_c4_array_element_add
 
     logical function test_c8_array_rank2()
@@ -60,7 +60,7 @@ contains
         test_c8_array_rank2 = expect_output( &
             source, &
             '               (0.0000000000000000,4.0000000000000000)'// &
-            new_line('a'), '/tmp/ffc_session_c8_array_rank2_test')
+            new_line('a'), scratch_path('ffc_session_c8_array_rank2_test'))
     end function test_c8_array_rank2
 
     logical function test_c4_array_element_mul()
@@ -75,7 +75,7 @@ contains
 
         test_c4_array_element_mul = expect_output( &
             source, '            (-1.00000000,5.00000000)'//new_line('a'), &
-            '/tmp/ffc_session_c4_array_mul_test')
+            scratch_path('ffc_session_c4_array_mul_test'))
     end function test_c4_array_element_mul
 
     logical function test_c4_array_element_print()
@@ -89,7 +89,7 @@ contains
 
         test_c4_array_element_print = expect_output( &
             source, '            (5.00000000,-2.00000000)'//new_line('a'), &
-            '/tmp/ffc_session_c4_array_print_test')
+            scratch_path('ffc_session_c4_array_print_test'))
     end function test_c4_array_element_print
 
     logical function test_c4_array_element_div()
@@ -104,7 +104,7 @@ contains
 
         test_c4_array_element_div = expect_output( &
             source, '             (2.00000000,1.00000000)'//new_line('a'), &
-            '/tmp/ffc_session_c4_array_div_test')
+            scratch_path('ffc_session_c4_array_div_test'))
     end function test_c4_array_element_div
 
 end subroutine case_test_session_complex_array_compiler

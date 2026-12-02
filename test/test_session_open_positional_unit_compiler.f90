@@ -12,7 +12,7 @@ end module ffc_case_test_session_open_positional_unit_compiler
 subroutine case_test_session_open_positional_unit_compiler()
     ! OPEN with a positional unit argument (no unit= keyword) plus READ end=
     ! label transfer on end-of-file (#247 file I/O).
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -35,11 +35,13 @@ contains
         ! open(u, file=...) without a unit= keyword: the first positional
         ! argument is the unit. Write a value, rewind, read it back.
         character(len=*), parameter :: q = achar(39)
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  integer :: u, x'//new_line('a')// &
             '  u = 17'//new_line('a')// &
-            '  open(u, file='//q//'/tmp/ffc_pos_unit.txt'//q// &
+            '  open(u, file='//q//scratch_path('ffc_pos_unit.txt')//q// &
             ', status='//q//'replace'//q//')'//new_line('a')// &
             '  write(u, *) 314'//new_line('a')// &
             '  rewind(u)'//new_line('a')// &
@@ -49,17 +51,19 @@ contains
             'end program main'
 
         test_positional_unit_roundtrip = expect_output(source, &
-            '         314'//new_line('a'), '/tmp/ffc_pos_unit')
+            '         314'//new_line('a'), scratch_path('ffc_pos_unit'))
     end function test_positional_unit_roundtrip
 
     logical function test_close_with_trailing_status()
         ! close(u, status="delete") carries a trailing keyword; the unit is the
         ! first argument and must still resolve.
         character(len=*), parameter :: q = achar(39)
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  integer :: u'//new_line('a')// &
-            '  open(newunit=u, file='//q//'/tmp/ffc_close_status.txt'//q// &
+            '  open(newunit=u, file='//q//scratch_path('ffc_close_status.txt')//q// &
             ', status='//q//'replace'//q//')'//new_line('a')// &
             '  write(u, *) 7'//new_line('a')// &
             '  close(u, status='//q//'delete'//q//')'//new_line('a')// &
@@ -67,7 +71,7 @@ contains
             'end program main'
 
         test_close_with_trailing_status = expect_output(source, &
-            ' ok'//new_line('a'), '/tmp/ffc_close_status')
+            ' ok'//new_line('a'), scratch_path('ffc_close_status'))
     end function test_close_with_trailing_status
 
     logical function test_read_end_label_on_eof()
@@ -88,7 +92,7 @@ contains
             'end program main'
 
         test_read_end_label_on_eof = expect_exit_status(source, 0, &
-            '/tmp/ffc_read_end_label')
+            scratch_path('ffc_read_end_label'))
     end function test_read_end_label_on_eof
 
     logical function test_stdout_sign_plus()
@@ -103,7 +107,7 @@ contains
             'end program main'
 
         test_stdout_sign_plus = expect_output(source, ' +1.0'//new_line('a'), &
-            '/tmp/ffc_open_sign_plus')
+            scratch_path('ffc_open_sign_plus'))
     end function test_stdout_sign_plus
 
 end subroutine case_test_session_open_positional_unit_compiler

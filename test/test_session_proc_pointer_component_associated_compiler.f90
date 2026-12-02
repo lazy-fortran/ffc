@@ -14,7 +14,7 @@ subroutine case_test_session_proc_pointer_component_associated_compiler()
     ! pointer components. A fresh component reads as disassociated, a bound
     ! component reads as associated, and the two-argument form compares the
     ! stored callee address against the named procedure.
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
     implicit none
     save
 
@@ -33,7 +33,7 @@ subroutine case_test_session_proc_pointer_component_associated_compiler()
         'if (.not. associated(obj%p)) code = code + 7'//new_line('a')// &
         'stop code'//new_line('a')// &
         'end program main', 7, &
-        '/tmp/ffc_proc_comp_assoc_null_test')) stop 1
+        scratch_path('ffc_proc_comp_assoc_null_test'))) stop 1
 
     ! Bound component: one-argument and two-argument forms.
     if (.not. expect_exit_status( &
@@ -60,7 +60,7 @@ subroutine case_test_session_proc_pointer_component_associated_compiler()
         'triple_it = x*3'//new_line('a')// &
         'end function triple_it'//new_line('a')// &
         'end program main', 7, &
-        '/tmp/ffc_proc_comp_assoc_bound_test')) stop 1
+        scratch_path('ffc_proc_comp_assoc_bound_test'))) stop 1
 
     ! pr66465 shape: a scalar procedure pointer compared against a null
     ! procedure pointer component. Both are disassociated, so the result is
@@ -79,7 +79,7 @@ subroutine case_test_session_proc_pointer_component_associated_compiler()
         new_line('a')// &
         'stop code'//new_line('a')// &
         'end program main', 11, &
-        '/tmp/ffc_proc_comp_assoc_pr66465_test')) stop 1
+        scratch_path('ffc_proc_comp_assoc_pr66465_test'))) stop 1
 
     ! Two components bound to the same and to different procedures.
     if (.not. expect_exit_status( &
@@ -105,7 +105,7 @@ subroutine case_test_session_proc_pointer_component_associated_compiler()
         'double_it = x*2'//new_line('a')// &
         'end function double_it'//new_line('a')// &
         'end program main', 19, &
-        '/tmp/ffc_proc_comp_assoc_pair_test')) stop 1
+        scratch_path('ffc_proc_comp_assoc_pair_test'))) stop 1
 
     ! Negative: a data object has no procedure interface, so binding it to a
     ! procedure-pointer component is diagnosed rather than silently lowered.
@@ -122,7 +122,7 @@ subroutine case_test_session_proc_pointer_component_associated_compiler()
         'stop 0'//new_line('a')// &
         'end program main', &
         'procedure pointer target is not a procedure', &
-        '/tmp/ffc_proc_comp_assoc_bad_target_test')) stop 1
+        scratch_path('ffc_proc_comp_assoc_bad_target_test'))) stop 1
 
     print *, 'PASS: procedure pointer component associated'
 end subroutine case_test_session_proc_pointer_component_associated_compiler

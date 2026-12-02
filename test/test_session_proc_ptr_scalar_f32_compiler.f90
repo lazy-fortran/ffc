@@ -10,7 +10,7 @@ module ffc_case_test_session_proc_ptr_scalar_f32_compiler
 end module ffc_case_test_session_proc_ptr_scalar_f32_compiler
 
 subroutine case_test_session_proc_ptr_scalar_f32_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
     character(len=1), parameter :: nl = new_line('a')
@@ -38,7 +38,7 @@ subroutine case_test_session_proc_ptr_scalar_f32_compiler()
         '    greater = x > y'//nl// &
         '  end function greater'//nl// &
         'end program main', 0, &
-        '/tmp/ffc_session_proc_ptr_scalar_f32_test')) stop 1
+        scratch_path('ffc_session_proc_ptr_scalar_f32_test'))) stop 1
 
     print *, 'PASS: scalar default-real procedure pointer call'
 end subroutine case_test_session_proc_ptr_scalar_f32_compiler

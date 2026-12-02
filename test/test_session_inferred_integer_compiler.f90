@@ -10,7 +10,7 @@ module ffc_case_test_session_inferred_integer_compiler
 end module ffc_case_test_session_inferred_integer_compiler
 
 subroutine case_test_session_inferred_integer_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -23,7 +23,7 @@ subroutine case_test_session_inferred_integer_compiler()
         'x = 42'//new_line('a')// &
         'stop x'//new_line('a')// &
         'end program main', 42, &
-        '/tmp/ffc_session_inferred_int')) stop 1
+        scratch_path('ffc_session_inferred_int'))) stop 1
 
     ! Inferred integer with arithmetic
     if (.not. expect_exit_status( &
@@ -33,7 +33,7 @@ subroutine case_test_session_inferred_integer_compiler()
         'c = a + b'//new_line('a')// &
         'stop c'//new_line('a')// &
         'end program main', 30, &
-        '/tmp/ffc_session_inferred_int_arith')) stop 1
+        scratch_path('ffc_session_inferred_int_arith'))) stop 1
 
     print *, 'PASS: inferred integer variables lower through direct LIRIC session'
 end subroutine case_test_session_inferred_integer_compiler

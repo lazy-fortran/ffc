@@ -15,7 +15,7 @@ subroutine case_test_session_runtime_bound_array_compiler()
     ! and deallocate. The extent comes from the descriptor rather than a
     ! compile-time constant. Also covers an automatic local array a(n) in a
     ! procedure sized by a dummy.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -51,7 +51,7 @@ contains
         test_runtime_alloc_fill_print = expect_output( &
             source, &
             '           2           4           6           8'//new_line('a'), &
-            '/tmp/ffc_runtime_alloc_fill_print_test')
+            scratch_path('ffc_runtime_alloc_fill_print_test'))
     end function test_runtime_alloc_fill_print
 
     logical function test_runtime_alloc_sum_and_size()
@@ -72,7 +72,7 @@ contains
         test_runtime_alloc_sum_and_size = expect_output( &
             source, &
             '           5'//new_line('a')//'          15'//new_line('a'), &
-            '/tmp/ffc_runtime_alloc_sum_size_test')
+            scratch_path('ffc_runtime_alloc_sum_size_test'))
     end function test_runtime_alloc_sum_and_size
 
     logical function test_runtime_alloc_real_print()
@@ -93,7 +93,7 @@ contains
             source, &
             '   1.50000000       2.50000000       3.50000000    '// &
             new_line('a'), &
-            '/tmp/ffc_runtime_alloc_real_print_test')
+            scratch_path('ffc_runtime_alloc_real_print_test'))
     end function test_runtime_alloc_real_print
 
     logical function test_automatic_array_in_procedure()
@@ -116,7 +116,7 @@ contains
 
         test_automatic_array_in_procedure = expect_output( &
             source, '          15'//new_line('a'), &
-            '/tmp/ffc_runtime_automatic_array_test')
+            scratch_path('ffc_runtime_automatic_array_test'))
     end function test_automatic_array_in_procedure
 
 end subroutine case_test_session_runtime_bound_array_compiler

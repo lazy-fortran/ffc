@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_alloc_01_compiler
 end module ffc_case_test_session_reject_alloc_01_compiler
 
 subroutine case_test_session_reject_alloc_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
 
         test_class_entity_rejected = expect_error_contains(source, &
             'must be dummy, allocatable or pointer', &
-            '/tmp/ffc_reject_alloc_01_class_entity')
+            scratch_path('ffc_reject_alloc_01_class_entity'))
     end function test_class_entity_rejected
 
     logical function test_class_component_rejected()
@@ -69,7 +69,7 @@ contains
 
         test_class_component_rejected = expect_error_contains(source, &
             'must be dummy, allocatable or pointer', &
-            '/tmp/ffc_reject_alloc_01_class_component')
+            scratch_path('ffc_reject_alloc_01_class_component'))
     end function test_class_component_rejected
 
     logical function test_class_dummy_accepted()
@@ -89,7 +89,7 @@ contains
             'end program main'
 
         test_class_dummy_accepted = expect_exit_status(source, 3, &
-            '/tmp/ffc_reject_alloc_01_class_dummy')
+            scratch_path('ffc_reject_alloc_01_class_dummy'))
     end function test_class_dummy_accepted
 
     logical function test_deferred_length_rejected()
@@ -100,7 +100,7 @@ contains
 
         test_deferred_length_rejected = expect_error_contains(source, &
             'must have the POINTER or ALLOCATABLE attribute', &
-            '/tmp/ffc_reject_alloc_01_deferred_len')
+            scratch_path('ffc_reject_alloc_01_deferred_len'))
     end function test_deferred_length_rejected
 
     logical function test_deferred_length_allocatable_accepted()
@@ -112,7 +112,7 @@ contains
             'end program main'
 
         test_deferred_length_allocatable_accepted = expect_exit_status(source, &
-            2, '/tmp/ffc_reject_alloc_01_deferred_len_ok')
+            2, scratch_path('ffc_reject_alloc_01_deferred_len_ok'))
     end function test_deferred_length_allocatable_accepted
 
     logical function test_pointer_explicit_shape_rejected()
@@ -126,7 +126,7 @@ contains
 
         test_pointer_explicit_shape_rejected = expect_error_contains(source, &
             'must have a deferred shape or assumed rank', &
-            '/tmp/ffc_reject_alloc_01_ptr_shape')
+            scratch_path('ffc_reject_alloc_01_ptr_shape'))
     end function test_pointer_explicit_shape_rejected
 
     logical function test_pointer_deferred_shape_accepted()
@@ -140,7 +140,7 @@ contains
             'end program main'
 
         test_pointer_deferred_shape_accepted = expect_exit_status(source, 2, &
-            '/tmp/ffc_reject_alloc_01_ptr_shape_ok')
+            scratch_path('ffc_reject_alloc_01_ptr_shape_ok'))
     end function test_pointer_deferred_shape_accepted
 
     logical function test_allocate_intent_in_rejected()
@@ -155,7 +155,7 @@ contains
 
         test_allocate_intent_in_rejected = expect_error_contains(source, &
             'cannot appear in a variable definition context (ALLOCATE object)', &
-            '/tmp/ffc_reject_alloc_01_alloc_intent_in')
+            scratch_path('ffc_reject_alloc_01_alloc_intent_in'))
     end function test_allocate_intent_in_rejected
 
     logical function test_deallocate_intent_in_rejected()
@@ -171,7 +171,7 @@ contains
         test_deallocate_intent_in_rejected = expect_error_contains(source, &
             'cannot appear in a variable definition context '// &
             '(DEALLOCATE object)', &
-            '/tmp/ffc_reject_alloc_01_dealloc_intent_in')
+            scratch_path('ffc_reject_alloc_01_dealloc_intent_in'))
     end function test_deallocate_intent_in_rejected
 
     logical function test_allocate_intent_inout_accepted()
@@ -188,7 +188,7 @@ contains
             'end program main'
 
         test_allocate_intent_inout_accepted = expect_exit_status(source, 3, &
-            '/tmp/ffc_reject_alloc_01_alloc_inout_ok')
+            scratch_path('ffc_reject_alloc_01_alloc_inout_ok'))
     end function test_allocate_intent_inout_accepted
 
     logical function test_nonallocatable_actual_rejected()
@@ -205,7 +205,7 @@ contains
 
         test_nonallocatable_actual_rejected = expect_error_contains(source, &
             'must be ALLOCATABLE', &
-            '/tmp/ffc_reject_alloc_01_actual_alloc')
+            scratch_path('ffc_reject_alloc_01_actual_alloc'))
     end function test_nonallocatable_actual_rejected
 
     logical function test_nonpointer_actual_rejected()
@@ -222,7 +222,7 @@ contains
 
         test_nonpointer_actual_rejected = expect_error_contains(source, &
             'must be a pointer', &
-            '/tmp/ffc_reject_alloc_01_actual_pointer')
+            scratch_path('ffc_reject_alloc_01_actual_pointer'))
     end function test_nonpointer_actual_rejected
 
     logical function test_pointer_actual_accepted()
@@ -241,7 +241,7 @@ contains
             'end program main'
 
         test_pointer_actual_accepted = expect_exit_status(source, 7, &
-            '/tmp/ffc_reject_alloc_01_actual_pointer_ok')
+            scratch_path('ffc_reject_alloc_01_actual_pointer_ok'))
     end function test_pointer_actual_accepted
 
     logical function test_constant_actual_rejected()
@@ -256,7 +256,7 @@ contains
 
         test_constant_actual_rejected = expect_error_contains(source, &
             'constant actual argument', &
-            '/tmp/ffc_reject_alloc_01_const_actual')
+            scratch_path('ffc_reject_alloc_01_const_actual'))
     end function test_constant_actual_rejected
 
     logical function test_constant_actual_intent_in_accepted()
@@ -271,7 +271,7 @@ contains
             'end program main'
 
         test_constant_actual_intent_in_accepted = expect_exit_status(source, 1, &
-            '/tmp/ffc_reject_alloc_01_const_actual_ok')
+            scratch_path('ffc_reject_alloc_01_const_actual_ok'))
     end function test_constant_actual_intent_in_accepted
 
     logical function test_pure_nonlocal_actual_rejected()
@@ -290,7 +290,7 @@ contains
 
         test_pure_nonlocal_actual_rejected = expect_error_contains(source, &
             'is not local to this PURE procedure', &
-            '/tmp/ffc_reject_alloc_01_pure_nonlocal')
+            scratch_path('ffc_reject_alloc_01_pure_nonlocal'))
     end function test_pure_nonlocal_actual_rejected
 
     logical function test_pure_local_actual_accepted()
@@ -314,7 +314,7 @@ contains
             'end program main'
 
         test_pure_local_actual_accepted = expect_exit_status(source, 9, &
-            '/tmp/ffc_reject_alloc_01_pure_local_ok')
+            scratch_path('ffc_reject_alloc_01_pure_local_ok'))
     end function test_pure_local_actual_accepted
 
 end subroutine case_test_session_reject_alloc_01_compiler

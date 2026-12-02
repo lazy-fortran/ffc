@@ -17,7 +17,7 @@ subroutine case_test_session_reject_array_02_compiler()
     !   * a LOGICAL array constructor does not convert to a REAL variable.
     ! Each invalid form gets a source diagnostic; the corrected neighbours
     ! still compile and run.
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -54,7 +54,7 @@ contains
             'end program main'
 
         test_paren_open_bracket_close_rejected = expect_error_contains( &
-            source, DELIM_FRAGMENT, '/tmp/ffc_session_reject_array02_delim1')
+            source, DELIM_FRAGMENT, scratch_path('ffc_session_reject_array02_delim1'))
     end function test_paren_open_bracket_close_rejected
 
     logical function test_bracket_open_paren_close_rejected()
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_bracket_open_paren_close_rejected = expect_error_contains( &
-            source, DELIM_FRAGMENT, '/tmp/ffc_session_reject_array02_delim2')
+            source, DELIM_FRAGMENT, scratch_path('ffc_session_reject_array02_delim2'))
     end function test_bracket_open_paren_close_rejected
 
     logical function test_structure_ctor_init_rejected()
@@ -88,7 +88,7 @@ contains
             'end program main'
 
         test_structure_ctor_init_rejected = expect_error_contains( &
-            source, TYPE_FRAGMENT, '/tmp/ffc_session_reject_array02_type')
+            source, TYPE_FRAGMENT, scratch_path('ffc_session_reject_array02_type'))
     end function test_structure_ctor_init_rejected
 
     logical function test_array_ctor_scalar_init_rejected()
@@ -109,7 +109,7 @@ contains
             'end program main'
 
         test_array_ctor_scalar_init_rejected = expect_error_contains( &
-            source, RANK_FRAGMENT, '/tmp/ffc_session_reject_array02_rank')
+            source, RANK_FRAGMENT, scratch_path('ffc_session_reject_array02_rank'))
     end function test_array_ctor_scalar_init_rejected
 
     logical function test_logical_ctor_to_real_rejected()
@@ -123,7 +123,7 @@ contains
             'end program main'
 
         test_logical_ctor_to_real_rejected = expect_error_contains( &
-            source, CONVERT_FRAGMENT, '/tmp/ffc_session_reject_array02_convert')
+            source, CONVERT_FRAGMENT, scratch_path('ffc_session_reject_array02_convert'))
     end function test_logical_ctor_to_real_rejected
 
     logical function test_matched_delimiters_accepted()
@@ -138,7 +138,7 @@ contains
             'end program main'
 
         test_matched_delimiters_accepted = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_array02_delim_ok')
+            source, 3, scratch_path('ffc_session_array02_delim_ok'))
     end function test_matched_delimiters_accepted
 
     logical function test_scalar_char_init_accepted()
@@ -156,7 +156,7 @@ contains
             'end program main'
 
         test_scalar_char_init_accepted = expect_exit_status( &
-            source, 4, '/tmp/ffc_session_array02_scalar_init_ok')
+            source, 4, scratch_path('ffc_session_array02_scalar_init_ok'))
     end function test_scalar_char_init_accepted
 
     logical function test_real_ctor_to_real_accepted()
@@ -171,7 +171,7 @@ contains
             'end program main'
 
         test_real_ctor_to_real_accepted = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_array02_real_ctor_ok')
+            source, 5, scratch_path('ffc_session_array02_real_ctor_ok'))
     end function test_real_ctor_to_real_accepted
 
 end subroutine case_test_session_reject_array_02_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_hoisted_contained_name_compiler
 end module ffc_case_test_session_hoisted_contained_name_compiler
 
 subroutine case_test_session_hoisted_contained_name_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -36,7 +36,7 @@ subroutine case_test_session_hoisted_contained_name_compiler()
         'program p'//new_line('a')// &
         "    print *, 'ok'"//new_line('a')// &
         'end program', ' ok'//new_line('a'), &
-        '/tmp/ffc_session_hoisted_contained_name_test')) stop 1
+        scratch_path('ffc_session_hoisted_contained_name_test'))) stop 1
 
     print *, 'PASS: hoisted contained duplicate name compiles and runs'
 end subroutine case_test_session_hoisted_contained_name_compiler

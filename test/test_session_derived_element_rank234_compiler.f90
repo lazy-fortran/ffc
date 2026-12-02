@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_element_rank234_compiler
 end module ffc_case_test_session_derived_element_rank234_compiler
 
 subroutine case_test_session_derived_element_rank234_compiler()
-    use ffc_test_support, only: expect_output, expect_output_matches_gfortran
+    use ffc_test_support, only: scratch_path, expect_output, expect_output_matches_gfortran
     implicit none
     save
 
@@ -47,7 +47,7 @@ contains
             '         110         999         210'//new_line('a')
 
         test_rank2_expected = expect_output(source, expected, &
-            '/tmp/ffc_session_derived_element_rank2')
+            scratch_path('ffc_session_derived_element_rank2'))
     end function test_rank2_expected
 
     logical function test_rank3_matches_gfortran()

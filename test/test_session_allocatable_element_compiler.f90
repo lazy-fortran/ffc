@@ -13,7 +13,7 @@ subroutine case_test_session_allocatable_element_compiler()
     ! Element read/write on an already-allocated 1-D integer allocatable (#244
     ! slice B2a). Fill in a loop, read back, sum, and check the result through
     ! the process exit status.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -42,7 +42,7 @@ contains
             'end program main'
 
         test_write_then_read_single = expect_exit_status( &
-            source, 7, '/tmp/ffc_alloc_elem_single')
+            source, 7, scratch_path('ffc_alloc_elem_single'))
     end function test_write_then_read_single
 
     logical function test_fill_loop_and_sum()
@@ -63,7 +63,7 @@ contains
             'end program main'
 
         test_fill_loop_and_sum = expect_exit_status( &
-            source, 10, '/tmp/ffc_alloc_elem_sum')
+            source, 10, scratch_path('ffc_alloc_elem_sum'))
     end function test_fill_loop_and_sum
 
     logical function test_element_expression_write()
@@ -77,7 +77,7 @@ contains
             'end program main'
 
         test_element_expression_write = expect_exit_status( &
-            source, 9, '/tmp/ffc_alloc_elem_expr')
+            source, 9, scratch_path('ffc_alloc_elem_expr'))
     end function test_element_expression_write
 
 end subroutine case_test_session_allocatable_element_compiler

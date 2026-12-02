@@ -6,7 +6,7 @@
 set -u
 FFC=${FFC:-$(cd "$(dirname "$0")/.." && pwd)/build/fo/bin/ffc}
 RUNS=${RUNS:-20}
-TMP=$(mktemp -d /var/tmp/ffc-selectrank-XXXXXX)
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/ffc-selectrank-XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
 fail=0
 

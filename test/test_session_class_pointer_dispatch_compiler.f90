@@ -12,7 +12,7 @@ end module ffc_case_test_session_class_pointer_dispatch_compiler
 subroutine case_test_session_class_pointer_dispatch_compiler()
     ! Compare the supported scalar CLASS pointer dispatch slice with gfortran,
     ! while keeping arrays, reassociation, and unsupported ownership explicit.
-    use ffc_test_support, only: expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_error_contains
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
@@ -122,7 +122,7 @@ contains
             'end program main'
 
         test_class_pointer_array_is_rejected = expect_error_contains(source, &
-            'derived pointer/target array', '/tmp/ffc_class_ptr_array_reject')
+            'derived pointer/target array', scratch_path('ffc_class_ptr_array_reject'))
     end function test_class_pointer_array_is_rejected
 
     logical function test_class_pointer_reassociation_is_rejected()
@@ -137,7 +137,7 @@ contains
 
         test_class_pointer_reassociation_is_rejected = expect_error_contains( &
             source, 'class pointer reassociation', &
-            '/tmp/ffc_class_ptr_reassociation_reject')
+            scratch_path('ffc_class_ptr_reassociation_reject'))
     end function test_class_pointer_reassociation_is_rejected
 
     logical function test_class_pointer_deallocation_is_rejected()
@@ -152,7 +152,7 @@ contains
 
         test_class_pointer_deallocation_is_rejected = expect_error_contains( &
             source, 'ownership and finalization', &
-            '/tmp/ffc_class_ptr_deallocate_reject')
+            scratch_path('ffc_class_ptr_deallocate_reject'))
     end function test_class_pointer_deallocation_is_rejected
 
     logical function test_class_pointer_finalization_is_rejected()
@@ -171,7 +171,7 @@ contains
             'end program main'
 
         test_class_pointer_finalization_is_rejected = expect_error_contains( &
-            source, 'finalizable', '/tmp/ffc_class_ptr_final_reject')
+            source, 'finalizable', scratch_path('ffc_class_ptr_final_reject'))
     end function test_class_pointer_finalization_is_rejected
 
     logical function test_runtime_generic_is_rejected()
@@ -204,7 +204,7 @@ contains
             'end program main'
 
         test_runtime_generic_is_rejected = expect_error_contains(source, &
-            'generic type-bound procedure', '/tmp/ffc_runtime_generic_reject')
+            'generic type-bound procedure', scratch_path('ffc_runtime_generic_reject'))
     end function test_runtime_generic_is_rejected
 
     logical function test_runtime_deferred_is_rejected()
@@ -228,7 +228,7 @@ contains
             'end module m'
 
         test_runtime_deferred_is_rejected = expect_error_contains(source, &
-            'deferred type-bound procedure', '/tmp/ffc_runtime_deferred_reject')
+            'deferred type-bound procedure', scratch_path('ffc_runtime_deferred_reject'))
     end function test_runtime_deferred_is_rejected
 
     logical function matches_gfortran(source, stem)
@@ -241,7 +241,7 @@ contains
         integer :: unit, ffc_status, ref_status, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_class_ptr_'//trim(stem)
+        base = scratch_path('ffc_class_ptr_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gfortran'
@@ -268,7 +268,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=ref_status)
         if (ref_status /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

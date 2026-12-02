@@ -16,7 +16,7 @@ subroutine case_test_session_allocatable_dummy_array_compiler()
     ! declaration" error. The callee now aliases the caller's own descriptor,
     ! so allocate/deallocate and element writes inside the callee land back
     ! in the caller.
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -56,7 +56,7 @@ contains
 
         test_allocate_intent_out_dummy = expect_output( &
             source, '           1           2           3'//new_line('a'), &
-            '/tmp/ffc_alloc_dummy_out_test')
+            scratch_path('ffc_alloc_dummy_out_test'))
     end function test_allocate_intent_out_dummy
 
     logical function test_intent_inout_dummy_read()
@@ -81,7 +81,7 @@ contains
 
         test_intent_inout_dummy_read = expect_output( &
             source, '          43'//new_line('a'), &
-            '/tmp/ffc_alloc_dummy_inout_test')
+            scratch_path('ffc_alloc_dummy_inout_test'))
     end function test_intent_inout_dummy_read
 
     logical function test_default_intent_dummy_roundtrip()
@@ -99,7 +99,7 @@ contains
             'end program main'
 
         test_default_intent_dummy_roundtrip = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_dummy_default_test')
+            source, 0, scratch_path('ffc_alloc_dummy_default_test'))
     end function test_default_intent_dummy_roundtrip
 
     logical function test_rank2_allocatable_as_assumed_shape()
@@ -135,7 +135,7 @@ contains
             '           6          23          11'//new_line('a')
 
         test_rank2_allocatable_as_assumed_shape = expect_output(source, &
-            expected, '/tmp/ffc_alloc_rank2_assumed_shape_test')
+            expected, scratch_path('ffc_alloc_rank2_assumed_shape_test'))
     end function test_rank2_allocatable_as_assumed_shape
 
     logical function test_double_deallocate_is_not_a_double_free()
@@ -159,7 +159,7 @@ contains
             '          42'//new_line('a')
 
         test_double_deallocate_is_not_a_double_free = expect_output(source, &
-            expected, '/tmp/ffc_alloc_double_deallocate_test')
+            expected, scratch_path('ffc_alloc_double_deallocate_test'))
     end function test_double_deallocate_is_not_a_double_free
 
 end subroutine case_test_session_allocatable_dummy_array_compiler

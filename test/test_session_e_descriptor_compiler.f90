@@ -10,7 +10,7 @@ module ffc_case_test_session_e_descriptor_compiler
 end module ffc_case_test_session_e_descriptor_compiler
 
 subroutine case_test_session_e_descriptor_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -43,7 +43,7 @@ contains
             '    -0.1235E+05'//new_line('a')
 
         test_plain_e_descriptors = expect_output(source, expected, &
-            '/tmp/ffc_fmt_e_test')
+            scratch_path('ffc_fmt_e_test'))
     end function test_plain_e_descriptors
 
     logical function test_en_descriptors()
@@ -59,7 +59,7 @@ contains
             ' 123.000E-06'//new_line('a')
 
         test_en_descriptors = expect_output(source, expected, &
-            '/tmp/ffc_fmt_en_test')
+            scratch_path('ffc_fmt_en_test'))
     end function test_en_descriptors
 
     logical function test_zero_precision_descriptors()
@@ -79,7 +79,7 @@ contains
             '      3.E+03'//new_line('a')
 
         test_zero_precision_descriptors = expect_output(source, expected, &
-            '/tmp/ffc_fmt_zero_prec_test')
+            scratch_path('ffc_fmt_zero_prec_test'))
     end function test_zero_precision_descriptors
 
 end subroutine case_test_session_e_descriptor_compiler

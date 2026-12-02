@@ -13,7 +13,7 @@ subroutine case_test_session_scalar_finalizer_compiler()
     ! Scalar FINAL procedures (#403): an applicable scalar finaliser runs
     ! exactly once when an owned local or allocatable derived value reaches
     ! the end of its lifetime, and never for a borrowed dummy.
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
     implicit none
     save
 
@@ -65,7 +65,7 @@ contains
             'end program main'
 
         test_local_scope_exit_finalizes_once = expect_exit_status( &
-            source, 0, '/tmp/ffc_final_scope_test')
+            source, 0, scratch_path('ffc_final_scope_test'))
     end function test_local_scope_exit_finalizes_once
 
     logical function test_deallocate_finalizes_once()
@@ -101,7 +101,7 @@ contains
             'end program main'
 
         test_deallocate_finalizes_once = expect_exit_status( &
-            source, 0, '/tmp/ffc_final_dealloc_test')
+            source, 0, scratch_path('ffc_final_dealloc_test'))
     end function test_deallocate_finalizes_once
 
     logical function test_borrowed_dummy_not_finalized()
@@ -139,7 +139,7 @@ contains
             'end program main'
 
         test_borrowed_dummy_not_finalized = expect_exit_status( &
-            source, 0, '/tmp/ffc_final_dummy_test')
+            source, 0, scratch_path('ffc_final_dummy_test'))
     end function test_borrowed_dummy_not_finalized
 
     logical function test_ambiguous_final_rejected()
@@ -169,7 +169,7 @@ contains
             'end program main'
 
         test_ambiguous_final_rejected = expect_error_contains( &
-            source, 'final', '/tmp/ffc_final_ambiguous_test')
+            source, 'final', scratch_path('ffc_final_ambiguous_test'))
     end function test_ambiguous_final_rejected
 
 end subroutine case_test_session_scalar_finalizer_compiler

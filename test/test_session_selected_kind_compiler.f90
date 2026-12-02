@@ -10,7 +10,7 @@ module ffc_case_test_session_selected_kind_compiler
 end module ffc_case_test_session_selected_kind_compiler
 
 subroutine case_test_session_selected_kind_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
         expect_error_contains
     implicit none
     save
@@ -52,7 +52,7 @@ contains
             '           1'//new_line('a')// &
             '           4'//new_line('a')// &
             '           8'//new_line('a'), &
-            '/tmp/ffc_session_selected_int_kind_print')
+            scratch_path('ffc_session_selected_int_kind_print'))
     end function test_selected_int_kind_print
 
     ! No available integer kind reaches 39 decimal digits: result is -1.
@@ -65,7 +65,7 @@ contains
 
         test_selected_int_kind_unavailable = expect_output( &
             source, '          -1'//new_line('a'), &
-            '/tmp/ffc_session_selected_int_kind_unavail')
+            scratch_path('ffc_session_selected_int_kind_unavail'))
     end function test_selected_int_kind_unavailable
 
     ! selected_real_kind(p): smallest real kind with >= p decimal digits.
@@ -82,7 +82,7 @@ contains
             source, &
             '           4'//new_line('a')// &
             '           8'//new_line('a'), &
-            '/tmp/ffc_session_selected_real_kind_one')
+            scratch_path('ffc_session_selected_real_kind_one'))
     end function test_selected_real_kind_one_arg
 
     ! selected_real_kind(p, r) requires both precision and range to be met.
@@ -99,7 +99,7 @@ contains
             source, &
             '           4'//new_line('a')// &
             '           8'//new_line('a'), &
-            '/tmp/ffc_session_selected_real_kind_two')
+            scratch_path('ffc_session_selected_real_kind_two'))
     end function test_selected_real_kind_two_args
 
     ! Standard error codes: -1 precision unmet, -2 range unmet, -3 both unmet.
@@ -119,7 +119,7 @@ contains
             '          -1'//new_line('a')// &
             '          -2'//new_line('a')// &
             '          -3'//new_line('a'), &
-            '/tmp/ffc_session_selected_real_kind_err')
+            scratch_path('ffc_session_selected_real_kind_err'))
     end function test_selected_real_kind_error_codes
 
     ! The fold result is usable as a compile-time integer parameter value.
@@ -132,7 +132,7 @@ contains
             'end program main'
 
         test_selected_int_kind_in_parameter = expect_exit_status( &
-            source, 4, '/tmp/ffc_session_selected_int_kind_param')
+            source, 4, scratch_path('ffc_session_selected_int_kind_param'))
     end function test_selected_int_kind_in_parameter
 
     ! The argument may itself be a compile-time integer expression.
@@ -145,7 +145,7 @@ contains
 
         test_selected_int_kind_constant_expr = expect_output( &
             source, '           4'//new_line('a'), &
-            '/tmp/ffc_session_selected_int_kind_expr')
+            scratch_path('ffc_session_selected_int_kind_expr'))
     end function test_selected_int_kind_constant_expr
 
     ! A runtime variable argument is not a constant expression and is rejected.
@@ -161,7 +161,7 @@ contains
         test_selected_int_kind_nonconstant_diagnostic = expect_error_contains( &
             source, &
             'selected_int_kind requires a compile-time integer argument', &
-            '/tmp/ffc_session_selected_int_kind_nonconst')
+            scratch_path('ffc_session_selected_int_kind_nonconst'))
     end function test_selected_int_kind_nonconstant_diagnostic
 
 end subroutine case_test_session_selected_kind_compiler

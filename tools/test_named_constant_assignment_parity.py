@@ -7,6 +7,7 @@ gfortran itself refuses are scored BAD_CASE to keep the fixtures honest.
 Falsification: with the lower_assignment guard removed, the invalid rows
 become acceptances and this script fails with REGRESSION rows.
 """
+import os
 import hashlib
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/paramassign")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/paramassign")
 
 # (name, program body after the declarations, expect)
 # expect: "valid" -> both compile, outputs must match byte-exactly

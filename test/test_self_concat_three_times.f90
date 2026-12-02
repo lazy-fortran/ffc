@@ -10,7 +10,7 @@ module ffc_case_test_self_concat_three_times
 end module ffc_case_test_self_concat_three_times
 
 subroutine case_test_self_concat_three_times()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -39,7 +39,7 @@ contains
 
         test_self_concat_three_times_case = expect_output( &
             source, ' x...'//new_line('a'), &
-            '/tmp/ffc_self_concat_triple_test')
+            scratch_path('ffc_self_concat_triple_test'))
     end function test_self_concat_three_times_case
 
 end subroutine case_test_self_concat_three_times

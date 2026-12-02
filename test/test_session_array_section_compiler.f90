@@ -10,7 +10,7 @@ module ffc_case_test_session_array_section_compiler
 end module ffc_case_test_session_array_section_compiler
 
 subroutine case_test_session_array_section_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
                                 expect_output_matches_gfortran
     implicit none
     save
@@ -51,7 +51,7 @@ contains
         test_print_section = expect_output( &
             source, '           2           3'//new_line('a')// &
             '           7           8'//new_line('a'), &
-            '/tmp/ffc_session_array_section_print_test')
+            scratch_path('ffc_session_array_section_print_test'))
     end function test_print_section
 
     logical function test_copy_section()
@@ -72,7 +72,7 @@ contains
         test_copy_section = expect_output( &
             source, '           5'//new_line('a')// &
             '          15'//new_line('a'), &
-            '/tmp/ffc_session_array_section_copy_test')
+            scratch_path('ffc_session_array_section_copy_test'))
     end function test_copy_section
 
     logical function test_whole_array_copy()
@@ -87,7 +87,7 @@ contains
 
         test_whole_array_copy = expect_output( &
             source, '           2           3           4'//new_line('a'), &
-            '/tmp/ffc_session_array_section_whole_test')
+            scratch_path('ffc_session_array_section_whole_test'))
     end function test_whole_array_copy
 
     logical function test_elementwise_sections()
@@ -103,7 +103,7 @@ contains
 
         test_elementwise_sections = expect_output( &
             source, '          12          23          34'//new_line('a'), &
-            '/tmp/ffc_session_array_section_elem_test')
+            scratch_path('ffc_session_array_section_elem_test'))
     end function test_elementwise_sections
 
     logical function test_sum_section()
@@ -117,7 +117,7 @@ contains
 
         test_sum_section = expect_output( &
             source, '          14'//new_line('a'), &
-            '/tmp/ffc_session_array_section_sum_test')
+            scratch_path('ffc_session_array_section_sum_test'))
     end function test_sum_section
 
     logical function test_section_after_string()
@@ -131,7 +131,7 @@ contains
 
         test_section_after_string = expect_output( &
             source, ' vals:           2           3           4'//new_line('a'), &
-            '/tmp/ffc_session_array_section_after_string_test')
+            scratch_path('ffc_session_array_section_after_string_test'))
     end function test_section_after_string
 
     logical function test_empty_section()
@@ -145,7 +145,7 @@ contains
             'end program main'
 
         test_empty_section = expect_output( &
-            source, new_line('a'), '/tmp/ffc_session_empty_array_section_test')
+            source, new_line('a'), scratch_path('ffc_session_empty_array_section_test'))
     end function test_empty_section
 
     logical function test_runtime_scalar_section_dispatch()
@@ -171,7 +171,7 @@ contains
             'end program main'
 
         test_runtime_scalar_section_dispatch = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_runtime_scalar_section_dispatch_test')
+            source, 0, scratch_path('ffc_session_runtime_scalar_section_dispatch_test'))
     end function test_runtime_scalar_section_dispatch
 
     logical function test_runtime_scalar_section_ranks()
@@ -216,7 +216,7 @@ contains
             '           4'//new_line('a')// &
             '           8'//new_line('a')// &
             '          10'//new_line('a'), &
-            '/tmp/ffc_session_runtime_scalar_section_ranks_test')
+            scratch_path('ffc_session_runtime_scalar_section_ranks_test'))
     end function test_runtime_scalar_section_ranks
 
     logical function test_fixed_rank3_assignment_matches_gfortran()

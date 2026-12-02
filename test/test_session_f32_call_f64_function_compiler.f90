@@ -13,7 +13,7 @@ subroutine case_test_session_f32_call_f64_function_compiler()
     ! A real(4) assignment must call a contained real(8) function through the
     ! f64 result ABI before narrowing. The mutually recursive calls make this
     ! an independent regression for same-unit procedure lowering (#448).
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     implicit none
     save
 
@@ -43,7 +43,7 @@ subroutine case_test_session_f32_call_f64_function_compiler()
         'end program main'
 
     print *, '=== f32 call to contained f64 function compiler test ==='
-    if (.not. matches_gfortran(source, '/tmp/ffc_session_f32_f64_call')) stop 1
+    if (.not. matches_gfortran(source, scratch_path('ffc_session_f32_f64_call'))) stop 1
     print *, 'PASS: f32 calls to contained f64 functions match gfortran'
 
 contains
@@ -72,7 +72,7 @@ contains
         open (newunit=unit, file=source_path, status='replace', action='write')
         write (unit, '(A)') program_source
         close (unit)
-        call execute_command_line('gfortran -w '//source_path//' -o '//ref_exe, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//source_path//' -o '//ref_exe, &
                                   exitstat=exit_stat, cmdstat=cmd_stat)
         if (cmd_stat /= 0 .or. exit_stat /= 0) then
             print *, 'FAIL: gfortran rejected the regression source'

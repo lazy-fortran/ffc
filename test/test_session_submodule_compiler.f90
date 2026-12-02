@@ -10,7 +10,7 @@ module ffc_case_test_session_submodule_compiler
 end module ffc_case_test_session_submodule_compiler
 
 subroutine case_test_session_submodule_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
     implicit none
     save
 
@@ -94,7 +94,7 @@ contains
             'end program'
 
         test_restated_module_function = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_submod_restated_test')
+            source, 42, scratch_path('ffc_session_submod_restated_test'))
     end function test_restated_module_function
 
     logical function test_separate_module_subroutine()
@@ -122,7 +122,7 @@ contains
             'end program'
 
         test_separate_module_subroutine = expect_exit_status( &
-            source, 9, '/tmp/ffc_session_submod_sep_sub_test')
+            source, 9, scratch_path('ffc_session_submod_sep_sub_test'))
     end function test_separate_module_subroutine
 
     logical function test_separate_module_function()
@@ -149,7 +149,7 @@ contains
             'end program'
 
         test_separate_module_function = expect_exit_status( &
-            source, 12, '/tmp/ffc_session_submod_sep_fn_test')
+            source, 12, scratch_path('ffc_session_submod_sep_fn_test'))
     end function test_separate_module_function
 
     logical function test_generic_interface_body_specific()
@@ -179,7 +179,7 @@ contains
             'end program'
 
         test_generic_interface_body_specific = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_submod_generic_body_test')
+            source, 3, scratch_path('ffc_session_submod_generic_body_test'))
     end function test_generic_interface_body_specific
 
     logical function test_submodule_generic_real()
@@ -209,7 +209,7 @@ contains
             'end program preal'
 
         test_submodule_generic_real = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_submod_generic_real_test')
+            source, 3, scratch_path('ffc_session_submod_generic_real_test'))
     end function test_submodule_generic_real
 
     logical function test_parent_module_not_found()
@@ -232,7 +232,7 @@ contains
 
         test_parent_module_not_found = expect_error_contains( &
             source, 'submodule parent module not found', &
-            '/tmp/ffc_session_submod_orphan_test')
+            scratch_path('ffc_session_submod_orphan_test'))
     end function test_parent_module_not_found
 
     logical function test_caller_links_deferred_module_procedure() result(ok)
@@ -509,7 +509,7 @@ contains
         call date_and_time(values=values)
         write (stamp, '(I0,A,I0)') values(6)*60000 + values(7)*1000 + &
             values(8), '_', values(5)
-        dir = '/tmp/ffc_'//tag//'_'//trim(stamp)
+        dir = scratch_path('ffc_')//tag//'_'//trim(stamp)
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
     end subroutine make_scratch_dir
 

@@ -10,7 +10,7 @@ module ffc_case_test_session_integer8_function_compiler
 end module ffc_case_test_session_integer8_function_compiler
 
 subroutine case_test_session_integer8_function_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -35,7 +35,7 @@ subroutine case_test_session_integer8_function_compiler()
         '  r = scaled(2000000000_8)'//new_line('a')// &
         '  if (r /= 4000000000_8) error stop 3'//new_line('a')// &
         'end program main', 0, &
-        '/tmp/ffc_session_integer8_fn_test')) stop 1
+        scratch_path('ffc_session_integer8_fn_test'))) stop 1
 
     ! PRINT of an integer(8) function result, alone and inside an expression,
     ! formats the full i64 value.
@@ -54,7 +54,7 @@ subroutine case_test_session_integer8_function_compiler()
         'end program main', &
         '          15000000000'//new_line('a')// &
         '          15000000001           2'//new_line('a'), &
-        '/tmp/ffc_session_integer8_fn_print_test')) stop 2
+        scratch_path('ffc_session_integer8_fn_print_test'))) stop 2
 
     print *, 'PASS: integer(8) module function lowers through the i64 ABI'
 end subroutine case_test_session_integer8_function_compiler

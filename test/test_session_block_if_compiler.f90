@@ -10,7 +10,7 @@ module ffc_case_test_session_block_if_compiler
 end module ffc_case_test_session_block_if_compiler
 
 subroutine case_test_session_block_if_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -24,7 +24,7 @@ subroutine case_test_session_block_if_compiler()
         '    stop 1'//new_line('a')// &
         'end if'//new_line('a')// &
         'end program main', 7, &
-        '/tmp/ffc_session_block_if_test')) stop 1
+        scratch_path('ffc_session_block_if_test'))) stop 1
 
     print *, 'PASS: block IF lowers through direct LIRIC session'
 end subroutine case_test_session_block_if_compiler

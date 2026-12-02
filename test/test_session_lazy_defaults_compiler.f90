@@ -10,6 +10,7 @@ module ffc_case_test_session_lazy_defaults_compiler
 end module ffc_case_test_session_lazy_defaults_compiler
 
 subroutine case_test_session_lazy_defaults_compiler()
+    use ffc_test_support, only: scratch_path
     !! Lazy Fortran default type and intent policy (#438). A .lf source is
     !! compiled with the Lazy dialect defaults: a kind-less `real` is real(8),
     !! and a dummy argument declared without an explicit INTENT is INTENT(IN).
@@ -192,9 +193,9 @@ contains
         integer :: exit_stat, cmd_stat
 
         ok = .false.
-        src_path = '/tmp/'//stem//'.'//ext
-        exe_path = '/tmp/'//stem//'.exe'
-        out_path = '/tmp/'//stem//'.out'
+        src_path = scratch_path(stem//'.'//ext)
+        exe_path = scratch_path(stem//'.exe')
+        out_path = scratch_path(stem//'.out')
         call execute_command_line('rm -f '//src_path//' '//exe_path//' '//out_path)
         call write_source(src_path, source)
         call compile_source(src_path, exe_path, exit_stat, cmd_stat)
@@ -229,8 +230,8 @@ contains
         integer :: exit_stat, cmd_stat
 
         ok = .false.
-        src_path = '/tmp/'//stem//'.'//ext
-        exe_path = '/tmp/'//stem//'.exe'
+        src_path = scratch_path(stem//'.'//ext)
+        exe_path = scratch_path(stem//'.exe')
         call execute_command_line('rm -f '//src_path//' '//exe_path)
         call write_source(src_path, source)
         call compile_source(src_path, exe_path, exit_stat, cmd_stat)

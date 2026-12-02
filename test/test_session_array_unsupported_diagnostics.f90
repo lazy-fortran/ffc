@@ -10,7 +10,7 @@ module ffc_case_test_session_array_unsupported_diagnostics
 end module ffc_case_test_session_array_unsupported_diagnostics
 
 subroutine case_test_session_array_unsupported_diagnostics()
-    use ffc_test_support, only: expect_error_contains, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, &
         expect_cli_error_contains, expect_no_error, &
         expect_cli_no_error
     use diagnostic_gfortran_oracle, only: matches_gfortran
@@ -63,7 +63,7 @@ contains
 
         test_array_rank8_declaration_diagnostic = expect_error_contains( &
             source, 'unsupported array declaration', &
-            '/tmp/ffc_session_array_diagnostic_test')
+            scratch_path('ffc_session_array_diagnostic_test'))
     end function test_array_rank8_declaration_diagnostic
 
     logical function test_array_zero_extent_declaration()
@@ -74,7 +74,7 @@ contains
 
         test_array_zero_extent_declaration = expect_no_error( &
             source, &
-            '/tmp/ffc_session_array_zero_test')
+            scratch_path('ffc_session_array_zero_test'))
     end function test_array_zero_extent_declaration
 
     logical function test_array_reversed_extent_declaration()
@@ -85,7 +85,7 @@ contains
 
         test_array_reversed_extent_declaration = expect_no_error( &
             source, &
-            '/tmp/ffc_session_array_reversed_test')
+            scratch_path('ffc_session_array_reversed_test'))
     end function test_array_reversed_extent_declaration
 
     logical function test_noninteger_array_declaration_diagnostic()
@@ -99,7 +99,7 @@ contains
 
         test_noninteger_array_declaration_diagnostic = expect_no_error( &
             source, &
-            '/tmp/ffc_session_real_array_test')
+            scratch_path('ffc_session_real_array_test'))
     end function test_noninteger_array_declaration_diagnostic
 
     logical function test_array_assignment_target_diagnostic()
@@ -113,7 +113,7 @@ contains
 
         test_array_assignment_target_diagnostic = &
             expect_error_contains(source, expected, &
-            '/tmp/ffc_session_array_target_test')
+            scratch_path('ffc_session_array_target_test'))
     end function test_array_assignment_target_diagnostic
 
     logical function test_array_expression_diagnostic()
@@ -125,7 +125,7 @@ contains
 
         test_array_expression_diagnostic = expect_error_contains( &
             source, 'array expression', &
-            '/tmp/ffc_session_array_expr_test')
+            scratch_path('ffc_session_array_expr_test'))
     end function test_array_expression_diagnostic
 
     logical function test_whole_array_expression_diagnostic()
@@ -139,7 +139,7 @@ contains
         ! (one element print per slot); verify it lowers without a diagnostic.
         test_whole_array_expression_diagnostic = expect_no_error( &
             source, &
-            '/tmp/ffc_session_whole_array_expr_test')
+            scratch_path('ffc_session_whole_array_expr_test'))
     end function test_whole_array_expression_diagnostic
 
     logical function test_array_rhs_assignment_diagnostic()
@@ -152,7 +152,7 @@ contains
 
         test_array_rhs_assignment_diagnostic = expect_error_contains( &
             source, 'unsupported array expression', &
-            '/tmp/ffc_session_array_rhs_assignment_test')
+            scratch_path('ffc_session_array_rhs_assignment_test'))
     end function test_array_rhs_assignment_diagnostic
 
     logical function test_array_slice_subscript_diagnostic()
@@ -164,7 +164,7 @@ contains
 
         test_array_slice_subscript_diagnostic = expect_error_contains( &
             source, 'too many subscripts', &
-            '/tmp/ffc_session_array_slice_test')
+            scratch_path('ffc_session_array_slice_test'))
     end function test_array_slice_subscript_diagnostic
 
     logical function test_array_real_subscript_extension()
@@ -191,7 +191,7 @@ contains
         ! verify it lowers without a diagnostic.
         test_whole_array_assignment_target_diagnostic = expect_no_error( &
             source, &
-            '/tmp/ffc_session_whole_array_assignment_test')
+            scratch_path('ffc_session_whole_array_assignment_test'))
     end function test_whole_array_assignment_target_diagnostic
 
     logical function test_whole_array_argument_diagnostic()
@@ -209,7 +209,7 @@ contains
 
         test_whole_array_argument_diagnostic = expect_error_contains( &
             source, 'unsupported array argument', &
-            '/tmp/ffc_session_array_arg_test')
+            scratch_path('ffc_session_array_arg_test'))
     end function test_whole_array_argument_diagnostic
 
     logical function test_cli_array_rank8_declaration_diagnostic()
@@ -220,7 +220,7 @@ contains
 
         test_cli_array_rank8_declaration_diagnostic = expect_cli_error_contains( &
             source, 'unsupported array declaration', &
-            '/tmp/ffc_cli_array_diagnostic_test')
+            scratch_path('ffc_cli_array_diagnostic_test'))
     end function test_cli_array_rank8_declaration_diagnostic
 
     logical function test_cli_array_zero_extent_declaration()
@@ -231,7 +231,7 @@ contains
 
         test_cli_array_zero_extent_declaration = expect_cli_no_error( &
             source, &
-            '/tmp/ffc_cli_array_zero_test')
+            scratch_path('ffc_cli_array_zero_test'))
     end function test_cli_array_zero_extent_declaration
 
     logical function test_cli_array_reversed_extent_declaration()
@@ -242,7 +242,7 @@ contains
 
         test_cli_array_reversed_extent_declaration = expect_cli_no_error( &
             source, &
-            '/tmp/ffc_cli_array_reversed_test')
+            scratch_path('ffc_cli_array_reversed_test'))
     end function test_cli_array_reversed_extent_declaration
 
     logical function test_cli_noninteger_array_declaration_diagnostic()
@@ -255,7 +255,7 @@ contains
             'end program main'
 
         test_cli_noninteger_array_declaration_diagnostic = &
-            expect_cli_no_error(source, '/tmp/ffc_cli_real_array_test')
+            expect_cli_no_error(source, scratch_path('ffc_cli_real_array_test'))
     end function test_cli_noninteger_array_declaration_diagnostic
 
     logical function test_cli_array_assignment_target_diagnostic()
@@ -269,7 +269,7 @@ contains
 
         test_cli_array_assignment_target_diagnostic = &
             expect_cli_error_contains(source, expected, &
-            '/tmp/ffc_cli_array_target_test')
+            scratch_path('ffc_cli_array_target_test'))
     end function test_cli_array_assignment_target_diagnostic
 
     logical function test_cli_array_expression_diagnostic()
@@ -281,7 +281,7 @@ contains
 
         test_cli_array_expression_diagnostic = expect_cli_error_contains( &
             source, 'array expression', &
-            '/tmp/ffc_cli_array_expr_test')
+            scratch_path('ffc_cli_array_expr_test'))
     end function test_cli_array_expression_diagnostic
 
 
@@ -295,7 +295,7 @@ contains
 
         test_cli_array_rhs_assignment_diagnostic = expect_cli_error_contains( &
             source, 'unsupported array expression', &
-            '/tmp/ffc_cli_array_rhs_assignment_test')
+            scratch_path('ffc_cli_array_rhs_assignment_test'))
     end function test_cli_array_rhs_assignment_diagnostic
 
     logical function test_cli_array_slice_subscript_diagnostic()
@@ -307,7 +307,7 @@ contains
 
         test_cli_array_slice_subscript_diagnostic = expect_cli_error_contains( &
             source, 'too many subscripts', &
-            '/tmp/ffc_cli_array_slice_test')
+            scratch_path('ffc_cli_array_slice_test'))
     end function test_cli_array_slice_subscript_diagnostic
 
     logical function test_cli_array_real_subscript_extension()
@@ -339,7 +339,7 @@ contains
 
         test_cli_whole_array_argument_diagnostic = expect_cli_error_contains( &
             source, 'unsupported array argument', &
-            '/tmp/ffc_cli_array_arg_test')
+            scratch_path('ffc_cli_array_arg_test'))
     end function test_cli_whole_array_argument_diagnostic
 
 end subroutine case_test_session_array_unsupported_diagnostics

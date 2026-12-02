@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_empty_type_compiler
 end module ffc_case_test_session_derived_empty_type_compiler
 
 subroutine case_test_session_derived_empty_type_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -42,7 +42,7 @@ contains
             'end program main'
 
         test_bare_empty_type = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_empty_bare_test')
+            source, 3, scratch_path('ffc_session_empty_bare_test'))
     end function test_bare_empty_type
 
     logical function test_behavioral_only_type_bound_call()
@@ -69,7 +69,7 @@ contains
             'end program main'
 
         test_behavioral_only_type_bound_call = expect_exit_status( &
-            source, 9, '/tmp/ffc_session_empty_behavioral_test')
+            source, 9, scratch_path('ffc_session_empty_behavioral_test'))
     end function test_behavioral_only_type_bound_call
 
     logical function test_empty_parent_extended_with_data()
@@ -88,7 +88,7 @@ contains
             'end program main'
 
         test_empty_parent_extended_with_data = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_empty_extends_test')
+            source, 5, scratch_path('ffc_session_empty_extends_test'))
     end function test_empty_parent_extended_with_data
 
 end subroutine case_test_session_derived_empty_type_compiler

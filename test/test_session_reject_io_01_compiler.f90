@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_io_01_compiler
 end module ffc_case_test_session_reject_io_01_compiler
 
 subroutine case_test_session_reject_io_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_nondefault_kind_spec_rejected = expect_error_contains( &
-            source, 'default kind', '/tmp/ffc_io01_kind_reject')
+            source, 'default kind', scratch_path('ffc_io01_kind_reject'))
     end function test_nondefault_kind_spec_rejected
 
     logical function test_array_spec_rejected()
@@ -59,7 +59,7 @@ contains
             'end program main'
 
         test_array_spec_rejected = expect_error_contains( &
-            source, 'must be scalar', '/tmp/ffc_io01_scalar_reject')
+            source, 'must be scalar', scratch_path('ffc_io01_scalar_reject'))
     end function test_array_spec_rejected
 
     logical function test_end_in_output_rejected()
@@ -71,7 +71,7 @@ contains
             'end program main'
 
         test_end_in_output_rejected = expect_error_contains( &
-            source, 'END=', '/tmp/ffc_io01_end_reject')
+            source, 'END=', scratch_path('ffc_io01_end_reject'))
     end function test_end_in_output_rejected
 
     logical function test_write_without_unit_rejected()
@@ -82,7 +82,7 @@ contains
             'end program main'
 
         test_write_without_unit_rejected = expect_error_contains( &
-            source, 'UNIT not specified', '/tmp/ffc_io01_nounit_reject')
+            source, 'UNIT not specified', scratch_path('ffc_io01_nounit_reject'))
     end function test_write_without_unit_rejected
 
     logical function test_character_write_unit_rejected()
@@ -95,7 +95,7 @@ contains
 
         test_character_write_unit_rejected = expect_error_contains( &
             source, 'Invalid form of WRITE statement', &
-            '/tmp/ffc_io01_charunit_reject')
+            scratch_path('ffc_io01_charunit_reject'))
     end function test_character_write_unit_rejected
 
     logical function test_negative_unit_rejected()
@@ -107,7 +107,7 @@ contains
             'end program main'
 
         test_negative_unit_rejected = expect_error_contains( &
-            source, 'cannot be negative', '/tmp/ffc_io01_negunit_reject')
+            source, 'cannot be negative', scratch_path('ffc_io01_negunit_reject'))
     end function test_negative_unit_rejected
 
     logical function test_newunit_without_file_rejected()
@@ -120,7 +120,7 @@ contains
 
         test_newunit_without_file_rejected = expect_error_contains( &
             source, 'NEWUNIT specifier must have', &
-            '/tmp/ffc_io01_newunit_reject')
+            scratch_path('ffc_io01_newunit_reject'))
     end function test_newunit_without_file_rejected
 
     logical function test_boz_output_item_rejected()
@@ -131,7 +131,7 @@ contains
             'end program main'
 
         test_boz_output_item_rejected = expect_error_contains( &
-            source, 'output IO list', '/tmp/ffc_io01_boz_reject')
+            source, 'output IO list', scratch_path('ffc_io01_boz_reject'))
     end function test_boz_output_item_rejected
 
     logical function test_print_trailing_comma_rejected()
@@ -142,7 +142,7 @@ contains
             'end program main'
 
         test_print_trailing_comma_rejected = expect_error_contains( &
-            source, 'output item list', '/tmp/ffc_io01_comma_reject')
+            source, 'output item list', scratch_path('ffc_io01_comma_reject'))
     end function test_print_trailing_comma_rejected
 
     logical function test_unbalanced_parens_rejected()
@@ -153,7 +153,7 @@ contains
             'end program main'
 
         test_unbalanced_parens_rejected = expect_error_contains( &
-            source, 'unbalanced parenthes', '/tmp/ffc_io01_paren_reject')
+            source, 'unbalanced parenthes', scratch_path('ffc_io01_paren_reject'))
     end function test_unbalanced_parens_rejected
 
     logical function test_dec_specifier_rejected()
@@ -166,7 +166,7 @@ contains
             'end program main'
 
         test_dec_specifier_rejected = expect_error_contains( &
-            source, 'DEC extension', '/tmp/ffc_io01_dec_reject')
+            source, 'DEC extension', scratch_path('ffc_io01_dec_reject'))
     end function test_dec_specifier_rejected
 
     logical function test_valid_io_accepted()
@@ -188,23 +188,25 @@ contains
             'end program main'
 
         test_valid_io_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_io01_valid_accept')
+            source, 0, scratch_path('ffc_io01_valid_accept'))
     end function test_valid_io_accepted
 
     logical function test_valid_open_newunit_accepted()
         ! OPEN with NEWUNIT and a FILE=, plus a default-kind character
         ! specifier, remains accepted.
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  integer :: lun'//new_line('a')// &
-            "  open(newunit=lun, file='/tmp/ffc_io01_scratch.txt', "// &
+            "  open(newunit=lun, file='"//scratch_path("ffc_io01_scratch.txt")//"', "// &
             "status='replace')"//new_line('a')// &
             "  close(lun, status='delete')"//new_line('a')// &
             '  stop 0'//new_line('a')// &
             'end program main'
 
         test_valid_open_newunit_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_io01_newunit_accept')
+            source, 0, scratch_path('ffc_io01_newunit_accept'))
     end function test_valid_open_newunit_accepted
 
 end subroutine case_test_session_reject_io_01_compiler

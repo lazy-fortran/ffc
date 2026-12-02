@@ -15,7 +15,7 @@ subroutine case_test_session_runtime_read_compiler()
     ! point, A width, T positioning and Z editing, and a file read loop with
     ! IOSTAT= and END= after list-directed WRITEs. Expected output matches
     ! gfortran byte for byte.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -33,7 +33,9 @@ subroutine case_test_session_runtime_read_compiler()
 contains
 
     logical function test_internal_read()
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  implicit none'//new_line('a')// &
             '  integer :: i, j, k'//new_line('a')// &
@@ -71,23 +73,25 @@ contains
             ' T [ab''c  ][xyz   ]'//new_line('a')// &
             '          10          20   123.449997    '//new_line('a')// &
             ' [abc   ][efgh f]         255'//new_line('a'), &
-            '/tmp/ffc_runtime_read_internal_test')
+            scratch_path('ffc_runtime_read_internal_test'))
     end function test_internal_read
 
     logical function test_file_read()
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  implicit none'//new_line('a')// &
             '  integer :: u, n, i, ios'//new_line('a')// &
             '  real :: v'//new_line('a')// &
             '  character(len=8) :: name'//new_line('a')// &
-            '  open(newunit=u, file=''/tmp/ffc_runtime_read_file.dat'', &'// &
+            '  open(newunit=u, file='''//scratch_path('ffc_runtime_read_file.dat')//''', &'// &
             new_line('a')//'       status=''replace'')'//new_line('a')// &
             '  write(u, *) 2, ''rows'''//new_line('a')// &
             '  write(u, *) ''alpha'', 1.5'//new_line('a')// &
             '  write(u, *) ''beta'', -0.25'//new_line('a')// &
             '  close(u)'//new_line('a')// &
-            '  open(newunit=u, file=''/tmp/ffc_runtime_read_file.dat'', &'// &
+            '  open(newunit=u, file='''//scratch_path('ffc_runtime_read_file.dat')//''', &'// &
             new_line('a')//'       status=''old'')'//new_line('a')// &
             '  read(u, *) n'//new_line('a')// &
             '  do i = 1, n'//new_line('a')// &
@@ -111,7 +115,7 @@ contains
             'beta     -0.25'//new_line('a')// &
             '          -1'//new_line('a')// &
             '           3'//new_line('a'), &
-            '/tmp/ffc_runtime_read_file_test')
+            scratch_path('ffc_runtime_read_file_test'))
     end function test_file_read
 
 end subroutine case_test_session_runtime_read_compiler

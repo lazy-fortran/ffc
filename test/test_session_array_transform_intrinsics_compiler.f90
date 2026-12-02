@@ -10,7 +10,7 @@ module ffc_case_test_session_array_transform_intrinsics_compiler
 end module ffc_case_test_session_array_transform_intrinsics_compiler
 
 subroutine case_test_session_array_transform_intrinsics_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -55,7 +55,7 @@ contains
             source, '           1'//new_line('a')// &
             '           2'//new_line('a')// &
             '           3'//new_line('a'), &
-            '/tmp/ffc_session_transform_merge_scalar_true')
+            scratch_path('ffc_session_transform_merge_scalar_true'))
     end function test_merge_scalar_mask_true
 
     ! A scalar logical variable mask selects fsource when it is .false.
@@ -78,7 +78,7 @@ contains
         test_merge_scalar_mask_variable = expect_output( &
             source, '   3.50000000    '//new_line('a')// &
             '   4.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_transform_merge_scalar_var')
+            scratch_path('ffc_session_transform_merge_scalar_var'))
     end function test_merge_scalar_mask_variable
 
     ! A rank-2 array mask selects each element in Fortran column-major order.
@@ -114,7 +114,7 @@ contains
             '          20'//new_line('a')// &
             '          30'//new_line('a')// &
             '           4'//new_line('a'), &
-            '/tmp/ffc_session_transform_merge_rank2')
+            scratch_path('ffc_session_transform_merge_rank2'))
     end function test_merge_rank2_array_mask
 
     ! A rank-3 array mask is traversed in Fortran column-major order.
@@ -155,7 +155,7 @@ contains
             '         106'//new_line('a')// &
             '           7'//new_line('a')// &
             '         108'//new_line('a'), &
-            '/tmp/ffc_session_transform_merge_rank3')
+            scratch_path('ffc_session_transform_merge_rank3'))
     end function test_merge_rank3_array_mask
 
     ! pack then unpack with the same mask restores the masked positions.
@@ -180,7 +180,7 @@ contains
             '           2'//new_line('a')// &
             '           0'//new_line('a')// &
             '           4'//new_line('a'), &
-            '/tmp/ffc_session_transform_pack_unpack')
+            scratch_path('ffc_session_transform_pack_unpack'))
     end function test_pack_unpack_roundtrip
 
     ! spread(a, 1, n) on a real source replicates down the new leading dim.
@@ -203,7 +203,7 @@ contains
             '   1.50000000    '//new_line('a')// &
             '   2.50000000    '//new_line('a')// &
             '   2.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_transform_spread_real_dim1')
+            scratch_path('ffc_session_transform_spread_real_dim1'))
     end function test_spread_real_dim1
 
     ! spread(a, 2, 2) inserts a copy dimension into a rank-2 integer source.
@@ -236,7 +236,7 @@ contains
             '           6'//new_line('a')// &
             '           5'//new_line('a')// &
             '           6'//new_line('a'), &
-            '/tmp/ffc_session_transform_spread_integer_rank2_dim2')
+            scratch_path('ffc_session_transform_spread_integer_rank2_dim2'))
     end function test_spread_integer_rank2_dim2
 
     ! A rank-3 integer source supports insertion at every valid DIM.
@@ -281,7 +281,7 @@ contains
             '        1000        2000         200         200'//new_line('a')// &
             '        2000        1000        1000        1000'//new_line('a')// &
             '        2000        2000        2000        2000'//new_line('a'), &
-            '/tmp/ffc_session_transform_spread_integer_rank3_all_dims')
+            scratch_path('ffc_session_transform_spread_integer_rank3_all_dims'))
     end function test_spread_integer_rank3_all_dims
 
     ! A DIM outside 1..rank+1 is rejected with a diagnostic.
@@ -296,7 +296,7 @@ contains
             'end program main'
         test_spread_invalid_dim = expect_error_contains( &
             source, 'spread dim', &
-            '/tmp/ffc_session_transform_spread_bad_dim')
+            scratch_path('ffc_session_transform_spread_bad_dim'))
     end function test_spread_invalid_dim
 
     ! A negative NCOPIES is rejected with a diagnostic.
@@ -311,7 +311,7 @@ contains
             'end program main'
         test_spread_invalid_ncopies = expect_error_contains( &
             source, 'spread ncopies', &
-            '/tmp/ffc_session_transform_spread_bad_ncopies')
+            scratch_path('ffc_session_transform_spread_bad_ncopies'))
     end function test_spread_invalid_ncopies
 
     ! Nonconformable merge operands are rejected with a diagnostic.
@@ -330,7 +330,7 @@ contains
             'end program main'
         test_merge_nonconformable = expect_error_contains( &
             source, 'merge operands must share the result shape', &
-            '/tmp/ffc_session_transform_merge_nonconformable')
+            scratch_path('ffc_session_transform_merge_nonconformable'))
     end function test_merge_nonconformable
 
 end subroutine case_test_session_array_transform_intrinsics_compiler

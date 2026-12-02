@@ -10,7 +10,7 @@ module ffc_case_test_session_transfer_descriptor_compiler
 end module ffc_case_test_session_transfer_descriptor_compiler
 
 subroutine case_test_session_transfer_descriptor_compiler()
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     implicit none
     save
 
@@ -22,7 +22,7 @@ subroutine case_test_session_transfer_descriptor_compiler()
 
     call system_clock(clock)
     write (suffix, '(I0)') clock
-    work = '/var/tmp/ffc_transfer_descriptor_'//trim(suffix)
+    work = '/var'//scratch_path('ffc_transfer_descriptor_')//trim(suffix)
     call execute_command_line('mkdir -p '//work)
     passed = .true.
     do case_index = 1, 8
@@ -170,7 +170,7 @@ contains
             print *, 'FAIL: ffc refused case ', case_index, ': ', error_msg
             return
         end if
-        call execute_command_line('gfortran -std=f2018 '//stem//'.f90 -o '// &
+        call execute_command_line('gfortran -ffree-line-length-none -std=f2018 '//stem//'.f90 -o '// &
                                   stem//'.gfortran', exitstat=status)
         if (status /= 0) then
             print *, 'FAIL: gfortran refused case ', case_index

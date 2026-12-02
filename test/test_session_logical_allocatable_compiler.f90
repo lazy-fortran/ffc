@@ -13,7 +13,7 @@ subroutine case_test_session_logical_allocatable_compiler()
     ! Logical 1-D allocatable arrays through the direct LIRIC session: declare,
     ! allocate(a(n)), element write/read, constructor assign, whole-array
     ! print, and deallocate. Outputs match gfortran list-directed formatting.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -43,7 +43,7 @@ contains
             'end program main'
 
         test_constructor_assign_print = expect_output( &
-            source, ' T F T'//new_line('a'), '/tmp/ffc_logical_alloc_ctor')
+            source, ' T F T'//new_line('a'), scratch_path('ffc_logical_alloc_ctor'))
     end function test_constructor_assign_print
 
     logical function test_element_write_print()
@@ -60,7 +60,7 @@ contains
             'end program main'
 
         test_element_write_print = expect_output( &
-            source, ' T F T'//new_line('a'), '/tmp/ffc_logical_alloc_elem')
+            source, ' T F T'//new_line('a'), scratch_path('ffc_logical_alloc_elem'))
     end function test_element_write_print
 
     logical function test_element_read_stop()
@@ -77,7 +77,7 @@ contains
             'end program main'
 
         test_element_read_stop = expect_exit_status( &
-            source, 1, '/tmp/ffc_logical_alloc_read')
+            source, 1, scratch_path('ffc_logical_alloc_read'))
     end function test_element_read_stop
 
 end subroutine case_test_session_logical_allocatable_compiler

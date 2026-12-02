@@ -14,7 +14,7 @@ subroutine case_test_session_if_condition_general_compiler()
     ! (allocated(), a contained logical function), a plain logical array
     ! element, and .not./.and. trees over those, none of which the direct
     ! LIRIC session accepted before.
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_allocated_array_condition = expect_exit_status( &
-            source, 0, '/tmp/ffc_if_allocated_array_test')
+            source, 0, scratch_path('ffc_if_allocated_array_test'))
     end function test_allocated_array_condition
 
     logical function test_allocated_character_condition()
@@ -62,7 +62,7 @@ contains
             'end program main'
 
         test_allocated_character_condition = expect_exit_status( &
-            source, 0, '/tmp/ffc_if_allocated_char_test')
+            source, 0, scratch_path('ffc_if_allocated_char_test'))
     end function test_allocated_character_condition
 
     logical function test_logical_array_element_condition()
@@ -77,7 +77,7 @@ contains
             'end program main'
 
         test_logical_array_element_condition = expect_exit_status( &
-            source, 0, '/tmp/ffc_if_logical_array_element_test')
+            source, 0, scratch_path('ffc_if_logical_array_element_test'))
     end function test_logical_array_element_condition
 
     logical function test_contained_logical_function_condition()
@@ -94,7 +94,7 @@ contains
             'end program main'
 
         test_contained_logical_function_condition = expect_exit_status( &
-            source, 0, '/tmp/ffc_if_contained_logical_fn_test')
+            source, 0, scratch_path('ffc_if_contained_logical_fn_test'))
     end function test_contained_logical_function_condition
 
     logical function test_not_and_tree_over_calls()
@@ -108,7 +108,7 @@ contains
             'end program main'
 
         test_not_and_tree_over_calls = expect_output( &
-            source, ' combo'//new_line('a'), '/tmp/ffc_if_not_and_tree_test')
+            source, ' combo'//new_line('a'), scratch_path('ffc_if_not_and_tree_test'))
     end function test_not_and_tree_over_calls
 
     logical function test_inline_if_without_then()
@@ -121,7 +121,7 @@ contains
             'end program main'
 
         test_inline_if_without_then = expect_exit_status( &
-            source, 0, '/tmp/ffc_if_inline_no_then_test')
+            source, 0, scratch_path('ffc_if_inline_no_then_test'))
     end function test_inline_if_without_then
 
 end subroutine case_test_session_if_condition_general_compiler

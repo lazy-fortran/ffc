@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_derived_type_name_compiler
 end module ffc_case_test_session_reject_derived_type_name_compiler
 
 subroutine case_test_session_reject_derived_type_name_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -56,7 +56,7 @@ contains
 
         test_double_colon_intrinsic_name_rejected = expect_error_contains( &
             source, 'cannot be the same as an intrinsic type', &
-            '/tmp/ffc_session_reject_derived_name_colon')
+            scratch_path('ffc_session_reject_derived_name_colon'))
     end function test_double_colon_intrinsic_name_rejected
 
     subroutine expect_intrinsic_name_rejected(type_name, ok)
@@ -65,7 +65,7 @@ contains
         character(len=:), allocatable :: source, exe_path
 
         source = derived_type_source(type_name)
-        exe_path = '/tmp/ffc_session_reject_derived_name_'//trim(type_name)
+        exe_path = scratch_path('ffc_session_reject_derived_name_')//trim(type_name)
         if (.not. expect_error_contains(source, &
             'cannot be the same as an intrinsic type', exe_path)) then
             ok = .false.
@@ -84,7 +84,7 @@ contains
             'end program main'
 
         test_valid_near_miss_type_name_accepted = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_derived_name_near_miss')
+            source, 3, scratch_path('ffc_session_derived_name_near_miss'))
     end function test_valid_near_miss_type_name_accepted
 
     function derived_type_source(type_name) result(source)

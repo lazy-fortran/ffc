@@ -10,7 +10,7 @@ module ffc_case_test_session_assumed_shape_compiler
 end module ffc_case_test_session_assumed_shape_compiler
 
 subroutine case_test_session_assumed_shape_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -57,7 +57,7 @@ contains
             '          30'//new_line('a')
 
         test_rank1_integer = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_r1i')
+            scratch_path('ffc_session_assumed_shape_r1i'))
     end function test_rank1_integer
 
     logical function test_rank1_real_sum()
@@ -79,7 +79,7 @@ contains
             '   8.00000000    '//new_line('a')
 
         test_rank1_real_sum = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_r1f')
+            scratch_path('ffc_session_assumed_shape_r1f'))
     end function test_rank1_real_sum
 
     logical function test_rank2_integer()
@@ -109,7 +109,7 @@ contains
             '          22'//new_line('a')
 
         test_rank2_integer = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_r2i')
+            scratch_path('ffc_session_assumed_shape_r2i'))
     end function test_rank2_integer
 
     logical function test_rank3_forwarded()
@@ -140,7 +140,7 @@ contains
             '         222'//new_line('a')
 
         test_rank3_forwarded = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_r3_forwarded')
+            scratch_path('ffc_session_assumed_shape_r3_forwarded'))
     end function test_rank3_forwarded
 
 end subroutine case_test_session_assumed_shape_compiler

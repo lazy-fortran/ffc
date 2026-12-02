@@ -49,7 +49,7 @@ contains
 
         test_associate_array_section_read = expect_exit_status( &
             source, 9, &
-            '/tmp/ffc_session_associate_section_read')
+            scratch_path('ffc_session_associate_section_read'))
     end function test_associate_array_section_read
 
     logical function test_associate_array_section_write()
@@ -66,7 +66,7 @@ contains
 
         test_associate_array_section_write = expect_exit_status( &
             source, 99, &
-            '/tmp/ffc_session_associate_section_write')
+            scratch_path('ffc_session_associate_section_write'))
     end function test_associate_array_section_write
 
     logical function test_associate_rank2_section()
@@ -87,7 +87,7 @@ contains
             'end program main'
 
         test_associate_rank2_section = expect_exit_status( &
-            source, 99, '/tmp/ffc_session_associate_rank2_section')
+            source, 99, scratch_path('ffc_session_associate_rank2_section'))
     end function test_associate_rank2_section
 
     logical function test_associate_noncontiguous_rejected()
@@ -101,7 +101,7 @@ contains
 
         test_associate_noncontiguous_rejected = expect_error_contains( &
             source, 'complete first dimension', &
-            '/tmp/ffc_session_associate_noncontiguous')
+            scratch_path('ffc_session_associate_noncontiguous'))
     end function test_associate_noncontiguous_rejected
 
     logical function test_associate_component_read()
@@ -120,7 +120,7 @@ contains
 
         test_associate_component_read = expect_exit_status( &
             source, 5, &
-            '/tmp/ffc_session_associate_component_read')
+            scratch_path('ffc_session_associate_component_read'))
     end function test_associate_component_read
 
     logical function test_associate_component_write()
@@ -140,7 +140,7 @@ contains
 
         test_associate_component_write = expect_exit_status( &
             source, 42, &
-            '/tmp/ffc_session_associate_component_write')
+            scratch_path('ffc_session_associate_component_write'))
     end function test_associate_component_write
 
     logical function test_associate_allocatable_array_component()
@@ -177,7 +177,7 @@ contains
             'end program main'
 
         test_associate_allocatable_array_component = expect_exit_status( &
-            source, 6, '/tmp/ffc_session_associate_allocatable_array')
+            source, 6, scratch_path('ffc_session_associate_allocatable_array'))
     end function test_associate_allocatable_array_component
 
     logical function test_nested_associate_local_dummy()

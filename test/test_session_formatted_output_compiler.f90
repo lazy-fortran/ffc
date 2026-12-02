@@ -10,6 +10,7 @@ module ffc_case_test_session_formatted_output_compiler
 end module ffc_case_test_session_formatted_output_compiler
 
 subroutine case_test_session_formatted_output_compiler()
+    use ffc_test_support, only: scratch_path
     ! Byte-for-byte checks of explicit-format write/print to stdout against
     ! gfortran: the I/F/ES/A/L/X edit descriptors, repeat counts, embedded
     ! string literals, the '/' record terminator, and format reversion.
@@ -184,7 +185,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_'//stem
+        base = scratch_path('ffc_')//stem
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -212,7 +213,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', stem, ']: gfortran rejected source'

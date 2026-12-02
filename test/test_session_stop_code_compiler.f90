@@ -10,7 +10,7 @@ module ffc_case_test_session_stop_code_compiler
 end module ffc_case_test_session_stop_code_compiler
 
 subroutine case_test_session_stop_code_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -20,7 +20,7 @@ subroutine case_test_session_stop_code_compiler()
         'program main'//new_line('a')// &
         'stop 2 + 3 * 4'//new_line('a')// &
         'end program main', 14, &
-        '/tmp/ffc_session_stop_code_expr_test')) stop 1
+        scratch_path('ffc_session_stop_code_expr_test'))) stop 1
 
     print *, 'PASS: integer stop expression lowers through direct LIRIC session'
 end subroutine case_test_session_stop_code_compiler

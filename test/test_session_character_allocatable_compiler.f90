@@ -13,7 +13,7 @@ subroutine case_test_session_character_allocatable_compiler()
     ! Fixed-length character 1-D allocatable arrays through the direct LIRIC
     ! session: declare, allocate(a(n)) with blank-fill, element write/read,
     ! whole-array print, and deallocate.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
 
         test_element_write_print = expect_output( &
             source, ' hello     '//new_line('a')// &
-            ' world     '//new_line('a'), '/tmp/ffc_char_alloc_elem')
+            ' world     '//new_line('a'), scratch_path('ffc_char_alloc_elem'))
     end function test_element_write_print
 
     logical function test_whole_array_print()
@@ -61,7 +61,7 @@ contains
             'end program main'
 
         test_whole_array_print = expect_output( &
-            source, ' ab   cd   ef   '//new_line('a'), '/tmp/ffc_char_alloc_whole')
+            source, ' ab   cd   ef   '//new_line('a'), scratch_path('ffc_char_alloc_whole'))
     end function test_whole_array_print
 
     logical function test_blank_fill_unwritten_slot()
@@ -76,7 +76,7 @@ contains
             'end program main'
 
         test_blank_fill_unwritten_slot = expect_output( &
-            source, ' '//repeat(' ', 4)//new_line('a'), '/tmp/ffc_char_alloc_blank')
+            source, ' '//repeat(' ', 4)//new_line('a'), scratch_path('ffc_char_alloc_blank'))
     end function test_blank_fill_unwritten_slot
 
 end subroutine case_test_session_character_allocatable_compiler

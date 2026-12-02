@@ -10,7 +10,7 @@ module ffc_case_test_session_typebound_override_dispatch_compiler
 end module ffc_case_test_session_typebound_override_dispatch_compiler
 
 subroutine case_test_session_typebound_override_dispatch_compiler()
-    use ffc_test_support, only: expect_output, expect_output_matches_gfortran, &
+    use ffc_test_support, only: scratch_path, expect_output, expect_output_matches_gfortran, &
         expect_error_contains, expect_exe_has_symbol
     implicit none
     save
@@ -95,7 +95,7 @@ contains
 
         test_override_dispatches_by_dynamic_type = expect_output(source, &
             '         100'//new_line('a')//'         200'//new_line('a'), &
-            '/tmp/ffc_tbp_override_dispatch')
+            scratch_path('ffc_tbp_override_dispatch'))
     end function test_override_dispatches_by_dynamic_type
 
     logical function test_inherited_binding_still_reaches_parent()
@@ -123,7 +123,7 @@ contains
 
         test_inherited_binding_still_reaches_parent = expect_output(source, &
             '         300'//new_line('a')//'         300'//new_line('a'), &
-            '/tmp/ffc_tbp_inherited_slot')
+            scratch_path('ffc_tbp_inherited_slot'))
     end function test_inherited_binding_still_reaches_parent
 
     logical function test_three_level_hierarchy_picks_most_derived()
@@ -175,7 +175,7 @@ contains
 
         test_three_level_hierarchy_picks_most_derived = expect_output(source, &
             '          11'//new_line('a')//'          11'//new_line('a')// &
-            '          33'//new_line('a'), '/tmp/ffc_tbp_three_level')
+            '          33'//new_line('a'), scratch_path('ffc_tbp_three_level'))
     end function test_three_level_hierarchy_picks_most_derived
 
     logical function test_function_binding_dispatches()
@@ -221,7 +221,7 @@ contains
 
         test_function_binding_dispatches = expect_output(source, &
             '           7'//new_line('a')//'           9'//new_line('a'), &
-            '/tmp/ffc_tbp_function_dispatch')
+            scratch_path('ffc_tbp_function_dispatch'))
     end function test_function_binding_dispatches
 
     logical function test_identity_survives_repassing_before_dispatch()
@@ -250,7 +250,7 @@ contains
             'end program main'
 
         test_identity_survives_repassing_before_dispatch = expect_output(source, &
-            '         200'//new_line('a'), '/tmp/ffc_tbp_repassed_dispatch')
+            '         200'//new_line('a'), scratch_path('ffc_tbp_repassed_dispatch'))
     end function test_identity_survives_repassing_before_dispatch
 
     logical function test_monomorphic_receiver_stays_static()
@@ -272,7 +272,7 @@ contains
 
         test_monomorphic_receiver_stays_static = expect_output(source, &
             '         200'//new_line('a')//'         300'//new_line('a'), &
-            '/tmp/ffc_tbp_monomorphic')
+            scratch_path('ffc_tbp_monomorphic'))
     end function test_monomorphic_receiver_stays_static
 
     logical function test_vtable_symbols_are_emitted()
@@ -296,11 +296,11 @@ contains
             '  call run(e)'//new_line('a')// &
             'end program main'
 
-        ok = expect_exe_has_symbol(source, '/tmp/ffc_tbp_vtable_syms.o', &
+        ok = expect_exe_has_symbol(source, scratch_path('ffc_tbp_vtable_syms.o'), &
             '__ffc_vtable_h6d3a3a626173655f74')
-        if (.not. expect_exe_has_symbol(source, '/tmp/ffc_tbp_vtable_syms2.o', &
+        if (.not. expect_exe_has_symbol(source, scratch_path('ffc_tbp_vtable_syms2.o'), &
             '__ffc_vtable_h6d3a3a6578745f74')) ok = .false.
-        if (.not. expect_exe_has_symbol(source, '/tmp/ffc_tbp_vtable_syms3.o', &
+        if (.not. expect_exe_has_symbol(source, scratch_path('ffc_tbp_vtable_syms3.o'), &
             '__ffc_type_anchor')) ok = .false.
         test_vtable_symbols_are_emitted = ok
     end function test_vtable_symbols_are_emitted
@@ -346,19 +346,19 @@ contains
         test_same_named_bound_types_do_not_collide = &
             expect_output_matches_gfortran(source, 'same_named_bound_vtables')
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_same_named_identity_symbols.o', &
+            scratch_path('ffc_same_named_identity_symbols.o'), &
             '__ffc_type_info_h615f5f623a3a74')) &
             test_same_named_bound_types_do_not_collide = .false.
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_same_named_identity_symbols2.o', &
+            scratch_path('ffc_same_named_identity_symbols2.o'), &
             '__ffc_type_info_h613a3a625f5f74')) &
             test_same_named_bound_types_do_not_collide = .false.
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_same_named_vtable_symbols.o', &
+            scratch_path('ffc_same_named_vtable_symbols.o'), &
             '__ffc_vtable_h615f5f623a3a74')) &
             test_same_named_bound_types_do_not_collide = .false.
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_same_named_vtable_symbols2.o', &
+            scratch_path('ffc_same_named_vtable_symbols2.o'), &
             '__ffc_vtable_h613a3a625f5f74')) &
             test_same_named_bound_types_do_not_collide = .false.
     end function test_same_named_bound_types_do_not_collide
@@ -399,11 +399,11 @@ contains
         test_underscore_escape_boundaries_do_not_collide = &
             expect_output_matches_gfortran(source, 'underscore_escape_boundaries')
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_underscore_escape_info1.o', &
+            scratch_path('ffc_underscore_escape_info1.o'), &
             '__ffc_type_info_h6d3a3a615f')) &
             test_underscore_escape_boundaries_do_not_collide = .false.
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_underscore_escape_info2.o', &
+            scratch_path('ffc_underscore_escape_info2.o'), &
             '__ffc_type_info_h6d3a3a615f75')) &
             test_underscore_escape_boundaries_do_not_collide = .false.
     end function test_underscore_escape_boundaries_do_not_collide
@@ -441,7 +441,7 @@ contains
 
         test_duplicate_binding_is_rejected = expect_error_contains(source, &
             'declares the type-bound procedure "speak" more than once', &
-            '/tmp/ffc_tbp_duplicate_binding')
+            scratch_path('ffc_tbp_duplicate_binding'))
     end function test_duplicate_binding_is_rejected
 
     logical function test_deferred_bindings_dispatch()

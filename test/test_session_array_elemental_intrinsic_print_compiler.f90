@@ -10,6 +10,7 @@ module ffc_case_test_session_array_elemental_intrinsic_print_compiler
 end module ffc_case_test_session_array_elemental_intrinsic_print_compiler
 
 subroutine case_test_session_array_elemental_intrinsic_print_compiler()
+    use ffc_test_support, only: scratch_path
     ! Verify list-directed print of a whole-array elemental intrinsic expression
     ! (print *, sin(x) for an array x) materialises the elementwise result and
     ! prints byte-for-byte like gfortran, instead of leaking uninitialised
@@ -98,7 +99,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_arrelem_'//trim(stem)
+        base = scratch_path('ffc_arrelem_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -125,7 +126,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

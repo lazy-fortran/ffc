@@ -10,7 +10,7 @@ module ffc_case_test_session_select_case_compiler
 end module ffc_case_test_session_select_case_compiler
 
 subroutine case_test_session_select_case_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -82,7 +82,7 @@ contains
         test_select_case_character_element_selector = expect_output(source, &
             ' A'//new_line('a')//' b-l'//new_line('a')//' m+'//new_line('a')// &
             ' z'//new_line('a')//' tag'//new_line('a'), &
-            '/tmp/ffc_select_char_element_test')
+            scratch_path('ffc_select_char_element_test'))
     end function test_select_case_character_element_selector
 
     logical function test_select_case_non_terminating_arms()
@@ -106,7 +106,7 @@ contains
             'end program main'
 
         test_select_case_non_terminating_arms = expect_exit_status( &
-            source, 20, '/tmp/ffc_select_nonterm_test')
+            source, 20, scratch_path('ffc_select_nonterm_test'))
     end function test_select_case_non_terminating_arms
 
     logical function test_select_case_partially_terminating()
@@ -129,7 +129,7 @@ contains
             'end program main'
 
         test_select_case_partially_terminating = expect_exit_status( &
-            source, 20, '/tmp/ffc_select_partterm_test')
+            source, 20, scratch_path('ffc_select_partterm_test'))
     end function test_select_case_partially_terminating
 
     logical function test_select_case_one_arm_matches()
@@ -146,7 +146,7 @@ contains
             'end program main'
 
         test_select_case_one_arm_matches = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_select_match_test')
+            source, 11, scratch_path('ffc_session_select_match_test'))
     end function test_select_case_one_arm_matches
 
     logical function test_select_case_one_arm_default()
@@ -163,7 +163,7 @@ contains
             'end program main'
 
         test_select_case_one_arm_default = expect_exit_status( &
-            source, 99, '/tmp/ffc_session_select_default_test')
+            source, 99, scratch_path('ffc_session_select_default_test'))
     end function test_select_case_one_arm_default
 
     logical function test_select_case_three_arms_matches_first()
@@ -184,7 +184,7 @@ contains
             'end program main'
 
         test_select_case_three_arms_matches_first = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_select_first_test')
+            source, 11, scratch_path('ffc_session_select_first_test'))
     end function test_select_case_three_arms_matches_first
 
     logical function test_select_case_three_arms_matches_middle()
@@ -205,7 +205,7 @@ contains
             'end program main'
 
         test_select_case_three_arms_matches_middle = expect_exit_status( &
-            source, 22, '/tmp/ffc_session_select_middle_test')
+            source, 22, scratch_path('ffc_session_select_middle_test'))
     end function test_select_case_three_arms_matches_middle
 
     logical function test_select_case_three_arms_matches_default()
@@ -226,7 +226,7 @@ contains
             'end program main'
 
         test_select_case_three_arms_matches_default = expect_exit_status( &
-            source, 99, '/tmp/ffc_session_select_three_default_test')
+            source, 99, scratch_path('ffc_session_select_three_default_test'))
     end function test_select_case_three_arms_matches_default
 
     logical function test_select_case_multi_label_first_matches()
@@ -243,7 +243,7 @@ contains
             'end program main'
 
         test_select_case_multi_label_first_matches = expect_exit_status( &
-            source, 25, '/tmp/ffc_session_select_multi_first_test')
+            source, 25, scratch_path('ffc_session_select_multi_first_test'))
     end function test_select_case_multi_label_first_matches
 
     logical function test_select_case_multi_label_second_matches()
@@ -260,7 +260,7 @@ contains
             'end program main'
 
         test_select_case_multi_label_second_matches = expect_exit_status( &
-            source, 25, '/tmp/ffc_session_select_multi_second_test')
+            source, 25, scratch_path('ffc_session_select_multi_second_test'))
     end function test_select_case_multi_label_second_matches
 
     logical function test_select_case_multi_label_no_match()
@@ -277,7 +277,7 @@ contains
             'end program main'
 
         test_select_case_multi_label_no_match = expect_exit_status( &
-            source, 99, '/tmp/ffc_session_select_multi_none_test')
+            source, 99, scratch_path('ffc_session_select_multi_none_test'))
     end function test_select_case_multi_label_no_match
 
     logical function test_select_case_character_match()
@@ -296,7 +296,7 @@ contains
             'end program main'
 
         test_select_case_character_match = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_select_char_match_test')
+            source, 2, scratch_path('ffc_session_select_char_match_test'))
     end function test_select_case_character_match
 
     logical function test_select_case_character_default()
@@ -313,7 +313,7 @@ contains
             'end program main'
 
         test_select_case_character_default = expect_exit_status( &
-            source, 9, '/tmp/ffc_session_select_char_default_test')
+            source, 9, scratch_path('ffc_session_select_char_default_test'))
     end function test_select_case_character_default
 
     logical function test_select_case_character_blank_padded()
@@ -331,7 +331,7 @@ contains
             'end program main'
 
         test_select_case_character_blank_padded = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_select_char_padded_test')
+            source, 2, scratch_path('ffc_session_select_char_padded_test'))
     end function test_select_case_character_blank_padded
 
     logical function test_select_case_character_initialized_empty_arm()
@@ -355,7 +355,7 @@ contains
 
         test_select_case_character_initialized_empty_arm = expect_output( &
             source, ' Your grade is B'//new_line('a'), &
-            '/tmp/ffc_session_select_char_initialized_test')
+            scratch_path('ffc_session_select_char_initialized_test'))
     end function test_select_case_character_initialized_empty_arm
 
     logical function test_select_case_closed_range()
@@ -372,7 +372,7 @@ contains
             'end program main'
 
         test_select_case_closed_range = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_select_closed_range_test')
+            source, 11, scratch_path('ffc_session_select_closed_range_test'))
     end function test_select_case_closed_range
 
     logical function test_select_case_unbounded_low()
@@ -389,7 +389,7 @@ contains
             'end program main'
 
         test_select_case_unbounded_low = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_select_unbounded_low_test')
+            source, 11, scratch_path('ffc_session_select_unbounded_low_test'))
     end function test_select_case_unbounded_low
 
     logical function test_select_case_unbounded_high()
@@ -406,7 +406,7 @@ contains
             'end program main'
 
         test_select_case_unbounded_high = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_select_unbounded_high_test')
+            source, 11, scratch_path('ffc_session_select_unbounded_high_test'))
     end function test_select_case_unbounded_high
 
     logical function test_select_case_mixed_labels_and_ranges()
@@ -423,7 +423,7 @@ contains
             'end program main'
 
         test_select_case_mixed_labels_and_ranges = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_select_mixed_range_test')
+            source, 11, scratch_path('ffc_session_select_mixed_range_test'))
     end function test_select_case_mixed_labels_and_ranges
 
     logical function test_select_case_no_default_match()
@@ -440,7 +440,7 @@ contains
             'end program main'
 
         test_select_case_no_default_match = expect_exit_status( &
-            source, 22, '/tmp/ffc_session_select_no_default_match_test')
+            source, 22, scratch_path('ffc_session_select_no_default_match_test'))
     end function test_select_case_no_default_match
 
     logical function test_select_case_no_default_fallthrough()
@@ -458,7 +458,7 @@ contains
             'end program main'
 
         test_select_case_no_default_fallthrough = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_select_no_default_fall_test')
+            source, 7, scratch_path('ffc_session_select_no_default_fall_test'))
     end function test_select_case_no_default_fallthrough
 
 end subroutine case_test_session_select_case_compiler

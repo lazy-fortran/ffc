@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_boz_array_constructor_compiler
 end module ffc_case_test_session_reject_boz_array_constructor_compiler
 
 subroutine case_test_session_reject_boz_array_constructor_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -42,7 +42,7 @@ contains
 
         test_boz_in_constructor_rejected = expect_error_contains( &
             source, 'cannot appear in an array constructor', &
-            '/tmp/ffc_session_boz_ctor_reject')
+            scratch_path('ffc_session_boz_ctor_reject'))
     end function test_boz_in_constructor_rejected
 
     logical function test_boz_assignment_accepted()
@@ -57,7 +57,7 @@ contains
             'end program main'
 
         test_boz_assignment_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_boz_scalar_accept')
+            source, 0, scratch_path('ffc_session_boz_scalar_accept'))
     end function test_boz_assignment_accepted
 
 end subroutine case_test_session_reject_boz_array_constructor_compiler

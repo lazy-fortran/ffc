@@ -15,7 +15,7 @@ subroutine case_test_session_transfer_array_compiler()
     ! The bit pattern of each source element is reinterpreted as the mold's
     ! type and stored into the whole-array target; SIZE, when present, fixes
     ! the number of result elements.
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
     logical :: all_passed
@@ -54,7 +54,7 @@ contains
             'end program main'
         test_array_to_array = expect_output( &
             source, '  1065353216'//new_line('a')//'  1073741824'//new_line('a'), &
-            '/tmp/ffc_transfer_arr2arr_test')
+            scratch_path('ffc_transfer_arr2arr_test'))
     end function test_array_to_array
 
     logical function test_scalar_to_array()
@@ -70,7 +70,7 @@ contains
             'end program main'
         test_scalar_to_array = expect_output( &
             source, '  1065353216'//new_line('a'), &
-            '/tmp/ffc_transfer_scal2arr_test')
+            scratch_path('ffc_transfer_scal2arr_test'))
     end function test_scalar_to_array
 
     logical function test_array_to_scalar()
@@ -87,7 +87,7 @@ contains
             'end program main'
         test_array_to_scalar = expect_output( &
             source, '  1073741824'//new_line('a'), &
-            '/tmp/ffc_transfer_arr2scal_test')
+            scratch_path('ffc_transfer_arr2scal_test'))
     end function test_array_to_scalar
 
     logical function test_explicit_size()
@@ -107,7 +107,7 @@ contains
         test_explicit_size = expect_output( &
             source, '   1.00000000    '//new_line('a')// &
             '   2.00000000    '//new_line('a'), &
-            '/tmp/ffc_transfer_size_test')
+            scratch_path('ffc_transfer_size_test'))
     end function test_explicit_size
 
     logical function test_real64_array()
@@ -126,7 +126,7 @@ contains
         test_real64_array = expect_output( &
             source, '   1.0000000000000000     '//new_line('a')// &
             '   2.0000000000000000     '//new_line('a'), &
-            '/tmp/ffc_transfer_r64_test')
+            scratch_path('ffc_transfer_r64_test'))
     end function test_real64_array
 
     logical function test_negative_size_rejected()
@@ -141,7 +141,7 @@ contains
             '  print *, a(1)'//new_line('a')// &
             'end program main'
         test_negative_size_rejected = expect_error_contains( &
-            source, 'transfer size', '/tmp/ffc_transfer_negsize_test')
+            source, 'transfer size', scratch_path('ffc_transfer_negsize_test'))
     end function test_negative_size_rejected
 
 end subroutine case_test_session_transfer_array_compiler

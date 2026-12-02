@@ -10,7 +10,7 @@ module ffc_case_test_session_size_i64_compiler
 end module ffc_case_test_session_size_i64_compiler
 
 subroutine case_test_session_size_i64_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -37,7 +37,7 @@ subroutine case_test_session_size_i64_compiler()
         '    if (runtime_a /= 5_8) error stop 3'//new_line('a')// &
         '    if (runtime_b /= 5_8) error stop 4'//new_line('a')// &
         '  end subroutine check_runtime_size'//new_line('a')// &
-        'end program main', 0, '/tmp/ffc_session_size_i64')) stop 1
+        'end program main', 0, scratch_path('ffc_session_size_i64'))) stop 1
 
     print *, 'PASS: SIZE widens fixed and runtime extents to integer(8)'
 end subroutine case_test_session_size_i64_compiler

@@ -10,6 +10,7 @@ module ffc_case_test_session_command_argument_compiler
 end module ffc_case_test_session_command_argument_compiler
 
 subroutine case_test_session_command_argument_compiler()
+    use ffc_test_support, only: scratch_path
     ! command_argument_count() and get_command_argument(i, value). The
     ! compiled binaries are invoked with arguments to check the runtime
     ! behaviour against gfortran.
@@ -62,12 +63,14 @@ contains
     end function build
 
     logical function test_count_no_args()
-        character(len=*), parameter :: exe = '/tmp/ffc_argc_none'
+        character(len=:), allocatable :: exe
         integer :: status
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
             '  stop command_argument_count()'//new_line('a')// &
             'end program main'
+
+        exe = scratch_path('ffc_argc_none')
 
         test_count_no_args = .false.
         if (.not. build(source, exe)) return
@@ -80,12 +83,14 @@ contains
     end function test_count_no_args
 
     logical function test_count_three_args()
-        character(len=*), parameter :: exe = '/tmp/ffc_argc_three'
+        character(len=:), allocatable :: exe
         integer :: status
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
             '  stop command_argument_count()'//new_line('a')// &
             'end program main'
+
+        exe = scratch_path('ffc_argc_three')
 
         test_count_three_args = .false.
         if (.not. build(source, exe)) return
@@ -98,8 +103,8 @@ contains
     end function test_count_three_args
 
     logical function test_get_first_argument()
-        character(len=*), parameter :: exe = '/tmp/ffc_getarg_first'
-        character(len=*), parameter :: out = '/tmp/ffc_getarg_first.out'
+        character(len=:), allocatable :: exe
+        character(len=:), allocatable :: out
         integer :: status
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
@@ -107,6 +112,9 @@ contains
             '  call get_command_argument(1, arg)'//new_line('a')// &
             "  print '(A)', trim(arg)"//new_line('a')// &
             'end program main'
+
+        exe = scratch_path('ffc_getarg_first')
+        out = scratch_path('ffc_getarg_first.out')
 
         test_get_first_argument = .false.
         if (.not. build(source, exe)) return
@@ -118,8 +126,8 @@ contains
     end function test_get_first_argument
 
     logical function test_get_argument_blank_padded()
-        character(len=*), parameter :: exe = '/tmp/ffc_getarg_pad'
-        character(len=*), parameter :: out = '/tmp/ffc_getarg_pad.out'
+        character(len=:), allocatable :: exe
+        character(len=:), allocatable :: out
         integer :: status
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
@@ -127,6 +135,9 @@ contains
             '  call get_command_argument(1, arg)'//new_line('a')// &
             "  print '(A)', arg"//new_line('a')// &
             'end program main'
+
+        exe = scratch_path('ffc_getarg_pad')
+        out = scratch_path('ffc_getarg_pad.out')
 
         test_get_argument_blank_padded = .false.
         if (.not. build(source, exe)) return

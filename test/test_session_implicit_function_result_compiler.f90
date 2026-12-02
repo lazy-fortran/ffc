@@ -10,6 +10,7 @@ module ffc_case_test_session_implicit_function_result_compiler
 end module ffc_case_test_session_implicit_function_result_compiler
 
 subroutine case_test_session_implicit_function_result_compiler()
+    use ffc_test_support, only: scratch_path
     ! Verify a function whose result type is left to Fortran implicit typing
     ! (no explicit result type and no body declaration of the result variable)
     ! lowers with the kind derived from the default letter rule: i-n integer,
@@ -72,7 +73,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_implres_'//trim(stem)
+        base = scratch_path('ffc_implres_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -99,7 +100,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

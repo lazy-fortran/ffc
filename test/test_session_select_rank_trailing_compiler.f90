@@ -14,7 +14,7 @@ subroutine case_test_session_select_rank_trailing_compiler()
     ! whose chosen arm sets a scalar a trailing print reads back. ffc resolves
     ! the dummy's rank from the caller's actual, so the construct dispatches at
     ! compile time and the trailing statement runs as a sibling.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -56,7 +56,7 @@ contains
             'end program main'
 
         test_rank_one_actual_then_print = expect_output( &
-            source, '           1'//nl, '/tmp/ffc_select_rank_trailing_one')
+            source, '           1'//nl, scratch_path('ffc_select_rank_trailing_one'))
     end function test_rank_one_actual_then_print
 
     logical function test_rank_two_actual_then_print()
@@ -83,7 +83,7 @@ contains
             'end program main'
 
         test_rank_two_actual_then_print = expect_output( &
-            source, '           2'//nl, '/tmp/ffc_select_rank_trailing_two')
+            source, '           2'//nl, scratch_path('ffc_select_rank_trailing_two'))
     end function test_rank_two_actual_then_print
 
 end subroutine case_test_session_select_rank_trailing_compiler

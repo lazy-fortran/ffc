@@ -17,7 +17,7 @@ subroutine case_test_session_random_seed_compiler()
     ! The oracles are observable invariants of the generated program: the
     ! reported seed size is positive, PUT/GET round-trips, and re-seeding
     ! with the same value replays the same draw.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -54,7 +54,7 @@ contains
             'end program main'
 
         test_default_seed_runs = expect_output( &
-            source, ' INRANGE'//new_line('a'), '/tmp/ffc_random_seed_default')
+            source, ' INRANGE'//new_line('a'), scratch_path('ffc_random_seed_default'))
     end function test_default_seed_runs
 
     logical function test_size_is_positive()
@@ -73,7 +73,7 @@ contains
             'end program main'
 
         test_size_is_positive = expect_output( &
-            source, ' POSITIVE'//new_line('a'), '/tmp/ffc_random_seed_size')
+            source, ' POSITIVE'//new_line('a'), scratch_path('ffc_random_seed_size'))
     end function test_size_is_positive
 
     logical function test_put_get_round_trip()
@@ -93,7 +93,7 @@ contains
             'end program main'
 
         test_put_get_round_trip = expect_output( &
-            source, ' ROUNDTRIP'//new_line('a'), '/tmp/ffc_random_seed_roundtrip')
+            source, ' ROUNDTRIP'//new_line('a'), scratch_path('ffc_random_seed_roundtrip'))
     end function test_put_get_round_trip
 
     logical function test_put_replays_sequence()
@@ -120,7 +120,7 @@ contains
             'end program main'
 
         test_put_replays_sequence = expect_output( &
-            source, ' REPLAYED'//new_line('a'), '/tmp/ffc_random_seed_replay')
+            source, ' REPLAYED'//new_line('a'), scratch_path('ffc_random_seed_replay'))
     end function test_put_replays_sequence
 
 end subroutine case_test_session_random_seed_compiler

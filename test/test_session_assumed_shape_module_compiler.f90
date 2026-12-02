@@ -10,7 +10,7 @@ module ffc_case_test_session_assumed_shape_module_compiler
 end module ffc_case_test_session_assumed_shape_module_compiler
 
 subroutine case_test_session_assumed_shape_module_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -52,7 +52,7 @@ contains
             '   2.50000000    '//new_line('a')
 
         test_module_rank1_real = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_mod_r1f')
+            scratch_path('ffc_session_assumed_shape_mod_r1f'))
     end function test_module_rank1_real
 
     logical function test_module_rank2_inquiry()
@@ -92,7 +92,7 @@ contains
             '          23'//new_line('a')
 
         test_module_rank2_inquiry = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_mod_r2i')
+            scratch_path('ffc_session_assumed_shape_mod_r2i'))
     end function test_module_rank2_inquiry
 
     logical function test_param_dim_actual()
@@ -116,7 +116,7 @@ contains
             '          30'//new_line('a')
 
         test_param_dim_actual = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_param_dim')
+            scratch_path('ffc_session_assumed_shape_param_dim'))
     end function test_param_dim_actual
 
 end subroutine case_test_session_assumed_shape_module_compiler

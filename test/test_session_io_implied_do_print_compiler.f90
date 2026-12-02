@@ -15,7 +15,7 @@ subroutine case_test_session_io_implied_do_print_compiler()
     ! item in the statement, so the element type and the list-directed
     ! separator rule are decided in exactly one place. Every expectation is
     ! gfortran's output.
-    use ffc_test_support, only: expect_output, expect_output_matches_gfortran, &
+    use ffc_test_support, only: scratch_path, expect_output, expect_output_matches_gfortran, &
         expect_error_contains
     implicit none
     save
@@ -73,14 +73,14 @@ contains
             'print "(I0)", (i, -i, i=1,2)'//new_line('a')// &
             'end program main', '1'//new_line('a')//'-1'//new_line('a')// &
             '2'//new_line('a')//'-2'//new_line('a'), &
-            '/tmp/ffc_fmt_multi_objects')
+            scratch_path('ffc_fmt_multi_objects'))
         if (.not. expect_output( &
             'program main'//new_line('a')// &
             'integer :: i, j'//new_line('a')// &
             'print "(I0)", ((i, i=1,2), j=1,2)'//new_line('a')// &
             'end program main', '1'//new_line('a')//'2'//new_line('a')// &
             '1'//new_line('a')//'2'//new_line('a'), &
-            '/tmp/ffc_fmt_nested_objects')) then
+            scratch_path('ffc_fmt_nested_objects'))) then
             test_formatted_objects_refused = .false.
         end if
         if (.not. refuse_formatted('print "()", (i, -i, i=1,2)', 'empty', &
@@ -97,7 +97,7 @@ contains
             'write(*, "(I0)") (i, -i, i=1,2)'//new_line('a')// &
             'end program main', '1'//new_line('a')//'-1'//new_line('a')// &
             '2'//new_line('a')//'-2'//new_line('a'), &
-            '/tmp/ffc_fmt_write_objects')) then
+            scratch_path('ffc_fmt_write_objects'))) then
             test_formatted_objects_refused = .false.
         end if
     end function test_formatted_objects_refused
@@ -110,7 +110,7 @@ contains
             'integer :: i, j'//new_line('a')//statement//new_line('a')// &
             'end program main'
         refused = expect_error_contains(source, message, &
-            '/tmp/ffc_formatted_'//stem//'_objects')
+            scratch_path('ffc_formatted_')//stem//'_objects')
     end function refuse_formatted
 
     logical function test_other_io_objects_refused()
@@ -126,9 +126,9 @@ contains
             'end program main'
 
         test_other_io_objects_refused = expect_error_contains(read_source, &
-            'expected identifier assignment target', '/var/tmp/ffc_read_io_objects')
+            'expected identifier assignment target', '/var'//scratch_path('ffc_read_io_objects'))
         if (.not. expect_error_contains(write_source, &
-            'only supports integer expressions', '/var/tmp/ffc_write_io_objects')) then
+            'only supports integer expressions', '/var'//scratch_path('ffc_write_io_objects'))) then
             test_other_io_objects_refused = .false.
         end if
     end function test_other_io_objects_refused
@@ -148,7 +148,7 @@ contains
 
         test_character_elements_print_as_characters = expect_output( &
             source, ' abcdef'//new_line('a'), &
-            '/tmp/ffc_session_implied_do_char_test')
+            scratch_path('ffc_session_implied_do_char_test'))
     end function test_character_elements_print_as_characters
 
     logical function test_integer_elements_still_print_as_integers()
@@ -167,7 +167,7 @@ contains
         test_integer_elements_still_print_as_integers = expect_output( &
             source, &
             '          10          20          30'//new_line('a'), &
-            '/tmp/ffc_session_implied_do_int_test')
+            scratch_path('ffc_session_implied_do_int_test'))
     end function test_integer_elements_still_print_as_integers
 
     logical function test_implied_do_among_other_items()
@@ -185,7 +185,7 @@ contains
 
         test_implied_do_among_other_items = expect_output( &
             source, ' tagabcdefend'//new_line('a'), &
-            '/tmp/ffc_session_implied_do_mixed_test')
+            scratch_path('ffc_session_implied_do_mixed_test'))
     end function test_implied_do_among_other_items
 
     logical function test_implied_do_with_step()
@@ -203,7 +203,7 @@ contains
         test_implied_do_with_step = expect_output( &
             source, &
             '         100         300         500'//new_line('a'), &
-            '/tmp/ffc_session_implied_do_step_test')
+            scratch_path('ffc_session_implied_do_step_test'))
     end function test_implied_do_with_step
 
     logical function test_array_constructor_implied_do()
@@ -217,7 +217,7 @@ contains
 
         test_array_constructor_implied_do = expect_output( &
             source, '           1           2           3           4'// &
-            new_line('a'), '/tmp/ffc_session_array_ctor_implied_do')
+            new_line('a'), scratch_path('ffc_session_array_ctor_implied_do'))
     end function test_array_constructor_implied_do
 
 end subroutine case_test_session_io_implied_do_print_compiler

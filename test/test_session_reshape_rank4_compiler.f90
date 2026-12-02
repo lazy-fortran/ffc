@@ -10,7 +10,7 @@ module ffc_case_test_session_reshape_rank4_compiler
 end module ffc_case_test_session_reshape_rank4_compiler
 
 subroutine case_test_session_reshape_rank4_compiler()
-    use ffc_test_support, only: expect_output, expect_output_matches_gfortran
+    use ffc_test_support, only: scratch_path, expect_output, expect_output_matches_gfortran
     implicit none
     save
 
@@ -59,7 +59,7 @@ subroutine case_test_session_reshape_rank4_compiler()
 
     print *, '=== direct session reshape rank-4 compiler test ==='
     if (.not. expect_output(source, expected, &
-            '/tmp/ffc_session_reshape_rank4_expected')) then
+            scratch_path('ffc_session_reshape_rank4_expected'))) then
         print *, 'FAIL: independent rank-4 expected-value oracle'
         stop 1
     end if

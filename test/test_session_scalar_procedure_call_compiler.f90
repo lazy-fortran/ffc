@@ -10,7 +10,7 @@ module ffc_case_test_session_scalar_procedure_call_compiler
 end module ffc_case_test_session_scalar_procedure_call_compiler
 
 subroutine case_test_session_scalar_procedure_call_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status, &
                                 expect_exe_has_symbol
     implicit none
     save
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_complex_scalar_argument = expect_exit_status( &
-            source, 8, '/tmp/ffc_session_scalar_proc_complex')
+            source, 8, scratch_path('ffc_session_scalar_proc_complex'))
     end function test_complex_scalar_argument
 
     logical function test_character_scalar_argument_and_result()
@@ -74,7 +74,7 @@ contains
             'end program main'
 
         test_character_scalar_argument_and_result = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_scalar_proc_character')
+            source, 0, scratch_path('ffc_session_scalar_proc_character'))
     end function test_character_scalar_argument_and_result
 
     logical function test_derived_scalar_argument_and_result()
@@ -98,7 +98,7 @@ contains
             'end program main'
 
         test_derived_scalar_argument_and_result = expect_exit_status( &
-            source, 35, '/tmp/ffc_session_scalar_proc_derived')
+            source, 35, scratch_path('ffc_session_scalar_proc_derived'))
     end function test_derived_scalar_argument_and_result
 
     logical function test_top_level_scalar_calls()
@@ -128,7 +128,7 @@ contains
             'end subroutine top_set'
 
         test_top_level_scalar_calls = expect_exit_status( &
-            source, 10, '/tmp/ffc_session_scalar_proc_top_level')
+            source, 10, scratch_path('ffc_session_scalar_proc_top_level'))
     end function test_top_level_scalar_calls
 
     logical function test_wrong_arity_diagnostic()
@@ -145,7 +145,7 @@ contains
 
         test_wrong_arity_diagnostic = expect_error_contains( &
             source, 'More actual than formal arguments', &
-            '/tmp/ffc_session_scalar_proc_arity')
+            scratch_path('ffc_session_scalar_proc_arity'))
     end function test_wrong_arity_diagnostic
 
     logical function test_incompatible_type_diagnostic()
@@ -163,7 +163,7 @@ contains
             'end program main'
 
         test_incompatible_type_diagnostic = expect_error_contains( &
-            source, 'mismatched', '/tmp/ffc_session_scalar_proc_type')
+            source, 'mismatched', scratch_path('ffc_session_scalar_proc_type'))
     end function test_incompatible_type_diagnostic
 
     logical function test_host_interface_is_external()
@@ -190,12 +190,12 @@ contains
             'end program main'
 
         test_host_interface_is_external = expect_exe_has_symbol( &
-            source, '/tmp/ffc_session_scalar_proc_missing.o', 'missing_body', &
+            source, scratch_path('ffc_session_scalar_proc_missing.o'), 'missing_body', &
             defined=.false.)
         if (.not. test_host_interface_is_external) return
         test_host_interface_is_external = expect_error_contains( &
             source, 'linker failed', &
-            '/tmp/ffc_session_scalar_proc_missing')
+            scratch_path('ffc_session_scalar_proc_missing'))
     end function test_host_interface_is_external
 
 end subroutine case_test_session_scalar_procedure_call_compiler

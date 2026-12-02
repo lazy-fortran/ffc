@@ -10,7 +10,7 @@ module ffc_case_test_session_module_derived_variable_compiler
 end module ffc_case_test_session_module_derived_variable_compiler
 
 subroutine case_test_session_module_derived_variable_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
             'end program main'
 
         test_module_derived_integer_defaults = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_mod_derived_int_test')
+            source, 42, scratch_path('ffc_session_mod_derived_int_test'))
     end function test_module_derived_integer_defaults
 
     logical function test_module_derived_use_rename()
@@ -66,7 +66,7 @@ contains
             'end program main'
 
         test_module_derived_use_rename = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_mod_derived_rename_test')
+            source, 7, scratch_path('ffc_session_mod_derived_rename_test'))
     end function test_module_derived_use_rename
 
     logical function test_module_derived_real_logical_defaults()
@@ -87,7 +87,7 @@ contains
 
         test_module_derived_real_logical_defaults = expect_output( &
             source, '   2.50000000     F'//new_line('a'), &
-            '/tmp/ffc_session_mod_derived_real_test')
+            scratch_path('ffc_session_mod_derived_real_test'))
     end function test_module_derived_real_logical_defaults
 
     logical function test_module_derived_constructor_init()
@@ -108,7 +108,7 @@ contains
             'end program main'
 
         test_module_derived_constructor_init = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_mod_derived_ctor_test')
+            source, 5, scratch_path('ffc_session_mod_derived_ctor_test'))
     end function test_module_derived_constructor_init
 
     logical function test_module_derived_parameter()
@@ -129,7 +129,7 @@ contains
             'end program main'
 
         test_module_derived_parameter = expect_exit_status( &
-            source, 47, '/tmp/ffc_session_mod_derived_param_test')
+            source, 47, scratch_path('ffc_session_mod_derived_param_test'))
     end function test_module_derived_parameter
 
 end subroutine case_test_session_module_derived_variable_compiler

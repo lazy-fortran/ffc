@@ -10,7 +10,7 @@ module ffc_case_test_session_generic_interface_compiler
 end module ffc_case_test_session_generic_interface_compiler
 
 subroutine case_test_session_generic_interface_compiler()
-    use ffc_test_support, only: expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -62,7 +62,7 @@ contains
 
         ! foo(5) -> foo_int(5) -> 5 + 10 = 15
         test_generic_integer_specific = expect_exit_status( &
-            source, 15, '/tmp/ffc_session_generic_int')
+            source, 15, scratch_path('ffc_session_generic_int'))
     end function test_generic_integer_specific
 
     logical function test_generic_real_specific()
@@ -92,7 +92,7 @@ contains
 
         ! foo(3.0) -> foo_real(3.0) -> int(3.0) + 20 = 23
         test_generic_real_specific = expect_exit_status( &
-            source, 23, '/tmp/ffc_session_generic_real')
+            source, 23, scratch_path('ffc_session_generic_real'))
     end function test_generic_real_specific
 
     logical function test_generic_real_result()
@@ -118,7 +118,7 @@ contains
             'end program main'
 
         test_generic_real_result = expect_exit_status( &
-            source, 8, '/tmp/ffc_session_generic_real_result')
+            source, 8, scratch_path('ffc_session_generic_real_result'))
     end function test_generic_real_result
 
     logical function test_generic_subroutine()
@@ -151,7 +151,7 @@ contains
 
         ! print_val(7, result) -> print_int(7, result) -> result = 7 + 1 = 8
         test_generic_subroutine = expect_exit_status( &
-            source, 8, '/tmp/ffc_session_generic_sub')
+            source, 8, scratch_path('ffc_session_generic_sub'))
     end function test_generic_subroutine
 
     logical function test_generic_full_signature_dispatch()
@@ -187,7 +187,7 @@ contains
             'end program main'
 
         test_generic_full_signature_dispatch = expect_exit_status( &
-            source, 111, '/tmp/ffc_session_generic_sig')
+            source, 111, scratch_path('ffc_session_generic_sig'))
     end function test_generic_full_signature_dispatch
 
     logical function test_generic_rank_dispatch()
@@ -222,7 +222,7 @@ contains
         ! proc([1,2,3]) -> proc_array([1,2,3]) -> 6
         ! exit code = 50 - 6 = 44
         test_generic_rank_dispatch = expect_exit_status( &
-            source, 44, '/tmp/ffc_session_generic_rank')
+            source, 44, scratch_path('ffc_session_generic_rank'))
     end function test_generic_rank_dispatch
 
     logical function test_procedure_declaration_specific()
@@ -253,7 +253,7 @@ contains
 
         ! bar() -> x() -> 7
         test_procedure_declaration_specific = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_generic_proc_decl')
+            source, 7, scratch_path('ffc_session_generic_proc_decl'))
     end function test_procedure_declaration_specific
 
     logical function test_procedure_declaration_direct_call()
@@ -280,7 +280,7 @@ contains
 
         ! x() -> 9
         test_procedure_declaration_direct_call = expect_exit_status( &
-            source, 9, '/tmp/ffc_session_generic_proc_decl_call')
+            source, 9, scratch_path('ffc_session_generic_proc_decl_call'))
     end function test_procedure_declaration_direct_call
 
     logical function test_generic_literal_actuals()

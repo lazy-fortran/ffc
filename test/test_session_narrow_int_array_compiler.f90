@@ -10,7 +10,7 @@ module ffc_case_test_session_narrow_int_array_compiler
 end module ffc_case_test_session_narrow_int_array_compiler
 
 subroutine case_test_session_narrow_int_array_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -47,7 +47,7 @@ contains
 
         test_i64_array_element_rw = expect_output( &
             source, '                  500'//new_line('a'), &
-            '/tmp/ffc_session_i64_array_rw_test')
+            scratch_path('ffc_session_i64_array_rw_test'))
     end function test_i64_array_element_rw
 
     logical function test_i64_array_rank2()
@@ -61,7 +61,7 @@ contains
 
         test_i64_array_rank2 = expect_output( &
             source, '                    1'//new_line('a'), &
-            '/tmp/ffc_session_i64_array_rank2_test')
+            scratch_path('ffc_session_i64_array_rank2_test'))
     end function test_i64_array_rank2
 
     logical function test_i64_array_whole_print()
@@ -77,7 +77,7 @@ contains
         test_i64_array_whole_print = expect_output( &
             source, '                   10                   20'// &
             '                   30'//new_line('a'), &
-            '/tmp/ffc_session_i64_array_whole_print_test')
+            scratch_path('ffc_session_i64_array_whole_print_test'))
     end function test_i64_array_whole_print
 
     logical function test_i64_array_constructor()
@@ -89,7 +89,7 @@ contains
 
         test_i64_array_constructor = expect_output( &
             source, '                    9'//new_line('a'), &
-            '/tmp/ffc_session_i64_array_ctor_test')
+            scratch_path('ffc_session_i64_array_ctor_test'))
     end function test_i64_array_constructor
 
     logical function test_i64_array_scalar_broadcast()
@@ -102,7 +102,7 @@ contains
 
         test_i64_array_scalar_broadcast = expect_output( &
             source, '                   14'//new_line('a'), &
-            '/tmp/ffc_session_i64_array_broadcast_test')
+            scratch_path('ffc_session_i64_array_broadcast_test'))
     end function test_i64_array_scalar_broadcast
 
     logical function test_i8_array_element_rw()
@@ -118,7 +118,7 @@ contains
 
         test_i8_array_element_rw = expect_output( &
             source, '    3'//new_line('a'), &
-            '/tmp/ffc_session_i8_array_rw_test')
+            scratch_path('ffc_session_i8_array_rw_test'))
     end function test_i8_array_element_rw
 
     logical function test_i16_array_element_rw()
@@ -134,7 +134,7 @@ contains
 
         test_i16_array_element_rw = expect_output( &
             source, '   3000'//new_line('a'), &
-            '/tmp/ffc_session_i16_array_rw_test')
+            scratch_path('ffc_session_i16_array_rw_test'))
     end function test_i16_array_element_rw
 
     logical function test_i64_array_comparison_stop_code()
@@ -151,7 +151,7 @@ contains
             'end program main'
 
         test_i64_array_comparison_stop_code = expect_exit_status( &
-            source, 9, '/tmp/ffc_session_i64_array_stop_test')
+            source, 9, scratch_path('ffc_session_i64_array_stop_test'))
     end function test_i64_array_comparison_stop_code
 
 end subroutine case_test_session_narrow_int_array_compiler

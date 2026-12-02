@@ -10,7 +10,7 @@ module ffc_case_test_session_subroutine_return_compiler
 end module ffc_case_test_session_subroutine_return_compiler
 
 subroutine case_test_session_subroutine_return_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -36,7 +36,7 @@ subroutine case_test_session_subroutine_return_compiler()
     print *, '=== subroutine early-return compiler test ==='
 
     if (.not. expect_exit_status(source, 7, &
-        '/tmp/ffc_session_subr_return_test')) stop 1
+        scratch_path('ffc_session_subr_return_test'))) stop 1
 
     print *, 'PASS: subroutine early return lowers through direct LIRIC session'
 end subroutine case_test_session_subroutine_return_compiler

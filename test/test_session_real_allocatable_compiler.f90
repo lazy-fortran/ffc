@@ -13,7 +13,7 @@ subroutine case_test_session_real_allocatable_compiler()
     ! Real 1-D allocatable arrays through the direct LIRIC session: declare,
     ! allocate(a(n)), element write, constructor assign, whole-array print, and
     ! deallocate. Outputs match gfortran list-directed formatting.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
         test_constructor_assign_print = expect_output( &
             source, &
             '   1.00000000       2.00000000       3.00000000    '// &
-            new_line('a'), '/tmp/ffc_real_alloc_ctor')
+            new_line('a'), scratch_path('ffc_real_alloc_ctor'))
     end function test_constructor_assign_print
 
     logical function test_element_write_print()
@@ -68,7 +68,7 @@ contains
             source, &
             '   2.00000000    '//new_line('a')// &
             '   1.00000000       2.00000000       3.00000000    '// &
-            '   4.00000000    '//new_line('a'), '/tmp/ffc_real_alloc_elem')
+            '   4.00000000    '//new_line('a'), scratch_path('ffc_real_alloc_elem'))
     end function test_element_write_print
 
     logical function test_real64_allocatable()
@@ -87,7 +87,7 @@ contains
         test_real64_allocatable = expect_output( &
             source, &
             '   1.5000000000000000        2.5000000000000000     '// &
-            new_line('a'), '/tmp/ffc_real_alloc_r64')
+            new_line('a'), scratch_path('ffc_real_alloc_r64'))
     end function test_real64_allocatable
 
     logical function test_runtime_size_compiles()
@@ -105,7 +105,7 @@ contains
 
         test_runtime_size_compiles = expect_output( &
             source, '   7.00000000    '//new_line('a'), &
-            '/tmp/ffc_real_alloc_rt')
+            scratch_path('ffc_real_alloc_rt'))
     end function test_runtime_size_compiles
 
 end subroutine case_test_session_real_allocatable_compiler

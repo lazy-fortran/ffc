@@ -12,7 +12,7 @@ end module ffc_case_test_session_allocatable_rank2_typed_compiler
 subroutine case_test_session_allocatable_rank2_typed_compiler()
     ! Rank-2 real(8) and logical allocatables (cluster 4 slice): allocate,
     ! element write/read, and fill-and-sum through the process exit status.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
             'end program main'
 
         test_real64_element_write_read = expect_exit_status( &
-            source, 17, '/tmp/ffc_alloc2d_r64_single')
+            source, 17, scratch_path('ffc_alloc2d_r64_single'))
     end function test_real64_element_write_read
 
     logical function test_real64_fill_and_sum()
@@ -66,7 +66,7 @@ contains
             'end program main'
 
         test_real64_fill_and_sum = expect_exit_status( &
-            source, 39, '/tmp/ffc_alloc2d_r64_sum')
+            source, 39, scratch_path('ffc_alloc2d_r64_sum'))
     end function test_real64_fill_and_sum
 
     logical function test_logical_element_write_read()
@@ -82,7 +82,7 @@ contains
             'end program main'
 
         test_logical_element_write_read = expect_exit_status( &
-            source, 17, '/tmp/ffc_alloc2d_logical_single')
+            source, 17, scratch_path('ffc_alloc2d_logical_single'))
     end function test_logical_element_write_read
 
 end subroutine case_test_session_allocatable_rank2_typed_compiler

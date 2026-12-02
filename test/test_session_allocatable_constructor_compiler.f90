@@ -13,7 +13,7 @@ subroutine case_test_session_allocatable_constructor_compiler()
     ! Auto-reallocation on array constructor assignment (#244 slice B2c).
     ! Assigns [e1, e2, ...] to an integer 1-D allocatable: frees old data,
     ! allocates fresh storage, fills in order, then reads back via element access.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_constructor_assign_and_read = expect_exit_status( &
-            source, 20, '/tmp/ffc_alloc_ctor_read')
+            source, 20, scratch_path('ffc_alloc_ctor_read'))
     end function test_constructor_assign_and_read
 
     logical function test_constructor_reassign()
@@ -63,7 +63,7 @@ contains
             'end program main'
 
         test_constructor_reassign = expect_exit_status( &
-            source, 5, '/tmp/ffc_alloc_ctor_reassign')
+            source, 5, scratch_path('ffc_alloc_ctor_reassign'))
     end function test_constructor_reassign
 
     logical function test_identifier_copy()
@@ -80,7 +80,7 @@ contains
             'end program main'
 
         test_identifier_copy = expect_exit_status( &
-            source, 20, '/tmp/ffc_alloc_ctor_copy')
+            source, 20, scratch_path('ffc_alloc_ctor_copy'))
     end function test_identifier_copy
 
     logical function test_lazy_209_array_operands()
@@ -231,7 +231,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_alloc_ctor_'//trim(stem)
+        base = scratch_path('ffc_alloc_ctor_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -254,7 +254,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

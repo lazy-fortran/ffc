@@ -10,7 +10,7 @@ module ffc_case_test_session_module_derived_arg_compiler
 end module ffc_case_test_session_module_derived_arg_compiler
 
 subroutine case_test_session_module_derived_arg_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -58,7 +58,7 @@ contains
 
         ! 11 + 22 = 33.
         test_subroutine_derived_args = expect_exit_status( &
-            source, 33, '/tmp/ffc_module_derived_arg_sub_test')
+            source, 33, scratch_path('ffc_module_derived_arg_sub_test'))
     end function test_subroutine_derived_args
 
     ! A module function returning a module-defined derived type, called and its
@@ -94,7 +94,7 @@ contains
 
         ! 33 + 44 = 77.
         test_function_derived_result = expect_exit_status( &
-            source, 77, '/tmp/ffc_module_derived_arg_fn_test')
+            source, 77, scratch_path('ffc_module_derived_arg_fn_test'))
     end function test_function_derived_result
 
     ! Confirm the stdout of a module subroutine that prints a derived result.
@@ -129,7 +129,7 @@ contains
 
         test_derived_arg_output = expect_output( &
             source, '          11          22'//new_line('a'), &
-            '/tmp/ffc_module_derived_arg_out_test')
+            scratch_path('ffc_module_derived_arg_out_test'))
     end function test_derived_arg_output
 
     logical function test_i64_derived_component()
@@ -154,7 +154,7 @@ contains
             'end program main'
 
         test_i64_derived_component = expect_exit_status( &
-            source, 0, '/tmp/ffc_module_i64_derived_component_test')
+            source, 0, scratch_path('ffc_module_i64_derived_component_test'))
     end function test_i64_derived_component
 
 end subroutine case_test_session_module_derived_arg_compiler

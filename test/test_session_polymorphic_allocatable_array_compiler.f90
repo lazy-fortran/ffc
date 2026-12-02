@@ -10,7 +10,7 @@ module ffc_case_test_session_polymorphic_allocatable_array_compiler
 end module ffc_case_test_session_polymorphic_allocatable_array_compiler
 
 subroutine case_test_session_polymorphic_allocatable_array_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -47,7 +47,7 @@ contains
 
         test_allocate_extension_array = expect_output(source, &
             '           2          10          11          20          21'// &
-            new_line('a'), '/tmp/ffc_poly_alloc_array_ext')
+            new_line('a'), scratch_path('ffc_poly_alloc_array_ext'))
     end function test_allocate_extension_array
 
 end subroutine case_test_session_polymorphic_allocatable_array_compiler

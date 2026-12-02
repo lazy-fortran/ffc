@@ -10,7 +10,7 @@ module ffc_case_test_session_if_merge_compiler
 end module ffc_case_test_session_if_merge_compiler
 
 subroutine case_test_session_if_merge_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
 
         test_integer_if_merge = expect_exit_status( &
             source, 9, &
-            '/tmp/ffc_session_if_integer_merge_test')
+            scratch_path('ffc_session_if_integer_merge_test'))
     end function test_integer_if_merge
 
     logical function test_if_without_else_taken()
@@ -60,7 +60,7 @@ contains
             'end program main'
 
         test_if_without_else_taken = expect_exit_status( &
-            source, 7, '/tmp/ffc_if_noelse_taken_test')
+            source, 7, scratch_path('ffc_if_noelse_taken_test'))
     end function test_if_without_else_taken
 
     logical function test_if_without_else_not_taken()
@@ -77,7 +77,7 @@ contains
             'end program main'
 
         test_if_without_else_not_taken = expect_exit_status( &
-            source, 4, '/tmp/ffc_if_noelse_skip_test')
+            source, 4, scratch_path('ffc_if_noelse_skip_test'))
     end function test_if_without_else_not_taken
 
     logical function test_real_if_merge()
@@ -94,7 +94,7 @@ contains
 
         test_real_if_merge = expect_output( &
             source, '   4.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_if_real_merge_test')
+            scratch_path('ffc_session_if_real_merge_test'))
     end function test_real_if_merge
 
     logical function test_logical_if_merge()
@@ -115,7 +115,7 @@ contains
 
         test_logical_if_merge = expect_exit_status( &
             source, 7, &
-            '/tmp/ffc_session_if_logical_merge_test')
+            scratch_path('ffc_session_if_logical_merge_test'))
     end function test_logical_if_merge
 
     logical function test_nested_if_in_do_merge()
@@ -144,7 +144,7 @@ contains
 
         test_nested_if_in_do_merge = expect_exit_status( &
             source, 7, &
-            '/tmp/ffc_session_nested_if_do_test')
+            scratch_path('ffc_session_nested_if_do_test'))
     end function test_nested_if_in_do_merge
 
     logical function test_do_in_if_merge()
@@ -173,7 +173,7 @@ contains
 
         test_do_in_if_merge = expect_exit_status( &
             source, 3, &
-            '/tmp/ffc_session_do_if_test')
+            scratch_path('ffc_session_do_if_test'))
     end function test_do_in_if_merge
 
 end subroutine case_test_session_if_merge_compiler

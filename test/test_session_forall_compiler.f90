@@ -10,7 +10,7 @@ module ffc_case_test_session_forall_compiler
 end module ffc_case_test_session_forall_compiler
 
 subroutine case_test_session_forall_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -39,7 +39,7 @@ contains
             '  stop sum(a)'//new_line('a')// &
             'end program main'
         test_indexed_forall = expect_exit_status( &
-            source, 30, '/tmp/ffc_forall_indexed')
+            source, 30, scratch_path('ffc_forall_indexed'))
     end function test_indexed_forall
 
     logical function test_rank2_indexed_forall()
@@ -60,7 +60,7 @@ contains
             '  stop sum(a)'//new_line('a')// &
             'end program main'
         test_rank2_indexed_forall = expect_exit_status( &
-            source, 26, '/tmp/ffc_forall_rank2_indexed')
+            source, 26, scratch_path('ffc_forall_rank2_indexed'))
     end function test_rank2_indexed_forall
 
     logical function test_block_forall()
@@ -75,7 +75,7 @@ contains
             '  stop sum(a)'//new_line('a')// &
             'end program main'
         test_block_forall = expect_exit_status( &
-            source, 15, '/tmp/ffc_forall_block')
+            source, 15, scratch_path('ffc_forall_block'))
     end function test_block_forall
 
     logical function test_masked_forall()
@@ -90,7 +90,7 @@ contains
             '  stop sum(a)'//new_line('a')// &
             'end program main'
         test_masked_forall = expect_exit_status( &
-            source, 12, '/tmp/ffc_forall_masked')
+            source, 12, scratch_path('ffc_forall_masked'))
     end function test_masked_forall
 
 end subroutine case_test_session_forall_compiler

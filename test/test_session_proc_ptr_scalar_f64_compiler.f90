@@ -10,7 +10,7 @@ module ffc_case_test_session_proc_ptr_scalar_f64_compiler
 end module ffc_case_test_session_proc_ptr_scalar_f64_compiler
 
 subroutine case_test_session_proc_ptr_scalar_f64_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_output
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_output
     implicit none
     save
     character(len=1), parameter :: nl = new_line('a')
@@ -37,7 +37,7 @@ subroutine case_test_session_proc_ptr_scalar_f64_compiler()
         '  end function add'//nl// &
         'end program main', &
         'PASS: scalar real(8) procedure pointer call'//nl, &
-        '/tmp/ffc_session_proc_ptr_scalar_f64_test')) all_passed = .false.
+        scratch_path('ffc_session_proc_ptr_scalar_f64_test'))) all_passed = .false.
 
     ! No target assignment means there is no statically valid result ABI.
     if (.not. expect_error_contains( &
@@ -54,7 +54,7 @@ subroutine case_test_session_proc_ptr_scalar_f64_compiler()
         '  end function add'//nl// &
         'end program main', &
         'procedure pointer call result is unsupported or ambiguous', &
-        '/tmp/ffc_session_proc_ptr_scalar_f64_unresolved_test')) all_passed = .false.
+        scratch_path('ffc_session_proc_ptr_scalar_f64_unresolved_test'))) all_passed = .false.
 
     ! Two possible targets are flow-sensitive even when their result kinds
     ! happen to agree; the direct LIRIC slice refuses to infer one target.
@@ -83,7 +83,7 @@ subroutine case_test_session_proc_ptr_scalar_f64_compiler()
         '  end function other'//nl// &
         'end program main', &
         'procedure pointer call result is unsupported or ambiguous', &
-        '/tmp/ffc_session_proc_ptr_scalar_f64_flow_test')) all_passed = .false.
+        scratch_path('ffc_session_proc_ptr_scalar_f64_flow_test'))) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: scalar real(8) procedure pointer boundary'

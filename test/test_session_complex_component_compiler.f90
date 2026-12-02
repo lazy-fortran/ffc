@@ -10,7 +10,7 @@ module ffc_case_test_session_complex_component_compiler
 end module ffc_case_test_session_complex_component_compiler
 
 subroutine case_test_session_complex_component_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
             'end program main'
 
         test_scalar_component_write_read = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_complex_scalar_component_test')
+            source, 0, scratch_path('ffc_session_complex_scalar_component_test'))
     end function test_scalar_component_write_read
 
     ! Fixed-size complex(4) array: element %re/%im write and read, plus
@@ -67,7 +67,7 @@ contains
             'end program main'
 
         test_array_element_component = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_complex_array_component_test')
+            source, 0, scratch_path('ffc_session_complex_array_component_test'))
     end function test_array_element_component
 
     ! Scalar complex(8): double-precision component write/read.
@@ -83,7 +83,7 @@ contains
             'end program main'
 
         test_c8_scalar_component = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_complex_c8_component_test')
+            source, 0, scratch_path('ffc_session_complex_c8_component_test'))
     end function test_c8_scalar_component
 
 end subroutine case_test_session_complex_component_compiler

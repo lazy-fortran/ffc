@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_round2_compiler
 end module ffc_case_test_session_reject_round2_compiler
 
 subroutine case_test_session_reject_round2_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status, &
         expect_no_error
     implicit none
     save
@@ -43,7 +43,7 @@ contains
 
         test_intrinsic_external_conflict_rejected = expect_error_contains( &
             source, 'EXTERNAL attribute conflicts with INTRINSIC attribute', &
-            '/tmp/ffc_session_intrinsic_external_reject')
+            scratch_path('ffc_session_intrinsic_external_reject'))
     end function test_intrinsic_external_conflict_rejected
 
     logical function test_function_result_save_rejected()
@@ -57,7 +57,7 @@ contains
 
         test_function_result_save_rejected = expect_error_contains( &
             source, 'RESULT attribute conflicts with SAVE attribute', &
-            '/tmp/ffc_session_result_save_reject')
+            scratch_path('ffc_session_result_save_reject'))
     end function test_function_result_save_rejected
 
     logical function test_duplicate_contained_procedure_rejected()
@@ -79,7 +79,7 @@ contains
 
         test_duplicate_contained_procedure_rejected = expect_error_contains( &
             source, 'already defined', &
-            '/tmp/ffc_session_duplicate_procedure_reject')
+            scratch_path('ffc_session_duplicate_procedure_reject'))
     end function test_duplicate_contained_procedure_rejected
 
     logical function test_bare_external_still_accepted()
@@ -102,7 +102,7 @@ contains
             'end subroutine'
 
         test_bare_external_still_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_bare_external_accept')
+            source, 0, scratch_path('ffc_session_bare_external_accept'))
     end function test_bare_external_still_accepted
 
     logical function test_cross_scope_intrinsic_external_accepted()
@@ -132,7 +132,7 @@ contains
             'end program val'
 
         test_cross_scope_intrinsic_external_accepted = expect_no_error( &
-            source, '/tmp/ffc_session_intrinsic_external_scope_accept')
+            source, scratch_path('ffc_session_intrinsic_external_scope_accept'))
     end function test_cross_scope_intrinsic_external_accepted
 
 end subroutine case_test_session_reject_round2_compiler

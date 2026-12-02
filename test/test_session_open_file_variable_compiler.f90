@@ -13,7 +13,7 @@ subroutine case_test_session_open_file_variable_compiler()
     ! OPEN(file=<character variable>) must connect the unit to the value the
     ! variable holds, with trailing blanks trimmed, and must leave the
     ! variable itself untouched (ffc#644).
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -34,10 +34,13 @@ contains
         ! The connected file is the trimmed variable value, not a file named
         ! after the variable and not one with trailing blanks in its name.
         character(len=*), parameter :: q = achar(39)
-        character(len=*), parameter :: path = '/tmp/ffc_644_open_var.txt'
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: path
+        character(len=:), allocatable :: source
+
+        path = scratch_path('ffc_644_open_var.txt')
+        source = &
             'program main'//new_line('a')// &
-            '  character(len=40) :: fname'//new_line('a')// &
+            '  character(len=512) :: fname'//new_line('a')// &
             '  logical :: ex'//new_line('a')// &
             '  fname = '//q//path//q//new_line('a')// &
             '  open(unit=21, file=fname, status='//q//'replace'//q//')'// &
@@ -49,28 +52,33 @@ contains
 
         call delete_if_present(path)
         test_open_file_variable_connects_named_file = &
-            expect_exit_status(source, 0, '/tmp/ffc_644_open_var_case')
+            expect_exit_status(source, 0, scratch_path('ffc_644_open_var_case'))
     end function test_open_file_variable_connects_named_file
 
     logical function test_open_file_variable_not_corrupted()
         ! OPEN must not write into the file= variable's storage: every
         ! trailing pad character stays a blank (the file_open_08 invariant).
         character(len=*), parameter :: q = achar(39)
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source, path
+        character(len=16) :: first_pad
+
+        path = scratch_path('ffc_644_pad.txt')
+        write (first_pad, '(I0)') len(path) + 1
+        source = &
             'program main'//new_line('a')// &
-            '  character(len=40) :: fname'//new_line('a')// &
+            '  character(len=512) :: fname'//new_line('a')// &
             '  integer :: i'//new_line('a')// &
-            '  fname = '//q//'/tmp/ffc_644_pad.txt'//q//new_line('a')// &
+            '  fname = '//q//path//q//new_line('a')// &
             '  open(unit=22, file=fname, status='//q//'replace'//q//')'// &
             new_line('a')// &
             '  close(22)'//new_line('a')// &
-            '  do i = 21, 40'//new_line('a')// &
+            '  do i = '//trim(first_pad)//', 512'//new_line('a')// &
             '    if (iachar(fname(i:i)) /= 32) error stop 4'//new_line('a')// &
             '  end do'//new_line('a')// &
             'end program main'
 
         test_open_file_variable_not_corrupted = expect_exit_status(source, 0, &
-            '/tmp/ffc_644_open_pad_case')
+            scratch_path('ffc_644_open_pad_case'))
     end function test_open_file_variable_not_corrupted
 
     subroutine delete_if_present(path)

@@ -10,7 +10,7 @@ module ffc_case_test_session_bindc_module_scalar_compiler
 end module ffc_case_test_session_bindc_module_scalar_compiler
 
 subroutine case_test_session_bindc_module_scalar_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
             'end program main'
 
         test_bindc_real_scalar = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_bindc_real')
+            source, 42, scratch_path('ffc_session_bindc_real'))
     end function test_bindc_real_scalar
 
     logical function test_bindc_integer_scalar()
@@ -61,7 +61,7 @@ contains
             'end program main'
 
         test_bindc_integer_scalar = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_bindc_int')
+            source, 7, scratch_path('ffc_session_bindc_int'))
     end function test_bindc_integer_scalar
 
     logical function test_deferred_char_component_type()
@@ -87,7 +87,7 @@ contains
             'end program main'
 
         test_deferred_char_component_type = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_bindc_defchar')
+            source, 5, scratch_path('ffc_session_bindc_defchar'))
     end function test_deferred_char_component_type
 
 end subroutine case_test_session_bindc_module_scalar_compiler

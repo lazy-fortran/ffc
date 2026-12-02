@@ -17,7 +17,7 @@ subroutine case_test_session_pdt_constant_compiler()
     ! selectors, and the resulting layout is cached under a mangled instance
     ! name so two declarations with the same actuals share it.
     ! Missing, nonconstant, and excess actual parameters are diagnosed.
-    use ffc_test_support, only: expect_output, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status, &
         expect_error_contains
     implicit none
     save
@@ -72,7 +72,7 @@ contains
             '           3           5'//new_line('a')// &
             ' abc hello'//new_line('a')// &
             '          80'//new_line('a'), &
-            '/tmp/ffc_pdt_const_lengths')
+            scratch_path('ffc_pdt_const_lengths'))
     end function test_two_lengths_and_one_kind
 
     logical function test_module_pdt_instances()
@@ -103,7 +103,7 @@ contains
             source, &
             '           4           2           3'//new_line('a')// &
             ' abcdhi'//new_line('a'), &
-            '/tmp/ffc_pdt_const_module')
+            scratch_path('ffc_pdt_const_module'))
     end function test_module_pdt_instances
 
     logical function test_shared_instance_layout()
@@ -128,7 +128,7 @@ contains
             'end program main'
 
         test_shared_instance_layout = expect_exit_status( &
-            source, 0, '/tmp/ffc_pdt_const_shared')
+            source, 0, scratch_path('ffc_pdt_const_shared'))
     end function test_shared_instance_layout
 
     logical function test_nonconstant_actual_rejected()
@@ -145,7 +145,7 @@ contains
 
         test_nonconstant_actual_rejected = expect_error_contains( &
             source, 'must be a compile-time integer constant', &
-            '/tmp/ffc_pdt_const_nonconst')
+            scratch_path('ffc_pdt_const_nonconst'))
     end function test_nonconstant_actual_rejected
 
     logical function test_missing_actual_rejected()
@@ -161,7 +161,7 @@ contains
 
         test_missing_actual_rejected = expect_error_contains( &
             source, 'has no actual value and no default', &
-            '/tmp/ffc_pdt_const_missing')
+            scratch_path('ffc_pdt_const_missing'))
     end function test_missing_actual_rejected
 
     logical function test_excess_actuals_rejected()
@@ -177,7 +177,7 @@ contains
 
         test_excess_actuals_rejected = expect_error_contains( &
             source, 'too many actual type parameters', &
-            '/tmp/ffc_pdt_const_excess')
+            scratch_path('ffc_pdt_const_excess'))
     end function test_excess_actuals_rejected
 
 end subroutine case_test_session_pdt_constant_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_rank2_array_compiler
 end module ffc_case_test_session_rank2_array_compiler
 
 subroutine case_test_session_rank2_array_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -36,7 +36,7 @@ contains
             'end program main'
 
         test_rank2_array_with_explicit_bounds = expect_exit_status( &
-            source, 10, '/tmp/ffc_session_rank2_array_test')
+            source, 10, scratch_path('ffc_session_rank2_array_test'))
     end function test_rank2_array_with_explicit_bounds
 
 end subroutine case_test_session_rank2_array_compiler

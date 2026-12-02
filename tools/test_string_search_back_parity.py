@@ -26,6 +26,7 @@ characters first, because an undefined variable is not evidence about a compiler
 Run:  python3 tools/test_string_search_back_parity.py
 """
 from __future__ import annotations
+import os
 
 import hashlib
 import subprocess
@@ -34,8 +35,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/ssback")
-REPORT = Path("/var/tmp/ffc-goal/perf/ssback/report.tsv")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/ssback")
+REPORT = WORK / "report.tsv"
 
 KNOWN_WRONG_ANSWER = []  # empty since the #764 fix; any wrong answer is a REGRESSION
 

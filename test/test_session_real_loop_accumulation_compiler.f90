@@ -10,7 +10,7 @@ module ffc_case_test_session_real_loop_accumulation_compiler
 end module ffc_case_test_session_real_loop_accumulation_compiler
 
 subroutine case_test_session_real_loop_accumulation_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -39,7 +39,7 @@ contains
         ! 1.0 + 2.0 + 3.0 + 4.0 + 5.0 = 15.0, not the last term 5.0 (#300).
         test_real8_sum = expect_output(source, &
             '   15.000000000000000     '//new_line('a'), &
-            '/tmp/ffc_real8_loop_accum_test')
+            scratch_path('ffc_real8_loop_accum_test'))
     end function test_real8_sum
 
     logical function test_real4_sum()
@@ -56,7 +56,7 @@ contains
 
         test_real4_sum = expect_output(source, &
             '   15.0000000    '//new_line('a'), &
-            '/tmp/ffc_real4_loop_accum_test')
+            scratch_path('ffc_real4_loop_accum_test'))
     end function test_real4_sum
 
     logical function test_nested_real8_sum()
@@ -77,7 +77,7 @@ contains
         ! Inner loop adds real(i) twice per i: 2*(1+2+3) = 12.0.
         test_nested_real8_sum = expect_output(source, &
             '   12.000000000000000     '//new_line('a'), &
-            '/tmp/ffc_nested_real8_loop_accum_test')
+            scratch_path('ffc_nested_real8_loop_accum_test'))
     end function test_nested_real8_sum
 
 end subroutine case_test_session_real_loop_accumulation_compiler

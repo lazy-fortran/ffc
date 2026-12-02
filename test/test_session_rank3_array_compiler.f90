@@ -10,7 +10,7 @@ module ffc_case_test_session_rank3_array_compiler
 end module ffc_case_test_session_rank3_array_compiler
 
 subroutine case_test_session_rank3_array_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
             'end program main'
 
         test_rank3_index = expect_exit_status( &
-            source, 24, '/tmp/ffc_session_rank3_index_test')
+            source, 24, scratch_path('ffc_session_rank3_index_test'))
     end function test_rank3_index
 
     logical function test_rank3_explicit_bounds()
@@ -58,7 +58,7 @@ contains
             'end program main'
 
         test_rank3_explicit_bounds = expect_exit_status( &
-            source, 12, '/tmp/ffc_session_rank3_bounds_test')
+            source, 12, scratch_path('ffc_session_rank3_bounds_test'))
     end function test_rank3_explicit_bounds
 
     logical function test_rank3_size_dim()
@@ -69,7 +69,7 @@ contains
             'end program main'
 
         test_rank3_size_dim = expect_exit_status( &
-            source, 234, '/tmp/ffc_session_rank3_size_test')
+            source, 234, scratch_path('ffc_session_rank3_size_test'))
     end function test_rank3_size_dim
 
     logical function test_rank4_index()
@@ -83,7 +83,7 @@ contains
             'end program main'
 
         test_rank4_index = expect_exit_status( &
-            source, 10, '/tmp/ffc_session_rank4_index_test')
+            source, 10, scratch_path('ffc_session_rank4_index_test'))
     end function test_rank4_index
 
     logical function test_rank3_real_roundtrip()
@@ -96,7 +96,7 @@ contains
             'end program main'
 
         test_rank3_real_roundtrip = expect_exit_status( &
-            source, 6, '/tmp/ffc_session_rank3_real_test')
+            source, 6, scratch_path('ffc_session_rank3_real_test'))
     end function test_rank3_real_roundtrip
 
 end subroutine case_test_session_rank3_array_compiler

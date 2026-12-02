@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "bin" / "ffc"
 if not FFC.exists():
     FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/pimdo")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/pimdo")
 REPORT = WORK / "report.tsv"
 ENV = dict(os.environ)
 ENV["LD_LIBRARY_PATH"] = str(ROOT / "build" / "fo" / "lib") + os.pathsep + ENV.get("LD_LIBRARY_PATH", "")

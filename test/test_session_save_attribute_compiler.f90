@@ -10,7 +10,7 @@ module ffc_case_test_session_save_attribute_compiler
 end module ffc_case_test_session_save_attribute_compiler
 
 subroutine case_test_session_save_attribute_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_saved_counter_persists = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_save_persist')
+            source, 2, scratch_path('ffc_session_save_persist'))
     end function test_saved_counter_persists
 
     logical function test_saved_counter_prints()
@@ -67,7 +67,7 @@ contains
             '           1'//new_line('a')//'           2'//new_line('a')
 
         test_saved_counter_prints = expect_output( &
-            source, expected, '/tmp/ffc_session_save_print')
+            source, expected, scratch_path('ffc_session_save_print'))
     end function test_saved_counter_prints
 
     logical function test_distinct_procedures_separate_storage()
@@ -94,7 +94,7 @@ contains
             'end program main'
 
         test_distinct_procedures_separate_storage = expect_exit_status( &
-            source, 102, '/tmp/ffc_session_save_distinct')
+            source, 102, scratch_path('ffc_session_save_distinct'))
     end function test_distinct_procedures_separate_storage
 
     logical function test_real_saved_accumulates()
@@ -114,7 +114,7 @@ contains
             '   2.50000000    '//new_line('a')
 
         test_real_saved_accumulates = expect_output( &
-            source, expected, '/tmp/ffc_session_save_real')
+            source, expected, scratch_path('ffc_session_save_real'))
     end function test_real_saved_accumulates
 
     logical function test_saved_array_counter_persists()
@@ -136,7 +136,7 @@ contains
             '           2         120           7'//new_line('a')
 
         test_saved_array_counter_persists = expect_output( &
-            source, expected, '/tmp/ffc_session_save_array')
+            source, expected, scratch_path('ffc_session_save_array'))
     end function test_saved_array_counter_persists
 
     logical function test_saved_array_zero_start()
@@ -157,7 +157,7 @@ contains
             '   4.00000000    '//new_line('a')
 
         test_saved_array_zero_start = expect_output( &
-            source, expected, '/tmp/ffc_session_save_array_zero')
+            source, expected, scratch_path('ffc_session_save_array_zero'))
     end function test_saved_array_zero_start
 
     logical function test_saved_data_initializer_applies_once()
@@ -178,7 +178,7 @@ contains
             '          11'//new_line('a')//'          12'//new_line('a')
 
         test_saved_data_initializer_applies_once = expect_output( &
-            source, expected, '/tmp/ffc_session_save_data')
+            source, expected, scratch_path('ffc_session_save_data'))
     end function test_saved_data_initializer_applies_once
 
     logical function test_saved_data_array_applies_once()
@@ -200,7 +200,7 @@ contains
             '           7           6'//new_line('a')
 
         test_saved_data_array_applies_once = expect_output( &
-            source, expected, '/tmp/ffc_session_save_data_array')
+            source, expected, scratch_path('ffc_session_save_data_array'))
     end function test_saved_data_array_applies_once
 
 end subroutine case_test_session_save_attribute_compiler

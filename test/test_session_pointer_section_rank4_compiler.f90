@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_section_rank4_compiler
 end module ffc_case_test_session_pointer_section_rank4_compiler
 
 subroutine case_test_session_pointer_section_rank4_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -50,7 +50,7 @@ contains
             'end program main'
 
         test_rank4_alias_read_write = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_pointer_section_rank4_alias')
+            source, 0, scratch_path('ffc_session_pointer_section_rank4_alias'))
     end function test_rank4_alias_read_write
 
     logical function test_rank4_alias_matches_gfortran()
@@ -80,7 +80,7 @@ contains
 
         test_rank4_noncontiguous_rejected = expect_error_contains( &
             source, 'rank-4 pointer sections must be contiguous', &
-            '/tmp/ffc_session_pointer_section_rank4_noncontiguous')
+            scratch_path('ffc_session_pointer_section_rank4_noncontiguous'))
     end function test_rank4_noncontiguous_rejected
 
     logical function test_rank_changing_view_rejected()
@@ -93,7 +93,7 @@ contains
 
         test_rank_changing_view_rejected = expect_error_contains( &
             source, 'pointer and section ranks do not match', &
-            '/tmp/ffc_session_pointer_section_rank4_rank_change')
+            scratch_path('ffc_session_pointer_section_rank4_rank_change'))
     end function test_rank_changing_view_rejected
 
 end subroutine case_test_session_pointer_section_rank4_compiler

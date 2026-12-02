@@ -10,6 +10,7 @@ module ffc_case_test_session_emit_fmod_compiler
 end module ffc_case_test_session_emit_fmod_compiler
 
 subroutine case_test_session_emit_fmod_compiler()
+    use ffc_test_support, only: scratch_path
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, &
         compile_frontend_from_string, INPUT_MODE_STANDARD
@@ -38,13 +39,15 @@ contains
             '  implicit none'//new_line('a')// &
             '  integer, parameter :: width = 80'//new_line('a')// &
             'end module consts'
-        character(len=*), parameter :: fmod = '/tmp/ffc_fmod_test_consts/consts.fmod'
+        character(len=:), allocatable :: fmod
+
+        fmod = scratch_path('ffc_fmod_test_consts')//'/consts.fmod'
 
         test_compile_module_emits_fmod_with_constant = .false.
-        call execute_command_line('mkdir -p /tmp/ffc_fmod_test_consts')
+        call execute_command_line('mkdir -p '//scratch_path('ffc_fmod_test_consts'))
         call execute_command_line('rm -f '//fmod)
         if (.not. compile_module(source, &
-            '/tmp/ffc_fmod_test_consts/consts.o')) return
+            scratch_path('ffc_fmod_test_consts')//'/consts.o')) return
         if (.not. file_contains(fmod, 'name = "width"')) then
             print *, 'FAIL: .fmod missing parameter name'
             return
@@ -65,13 +68,15 @@ contains
             '    integer :: y'//new_line('a')// &
             '  end type point_t'//new_line('a')// &
             'end module shapes'
-        character(len=*), parameter :: fmod = '/tmp/ffc_fmod_test_shapes/shapes.fmod'
+        character(len=:), allocatable :: fmod
+
+        fmod = scratch_path('ffc_fmod_test_shapes')//'/shapes.fmod'
 
         test_compile_module_with_derived_type_emits_fmod_with_type = .false.
-        call execute_command_line('mkdir -p /tmp/ffc_fmod_test_shapes')
+        call execute_command_line('mkdir -p '//scratch_path('ffc_fmod_test_shapes'))
         call execute_command_line('rm -f '//fmod)
         if (.not. compile_module(source, &
-            '/tmp/ffc_fmod_test_shapes/shapes.o')) return
+            scratch_path('ffc_fmod_test_shapes')//'/shapes.o')) return
         if (.not. file_contains(fmod, 'name = "point_t"')) then
             print *, 'FAIL: .fmod missing derived type name'
             return
@@ -91,13 +96,15 @@ contains
             '  implicit none'//new_line('a')// &
             '  integer :: counter = 5'//new_line('a')// &
             'end module state'
-        character(len=*), parameter :: fmod = '/tmp/ffc_fmod_test_state/state.fmod'
+        character(len=:), allocatable :: fmod
+
+        fmod = scratch_path('ffc_fmod_test_state')//'/state.fmod'
 
         test_compile_module_emits_fmod_with_variable = .false.
-        call execute_command_line('mkdir -p /tmp/ffc_fmod_test_state')
+        call execute_command_line('mkdir -p '//scratch_path('ffc_fmod_test_state'))
         call execute_command_line('rm -f '//fmod)
         if (.not. compile_module(source, &
-            '/tmp/ffc_fmod_test_state/state.o')) return
+            scratch_path('ffc_fmod_test_state')//'/state.o')) return
         if (.not. file_contains(fmod, '[[variable]]')) then
             print *, 'FAIL: .fmod missing variable section'
             return

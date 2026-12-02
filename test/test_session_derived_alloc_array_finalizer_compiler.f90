@@ -15,7 +15,7 @@ subroutine case_test_session_derived_alloc_array_finalizer_compiler()
     ! rank-1/rank-2/rank-3 derived array, both when `deallocate` releases the
     ! block and when the owning procedure reaches the end of its scope. An
     ! unallocated array finalizes nothing.
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -72,7 +72,7 @@ contains
             'end program main'
 
         test_deallocate_finalizes_rank1 = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_arr_final_dealloc')
+            source, 0, scratch_path('ffc_alloc_arr_final_dealloc'))
     end function test_deallocate_finalizes_rank1
 
     logical function test_scope_exit_finalizes_rank1()
@@ -110,7 +110,7 @@ contains
             'end program main'
 
         test_scope_exit_finalizes_rank1 = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_arr_final_scope')
+            source, 0, scratch_path('ffc_alloc_arr_final_scope'))
     end function test_scope_exit_finalizes_rank1
 
     logical function test_rank2_finalizes_all()
@@ -146,7 +146,7 @@ contains
             'end program main'
 
         test_rank2_finalizes_all = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_arr_final_rank2')
+            source, 0, scratch_path('ffc_alloc_arr_final_rank2'))
     end function test_rank2_finalizes_all
 
     logical function test_unallocated_finalizes_nothing()
@@ -180,7 +180,7 @@ contains
             'end program main'
 
         test_unallocated_finalizes_nothing = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_arr_final_unalloc')
+            source, 0, scratch_path('ffc_alloc_arr_final_unalloc'))
     end function test_unallocated_finalizes_nothing
 
     logical function test_polymorphic_array_refused()
@@ -208,7 +208,7 @@ contains
 
         test_polymorphic_array_refused = expect_error_contains( &
             source, 'polymorphic allocatable array finalization is not supported', &
-            '/tmp/ffc_alloc_arr_final_polymorphic')
+            scratch_path('ffc_alloc_arr_final_polymorphic'))
     end function test_polymorphic_array_refused
 
     logical function test_rank3_finalizes_all()
@@ -248,7 +248,7 @@ contains
             'end program main'
 
         test_rank3_finalizes_all = expect_exit_status( &
-            source, 0, '/tmp/ffc_alloc_arr_final_rank3')
+            source, 0, scratch_path('ffc_alloc_arr_final_rank3'))
     end function test_rank3_finalizes_all
 
     logical function test_rank5_array_refused()
@@ -269,7 +269,7 @@ contains
         test_rank5_array_refused = expect_error_contains( &
             source, 'direct LIRIC session supports rank-1 through rank-4 '// &
             'derived allocatable arrays', &
-            '/tmp/ffc_alloc_arr_final_rank5')
+            scratch_path('ffc_alloc_arr_final_rank5'))
     end function test_rank5_array_refused
 
 end subroutine case_test_session_derived_alloc_array_finalizer_compiler

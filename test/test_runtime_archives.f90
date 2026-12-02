@@ -22,13 +22,16 @@ module ffc_case_test_runtime_archives
 end module ffc_case_test_runtime_archives
 
 subroutine case_test_runtime_archives()
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
-    character(len=*), parameter :: build_dir = '/tmp/ffc_runtime_374_build'
-    character(len=*), parameter :: artifact_dir = &
-        build_dir//'/artifacts/host'
+    character(len=:), allocatable :: build_dir
+    character(len=:), allocatable :: artifact_dir
     integer :: failures
+
+    build_dir = scratch_path('ffc_runtime_374_build')
+    artifact_dir = build_dir//'/artifacts/host'
 
     failures = 0
 
@@ -65,18 +68,18 @@ contains
         call run('rm -rf '//build_dir, stat)
         call run('cmake -S runtime -B '//build_dir// &
                  ' -DLIRIC_BUILD_DIR="${LIRIC_BUILD_DIR:-${LIBRARY_PATH}}"'// &
-                 ' > /tmp/ffc_runtime_374_cfg.log 2>&1', stat)
+                 ' > '//scratch_path('ffc_runtime_374_cfg.log')//' 2>&1', stat)
         if (stat /= 0) then
             print *, 'FAIL: runtime cmake configure failed'
-            call run('cat /tmp/ffc_runtime_374_cfg.log', stat)
+            call run('cat '//scratch_path('ffc_runtime_374_cfg.log'), stat)
             nfail = nfail + 1
             return
         end if
         call run('cmake --build '//build_dir//' -j 3'// &
-                 ' > /tmp/ffc_runtime_374_build.log 2>&1', stat)
+                 ' > '//scratch_path('ffc_runtime_374_build.log')//' 2>&1', stat)
         if (stat /= 0) then
             print *, 'FAIL: runtime archive build failed'
-            call run('cat /tmp/ffc_runtime_374_build.log', stat)
+            call run('cat '//scratch_path('ffc_runtime_374_build.log'), stat)
             nfail = nfail + 1
         end if
     end subroutine configure_and_build
@@ -196,19 +199,19 @@ contains
         integer, intent(inout) :: nfail
         integer :: stat
 
-        call run('rm -rf /tmp/ffc_runtime_374_missing', stat)
-        call run('cmake -S runtime -B /tmp/ffc_runtime_374_missing'// &
+        call run('rm -rf '//scratch_path('ffc_runtime_374_missing'), stat)
+        call run('cmake -S runtime -B '//scratch_path('ffc_runtime_374_missing')// &
                  ' -DFFC_RUNTIME_ARCHIVE_TOOL=FFC_RUNTIME_ARCHIVE_TOOL-NOTFOUND'// &
                  ' -DCMAKE_PREFIX_PATH=/nonexistent'// &
                  ' -DLIRIC_BUILD_DIR=/nonexistent'// &
-                 ' > /tmp/ffc_runtime_374_missing.log 2>&1', stat)
+                 ' > '//scratch_path('ffc_runtime_374_missing.log')//' 2>&1', stat)
         if (stat == 0) then
             print *, 'FAIL: missing archive tool did not fail configuration'
             nfail = nfail + 1
             return
         end if
         call run('grep -q "ffc runtime dependency missing: '// &
-                 'liric_runtime_archive" /tmp/ffc_runtime_374_missing.log', &
+                 'liric_runtime_archive" '//scratch_path('ffc_runtime_374_missing.log'), &
                  stat)
         if (stat /= 0) then
             print *, 'FAIL: missing tool lacked a named dependency diagnostic'

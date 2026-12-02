@@ -10,7 +10,7 @@ module ffc_case_test_session_unsupported_kind_rejection_compiler
 end module ffc_case_test_session_unsupported_kind_rejection_compiler
 
 subroutine case_test_session_unsupported_kind_rejection_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
             'end program main'
 
         test_supported_real16 = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_supported_kind_real16')
+            source, 7, scratch_path('ffc_session_supported_kind_real16'))
     end function test_supported_real16
 
     logical function test_unsupported_complex_kind_rejected()
@@ -51,9 +51,9 @@ contains
 
         test_unsupported_complex_kind_rejected = expect_error_contains( &
             source, 'unsupported complex kind', &
-            '/tmp/ffc_session_reject_kind_complex16')
+            scratch_path('ffc_session_reject_kind_complex16'))
         if (.not. expect_error_contains(source, 'kind 16 is not supported', &
-            '/tmp/ffc_session_reject_kind_complex16b')) then
+            scratch_path('ffc_session_reject_kind_complex16b'))) then
             test_unsupported_complex_kind_rejected = .false.
         end if
     end function test_unsupported_complex_kind_rejected
@@ -68,9 +68,9 @@ contains
 
         test_unsupported_integer_kind_rejected = expect_error_contains( &
             source, 'unsupported integer kind', &
-            '/tmp/ffc_session_reject_kind_integer3')
+            scratch_path('ffc_session_reject_kind_integer3'))
         if (.not. expect_error_contains(source, 'kind 3 is not yet supported', &
-            '/tmp/ffc_session_reject_kind_integer3b')) then
+            scratch_path('ffc_session_reject_kind_integer3b'))) then
             test_unsupported_integer_kind_rejected = .false.
         end if
     end function test_unsupported_integer_kind_rejected
@@ -100,7 +100,7 @@ contains
             'end program main'
 
         test_supported_kinds_accepted = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_supported_kinds_ok')
+            source, 7, scratch_path('ffc_session_supported_kinds_ok'))
     end function test_supported_kinds_accepted
 
 end subroutine case_test_session_unsupported_kind_rejection_compiler

@@ -18,7 +18,7 @@ subroutine case_test_session_if_merge_derived_compiler()
     ! upstream parser fix the body assignments survive, the merge runs
     ! on shared derived storage (alloca), and stop reads the correct
     ! component.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
             'end program main'
 
         test_then_branch_writes_component = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_if_derived_then_test')
+            source, 7, scratch_path('ffc_session_if_derived_then_test'))
     end function test_then_branch_writes_component
 
     logical function test_else_branch_writes_component()
@@ -75,7 +75,7 @@ contains
             'end program main'
 
         test_else_branch_writes_component = expect_exit_status( &
-            source, 9, '/tmp/ffc_session_if_derived_else_test')
+            source, 9, scratch_path('ffc_session_if_derived_else_test'))
     end function test_else_branch_writes_component
 
 end subroutine case_test_session_if_merge_derived_compiler

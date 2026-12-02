@@ -57,7 +57,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fo", default="fo")
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="ffc-suite-oracle-", dir="/var/tmp") as name:
+    with tempfile.TemporaryDirectory(prefix="ffc-suite-oracle-", dir=os.environ.get("TMPDIR", "/tmp")) as name:
         project = pathlib.Path(name)
         (project / "test").mkdir()
         manifest = project / "fpm.toml"

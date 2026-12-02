@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_typed_defaults_compiler
 end module ffc_case_test_session_derived_typed_defaults_compiler
 
 subroutine case_test_session_derived_typed_defaults_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -60,7 +60,7 @@ contains
 
         test_default_initialization = expect_output( &
             source, '           7   2.5000000000000000      T abcde '// &
-            new_line('a'), '/tmp/ffc_derived_typed_defaults_init')
+            new_line('a'), scratch_path('ffc_derived_typed_defaults_init'))
     end function test_default_initialization
 
     logical function test_constructor_overrides_one_component()
@@ -79,7 +79,7 @@ contains
 
         test_constructor_overrides_one_component = expect_output( &
             source, '           3   2.5000000000000000      T abcde '// &
-            new_line('a'), '/tmp/ffc_derived_typed_defaults_override')
+            new_line('a'), scratch_path('ffc_derived_typed_defaults_override'))
     end function test_constructor_overrides_one_component
 
     logical function test_constructor_all_defaults()
@@ -98,7 +98,7 @@ contains
 
         test_constructor_all_defaults = expect_output( &
             source, '           3   9.2500000000000000      F zz    '// &
-            new_line('a'), '/tmp/ffc_derived_typed_defaults_explicit')
+            new_line('a'), scratch_path('ffc_derived_typed_defaults_explicit'))
     end function test_constructor_all_defaults
 
     logical function test_c_null_ptr_default()
@@ -118,7 +118,7 @@ contains
 
         test_c_null_ptr_default = expect_output( &
             source, '           5'//new_line('a'), &
-            '/tmp/ffc_derived_typed_defaults_cptr')
+            scratch_path('ffc_derived_typed_defaults_cptr'))
     end function test_c_null_ptr_default
 
     logical function test_nonconstant_default_rejected()
@@ -137,7 +137,7 @@ contains
 
         test_nonconstant_default_rejected = expect_error_contains( &
             source, 'derived type component initializer', &
-            '/tmp/ffc_derived_typed_defaults_nonconst')
+            scratch_path('ffc_derived_typed_defaults_nonconst'))
     end function test_nonconstant_default_rejected
 
     logical function test_incompatible_c_ptr_default_rejected()
@@ -154,7 +154,7 @@ contains
 
         test_incompatible_c_ptr_default_rejected = expect_error_contains( &
             source, 'derived type component initializer', &
-            '/tmp/ffc_derived_typed_defaults_cptr_bad')
+            scratch_path('ffc_derived_typed_defaults_cptr_bad'))
     end function test_incompatible_c_ptr_default_rejected
 
     logical function test_incompatible_character_default_rejected()
@@ -170,7 +170,7 @@ contains
 
         test_incompatible_character_default_rejected = expect_error_contains( &
             source, 'derived type component initializer', &
-            '/tmp/ffc_derived_typed_defaults_char_bad')
+            scratch_path('ffc_derived_typed_defaults_char_bad'))
     end function test_incompatible_character_default_rejected
 
 end subroutine case_test_session_derived_typed_defaults_compiler

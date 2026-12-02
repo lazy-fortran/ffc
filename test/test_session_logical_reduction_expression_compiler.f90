@@ -10,7 +10,7 @@ module ffc_case_test_session_logical_reduction_expression_compiler
 end module ffc_case_test_session_logical_reduction_expression_compiler
 
 subroutine case_test_session_logical_reduction_expression_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -43,10 +43,10 @@ subroutine case_test_session_logical_reduction_expression_compiler()
         'end program main'
 
     if (.not. expect_output(source, ' ok'//new_line('a'), &
-            '/tmp/ffc_session_logical_reduction_expression_test')) stop 1
+            scratch_path('ffc_session_logical_reduction_expression_test'))) stop 1
     if (.not. expect_output(compound_source, &
             ' T F'//new_line('a')// &
             '           2           2'//new_line('a')// &
             '           2           6           4'//new_line('a'), &
-            '/tmp/ffc_session_logical_reduction_compound_test')) stop 1
+            scratch_path('ffc_session_logical_reduction_compound_test'))) stop 1
 end subroutine case_test_session_logical_reduction_expression_compiler

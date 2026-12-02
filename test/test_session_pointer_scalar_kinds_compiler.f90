@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_scalar_kinds_compiler
 end module ffc_case_test_session_pointer_scalar_kinds_compiler
 
 subroutine case_test_session_pointer_scalar_kinds_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -29,7 +29,7 @@ subroutine case_test_session_pointer_scalar_kinds_compiler()
         'if (.not. associated(p)) stop 1'//new_line('a')// &
         'stop int(p + 0.5)'//new_line('a')// &
         'end program main', 7, &
-        '/tmp/ffc_session_pointer_real_test')) stop 1
+        scratch_path('ffc_session_pointer_real_test'))) stop 1
 
     ! A write through a real pointer mutates the target slot.
     if (.not. expect_exit_status( &
@@ -40,7 +40,7 @@ subroutine case_test_session_pointer_scalar_kinds_compiler()
         'p = 9.0'//new_line('a')// &
         'stop int(t)'//new_line('a')// &
         'end program main', 9, &
-        '/tmp/ffc_session_pointer_real_write_test')) stop 2
+        scratch_path('ffc_session_pointer_real_write_test'))) stop 2
 
     ! A logical pointer dereferenced in print observes the target value.
     if (.not. expect_output( &
@@ -51,7 +51,7 @@ subroutine case_test_session_pointer_scalar_kinds_compiler()
         'lp => b'//new_line('a')// &
         'print *, lp'//new_line('a')// &
         'end program main', ' T'//new_line('a'), &
-        '/tmp/ffc_session_pointer_logical_test')) stop 3
+        scratch_path('ffc_session_pointer_logical_test'))) stop 3
 
     print *, 'PASS: real and logical scalar pointer => , deref, associated'
 end subroutine case_test_session_pointer_scalar_kinds_compiler

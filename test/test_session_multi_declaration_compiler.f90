@@ -10,7 +10,7 @@ module ffc_case_test_session_multi_declaration_compiler
 end module ffc_case_test_session_multi_declaration_compiler
 
 subroutine case_test_session_multi_declaration_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -43,7 +43,7 @@ contains
 
         test_multi_scalar = expect_output( &
             source, '          10          20          30'//new_line('a'), &
-            '/tmp/ffc_multi_scalar_test')
+            scratch_path('ffc_multi_scalar_test'))
     end function test_multi_scalar
 
     logical function test_continued_multi_scalar()
@@ -62,7 +62,7 @@ contains
 
         test_continued_multi_scalar = expect_output( &
             source, '           1          12'//new_line('a'), &
-            '/tmp/ffc_multi_continued_scalar_test')
+            scratch_path('ffc_multi_continued_scalar_test'))
     end function test_continued_multi_scalar
 
     logical function test_multi_array_distinct_shapes()
@@ -83,7 +83,7 @@ contains
             source, &
             '   1.00000000       5.00000000       2.00000000       9.00000000    '// &
             new_line('a'), &
-            '/tmp/ffc_multi_array_test')
+            scratch_path('ffc_multi_array_test'))
     end function test_multi_array_distinct_shapes
 
     logical function test_array_dummy_arguments()
@@ -107,7 +107,7 @@ contains
 
         test_array_dummy_arguments = expect_output( &
             source, '   7.00000000       8.00000000    '//new_line('a'), &
-            '/tmp/ffc_array_dummy_test')
+            scratch_path('ffc_array_dummy_test'))
     end function test_array_dummy_arguments
 
 end subroutine case_test_session_multi_declaration_compiler

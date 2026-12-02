@@ -10,7 +10,7 @@ module ffc_case_test_session_associate_expression_rank4_compiler
 end module ffc_case_test_session_associate_expression_rank4_compiler
 
 subroutine case_test_session_associate_expression_rank4_compiler()
-    use ffc_test_support, only: expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -49,7 +49,7 @@ contains
             'end program main'
 
         test_rank4_expected = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_associate_expression_rank4_expected')
+            source, 0, scratch_path('ffc_session_associate_expression_rank4_expected'))
     end function test_rank4_expected
 
     logical function test_rank4_matches_gfortran()

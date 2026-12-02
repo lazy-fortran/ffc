@@ -10,7 +10,7 @@ module ffc_case_test_concat_three_distinct_deferred_variables
 end module ffc_case_test_concat_three_distinct_deferred_variables
 
 subroutine case_test_concat_three_distinct_deferred_variables()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -40,7 +40,7 @@ contains
 
         test_distinct_pair = expect_output( &
             source, ' hello'//new_line('a'), &
-            '/tmp/ffc_distinct_deferred_concat_test')
+            scratch_path('ffc_distinct_deferred_concat_test'))
     end function test_distinct_pair
 
 end subroutine case_test_concat_three_distinct_deferred_variables

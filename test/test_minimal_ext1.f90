@@ -10,7 +10,7 @@ module ffc_case_test_minimal_ext1
 end module ffc_case_test_minimal_ext1
 
 subroutine case_test_minimal_ext1()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
     logical :: ok
@@ -23,7 +23,7 @@ subroutine case_test_minimal_ext1()
         '  a(1,1) = 4'//new_line('a')// &
         '  a(1,2) = 5'//new_line('a')// &
         '  stop a(1,1)'//new_line('a')// &
-        'end program main', 4, '/tmp/ffc_ext1_test')
+        'end program main', 4, scratch_path('ffc_ext1_test'))
     if (ok) then
         print *, 'PASS: extent1 correctly computed as 2'
     else
@@ -39,7 +39,7 @@ subroutine case_test_minimal_ext1()
         '  a(2,1) = 7'//new_line('a')// &
         '  a(2,2) = 8'//new_line('a')// &
         '  stop a(2,1)'//new_line('a')// &
-        'end program main', 7, '/tmp/ffc_ext1_test2')
+        'end program main', 7, scratch_path('ffc_ext1_test2'))
     if (ok) then
         print *, 'PASS: a(2,1) not overwritten by a(2,2)'
     else

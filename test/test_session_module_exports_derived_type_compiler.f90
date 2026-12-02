@@ -10,7 +10,7 @@ module ffc_case_test_session_module_exports_derived_type_compiler
 end module ffc_case_test_session_module_exports_derived_type_compiler
 
 subroutine case_test_session_module_exports_derived_type_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
 
         test_module_with_single_derived_type = expect_exit_status( &
             source, 0, &
-            '/tmp/ffc_module_exports_single_test')
+            scratch_path('ffc_module_exports_single_test'))
     end function test_module_with_single_derived_type
 
     logical function test_module_with_multiple_derived_types()
@@ -64,7 +64,7 @@ contains
 
         test_module_with_multiple_derived_types = expect_exit_status( &
             source, 0, &
-            '/tmp/ffc_module_exports_multi_test')
+            scratch_path('ffc_module_exports_multi_test'))
     end function test_module_with_multiple_derived_types
 
     logical function test_empty_module_compiles()
@@ -77,7 +77,7 @@ contains
 
         test_empty_module_compiles = expect_exit_status( &
             source, 0, &
-            '/tmp/ffc_module_exports_empty_test')
+            scratch_path('ffc_module_exports_empty_test'))
     end function test_empty_module_compiles
 
     logical function test_module_derived_type_with_component_assignment()
@@ -97,7 +97,7 @@ contains
             'end program main'
 
         test_module_derived_type_with_component_assignment = expect_output( &
-            source, '           6'//new_line('a'), '/tmp/ffc_module_exports_component_test')
+            source, '           6'//new_line('a'), scratch_path('ffc_module_exports_component_test'))
     end function test_module_derived_type_with_component_assignment
 
     logical function test_module_with_many_derived_types()
@@ -158,7 +158,7 @@ contains
 
         test_module_with_many_derived_types = expect_exit_status( &
             source, 0, &
-            '/tmp/ffc_module_exports_many_test')
+            scratch_path('ffc_module_exports_many_test'))
     end function test_module_with_many_derived_types
 
     logical function test_two_modules_with_derived_types()
@@ -179,7 +179,7 @@ contains
 
         test_two_modules_with_derived_types = expect_exit_status( &
             source, 0, &
-            '/tmp/ffc_module_exports_two_mods_test')
+            scratch_path('ffc_module_exports_two_mods_test'))
     end function test_two_modules_with_derived_types
 
     logical function test_module_with_only_integer_params()
@@ -193,7 +193,7 @@ contains
 
         test_module_with_only_integer_params = expect_exit_status( &
             source, 0, &
-            '/tmp/ffc_module_exports_params_test')
+            scratch_path('ffc_module_exports_params_test'))
     end function test_module_with_only_integer_params
 
     logical function test_derived_type_with_single_component()
@@ -211,7 +211,7 @@ contains
             'end program main'
 
         test_derived_type_with_single_component = expect_output( &
-            source, '          99'//new_line('a'), '/tmp/ffc_module_exports_single_comp_test')
+            source, '          99'//new_line('a'), scratch_path('ffc_module_exports_single_comp_test'))
     end function test_derived_type_with_single_component
 
     logical function test_derived_type_with_many_components()
@@ -239,7 +239,7 @@ contains
             'end program main'
 
         test_derived_type_with_many_components = expect_output( &
-            source, '          55'//new_line('a'), '/tmp/ffc_module_exports_many_comp_test')
+            source, '          55'//new_line('a'), scratch_path('ffc_module_exports_many_comp_test'))
     end function test_derived_type_with_many_components
 
     logical function test_module_proc_uses_sibling_module_variable()
@@ -257,7 +257,7 @@ contains
             'END MODULE'
 
         test_module_proc_uses_sibling_module_variable = expect_exit_status( &
-            source, 0, '/tmp/ffc_module_proc_uses_sibling_module_variable_test')
+            source, 0, scratch_path('ffc_module_proc_uses_sibling_module_variable_test'))
     end function test_module_proc_uses_sibling_module_variable
 
 end subroutine case_test_session_module_exports_derived_type_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_integer_pow_compiler
 end module ffc_case_test_session_integer_pow_compiler
 
 subroutine case_test_session_integer_pow_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
         expect_output_matches_gfortran
     implicit none
     save
@@ -43,7 +43,7 @@ contains
 
         test_integer_pow_zero_is_one = expect_exit_status( &
             source, 1, &
-            '/tmp/ffc_session_pow_zero_test')
+            scratch_path('ffc_session_pow_zero_test'))
     end function test_integer_pow_zero_is_one
 
     logical function test_integer_pow_one_is_identity()
@@ -56,7 +56,7 @@ contains
 
         test_integer_pow_one_is_identity = expect_exit_status( &
             source, 7, &
-            '/tmp/ffc_session_pow_one_test')
+            scratch_path('ffc_session_pow_one_test'))
     end function test_integer_pow_one_is_identity
 
     logical function test_integer_pow_small()
@@ -69,7 +69,7 @@ contains
 
         test_integer_pow_small = expect_exit_status( &
             source, 32, &
-            '/tmp/ffc_session_pow_small_test')
+            scratch_path('ffc_session_pow_small_test'))
     end function test_integer_pow_small
 
     logical function test_integer_pow_variable_base()
@@ -84,7 +84,7 @@ contains
 
         test_integer_pow_variable_base = expect_exit_status( &
             source, 27, &
-            '/tmp/ffc_session_pow_varbase_test')
+            scratch_path('ffc_session_pow_varbase_test'))
     end function test_integer_pow_variable_base
 
     logical function test_integer_pow_runtime_exponent()
@@ -109,7 +109,7 @@ contains
         test_integer_pow_runtime_exponent = expect_output(source, &
             '          81          16           0          -1           1'// &
             new_line('a')//'          63   64.0000000    '//new_line('a'), &
-            '/tmp/ffc_session_pow_runtime_test')
+            scratch_path('ffc_session_pow_runtime_test'))
     end function test_integer_pow_runtime_exponent
 
     logical function test_integer_quotient_in_real_context()
@@ -128,7 +128,7 @@ contains
 
         test_integer_quotient_in_real_context = expect_output(source, &
             '   3.00000000       1.5000000000000000     '//new_line('a'), &
-            '/tmp/ffc_session_int_quotient_real_test')
+            scratch_path('ffc_session_int_quotient_real_test'))
     end function test_integer_quotient_in_real_context
 
     logical function test_integer8_pow_and_literals()

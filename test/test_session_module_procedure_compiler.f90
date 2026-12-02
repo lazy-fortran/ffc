@@ -10,7 +10,7 @@ module ffc_case_test_session_module_procedure_compiler
 end module ffc_case_test_session_module_procedure_compiler
 
 subroutine case_test_session_module_procedure_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_module_subroutine_call = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_mod_sub_test')
+            source, 5, scratch_path('ffc_session_mod_sub_test'))
     end function test_module_subroutine_call
 
     logical function test_module_integer_function_call()
@@ -68,7 +68,7 @@ contains
             'end program main'
 
         test_module_integer_function_call = expect_exit_status( &
-            source, 12, '/tmp/ffc_session_mod_fn_test')
+            source, 12, scratch_path('ffc_session_mod_fn_test'))
     end function test_module_integer_function_call
 
     logical function test_two_modules_same_procedure_name()
@@ -93,7 +93,7 @@ contains
             'end program main'
 
         test_two_modules_same_procedure_name = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_two_mod_test')
+            source, 0, scratch_path('ffc_session_two_mod_test'))
     end function test_two_modules_same_procedure_name
 
     logical function test_module_subroutine_with_real_arg()
@@ -116,7 +116,7 @@ contains
             'end program main'
 
         test_module_subroutine_with_real_arg = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_mod_real_test')
+            source, 5, scratch_path('ffc_session_mod_real_test'))
     end function test_module_subroutine_with_real_arg
 
     logical function test_module_subroutine_with_logical_arg()
@@ -144,7 +144,7 @@ contains
             'end program main'
 
         test_module_subroutine_with_logical_arg = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_mod_logical_test')
+            source, 7, scratch_path('ffc_session_mod_logical_test'))
     end function test_module_subroutine_with_logical_arg
 
     logical function test_bare_module_compiles_and_runs()
@@ -164,7 +164,7 @@ contains
             'end module m'
 
         test_bare_module_compiles_and_runs = expect_output( &
-            source, '', '/tmp/ffc_session_bare_module_test')
+            source, '', scratch_path('ffc_session_bare_module_test'))
     end function test_bare_module_compiles_and_runs
 
 end subroutine case_test_session_module_procedure_compiler

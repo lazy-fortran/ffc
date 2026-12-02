@@ -110,7 +110,7 @@ if [[ -n $(git -C "$fortfront_dir" status --porcelain) ]]; then
     echo "FortFront dependency worktree must be clean: $fortfront_dir" >&2
     exit 2
 fi
-scratch_root=${FFC_BENCH_TMPDIR:-${TMPDIR:-/var/tmp/ert}}
+scratch_root=${FFC_BENCH_TMPDIR:-${TMPDIR:-/tmp}}
 mkdir -p "$scratch_root"
 tmp_dir=$(mktemp -d "$scratch_root/ffc-large-unit.XXXXXX")
 trap 'rm -rf -- "$tmp_dir"' EXIT

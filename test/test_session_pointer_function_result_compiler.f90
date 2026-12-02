@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_function_result_compiler
 end module ffc_case_test_session_pointer_function_result_compiler
 
 subroutine case_test_session_pointer_function_result_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -34,7 +34,7 @@ subroutine case_test_session_pointer_function_result_compiler()
         'r => x'//new_line('a')// &
         'end function pick'//new_line('a')// &
         'end program main', 42, &
-        '/tmp/ffc_session_pointer_result_target')) stop 1
+        scratch_path('ffc_session_pointer_result_target'))) stop 1
 
     ! A null pointer result is disassociated in the caller.
     if (.not. expect_exit_status( &
@@ -59,7 +59,7 @@ subroutine case_test_session_pointer_function_result_compiler()
         'r => x'//new_line('a')// &
         'end function pick'//new_line('a')// &
         'end program main', 9, &
-        '/tmp/ffc_session_pointer_result_null')) stop 1
+        scratch_path('ffc_session_pointer_result_null'))) stop 1
 
     ! A pointer result may allocate its own scalar target before returning.
     ! The caller must receive that target address, not a copied/temporary value.
@@ -82,7 +82,7 @@ subroutine case_test_session_pointer_function_result_compiler()
         'r = i'//new_line('a')// &
         'end function make'//new_line('a')// &
         'end program main', 41, &
-        '/tmp/ffc_session_pointer_result_allocated')) stop 1
+        scratch_path('ffc_session_pointer_result_allocated'))) stop 1
 
     ! Returning a pointer to a local automatic target is statically detectable
     ! and rejected: that storage dies with the function invocation.
@@ -98,7 +98,7 @@ subroutine case_test_session_pointer_function_result_compiler()
         'r => local'//new_line('a')// &
         'end function stale'//new_line('a')// &
         'end program main', 'does not outlive', &
-        '/tmp/ffc_session_pointer_result_stale')) stop 1
+        scratch_path('ffc_session_pointer_result_stale'))) stop 1
 
     print *, 'PASS: scalar data pointer function result'
 end subroutine case_test_session_pointer_function_result_compiler

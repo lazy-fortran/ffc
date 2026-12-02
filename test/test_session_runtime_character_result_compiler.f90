@@ -14,7 +14,7 @@ subroutine case_test_session_runtime_character_result_compiler()
     ! deferred caller, which then owns and can deallocate the returned value.
     ! The executable's own LEN/value assertions are the behavioral oracle;
     ! expect_no_leaks independently checks the transfer and deallocation.
-    use ffc_test_support, only: expect_exit_status, expect_no_leaks
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_no_leaks
     implicit none
     save
 
@@ -39,7 +39,7 @@ subroutine case_test_session_runtime_character_result_compiler()
 
     all_passed = .true.
     if (.not. expect_exit_status(source, 0, &
-            '/tmp/ffc_runtime_character_result_exit')) all_passed = .false.
+            scratch_path('ffc_runtime_character_result_exit'))) all_passed = .false.
     if (.not. expect_no_leaks(source, &
             'runtime_character_result_leak')) all_passed = .false.
 

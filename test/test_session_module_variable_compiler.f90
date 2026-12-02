@@ -10,7 +10,7 @@ module ffc_case_test_session_module_variable_compiler
 end module ffc_case_test_session_module_variable_compiler
 
 subroutine case_test_session_module_variable_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
             'end program main'
 
         test_module_variable_set_and_read = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_modvar_set_read')
+            source, 42, scratch_path('ffc_session_modvar_set_read'))
     end function test_module_variable_set_and_read
 
     logical function test_module_variable_incremented()
@@ -61,7 +61,7 @@ contains
             'end program main'
 
         test_module_variable_incremented = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_modvar_incr')
+            source, 7, scratch_path('ffc_session_modvar_incr'))
     end function test_module_variable_incremented
 
     logical function test_module_variable_only_clause()
@@ -77,7 +77,7 @@ contains
             'end program main'
 
         test_module_variable_only_clause = expect_exit_status( &
-            source, 99, '/tmp/ffc_session_modvar_only')
+            source, 99, scratch_path('ffc_session_modvar_only'))
     end function test_module_variable_only_clause
 
     logical function test_module_procedure_reads_and_writes()
@@ -104,7 +104,7 @@ contains
 
         test_module_procedure_reads_and_writes = expect_output( &
             source, '          16'//new_line('a'), &
-            '/tmp/ffc_session_modvar_proc')
+            scratch_path('ffc_session_modvar_proc'))
     end function test_module_procedure_reads_and_writes
 
     logical function test_logical_module_variable()
@@ -128,7 +128,7 @@ contains
 
         test_logical_module_variable = expect_output( &
             source, ' F'//new_line('a'), &
-            '/tmp/ffc_session_modvar_logical')
+            scratch_path('ffc_session_modvar_logical'))
     end function test_logical_module_variable
 
     logical function test_protected_module_variable()
@@ -153,7 +153,7 @@ contains
             'end program main'
 
         test_protected_module_variable = expect_exit_status( &
-            source, 33, '/tmp/ffc_session_modvar_protected')
+            source, 33, scratch_path('ffc_session_modvar_protected'))
     end function test_protected_module_variable
 
 end subroutine case_test_session_module_variable_compiler

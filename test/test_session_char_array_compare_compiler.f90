@@ -10,7 +10,7 @@ module ffc_case_test_session_char_array_compare_compiler
 end module ffc_case_test_session_char_array_compare_compiler
 
 subroutine case_test_session_char_array_compare_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
             'end program main'
 
         test_element_equal_passes = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_char_arr_cmp_ok')
+            source, 0, scratch_path('ffc_session_char_arr_cmp_ok'))
     end function test_element_equal_passes
 
     logical function test_element_notequal_stops()
@@ -51,7 +51,7 @@ contains
             'end program main'
 
         test_element_notequal_stops = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_char_arr_cmp_stop')
+            source, 7, scratch_path('ffc_session_char_arr_cmp_stop'))
     end function test_element_notequal_stops
 
 end subroutine case_test_session_char_array_compare_compiler

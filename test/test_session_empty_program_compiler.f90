@@ -10,7 +10,7 @@ module ffc_case_test_session_empty_program_compiler
 end module ffc_case_test_session_empty_program_compiler
 
 subroutine case_test_session_empty_program_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -19,7 +19,7 @@ subroutine case_test_session_empty_program_compiler()
     if (.not. expect_exit_status( &
         'program main'//new_line('a')// &
         'end program main', 0, &
-        '/tmp/ffc_session_empty_program_test')) stop 1
+        scratch_path('ffc_session_empty_program_test'))) stop 1
 
     print *, 'PASS: empty program compiles and runs through direct LIRIC session'
 end subroutine case_test_session_empty_program_compiler

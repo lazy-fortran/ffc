@@ -13,7 +13,7 @@ subroutine case_test_session_array_expr_reduction_compiler()
     !! Reductions over an array-valued *expression* argument, folded through
     !! the shared identity/combine pair. Expected values are the gfortran
     !! output for the same programs.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
         test_integer_expression_reductions = expect_output( &
             source, &
             '          20         625           6           5'//new_line('a'), &
-            '/tmp/ffc_session_array_expr_reduction_int_test')
+            scratch_path('ffc_session_array_expr_reduction_int_test'))
     end function test_integer_expression_reductions
 
     logical function test_real_expression_reductions()
@@ -59,7 +59,7 @@ contains
             '   625.000000    '//new_line('a')// &
             '   6.00000000    '//new_line('a')// &
             '   5.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_array_expr_reduction_real_test')
+            scratch_path('ffc_session_array_expr_reduction_real_test'))
     end function test_real_expression_reductions
 
     logical function test_mask_expression_reductions()
@@ -79,7 +79,7 @@ contains
             '           2'//new_line('a')// &
             ' any yes'//new_line('a')// &
             ' all no'//new_line('a'), &
-            '/tmp/ffc_session_array_expr_reduction_mask_test')
+            scratch_path('ffc_session_array_expr_reduction_mask_test'))
     end function test_mask_expression_reductions
 
 end subroutine case_test_session_array_expr_reduction_compiler

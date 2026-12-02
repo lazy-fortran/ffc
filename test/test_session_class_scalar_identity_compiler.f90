@@ -10,7 +10,7 @@ module ffc_case_test_session_class_scalar_identity_compiler
 end module ffc_case_test_session_class_scalar_identity_compiler
 
 subroutine case_test_session_class_scalar_identity_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains, &
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains, &
         expect_exe_has_symbol
     implicit none
     save
@@ -68,7 +68,7 @@ contains
             'end program main'
 
         test_base_actual_through_class_dummy = expect_output(source, &
-            '           7'//new_line('a'), '/tmp/ffc_class_identity_base')
+            '           7'//new_line('a'), scratch_path('ffc_class_identity_base'))
     end function test_base_actual_through_class_dummy
 
     logical function test_extension_actual_keeps_declared_prefix()
@@ -98,7 +98,7 @@ contains
         ! 12 from the bumped declared prefix, 13 from the untouched extension
         ! component: 12 * 100 + 13.
         test_extension_actual_keeps_declared_prefix = expect_output(source, &
-            '        1213'//new_line('a'), '/tmp/ffc_class_identity_ext')
+            '        1213'//new_line('a'), scratch_path('ffc_class_identity_ext'))
     end function test_extension_actual_keeps_declared_prefix
 
     logical function test_identity_survives_repassing()
@@ -130,7 +130,7 @@ contains
 
         ! 7 = 2 + 5 written through two hand-offs, 9 untouched: 7 * 100 + 9.
         test_identity_survives_repassing = expect_output(source, &
-            '         709'//new_line('a'), '/tmp/ffc_class_identity_repass')
+            '         709'//new_line('a'), scratch_path('ffc_class_identity_repass'))
     end function test_identity_survives_repassing
 
     logical function test_type_bound_call_through_class_receiver()
@@ -164,7 +164,7 @@ contains
             'end program main'
 
         test_type_bound_call_through_class_receiver = expect_output(source, &
-            '          21'//new_line('a'), '/tmp/ffc_class_identity_tbp')
+            '          21'//new_line('a'), scratch_path('ffc_class_identity_tbp'))
     end function test_type_bound_call_through_class_receiver
 
     logical function test_type_info_ids_exist_for_hierarchy()
@@ -186,10 +186,10 @@ contains
 
         test_type_info_ids_exist_for_hierarchy = .true.
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_class_identity_info_base.o', '__ffc_type_info_h6d3a3a626173655f74')) &
+            scratch_path('ffc_class_identity_info_base.o'), '__ffc_type_info_h6d3a3a626173655f74')) &
             test_type_info_ids_exist_for_hierarchy = .false.
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_class_identity_info_ext.o', '__ffc_type_info_h6d3a3a6578745f74')) &
+            scratch_path('ffc_class_identity_info_ext.o'), '__ffc_type_info_h6d3a3a6578745f74')) &
             test_type_info_ids_exist_for_hierarchy = .false.
     end function test_type_info_ids_exist_for_hierarchy
 
@@ -222,7 +222,7 @@ contains
 
         test_unrelated_actual_is_rejected = expect_error_contains(source, &
             'is not type compatible with class(base_t) dummy', &
-            '/tmp/ffc_class_identity_unrelated')
+            scratch_path('ffc_class_identity_unrelated'))
     end function test_unrelated_actual_is_rejected
 
     logical function test_parent_actual_to_extension_dummy_is_rejected()
@@ -248,7 +248,7 @@ contains
         test_parent_actual_to_extension_dummy_is_rejected = &
             expect_error_contains(source, &
             'is not type compatible with class(ext_t) dummy', &
-            '/tmp/ffc_class_identity_parent_to_ext')
+            scratch_path('ffc_class_identity_parent_to_ext'))
     end function test_parent_actual_to_extension_dummy_is_rejected
 
 end subroutine case_test_session_class_scalar_identity_compiler

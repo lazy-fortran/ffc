@@ -9,6 +9,7 @@ Falsification: each case carries a distinct index permutation, and the printed
 bytes are md5-compared per case. Change any permutation and that case's md5
 stops matching gfortran, so a silent pass is not available.
 """
+import os
 import hashlib
 import pathlib
 import subprocess
@@ -17,7 +18,7 @@ import sys
 FFC = pathlib.Path(__import__("os").environ.get(
     "FFC", str(pathlib.Path(__file__).resolve().parents[1] / "build/fo/app/ffc")))
 WORK = pathlib.Path(__import__("os").environ.get(
-    "VS_PAR_WORK", "/var/tmp/ffc-goal/perf/vspar-latest"))
+    "VS_PAR_WORK", f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/vspar-latest"))
 WORK.mkdir(parents=True, exist_ok=True)
 
 CASES = [

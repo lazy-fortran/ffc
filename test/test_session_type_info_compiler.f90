@@ -10,7 +10,7 @@ module ffc_case_test_session_type_info_compiler
 end module ffc_case_test_session_type_info_compiler
 
 subroutine case_test_session_type_info_compiler()
-    use ffc_test_support, only: expect_exe_has_symbol
+    use ffc_test_support, only: scratch_path, expect_exe_has_symbol
     implicit none
     save
 
@@ -46,10 +46,10 @@ contains
 
         test_each_derived_type_definition_emits_type_info = .true.
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_type_info_point.o', '__ffc_type_info_h706f696e745f74')) &
+            scratch_path('ffc_type_info_point.o'), '__ffc_type_info_h706f696e745f74')) &
             test_each_derived_type_definition_emits_type_info = .false.
         if (.not. expect_exe_has_symbol(source, &
-            '/tmp/ffc_type_info_pair.o', '__ffc_type_info_h706169725f74')) &
+            scratch_path('ffc_type_info_pair.o'), '__ffc_type_info_h706169725f74')) &
             test_each_derived_type_definition_emits_type_info = .false.
     end function test_each_derived_type_definition_emits_type_info
 

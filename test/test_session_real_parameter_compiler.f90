@@ -10,7 +10,7 @@ module ffc_case_test_session_real_parameter_compiler
 end module ffc_case_test_session_real_parameter_compiler
 
 subroutine case_test_session_real_parameter_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_output
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_output
     implicit none
     save
     character(len=1), parameter :: nl = new_line('a')
@@ -38,7 +38,7 @@ subroutine case_test_session_real_parameter_compiler()
         ' ok'//nl// &
         '   1.50000000    '//nl// &
         ' branch'//nl, &
-        '/tmp/ffc_session_real_parameter_test')) stop 1
+        scratch_path('ffc_session_real_parameter_test'))) stop 1
 
     ! Old-style PARAMETER statement: the constant takes its implicit type
     ! (i-n is integer) and folds into a later array bound.
@@ -52,7 +52,7 @@ subroutine case_test_session_real_parameter_compiler()
         'end program main', &
         '          42'//nl// &
         '          42'//nl, &
-        '/tmp/ffc_session_old_parameter_test')) stop 1
+        scratch_path('ffc_session_old_parameter_test'))) stop 1
 
     ! A PARAMETER initializer that is not a constant expression is rejected.
     if (.not. expect_error_contains( &
@@ -63,7 +63,7 @@ subroutine case_test_session_real_parameter_compiler()
         '  print *, size(myarray)'//nl// &
         'end program main', &
         'compile-time integer parameter was not declared', &
-        '/tmp/ffc_session_old_parameter_nonconst_test')) stop 1
+        scratch_path('ffc_session_old_parameter_nonconst_test'))) stop 1
 
     print *, 'PASS: real/logical/character parameters lower through LIRIC'
 end subroutine case_test_session_real_parameter_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_assumed_shape_runtime_extent_compiler
 end module ffc_case_test_session_assumed_shape_runtime_extent_compiler
 
 subroutine case_test_session_assumed_shape_runtime_extent_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -61,7 +61,7 @@ contains
             '          15'//new_line('a')
 
         test_allocatable_integer_actual = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_runtime_r1i')
+            scratch_path('ffc_session_assumed_shape_runtime_r1i'))
     end function test_allocatable_integer_actual
 
     logical function test_allocatable_real_actual()
@@ -92,7 +92,7 @@ contains
             '   4.00000000    '//new_line('a')
 
         test_allocatable_real_actual = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_runtime_r1f')
+            scratch_path('ffc_session_assumed_shape_runtime_r1f'))
     end function test_allocatable_real_actual
 
     logical function test_type_bound_call_actual()
@@ -135,7 +135,7 @@ contains
             '   6.00000000    '//new_line('a')
 
         test_type_bound_call_actual = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_runtime_typebound')
+            scratch_path('ffc_session_assumed_shape_runtime_typebound'))
     end function test_type_bound_call_actual
 
 end subroutine case_test_session_assumed_shape_runtime_extent_compiler

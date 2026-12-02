@@ -10,7 +10,7 @@ module ffc_case_test_session_compound_declarations_compiler
 end module ffc_case_test_session_compound_declarations_compiler
 
 subroutine case_test_session_compound_declarations_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
             'end program main'
 
         test_two_integers = expect_exit_status( &
-            source, 12, '/tmp/ffc_compound_two_int_test')
+            source, 12, scratch_path('ffc_compound_two_int_test'))
     end function test_two_integers
 
     logical function test_three_integers()
@@ -52,7 +52,7 @@ contains
             'end program main'
 
         test_three_integers = expect_exit_status( &
-            source, 17, '/tmp/ffc_compound_three_int_test')
+            source, 17, scratch_path('ffc_compound_three_int_test'))
     end function test_three_integers
 
     logical function test_logicals()
@@ -70,7 +70,7 @@ contains
             'end program main'
 
         test_logicals = expect_exit_status( &
-            source, 1, '/tmp/ffc_compound_logicals_test')
+            source, 1, scratch_path('ffc_compound_logicals_test'))
     end function test_logicals
 
 end subroutine case_test_session_compound_declarations_compiler

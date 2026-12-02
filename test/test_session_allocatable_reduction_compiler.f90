@@ -15,7 +15,7 @@ subroutine case_test_session_allocatable_reduction_compiler()
     ! allocate(a(N)). The reduction unrolls over that static extent, loading
     ! each element from the allocatable descriptor data pointer. Outputs match
     ! gfortran list-directed formatting.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -50,7 +50,7 @@ contains
 
         test_integer_sum = expect_output( &
             source, '         420'//new_line('a'), &
-            '/tmp/ffc_alloc_reduce_isum')
+            scratch_path('ffc_alloc_reduce_isum'))
     end function test_integer_sum
 
     logical function test_real_sum_product()
@@ -72,7 +72,7 @@ contains
             source, &
             '   10.0000000    '//new_line('a')// &
             '   24.0000000    '//new_line('a'), &
-            '/tmp/ffc_alloc_reduce_rsp')
+            scratch_path('ffc_alloc_reduce_rsp'))
     end function test_real_sum_product
 
     logical function test_minval_maxval()
@@ -88,7 +88,7 @@ contains
 
         test_minval_maxval = expect_output( &
             source, '           1           3'//new_line('a'), &
-            '/tmp/ffc_alloc_reduce_mm')
+            scratch_path('ffc_alloc_reduce_mm'))
     end function test_minval_maxval
 
     logical function test_rank2_fixed_reductions()
@@ -109,7 +109,7 @@ contains
             source, &
             '          21         720'//new_line('a')// &
             '           1           6'//new_line('a'), &
-            '/tmp/ffc_alloc_reduce_rank2_fixed')
+            scratch_path('ffc_alloc_reduce_rank2_fixed'))
     end function test_rank2_fixed_reductions
 
     logical function test_rank2_runtime_reductions()
@@ -135,7 +135,7 @@ contains
             source, &
             '          21         720'//new_line('a')// &
             '           1           6'//new_line('a'), &
-            '/tmp/ffc_alloc_reduce_rank2_runtime')
+            scratch_path('ffc_alloc_reduce_rank2_runtime'))
     end function test_rank2_runtime_reductions
 
     logical function test_realloc_on_assign()
@@ -160,7 +160,7 @@ contains
             source, &
             '           2          18'//new_line('a')// &
             '           4          14'//new_line('a'), &
-            '/tmp/ffc_alloc_realloc_assign')
+            scratch_path('ffc_alloc_realloc_assign'))
     end function test_realloc_on_assign
 
     logical function test_assign_to_unallocated()
@@ -179,7 +179,7 @@ contains
 
         test_assign_to_unallocated = expect_output( &
             source, '           3          24'//new_line('a'), &
-            '/tmp/ffc_alloc_assign_unalloc')
+            scratch_path('ffc_alloc_assign_unalloc'))
     end function test_assign_to_unallocated
 
 end subroutine case_test_session_allocatable_reduction_compiler

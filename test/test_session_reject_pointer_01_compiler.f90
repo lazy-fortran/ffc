@@ -15,7 +15,7 @@ subroutine case_test_session_reject_pointer_01_compiler()
     ! accepts a whole optional dummy argument. Each invalid form below is
     ! rejected with a source diagnostic; the corrected neighbour compiles
     ! and runs.
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -67,7 +67,7 @@ contains
 
         test_present_subobject_rejected = expect_error_contains( &
             source, 'must not be a subobject', &
-            '/tmp/ffc_reject_pointer01_present_comp')
+            scratch_path('ffc_reject_pointer01_present_comp'))
     end function test_present_subobject_rejected
 
     ! gfortran.dg/present_1.f90: PRESENT(D1(1)).
@@ -90,7 +90,7 @@ contains
 
         test_present_element_rejected = expect_error_contains( &
             source, 'must not be a subobject', &
-            '/tmp/ffc_reject_pointer01_present_elem')
+            scratch_path('ffc_reject_pointer01_present_elem'))
     end function test_present_element_rejected
 
     ! Corrected neighbour: PRESENT of the whole optional dummy.
@@ -112,7 +112,7 @@ contains
             'end program main'
 
         test_present_whole_dummy_accepted = expect_exit_status( &
-            source, 3, '/tmp/ffc_reject_pointer01_present_ok')
+            source, 3, scratch_path('ffc_reject_pointer01_present_ok'))
     end function test_present_whole_dummy_accepted
 
     ! gfortran.dg/proc_ptr_44.f90: POINTER on an abstract interface name.
@@ -130,7 +130,7 @@ contains
 
         test_abstract_interface_pointer_rejected = expect_error_contains( &
             source, 'conflicts with ABSTRACT attribute', &
-            '/tmp/ffc_reject_pointer01_abstract')
+            scratch_path('ffc_reject_pointer01_abstract'))
     end function test_abstract_interface_pointer_rejected
 
     ! Corrected neighbour: a distinct procedure pointer of that interface.
@@ -152,7 +152,7 @@ contains
             'end program main'
 
         test_concrete_proc_pointer_accepted = expect_exit_status( &
-            source, 5, '/tmp/ffc_reject_pointer01_abstract_ok')
+            source, 5, scratch_path('ffc_reject_pointer01_abstract_ok'))
     end function test_concrete_proc_pointer_accepted
 
     ! gfortran.dg/pr78719_2.f90: proc-pointer target is a data object.
@@ -175,7 +175,7 @@ contains
 
         test_data_object_proc_target_rejected = expect_error_contains( &
             source, 'is a data object, not a procedure', &
-            '/tmp/ffc_reject_pointer01_dataobj')
+            scratch_path('ffc_reject_pointer01_dataobj'))
     end function test_data_object_proc_target_rejected
 
     ! gfortran.dg/proc_ptr_38.f90: target is the function result variable.
@@ -189,7 +189,7 @@ contains
 
         test_result_variable_proc_target_rejected = expect_error_contains( &
             source, 'is invalid as proc-target', &
-            '/tmp/ffc_reject_pointer01_result')
+            scratch_path('ffc_reject_pointer01_result'))
     end function test_result_variable_proc_target_rejected
 
     ! Corrected neighbour: a recursive function may be its own proc-target.
@@ -213,7 +213,7 @@ contains
             'end program main'
 
         test_recursive_proc_target_accepted = expect_exit_status( &
-            source, 7, '/tmp/ffc_reject_pointer01_recursive_ok')
+            source, 7, scratch_path('ffc_reject_pointer01_recursive_ok'))
     end function test_recursive_proc_target_accepted
 
     ! gfortran.dg/proc_ptr_46.f90: target is not visible as a procedure.
@@ -233,7 +233,7 @@ contains
 
         test_unknown_proc_target_rejected = expect_error_contains( &
             source, 'must be either an intrinsic, host or use associated', &
-            '/tmp/ffc_reject_pointer01_unknown')
+            scratch_path('ffc_reject_pointer01_unknown'))
     end function test_unknown_proc_target_rejected
 
     ! gfortran.dg/pointer_intent_7.f90: INTENT(IN) pointer actual passed to
@@ -257,7 +257,7 @@ contains
 
         test_intent_in_pointer_actual_rejected = expect_error_contains( &
             source, 'in pointer association context', &
-            '/tmp/ffc_reject_pointer01_intent')
+            scratch_path('ffc_reject_pointer01_intent'))
     end function test_intent_in_pointer_actual_rejected
 
     ! Corrected neighbour: an INTENT(INOUT) pointer actual is allowed.
@@ -285,7 +285,7 @@ contains
             'end program main'
 
         test_intent_inout_pointer_actual_accepted = expect_exit_status( &
-            source, 5, '/tmp/ffc_reject_pointer01_intent_ok')
+            source, 5, scratch_path('ffc_reject_pointer01_intent_ok'))
     end function test_intent_inout_pointer_actual_accepted
 
     ! gfortran.dg/cray_pointers_3.f90: Cray pointer declaration.
@@ -298,7 +298,7 @@ contains
 
         test_cray_pointer_rejected = expect_error_contains( &
             source, 'Cray pointer declaration', &
-            '/tmp/ffc_reject_pointer01_cray')
+            scratch_path('ffc_reject_pointer01_cray'))
     end function test_cray_pointer_rejected
 
     ! Corrected neighbour: the standard POINTER attribute declaration.
@@ -315,7 +315,7 @@ contains
             'end program main'
 
         test_standard_pointer_accepted = expect_exit_status( &
-            source, 2, '/tmp/ffc_reject_pointer01_cray_ok')
+            source, 2, scratch_path('ffc_reject_pointer01_cray_ok'))
     end function test_standard_pointer_accepted
 
     ! gfortran.dg/associated_target_1.f90: ASSOCIATED(X,(Y)).
@@ -330,7 +330,7 @@ contains
 
         test_parenthesised_associated_target_rejected = expect_error_contains( &
             source, 'must be a VARIABLE or FUNCTION', &
-            '/tmp/ffc_reject_pointer01_assoc')
+            scratch_path('ffc_reject_pointer01_assoc'))
     end function test_parenthesised_associated_target_rejected
 
     ! Corrected neighbour: a plain target variable.
@@ -347,7 +347,7 @@ contains
             'end program test'
 
         test_plain_associated_target_accepted = expect_exit_status( &
-            source, 6, '/tmp/ffc_reject_pointer01_assoc_ok')
+            source, 6, scratch_path('ffc_reject_pointer01_assoc_ok'))
     end function test_plain_associated_target_accepted
 
     ! gfortran.dg/parens_2.f90: parenthesised actual for a POINTER dummy.
@@ -367,7 +367,7 @@ contains
 
         test_parenthesised_pointer_actual_rejected = expect_error_contains( &
             source, 'must be a pointer or a valid target', &
-            '/tmp/ffc_reject_pointer01_parens')
+            scratch_path('ffc_reject_pointer01_parens'))
     end function test_parenthesised_pointer_actual_rejected
 
     ! Corrected neighbour: the pointer itself is a valid actual.
@@ -391,7 +391,7 @@ contains
             'end program main'
 
         test_plain_pointer_actual_accepted = expect_exit_status( &
-            source, 4, '/tmp/ffc_reject_pointer01_parens_ok')
+            source, 4, scratch_path('ffc_reject_pointer01_parens_ok'))
     end function test_plain_pointer_actual_accepted
 
 end subroutine case_test_session_reject_pointer_01_compiler

@@ -10,7 +10,7 @@ module ffc_case_test_session_structured_control_compiler
 end module ffc_case_test_session_structured_control_compiler
 
 subroutine case_test_session_structured_control_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             '  stop x'//new_line('a')// &
             'end program main'
         test_block_local_declaration = expect_exit_status( &
-            source, 16, '/tmp/ffc_block_local_test')
+            source, 16, scratch_path('ffc_block_local_test'))
     end function test_block_local_declaration
 
     logical function test_block_outer_visible()
@@ -65,7 +65,7 @@ contains
             '  stop r'//new_line('a')// &
             'end program main'
         test_block_outer_visible = expect_exit_status( &
-            source, 8, '/tmp/ffc_block_outer_test')
+            source, 8, scratch_path('ffc_block_outer_test'))
     end function test_block_outer_visible
 
     logical function test_do_concurrent_array_fill()
@@ -81,7 +81,7 @@ contains
             'end program main'
         ! 1^2 + 2^2 + 3^2 + 4^2 = 1 + 4 + 9 + 16 = 30
         test_do_concurrent_array_fill = expect_exit_status( &
-            source, 30, '/tmp/ffc_do_concurrent_test')
+            source, 30, scratch_path('ffc_do_concurrent_test'))
     end function test_do_concurrent_array_fill
 
     logical function test_where_stmt_true()
@@ -96,7 +96,7 @@ contains
             '  stop x(1)'//new_line('a')// &
             'end program main'
         test_where_stmt_true = expect_exit_status( &
-            source, 99, '/tmp/ffc_where_stmt_true_test')
+            source, 99, scratch_path('ffc_where_stmt_true_test'))
     end function test_where_stmt_true
 
     logical function test_where_stmt_false()
@@ -110,7 +110,7 @@ contains
             '  stop x(1)'//new_line('a')// &
             'end program main'
         test_where_stmt_false = expect_exit_status( &
-            source, 5, '/tmp/ffc_where_stmt_false_test')
+            source, 5, scratch_path('ffc_where_stmt_false_test'))
     end function test_where_stmt_false
 
     logical function test_where_construct_true_branch()
@@ -131,7 +131,7 @@ contains
             '  stop x(1) + y(1)'//new_line('a')// &
             'end program main'
         test_where_construct_true_branch = expect_exit_status( &
-            source, 30, '/tmp/ffc_where_true_test')
+            source, 30, scratch_path('ffc_where_true_test'))
     end function test_where_construct_true_branch
 
     logical function test_where_construct_elsewhere_branch()
@@ -149,7 +149,7 @@ contains
             '  stop x(1)'//new_line('a')// &
             'end program main'
         test_where_construct_elsewhere_branch = expect_exit_status( &
-            source, 42, '/tmp/ffc_where_else_test')
+            source, 42, scratch_path('ffc_where_else_test'))
     end function test_where_construct_elsewhere_branch
 
     logical function test_where_nested_construct()
@@ -170,7 +170,7 @@ contains
             'end program main'
         ! Only c(4) = 99; sum = 99.
         test_where_nested_construct = expect_exit_status( &
-            source, 99, '/tmp/ffc_where_nested_test')
+            source, 99, scratch_path('ffc_where_nested_test'))
     end function test_where_nested_construct
 
     logical function test_forall_array_fill()
@@ -184,7 +184,7 @@ contains
             'end program main'
         ! 3 + 6 + 9 + 12 = 30
         test_forall_array_fill = expect_exit_status( &
-            source, 30, '/tmp/ffc_forall_test')
+            source, 30, scratch_path('ffc_forall_test'))
     end function test_forall_array_fill
 
 end subroutine case_test_session_structured_control_compiler

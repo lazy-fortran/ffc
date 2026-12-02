@@ -14,7 +14,7 @@ subroutine case_test_session_corpus_gaps_609_compiler()
     !! closes: the positional character(N) type-spec, ALLOCATE on a scalar
     !! POINTER, a list-directed I/O implied-do, and SELECT TYPE on a
     !! class(t) scalar allocatable.
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_character_positional_length_function = expect_output( &
-            source, ' a'//new_line('a'), '/tmp/ffc_session_609_char_fn')
+            source, ' a'//new_line('a'), scratch_path('ffc_session_609_char_fn'))
     end function test_character_positional_length_function
 
     logical function test_character_positional_length_variable()
@@ -61,7 +61,7 @@ contains
             'end program main'
 
         test_character_positional_length_variable = expect_output( &
-            source, ' abc'//new_line('a'), '/tmp/ffc_session_609_char_var')
+            source, ' abc'//new_line('a'), scratch_path('ffc_session_609_char_var'))
     end function test_character_positional_length_variable
 
     logical function test_allocate_scalar_pointer_result()
@@ -75,7 +75,7 @@ contains
             'end program main'
 
         test_allocate_scalar_pointer_result = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_609_ptr_alloc')
+            source, 42, scratch_path('ffc_session_609_ptr_alloc'))
     end function test_allocate_scalar_pointer_result
 
     logical function test_io_implied_do_print()
@@ -89,7 +89,7 @@ contains
         test_io_implied_do_print = expect_output( &
             source, '           1           2           3           4'// &
             new_line('a'), &
-            '/tmp/ffc_session_609_implied_do')
+            scratch_path('ffc_session_609_implied_do'))
     end function test_io_implied_do_print
 
     logical function test_io_implied_do_print_with_step()
@@ -102,7 +102,7 @@ contains
 
         test_io_implied_do_print_with_step = expect_output( &
             source, '           2           6          10'//new_line('a'), &
-            '/tmp/ffc_session_609_implied_do_step')
+            scratch_path('ffc_session_609_implied_do_step'))
     end function test_io_implied_do_print_with_step
 
     logical function test_select_type_allocatable_class_child()
@@ -110,14 +110,14 @@ contains
         ! extension type at run time, not the declared type.
         test_select_type_allocatable_class_child = expect_exit_status( &
             allocatable_class_source('child'), 2, &
-            '/tmp/ffc_session_609_st_alloc_child')
+            scratch_path('ffc_session_609_st_alloc_child'))
     end function test_select_type_allocatable_class_child
 
     logical function test_select_type_allocatable_class_base()
         ! The same program allocating the declared type takes the base arm.
         test_select_type_allocatable_class_base = expect_exit_status( &
             allocatable_class_source('base'), 1, &
-            '/tmp/ffc_session_609_st_alloc_base')
+            scratch_path('ffc_session_609_st_alloc_base'))
     end function test_select_type_allocatable_class_base
 
     function allocatable_class_source(allocated_type) result(source)

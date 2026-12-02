@@ -10,6 +10,7 @@ module ffc_case_test_session_lazy_array_inference_compiler
 end module ffc_case_test_session_lazy_array_inference_compiler
 
 subroutine case_test_session_lazy_array_inference_compiler()
+    use ffc_test_support, only: scratch_path
     !! Lazy Fortran array inference (#425). A bare `name = [...]` binding in a
     !! .lf source has no declaration: FortFront infers the element type, rank
     !! and shape and hands ffc one stable descriptor before executable
@@ -85,9 +86,9 @@ contains
         integer :: exit_stat, cmd_stat
 
         ok = .false.
-        src_path = '/tmp/'//stem//'.lf'
-        exe_path = '/tmp/'//stem//'.exe'
-        out_path = '/tmp/'//stem//'.out'
+        src_path = scratch_path(stem//'.lf')
+        exe_path = scratch_path(stem//'.exe')
+        out_path = scratch_path(stem//'.out')
         call write_source(source, src_path, exe_path, out_path)
 
         call compile_source(src_path, exe_path, exit_stat, cmd_stat)
@@ -122,9 +123,9 @@ contains
         integer :: exit_stat, cmd_stat
 
         ok = .false.
-        src_path = '/tmp/'//stem//'.lf'
-        exe_path = '/tmp/'//stem//'.exe'
-        out_path = '/tmp/'//stem//'.out'
+        src_path = scratch_path(stem//'.lf')
+        exe_path = scratch_path(stem//'.exe')
+        out_path = scratch_path(stem//'.out')
         call write_source(source, src_path, exe_path, out_path)
 
         call compile_source(src_path, exe_path, exit_stat, cmd_stat)

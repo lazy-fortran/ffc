@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_array_component_compiler
 end module ffc_case_test_session_derived_array_component_compiler
 
 subroutine case_test_session_derived_array_component_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -56,7 +56,7 @@ contains
 
         test_array_component_write_read_print = expect_output( &
             source, '          60'//new_line('a'), &
-            '/tmp/ffc_session_derived_arrcomp_test')
+            scratch_path('ffc_session_derived_arrcomp_test'))
     end function test_array_component_write_read_print
 
     logical function test_array_component_alongside_nested()
@@ -80,7 +80,7 @@ contains
 
         test_array_component_alongside_nested = expect_output( &
             source, '          12'//new_line('a'), &
-            '/tmp/ffc_session_derived_arrcomp_nested_test')
+            scratch_path('ffc_session_derived_arrcomp_nested_test'))
     end function test_array_component_alongside_nested
 
     logical function test_real_array_component()
@@ -99,7 +99,7 @@ contains
 
         test_real_array_component = expect_output( &
             source, '   3.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_derived_arrcomp_real_test')
+            scratch_path('ffc_session_derived_arrcomp_real_test'))
     end function test_real_array_component
 
     logical function test_real8_array_component()
@@ -118,7 +118,7 @@ contains
 
         test_real8_array_component = expect_output( &
             source, '   8.0000000000000000     '//new_line('a'), &
-            '/tmp/ffc_session_derived_arrcomp_real8_test')
+            scratch_path('ffc_session_derived_arrcomp_real8_test'))
     end function test_real8_array_component
 
     logical function test_logical_array_component()
@@ -138,7 +138,7 @@ contains
 
         test_logical_array_component = expect_output( &
             source, ' T F'//new_line('a'), &
-            '/tmp/ffc_session_derived_arrcomp_logical_test')
+            scratch_path('ffc_session_derived_arrcomp_logical_test'))
     end function test_logical_array_component
 
     logical function test_array_component_constructor()
@@ -156,7 +156,7 @@ contains
 
         test_array_component_constructor = expect_output( &
             source, '          60'//new_line('a'), &
-            '/tmp/ffc_session_derived_arrcomp_ctor_test')
+            scratch_path('ffc_session_derived_arrcomp_ctor_test'))
     end function test_array_component_constructor
 
     logical function test_array_component_broadcast()
@@ -174,7 +174,7 @@ contains
 
         test_array_component_broadcast = expect_output( &
             source, '          21'//new_line('a'), &
-            '/tmp/ffc_session_derived_arrcomp_bcast_test')
+            scratch_path('ffc_session_derived_arrcomp_bcast_test'))
     end function test_array_component_broadcast
 
     logical function test_array_component_whole_read()
@@ -194,7 +194,7 @@ contains
 
         test_array_component_whole_read = expect_output( &
             source, '          60'//new_line('a'), &
-            '/tmp/ffc_session_derived_arrcomp_read_test')
+            scratch_path('ffc_session_derived_arrcomp_read_test'))
     end function test_array_component_whole_read
 
     logical function test_array_component_component_copy()
@@ -212,7 +212,7 @@ contains
 
         test_array_component_component_copy = expect_output( &
             source, '          60'//new_line('a'), &
-            '/tmp/ffc_session_derived_arrcomp_copy_test')
+            scratch_path('ffc_session_derived_arrcomp_copy_test'))
     end function test_array_component_component_copy
 
 end subroutine case_test_session_derived_array_component_compiler

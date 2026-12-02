@@ -10,7 +10,7 @@ module ffc_case_test_session_inquiry_fold_compiler
 end module ffc_case_test_session_inquiry_fold_compiler
 
 subroutine case_test_session_inquiry_fold_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
 
         test_kind_of_double_literal = expect_output( &
             source, '           8'//new_line('a'), &
-            '/tmp/ffc_session_kind_double')
+            scratch_path('ffc_session_kind_double'))
     end function test_kind_of_double_literal
 
     ! Default real/integer/logical literals fold to kind 4; character kind 1.
@@ -66,7 +66,7 @@ contains
         test_kind_of_default_literals = expect_output( &
             source, &
             '           4           4           4           1'//new_line('a'), &
-            '/tmp/ffc_session_kind_default')
+            scratch_path('ffc_session_kind_default'))
     end function test_kind_of_default_literals
 
     ! kind(x) of a declared double variable folds to its declared kind.
@@ -81,7 +81,7 @@ contains
 
         test_kind_of_variable = expect_output( &
             source, '           8'//new_line('a'), &
-            '/tmp/ffc_session_kind_var')
+            scratch_path('ffc_session_kind_var'))
     end function test_kind_of_variable
 
     ! KIND(LOGICAL(x [, KIND=k])) folds the conversion result kind, not the
@@ -101,7 +101,7 @@ contains
 
         test_kind_of_logical_conversion = expect_output( &
             source, '           4           8           4'//new_line('a'), &
-            '/tmp/ffc_session_kind_logical_conversion')
+            scratch_path('ffc_session_kind_logical_conversion'))
     end function test_kind_of_logical_conversion
 
     ! size(arr) folds to the total element count of a fixed-size array.
@@ -116,7 +116,7 @@ contains
 
         test_size_whole_array = expect_output( &
             source, '          12'//new_line('a'), &
-            '/tmp/ffc_session_size_whole')
+            scratch_path('ffc_session_size_whole'))
     end function test_size_whole_array
 
     ! size(arr, dim) folds to the extent of one dimension.
@@ -133,7 +133,7 @@ contains
 
         test_size_with_dim = expect_output( &
             source, '           3           4'//new_line('a'), &
-            '/tmp/ffc_session_size_dim')
+            scratch_path('ffc_session_size_dim'))
     end function test_size_with_dim
 
     ! A folded size is usable as an array bound.
@@ -148,7 +148,7 @@ contains
 
         test_size_as_array_bound = expect_output( &
             source, '           5           7'//new_line('a'), &
-            '/tmp/ffc_session_size_bound')
+            scratch_path('ffc_session_size_bound'))
     end function test_size_as_array_bound
 
     ! len(s) folds to the declared length of a fixed-length character.
@@ -163,7 +163,7 @@ contains
 
         test_len_fixed_character = expect_output( &
             source, '           5'//new_line('a'), &
-            '/tmp/ffc_session_len_fixed')
+            scratch_path('ffc_session_len_fixed'))
     end function test_len_fixed_character
 
     ! A non-default-kind integer parameter is a compile-time array bound.
@@ -181,7 +181,7 @@ contains
 
         test_nondefault_int_parameter_bound = expect_output( &
             source, '           5'//new_line('a'), &
-            '/tmp/ffc_session_nondefault_int_param')
+            scratch_path('ffc_session_nondefault_int_param'))
     end function test_nondefault_int_parameter_bound
 
 end subroutine case_test_session_inquiry_fold_compiler

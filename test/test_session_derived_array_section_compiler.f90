@@ -10,7 +10,7 @@ module ffc_case_test_session_derived_array_section_compiler
 end module ffc_case_test_session_derived_array_section_compiler
 
 subroutine case_test_session_derived_array_section_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_output
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_output
     implicit none
     save
 
@@ -52,7 +52,7 @@ contains
 
         test_rank2_derived_array_element = expect_output( &
             source, '          34'//new_line('a'), &
-            '/tmp/ffc_session_derived_rank2_elem_test')
+            scratch_path('ffc_session_derived_rank2_elem_test'))
     end function test_rank2_derived_array_element
 
     logical function test_rank2_derived_component_element()
@@ -74,7 +74,7 @@ contains
 
         test_rank2_derived_component_element = expect_output( &
             source, '          35'//new_line('a'), &
-            '/tmp/ffc_session_derived_rank2_comp_test')
+            scratch_path('ffc_session_derived_rank2_comp_test'))
     end function test_rank2_derived_component_element
 
     logical function test_whole_derived_array_actual()
@@ -98,7 +98,7 @@ contains
 
         test_whole_derived_array_actual = expect_output( &
             source, '          42'//new_line('a'), &
-            '/tmp/ffc_session_derived_whole_actual_test')
+            scratch_path('ffc_session_derived_whole_actual_test'))
     end function test_whole_derived_array_actual
 
     logical function test_rank1_derived_section_actual()
@@ -122,7 +122,7 @@ contains
 
         test_rank1_derived_section_actual = expect_output( &
             source, '           7'//new_line('a'), &
-            '/tmp/ffc_session_derived_rank1_section_test')
+            scratch_path('ffc_session_derived_rank1_section_test'))
     end function test_rank1_derived_section_actual
 
     logical function test_rank2_derived_section_actual()
@@ -155,7 +155,7 @@ contains
 
         test_rank2_derived_section_actual = expect_output( &
             source, '         113         223           0'//new_line('a'), &
-            '/tmp/ffc_session_derived_rank2_section_test')
+            scratch_path('ffc_session_derived_rank2_section_test'))
     end function test_rank2_derived_section_actual
 
     logical function test_genuine_duplicate_rejected()
@@ -173,7 +173,7 @@ contains
             'end program main'
 
         test_genuine_duplicate_rejected = expect_error_contains( &
-            source, 'g', '/tmp/ffc_session_derived_dup_decl_test')
+            source, 'g', scratch_path('ffc_session_derived_dup_decl_test'))
     end function test_genuine_duplicate_rejected
 
 end subroutine case_test_session_derived_array_section_compiler

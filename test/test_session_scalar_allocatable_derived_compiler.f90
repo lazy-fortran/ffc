@@ -14,7 +14,7 @@ subroutine case_test_session_scalar_allocatable_derived_compiler()
     ! type-spec forms), read/write components through the heap instance,
     ! allocated(), deallocate(), default component init, whole-scalar copy,
     ! and auto-allocation on assignment to an unallocated target.
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -52,7 +52,7 @@ contains
 
         test_allocate_component_rw = expect_output( &
             source, '          18'//new_line('a'), &
-            '/tmp/ffc_sad_rw_test')
+            scratch_path('ffc_sad_rw_test'))
     end function test_allocate_component_rw
 
     logical function test_allocated_lifecycle()
@@ -71,7 +71,7 @@ contains
             'end program main'
 
         test_allocated_lifecycle = expect_exit_status( &
-            source, 0, '/tmp/ffc_sad_lifecycle_test')
+            source, 0, scratch_path('ffc_sad_lifecycle_test'))
     end function test_allocated_lifecycle
 
     logical function test_default_component_init()
@@ -87,7 +87,7 @@ contains
             'end program main'
 
         test_default_component_init = expect_exit_status( &
-            source, 0, '/tmp/ffc_sad_default_test')
+            source, 0, scratch_path('ffc_sad_default_test'))
     end function test_default_component_init
 
     logical function test_typespec_allocate()
@@ -106,7 +106,7 @@ contains
 
         test_typespec_allocate = expect_output( &
             source, '          20'//new_line('a'), &
-            '/tmp/ffc_sad_typespec_test')
+            scratch_path('ffc_sad_typespec_test'))
     end function test_typespec_allocate
 
     logical function test_whole_scalar_copy()
@@ -125,7 +125,7 @@ contains
 
         test_whole_scalar_copy = expect_output( &
             source, '          42'//new_line('a'), &
-            '/tmp/ffc_sad_copy_test')
+            scratch_path('ffc_sad_copy_test'))
     end function test_whole_scalar_copy
 
     logical function test_auto_allocate_on_assign()
@@ -142,7 +142,7 @@ contains
             'end program main'
 
         test_auto_allocate_on_assign = expect_exit_status( &
-            source, 0, '/tmp/ffc_sad_autoalloc_test')
+            source, 0, scratch_path('ffc_sad_autoalloc_test'))
     end function test_auto_allocate_on_assign
 
     logical function test_scalar_move_alloc()
@@ -162,7 +162,7 @@ contains
             'end program main'
 
         test_scalar_move_alloc = expect_exit_status( &
-            source, 0, '/tmp/ffc_sad_move_alloc_test')
+            source, 0, scratch_path('ffc_sad_move_alloc_test'))
     end function test_scalar_move_alloc
 
 end subroutine case_test_session_scalar_allocatable_derived_compiler

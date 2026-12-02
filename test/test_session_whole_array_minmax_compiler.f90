@@ -10,7 +10,7 @@ module ffc_case_test_session_whole_array_minmax_compiler
 end module ffc_case_test_session_whole_array_minmax_compiler
 
 subroutine case_test_session_whole_array_minmax_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -48,7 +48,7 @@ contains
             'end program main'
 
         test_integer_max_min = expect_exit_status( &
-            source, 0, '/tmp/ffc_whole_array_minmax_int')
+            source, 0, scratch_path('ffc_whole_array_minmax_int'))
     end function test_integer_max_min
 
     logical function test_real_max_min()
@@ -66,7 +66,7 @@ contains
             'end program main'
 
         test_real_max_min = expect_exit_status( &
-            source, 0, '/tmp/ffc_whole_array_minmax_real')
+            source, 0, scratch_path('ffc_whole_array_minmax_real'))
     end function test_real_max_min
 
     logical function test_allocatable_max()
@@ -81,7 +81,7 @@ contains
             'end program main'
 
         test_allocatable_max = expect_exit_status( &
-            source, 0, '/tmp/ffc_whole_array_minmax_alloc')
+            source, 0, scratch_path('ffc_whole_array_minmax_alloc'))
     end function test_allocatable_max
 
 end subroutine case_test_session_whole_array_minmax_compiler

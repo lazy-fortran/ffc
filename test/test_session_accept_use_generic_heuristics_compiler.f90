@@ -15,7 +15,7 @@ subroutine case_test_session_accept_use_generic_heuristics_compiler()
     ! gfortran.dg/generic_6.f90, use_14.f90 and use_26.f90, all of which
     ! gfortran -fsyntax-only accepts. The rejected-side cases are negative
     ! controls: the heuristics must still catch the real violations.
-    use ffc_test_support, only: expect_error_contains, expect_error_lacks, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_error_lacks, &
                                 expect_no_error
     implicit none
     save
@@ -79,7 +79,7 @@ contains
         ! Lowering a generic dispatched across modules is a separate gap;
         ! what must hold here is that the resolution rule does not fire.
         test_host_and_local_generic_accepted = expect_error_lacks(source, &
-            'matches this reference', '/tmp/ffc620_generic_union')
+            'matches this reference', scratch_path('ffc620_generic_union'))
     end function test_host_and_local_generic_accepted
 
     ! gfortran.dg/use_14.f90: the rename moves the clashing name away.
@@ -101,7 +101,7 @@ contains
                  'program main'//nl// &
                  'end program main'
         test_renamed_use_accepted = expect_no_error(source, &
-            '/tmp/ffc620_use_rename')
+            scratch_path('ffc620_use_rename'))
     end function test_renamed_use_accepted
 
     ! gfortran.dg/use_26.f90: sizereturn is ambiguous as a name, but every
@@ -148,7 +148,7 @@ contains
                  'end program main'
         test_type_bound_ambiguity_accepted = expect_error_lacks(source, &
             'use associated from more than one module', &
-            '/tmp/ffc620_type_bound')
+            scratch_path('ffc620_type_bound'))
     end function test_type_bound_ambiguity_accepted
 
     logical function test_unmatched_generic_still_rejected()
@@ -169,7 +169,7 @@ contains
                  '  call create(.true.)'//nl// &
                  'end program main'
         test_unmatched_generic_still_rejected = expect_error_contains(source, &
-            'matches this reference', '/tmp/ffc620_generic_bad')
+            'matches this reference', scratch_path('ffc620_generic_bad'))
     end function test_unmatched_generic_still_rejected
 
     logical function test_use_shadow_still_rejected()
@@ -191,7 +191,7 @@ contains
                  'end program main'
         test_use_shadow_still_rejected = expect_error_contains(source, &
             'is also the name of the current program unit', &
-            '/tmp/ffc620_use_shadow')
+            scratch_path('ffc620_use_shadow'))
     end function test_use_shadow_still_rejected
 
     logical function test_ambiguous_use_still_rejected()
@@ -216,7 +216,7 @@ contains
                  'end program main'
         test_ambiguous_use_still_rejected = expect_error_contains(source, &
             'use associated from more than one module', &
-            '/tmp/ffc620_ambiguous')
+            scratch_path('ffc620_ambiguous'))
     end function test_ambiguous_use_still_rejected
 
 end subroutine case_test_session_accept_use_generic_heuristics_compiler

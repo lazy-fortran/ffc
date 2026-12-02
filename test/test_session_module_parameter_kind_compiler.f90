@@ -10,7 +10,7 @@ module ffc_case_test_session_module_parameter_kind_compiler
 end module ffc_case_test_session_module_parameter_kind_compiler
 
 subroutine case_test_session_module_parameter_kind_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -37,7 +37,7 @@ subroutine case_test_session_module_parameter_kind_compiler()
 
     if (.not. expect_output(source, &
             ' Square:   6.2500000000000000     '//new_line('a'), &
-            '/tmp/ffc_session_module_parameter_kind_test')) stop 1
+            scratch_path('ffc_session_module_parameter_kind_test'))) stop 1
 
     print *, 'PASS: selected_real_kind propagates through module procedure arguments'
 end subroutine case_test_session_module_parameter_kind_compiler

@@ -16,7 +16,7 @@ subroutine case_test_session_dim_reduction_compiler()
     ! extent is known at compile time, so each result element unrolls to a fixed
     ! accumulation. Also covers reshape with a shape(X) shape argument. Outputs
     ! match gfortran list-directed formatting.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
             source, &
             '           3           7          11'//new_line('a')// &
             '          15          48'//new_line('a'), &
-            '/tmp/ffc_dim_reduce_sumprod')
+            scratch_path('ffc_dim_reduce_sumprod'))
     end function test_sum_product_dim
 
     logical function test_mask_dim()
@@ -79,7 +79,7 @@ contains
             '           0           1           2'//new_line('a')// &
             ' T T T'//new_line('a')// &
             ' F F'//new_line('a'), &
-            '/tmp/ffc_dim_reduce_mask')
+            scratch_path('ffc_dim_reduce_mask'))
     end function test_mask_dim
 
     logical function test_reshape_shape_of()
@@ -95,7 +95,7 @@ contains
         test_reshape_shape_of = expect_output( &
             source, &
             '           1           2           5           6'//new_line('a'), &
-            '/tmp/ffc_dim_reduce_reshape_shape')
+            scratch_path('ffc_dim_reduce_reshape_shape'))
     end function test_reshape_shape_of
 
 
@@ -115,7 +115,7 @@ contains
             '           5           6           1           3           5'// &
             '           2          12          30'//new_line('a')// &
             ' F F T           0           2           2'//new_line('a'), &
-            '/tmp/ffc_session_print_dim_reductions_test')
+            scratch_path('ffc_session_print_dim_reductions_test'))
     end function test_print_dim_reductions
 
 end subroutine case_test_session_dim_reduction_compiler

@@ -10,6 +10,7 @@ module ffc_case_test_session_complex_real_mixed_compiler
 end module ffc_case_test_session_complex_real_mixed_compiler
 
 subroutine case_test_session_complex_real_mixed_compiler()
+    use ffc_test_support, only: scratch_path
     ! Verify a complex(4)/complex(8) binary expression with one real operand
     ! promotes the real side with a zero imaginary part and matches gfortran
     ! byte-for-byte, both in a scalar assignment and a declaration initializer.
@@ -80,7 +81,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_cxrm_'//trim(stem)
+        base = scratch_path('ffc_cxrm_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -107,7 +108,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

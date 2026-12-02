@@ -25,12 +25,14 @@ end module ffc_case_test_session_print_runtime_compiler
 
 subroutine case_test_session_print_runtime_compiler()
     use ffc_runtime_link, only: ffc_runtime_link_input
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     implicit none
     save
 
-    character(len=*), parameter :: WORK = '/tmp/ffc_print_runtime_423'
+    character(len=:), allocatable :: WORK
     logical :: all_passed
+
+    WORK = scratch_path('ffc_print_runtime_423')
 
     print *, '=== runtime scalar output tests (#423) ==='
 
@@ -55,8 +57,10 @@ contains
 
     integer function status_of(command) result(status)
         character(len=*), intent(in) :: command
-        character(len=*), parameter :: rc_file = WORK//'/rc'
+        character(len=:), allocatable :: rc_file
         integer :: unit, ios, exit_stat, cmd_stat
+
+        rc_file = WORK//'/rc'
 
         status = -1
         call execute_command_line('{ '//command//' ; } > '//WORK// &
@@ -97,8 +101,8 @@ contains
     end subroutine read_text_file
 
     logical function test_lowering_calls_the_runtime() result(ok)
-        character(len=*), parameter :: exe = WORK//'/symbols'
-        character(len=*), parameter :: nm_out = WORK//'/symbols.nm'
+        character(len=:), allocatable :: exe
+        character(len=:), allocatable :: nm_out
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
             '  integer :: n'//new_line('a')// &
@@ -108,6 +112,9 @@ contains
         character(len=:), allocatable :: error_msg, symbols
         logical :: read_ok
         integer :: status
+
+        exe = WORK//'/symbols'
+        nm_out = WORK//'/symbols.nm'
 
         ok = .false.
         call compile_to_exe(source, exe, error_msg)
@@ -147,10 +154,13 @@ contains
     end function test_lowering_calls_the_runtime
 
     logical function test_bad_unit_status() result(ok)
-        character(len=*), parameter :: driver = WORK//'/write_driver.c'
-        character(len=*), parameter :: exe = WORK//'/write_driver'
+        character(len=:), allocatable :: driver
+        character(len=:), allocatable :: exe
         character(len=:), allocatable :: link_input, error_msg
         integer :: unit, ios, status
+
+        driver = WORK//'/write_driver.c'
+        exe = WORK//'/write_driver'
 
         ok = .false.
         call ffc_runtime_link_input(link_input, error_msg)

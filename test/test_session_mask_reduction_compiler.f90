@@ -10,7 +10,7 @@ module ffc_case_test_session_mask_reduction_compiler
 end module ffc_case_test_session_mask_reduction_compiler
 
 subroutine case_test_session_mask_reduction_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -38,7 +38,7 @@ contains
             'end program main'
 
         test_count_integer_comparison = expect_output( &
-            source, '           3'//new_line('a'), '/tmp/ffc_count_cmp')
+            source, '           3'//new_line('a'), scratch_path('ffc_count_cmp'))
     end function test_count_integer_comparison
 
     logical function test_any_integer_comparison()
@@ -49,7 +49,7 @@ contains
             'end program main'
 
         test_any_integer_comparison = expect_output( &
-            source, ' F'//new_line('a'), '/tmp/ffc_any_cmp')
+            source, ' F'//new_line('a'), scratch_path('ffc_any_cmp'))
     end function test_any_integer_comparison
 
     logical function test_all_integer_comparison()
@@ -60,7 +60,7 @@ contains
             'end program main'
 
         test_all_integer_comparison = expect_output( &
-            source, ' T'//new_line('a'), '/tmp/ffc_all_cmp')
+            source, ' T'//new_line('a'), scratch_path('ffc_all_cmp'))
     end function test_all_integer_comparison
 
     logical function test_count_real_comparison()
@@ -71,7 +71,7 @@ contains
             'end program main'
 
         test_count_real_comparison = expect_output( &
-            source, '           2'//new_line('a'), '/tmp/ffc_count_real_cmp')
+            source, '           2'//new_line('a'), scratch_path('ffc_count_real_cmp'))
     end function test_count_real_comparison
 
     logical function test_any_scalar_on_left()
@@ -82,7 +82,7 @@ contains
             'end program main'
 
         test_any_scalar_on_left = expect_output( &
-            source, ' T'//new_line('a'), '/tmp/ffc_any_scalar_left')
+            source, ' T'//new_line('a'), scratch_path('ffc_any_scalar_left'))
     end function test_any_scalar_on_left
 
 end subroutine case_test_session_mask_reduction_compiler

@@ -8,8 +8,32 @@ module ffc_test_support
         compile_frontend_from_string, INPUT_MODE_LAZY, INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe, &
         lower_program_to_liric_object
+    use, intrinsic :: iso_c_binding, only: c_char, c_funloc, c_funptr, c_int, &
+        c_null_char
     implicit none
     private
+
+    character(len=:), allocatable, save :: process_scratch_dir
+    character(kind=c_char, len=:), allocatable, save :: process_scratch_rm
+
+    interface
+        function c_getpid() result(pid) bind(c, name='getpid')
+            import :: c_int
+            integer(c_int) :: pid
+        end function c_getpid
+
+        function c_atexit(handler) result(status) bind(c, name='atexit')
+            import :: c_funptr, c_int
+            type(c_funptr), value :: handler
+            integer(c_int) :: status
+        end function c_atexit
+
+        function c_system(command) result(status) bind(c, name='system')
+            import :: c_char, c_int
+            character(kind=c_char), intent(in) :: command(*)
+            integer(c_int) :: status
+        end function c_system
+    end interface
 
     public :: expect_exit_status
     public :: expect_output
@@ -37,11 +61,20 @@ module ffc_test_support
 contains
 
     function scratch_path(name) result(path)
-        ! Test checkouts may be read-only views and parallel lanes share /tmp,
-        ! so scratch files follow TMPDIR.
+        ! Concurrent test processes in different worktrees share TMPDIR, so
+        ! every process gets its own directory under it.
         character(len=*), intent(in) :: name
-        character(len=:), allocatable :: path, base
-        integer :: temp_length, temp_status
+        character(len=:), allocatable :: path
+
+        if (.not. allocated(process_scratch_dir)) call make_process_scratch_dir()
+        path = process_scratch_dir//'/'//name
+    end function scratch_path
+
+    subroutine make_process_scratch_dir()
+        character(len=:), allocatable :: base, dir
+        character(len=64) :: suffix
+        integer :: temp_length, temp_status, attempt, exit_stat
+        integer(c_int) :: registered
 
         call get_environment_variable('TMPDIR', length=temp_length, &
                                       status=temp_status)
@@ -52,8 +85,28 @@ contains
             base = '/tmp'
         end if
         if (len_trim(base) == 0) base = '/tmp'
-        path = trim(base)//'/'//name
-    end function scratch_path
+        exit_stat = 1
+        do attempt = 1, 64
+            ! The path is embedded in generated sources, so it stays short.
+            write (suffix, '(I0,A,I0)') c_getpid(), '_', attempt
+            dir = trim(base)//'/ffc'//trim(suffix)
+            ! mkdir without -p fails on an existing name, so a claim is unique
+            ! even across PID namespaces.
+            call execute_command_line('mkdir '''//dir//''' 2>/dev/null', &
+                                      exitstat=exit_stat)
+            if (exit_stat == 0) exit
+        end do
+        if (exit_stat /= 0) error stop 'scratch_path: cannot create a directory'
+        process_scratch_dir = dir
+        process_scratch_rm = 'rm -rf '''//dir//''''//c_null_char
+        registered = c_atexit(c_funloc(remove_process_scratch_dir))
+    end subroutine make_process_scratch_dir
+
+    subroutine remove_process_scratch_dir() bind(c)
+        integer(c_int) :: rm_status
+
+        rm_status = c_system(process_scratch_rm)
+    end subroutine remove_process_scratch_dir
 
     logical function expect_no_leaks(source, stem) result(ok)
         ! Compiles source and runs the executable under valgrind, requiring a
@@ -466,7 +519,7 @@ contains
         write (unit, '(A)') source
         close (unit)
 
-        call execute_command_line('gfortran -std=f2018 -w '//source_path// &
+        call execute_command_line('gfortran -ffree-line-length-none -std=f2018 -w '//source_path// &
             ' -o '//gfortran_exe, exitstat=gfortran_status, cmdstat=cmd_stat)
         if (cmd_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

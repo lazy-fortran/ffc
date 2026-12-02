@@ -19,6 +19,7 @@ guard red.
 Run:  python3 tools/test_assumed_shape_reduction_parity.py
 """
 from __future__ import annotations
+import os
 
 import hashlib
 import subprocess
@@ -27,8 +28,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/ashred")
-REPORT = Path("/var/tmp/ffc-goal/perf/ashred/report.tsv")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/ashred")
+REPORT = WORK / "report.tsv"
 
 # (name, main_decls, call, dummy_decls, body)
 CASES = [

@@ -10,7 +10,7 @@ module ffc_case_test_session_scalar_intrinsics_compiler
 end module ffc_case_test_session_scalar_intrinsics_compiler
 
 subroutine case_test_session_scalar_intrinsics_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
             'end program main'
 
         test_iabs_negative = expect_exit_status( &
-            source, 99, '/tmp/ffc_session_iabs_negative_test')
+            source, 99, scratch_path('ffc_session_iabs_negative_test'))
     end function test_iabs_negative
 
     logical function test_iabs_positive()
@@ -57,7 +57,7 @@ contains
             'end program main'
 
         test_iabs_positive = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_iabs_positive_test')
+            source, 42, scratch_path('ffc_session_iabs_positive_test'))
     end function test_iabs_positive
 
     logical function test_sign_intrinsic()
@@ -69,7 +69,7 @@ contains
             'end program main'
 
         test_sign_intrinsic = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_sign_scalar_test')
+            source, 3, scratch_path('ffc_session_sign_scalar_test'))
     end function test_sign_intrinsic
 
     logical function test_dim_intrinsic()
@@ -81,7 +81,7 @@ contains
             'end program main'
 
         test_dim_intrinsic = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_dim_scalar_test')
+            source, 0, scratch_path('ffc_session_dim_scalar_test'))
     end function test_dim_intrinsic
 
     logical function test_modulo_intrinsic()
@@ -93,7 +93,7 @@ contains
             'end program main'
 
         test_modulo_intrinsic = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_modulo_scalar_test')
+            source, 2, scratch_path('ffc_session_modulo_scalar_test'))
     end function test_modulo_intrinsic
 
     logical function test_ibits_intrinsic()
@@ -105,7 +105,7 @@ contains
             'end program main'
 
         test_ibits_intrinsic = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_ibits_test')
+            source, 2, scratch_path('ffc_session_ibits_test'))
     end function test_ibits_intrinsic
 
     logical function test_ibset_intrinsic()
@@ -117,7 +117,7 @@ contains
             'end program main'
 
         test_ibset_intrinsic = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_ibset_test')
+            source, 5, scratch_path('ffc_session_ibset_test'))
     end function test_ibset_intrinsic
 
     logical function test_ibclr_intrinsic()
@@ -129,7 +129,7 @@ contains
             'end program main'
 
         test_ibclr_intrinsic = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_ibclr_test')
+            source, 2, scratch_path('ffc_session_ibclr_test'))
     end function test_ibclr_intrinsic
 
     logical function test_btest_intrinsic()
@@ -141,7 +141,7 @@ contains
             'end program main'
 
         test_btest_intrinsic = expect_output( &
-            source, ' T'//new_line('a'), '/tmp/ffc_session_btest_test')
+            source, ' T'//new_line('a'), scratch_path('ffc_session_btest_test'))
     end function test_btest_intrinsic
 
     logical function test_bit_size_intrinsic()
@@ -154,7 +154,7 @@ contains
 
         test_bit_size_intrinsic = expect_output( &
             source, '          32'//new_line('a'), &
-            '/tmp/ffc_session_bit_size_test')
+            scratch_path('ffc_session_bit_size_test'))
     end function test_bit_size_intrinsic
 
 end subroutine case_test_session_scalar_intrinsics_compiler

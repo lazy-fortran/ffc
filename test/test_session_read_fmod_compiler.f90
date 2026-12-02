@@ -61,15 +61,19 @@ subroutine case_test_session_read_fmod_compiler()
 contains
 
     logical function test_use_module_from_fmod_constant() result(ok)
-        character(len=*), parameter :: dir = '/tmp/ffc_read_fmod_dir'
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: source
+        type(module_info_t) :: info
+        character(len=:), allocatable :: error_msg
+        integer :: exit_stat, cmd_stat
+
+        source = &
             'program main'//new_line('a')// &
             '  use m, only: value'//new_line('a')// &
             '  stop value'//new_line('a')// &
             'end program main'
-        type(module_info_t) :: info
-        character(len=:), allocatable :: error_msg
-        integer :: exit_stat, cmd_stat
+
+        dir = scratch_path('ffc_read_fmod_dir')
 
         ok = .false.
         call execute_command_line('mkdir -p '//dir)
@@ -85,15 +89,15 @@ contains
             return
         end if
 
-        call compile_with_include(source, '/tmp/ffc_read_fmod_use', dir, &
+        call compile_with_include(source, scratch_path('ffc_read_fmod_use'), dir, &
             error_msg)
         if (len_trim(error_msg) > 0) then
             print *, 'FAIL: lowering through .fmod failed: ', trim(error_msg)
             return
         end if
-        call execute_command_line('/tmp/ffc_read_fmod_use', exitstat=exit_stat, &
+        call execute_command_line(scratch_path('ffc_read_fmod_use'), exitstat=exit_stat, &
             cmdstat=cmd_stat)
-        call execute_command_line('rm -f /tmp/ffc_read_fmod_use')
+        call execute_command_line('rm -f '//scratch_path('ffc_read_fmod_use'))
         if (cmd_stat /= 0) then
             print *, 'FAIL: could not run binary'
             return
@@ -109,12 +113,16 @@ contains
         ! A separately compiled module must preserve the remote export name for
         ! linking while making each renamed export available under its local
         ! name in the using unit (#328).
-        character(len=*), parameter :: m_src = '/tmp/ffc_read_fmod_rename_m.f90'
-        character(len=*), parameter :: main_src = &
-            '/tmp/ffc_read_fmod_rename_main.f90'
-        character(len=*), parameter :: m_obj = '/tmp/ffc_read_fmod_rename_m.o'
-        character(len=*), parameter :: main_exe = '/tmp/ffc_read_fmod_rename'
+        character(len=:), allocatable :: m_src
+        character(len=:), allocatable :: main_src
+        character(len=:), allocatable :: m_obj
+        character(len=:), allocatable :: main_exe
         integer :: exit_stat, cmd_stat
+
+        m_src = scratch_path('ffc_read_fmod_rename_m.f90')
+        main_src = scratch_path('ffc_read_fmod_rename_main.f90')
+        m_obj = scratch_path('ffc_read_fmod_rename_m.o')
+        main_exe = scratch_path('ffc_read_fmod_rename')
 
         ok = .false.
         if (.not. write_file(m_src, &
@@ -136,7 +144,7 @@ contains
             'end program main')) return
 
         call execute_command_line('rm -f '//m_obj//' '//main_exe//' '// &
-            '/tmp/ffc_read_fmod_renamed.fmod')
+            scratch_path('ffc_read_fmod_renamed.fmod'))
         call execute_command_line( &
             "sh -c 'exe=$(ls -t build/*/app/ffc build/fo/bin/ffc 2>/dev/null | "// &
             'head -n 1); test -n "$exe" || exit 90; '// &
@@ -166,14 +174,18 @@ contains
     end function test_use_module_fmod_renames
 
     logical function test_use_module_fmod_rejects_unknown_only() result(ok)
-        character(len=*), parameter :: dir = '/tmp/ffc_read_fmod_unknown_dir'
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: source
+        type(module_info_t) :: info
+        character(len=:), allocatable :: error_msg
+
+        source = &
             'program main'//new_line('a')// &
             '  use m, only: missing'//new_line('a')// &
             '  stop missing'//new_line('a')// &
             'end program main'
-        type(module_info_t) :: info
-        character(len=:), allocatable :: error_msg
+
+        dir = scratch_path('ffc_read_fmod_unknown_dir')
 
         ok = .false.
         call execute_command_line('mkdir -p '//dir)
@@ -189,9 +201,9 @@ contains
             return
         end if
 
-        call compile_with_include(source, '/tmp/ffc_read_fmod_unknown', dir, &
+        call compile_with_include(source, scratch_path('ffc_read_fmod_unknown'), dir, &
             error_msg)
-        call execute_command_line('rm -f /tmp/ffc_read_fmod_unknown '// &
+        call execute_command_line('rm -f '//scratch_path('ffc_read_fmod_unknown')//' '// &
             dir//'/m.fmod')
         if (len_trim(error_msg) == 0) then
             print *, 'FAIL: unknown .fmod ONLY name was accepted'
@@ -207,17 +219,19 @@ contains
     end function test_use_module_fmod_rejects_unknown_only
 
     logical function test_use_module_fmod_not_found_errors() result(ok)
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+        character(len=:), allocatable :: error_msg
+
+        source = &
             'program main'//new_line('a')// &
             '  use missing_mod'//new_line('a')// &
             '  stop 0'//new_line('a')// &
             'end program main'
-        character(len=:), allocatable :: error_msg
 
         ok = .false.
-        call compile_with_include(source, '/tmp/ffc_read_fmod_missing', &
-            '/tmp/ffc_read_fmod_empty', error_msg)
-        call execute_command_line('rm -f /tmp/ffc_read_fmod_missing')
+        call compile_with_include(source, scratch_path('ffc_read_fmod_missing'), &
+            scratch_path('ffc_read_fmod_empty'), error_msg)
+        call execute_command_line('rm -f '//scratch_path('ffc_read_fmod_missing'))
         if (len_trim(error_msg) == 0) then
             print *, 'FAIL: expected a module-not-found diagnostic'
             return
@@ -234,18 +248,22 @@ contains
         ! A scalar integer module variable described in a .fmod resolves on USE
         ! in a separately compiled program; the program lowers to an object that
         ! references the shared global (#274).
-        character(len=*), parameter :: dir = '/tmp/ffc_read_fmod_var_dir'
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: source
+        type(module_info_t) :: info
+        character(len=:), allocatable :: error_msg
+        character(len=:), allocatable :: paths(:)
+        type(compiler_frontend_options_t) :: options
+        type(compiler_frontend_result_t) :: frontend_result
+
+        source = &
             'program main'//new_line('a')// &
             '  use state, only: counter'//new_line('a')// &
             '  counter = 11'//new_line('a')// &
             '  stop counter'//new_line('a')// &
             'end program main'
-        type(module_info_t) :: info
-        character(len=:), allocatable :: error_msg
-        character(len=len(dir)) :: paths(1)
-        type(compiler_frontend_options_t) :: options
-        type(compiler_frontend_result_t) :: frontend_result
+
+        dir = scratch_path('ffc_read_fmod_var_dir')
 
         ok = .false.
         call execute_command_line('mkdir -p '//dir)
@@ -270,13 +288,13 @@ contains
                 trim(frontend_result%diagnostic_text)
             return
         end if
-        paths(1) = dir
-        call execute_command_line('rm -f /tmp/ffc_read_fmod_var.o')
+        paths = [dir]
+        call execute_command_line('rm -f '//scratch_path('ffc_read_fmod_var.o'))
         call lower_program_to_liric_object(frontend_result%arena, &
             frontend_result%root_index, &
-            '/tmp/ffc_read_fmod_var.o', &
+            scratch_path('ffc_read_fmod_var.o'), &
             error_msg, paths)
-        call execute_command_line('rm -f /tmp/ffc_read_fmod_var.o')
+        call execute_command_line('rm -f '//scratch_path('ffc_read_fmod_var.o'))
         if (len_trim(error_msg) > 0) then
             print *, 'FAIL: USE of .fmod variable did not resolve: ', &
                 trim(error_msg)
@@ -288,9 +306,12 @@ contains
     logical function test_fmod_preserves_unsupported_public_procedure() result(ok)
         ! A public procedure remains a valid USE ONLY export even when its
         ! derived-type call ABI is not yet supported by the direct backend.
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod584_export'
-        character(len=*), parameter :: log_path = dir//'/log'
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: log_path
         integer :: status
+
+        dir = scratch_path('ffc_fmod584_export')
+        log_path = dir//'/log'
 
         ok = .false.
         status = run_separate_compilation(dir, &
@@ -375,9 +396,12 @@ contains
         ! USE-only consumer are three independent compilation units. This is
         ! the sibling-module witness for the imported procedure-dummy
         ! identity contract (#584).
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod584_sibling'
-        character(len=*), parameter :: log_path = dir//'/log'
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: log_path
         integer :: ffc_status, gf_status, cmd_stat
+
+        dir = scratch_path('ffc_fmod584_sibling')
+        log_path = dir//'/log'
 
         ok = .false.
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
@@ -433,8 +457,10 @@ contains
     logical function test_sibling_module_missing_binding_rejected() result(ok)
         ! The same valid module artefacts must not make a missing USE ONLY name
         ! callable. Both compilers provide the rejection oracle.
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod584_sibling_bad'
+        character(len=:), allocatable :: dir
         integer :: ffc_status, gf_status, cmd_stat
+
+        dir = scratch_path('ffc_fmod584_sibling_bad')
 
         ok = .false.
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
@@ -503,10 +529,13 @@ contains
         character(len=*), intent(in) :: tag
         character(len=*), intent(in) :: source
         integer, intent(in) :: expected_exit
-        character(len=*), parameter :: dir = '/tmp/ffc_read_fmod_matrix_dir'
-        character(len=*), parameter :: exe = '/tmp/ffc_read_fmod_matrix'
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: exe
         character(len=:), allocatable :: error_msg
         integer :: exit_stat, cmd_stat
+
+        dir = scratch_path('ffc_read_fmod_matrix_dir')
+        exe = scratch_path('ffc_read_fmod_matrix')
 
         ok = .false.
         call write_rename_matrix_fmod(dir, error_msg)
@@ -537,7 +566,9 @@ contains
     logical function test_use_repeated_rename_is_valid() result(ok)
         ! Importing the same remote binding under the same local name from two
         ! USE statements is not ambiguous (F2018 19.5.2).
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  use m, only: alias => alpha'//new_line('a')// &
             '  use m, only: alias => alpha'//new_line('a')// &
@@ -549,7 +580,9 @@ contains
 
     logical function test_use_repeated_rename_one_statement() result(ok)
         ! The same repetition within a single ONLY list is equally valid.
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  use m, only: alias => alpha, alias => alpha'//new_line('a')// &
             '  stop alias'//new_line('a')// &
@@ -560,7 +593,9 @@ contains
 
     logical function test_use_two_locals_one_remote() result(ok)
         ! One remote binding may reach two distinct local names.
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  use m, only: first => alpha'//new_line('a')// &
             '  use m, only: second => alpha'//new_line('a')// &
@@ -572,14 +607,18 @@ contains
 
     logical function test_use_conflicting_rename_rejected() result(ok)
         ! Two distinct remote bindings under one local name stay ambiguous.
-        character(len=*), parameter :: dir = '/tmp/ffc_read_fmod_matrix_dir'
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: source
+        character(len=:), allocatable :: error_msg
+
+        source = &
             'program main'//new_line('a')// &
             '  use m, only: alias => alpha'//new_line('a')// &
             '  use m, only: alias => beta'//new_line('a')// &
             '  stop alias'//new_line('a')// &
             'end program main'
-        character(len=:), allocatable :: error_msg
+
+        dir = scratch_path('ffc_read_fmod_matrix_dir')
 
         ok = .false.
         call write_rename_matrix_fmod(dir, error_msg)
@@ -587,9 +626,9 @@ contains
             print *, 'FAIL: write_fmod: ', trim(error_msg)
             return
         end if
-        call compile_with_include(source, '/tmp/ffc_read_fmod_ambiguous', dir, &
+        call compile_with_include(source, scratch_path('ffc_read_fmod_ambiguous'), dir, &
             error_msg)
-        call execute_command_line('rm -f /tmp/ffc_read_fmod_ambiguous '// &
+        call execute_command_line('rm -f '//scratch_path('ffc_read_fmod_ambiguous')//' '// &
             dir//'/m.fmod')
         if (len_trim(error_msg) == 0) then
             print *, 'FAIL: conflicting USE rename was accepted'
@@ -625,14 +664,16 @@ contains
     logical function test_same_file_repeated_rename_is_valid() result(ok)
         ! Repeating one remote binding under one local name must not be
         ! reported as a duplicate when the module is in the same file.
-        character(len=*), parameter :: exe = '/tmp/ffc_same_file_rename'
+        character(len=:), allocatable :: exe
         character(len=:), allocatable :: error_msg
         integer :: exit_stat, cmd_stat
+
+        exe = scratch_path('ffc_same_file_rename')
 
         ok = .false.
         call compile_with_include( &
             same_file_rename_source('alias => alpha', 'alias => alpha'), &
-            exe, '/tmp/ffc_read_fmod_empty', error_msg)
+            exe, scratch_path('ffc_read_fmod_empty'), error_msg)
         if (len_trim(error_msg) > 0) then
             print *, 'FAIL: same-file repeated rename rejected: ', &
                 trim(error_msg)
@@ -658,9 +699,9 @@ contains
         ok = .false.
         call compile_with_include( &
             same_file_rename_source('alias => alpha', 'alias => beta'), &
-            '/tmp/ffc_same_file_ambiguous', '/tmp/ffc_read_fmod_empty', &
+            scratch_path('ffc_same_file_ambiguous'), scratch_path('ffc_read_fmod_empty'), &
             error_msg)
-        call execute_command_line('rm -f /tmp/ffc_same_file_ambiguous')
+        call execute_command_line('rm -f '//scratch_path('ffc_same_file_ambiguous'))
         if (len_trim(error_msg) == 0) then
             print *, 'FAIL: same-file conflicting rename was accepted'
             return
@@ -712,9 +753,12 @@ contains
         ! optional omitted, and with it supplied by keyword, from a separately
         ! compiled program. The using unit can only know the dummy is optional,
         ! and what it is named, from the .fmod artefact (#397).
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod397_optional'
-        character(len=*), parameter :: log_path = dir//'/log'
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: log_path
         integer :: status
+
+        dir = scratch_path('ffc_fmod397_optional')
+        log_path = dir//'/log'
 
         ok = .false.
         status = run_separate_compilation(dir, &
@@ -746,8 +790,8 @@ contains
         ! reach the caller's actual. The separately compiled caller can only
         ! learn the attribute from the .fmod artefact, and must agree with the
         ! same-unit compilation of the same program (#397).
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod397_value'
-        character(len=*), parameter :: log_path = dir//'/log'
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: log_path
         character(len=*), parameter :: mod_source = &
             'module fmod397_value'//new_line('a')// &
             '  implicit none'//new_line('a')// &
@@ -767,6 +811,9 @@ contains
             'end program main'
         character(len=:), allocatable :: error_msg
         integer :: status, exit_stat, cmd_stat
+
+        dir = scratch_path('ffc_fmod397_value')
+        log_path = dir//'/log'
 
         ok = .false.
         status = run_separate_compilation(dir, mod_source, prog_source, log_path)
@@ -796,9 +843,12 @@ contains
         ! A literal actual cannot be passed to an INTENT(OUT) dummy. The
         ! separately compiled caller knows the dummy's intent only from the
         ! .fmod artefact, so the diagnostic proves the intent round-tripped.
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod397_intent'
-        character(len=*), parameter :: log_path = dir//'/log'
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: log_path
         integer :: status, grep_stat, cmd_stat
+
+        dir = scratch_path('ffc_fmod397_intent')
+        log_path = dir//'/log'
 
         ok = .false.
         status = run_separate_compilation(dir, &
@@ -835,18 +885,22 @@ contains
     logical function test_fmod_schema_version_is_checked() result(ok)
         ! Schema 14 is the only readable format. Old, unknown, and unversioned
         ! artefacts must be rejected instead of silently misread (#397).
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod397_schema'
-        character(len=*), parameter :: legacy_path = dir//'/legacy.fmod'
-        character(len=*), parameter :: source = &
-            'program main'//new_line('a')// &
-            '  use m, only: value'//new_line('a')// &
-            '  stop value'//new_line('a')// &
-            'end program main'
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: legacy_path
+        character(len=:), allocatable :: source
         type(module_info_t) :: info
         type(module_info_t) :: old_info
         character(len=:), allocatable :: error_msg
         character(len=8) :: schema_text
         integer :: schema_version, command_status
+
+        dir = scratch_path('ffc_fmod397_schema')
+        legacy_path = dir//'/legacy.fmod'
+        source = &
+            'program main'//new_line('a')// &
+            '  use m, only: value'//new_line('a')// &
+            '  stop value'//new_line('a')// &
+            'end program main'
 
         ok = .false.
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
@@ -926,14 +980,18 @@ contains
         ! Class ABI metadata is paired data: a class flag requires a matching
         ! declared type token. A truncated pair must be rejected before the
         ! importer can construct a descriptor with the wrong calling ABI.
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod_class_metadata'
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: dir
+        character(len=:), allocatable :: source
+        type(module_info_t) :: info
+        character(len=:), allocatable :: error_msg
+
+        source = &
             'program main'//new_line('a')// &
             '  use bad_class, only: touch'//new_line('a')// &
             '  call touch(1)'//new_line('a')// &
             'end program main'
-        type(module_info_t) :: info
-        character(len=:), allocatable :: error_msg
+
+        dir = scratch_path('ffc_fmod_class_metadata')
 
         ok = .false.
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
@@ -986,18 +1044,22 @@ contains
     logical function test_fmod_rejects_unreadable_numeric_metadata() result(ok)
         ! A present but unreadable layout number is corruption, not an omitted
         ! legacy field. The importer must reject it before lowering a type.
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod_numeric_metadata'
+        character(len=:), allocatable :: dir
         character(len=:), allocatable :: error_msg
         character(len=:), allocatable :: fixture
         character(len=:), allocatable :: identity_fixture
         character(len=:), allocatable :: flag_fixture
         character(len=:), allocatable :: mismatch_fixture
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  use bad_layout, only: box_t'//new_line('a')// &
             '  type(box_t) :: value'//new_line('a')// &
             '  stop 0'//new_line('a')// &
             'end program main'
+
+        dir = scratch_path('ffc_fmod_numeric_metadata')
 
         ok = .false.
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
@@ -1163,10 +1225,12 @@ contains
     end function test_fmod_rejects_unreadable_numeric_metadata
 
     logical function test_fmod_rejects_malformed_binding_flag() result(ok)
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod_binding_metadata'
+        character(len=:), allocatable :: dir
         character(len=:), allocatable :: error_msg, fixture
         character(len=:), allocatable :: valid_fixture
         type(module_info_t) :: info
+
+        dir = scratch_path('ffc_fmod_binding_metadata')
 
         ok = .false.
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
@@ -1234,13 +1298,17 @@ contains
         ! Header and procedure signature integers use the same strict parser as
         ! component layout fields. Prefixes followed by junk or separators are
         ! not valid metadata, while absent legacy fields still use defaults.
-        character(len=*), parameter :: dir = '/tmp/ffc_fmod_numeric_headers'
+        character(len=:), allocatable :: dir
         character(len=:), allocatable :: error_msg, fixture
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  use bad_numeric, only: touch'//new_line('a')// &
             '  call touch(1)'//new_line('a')// &
             'end program main'
+
+        dir = scratch_path('ffc_fmod_numeric_headers')
 
         ok = .false.
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
@@ -1450,7 +1518,7 @@ contains
         character(len=*), intent(in) :: m_src, main_src, m_obj, main_exe
 
         call execute_command_line('rm -f '//m_src//' '//main_src//' '// &
-            m_obj//' '//main_exe//' /tmp/ffc_read_fmod_renamed.fmod')
+            m_obj//' '//main_exe//' '//scratch_path('ffc_read_fmod_renamed.fmod'))
     end subroutine remove_rename_files
 
 end subroutine case_test_session_read_fmod_compiler

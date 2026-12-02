@@ -10,7 +10,7 @@ module ffc_case_test_session_reject_c_pointer_01_compiler
 end module ffc_case_test_session_reject_c_pointer_01_compiler
 
 subroutine case_test_session_reject_c_pointer_01_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
 
         test_array_fptr_without_shape_rejected = expect_error_contains( &
             source, 'Expected SHAPE argument to C_F_POINTER with array FPTR', &
-            '/tmp/ffc_session_reject_c_pointer_01_array')
+            scratch_path('ffc_session_reject_c_pointer_01_array'))
     end function test_array_fptr_without_shape_rejected
 
     logical function test_deferred_shape_fptr_without_shape_rejected()
@@ -62,7 +62,7 @@ contains
         test_deferred_shape_fptr_without_shape_rejected = &
             expect_error_contains(source, &
             'Expected SHAPE argument to C_F_POINTER with array FPTR', &
-            '/tmp/ffc_session_reject_c_pointer_01_deferred')
+            scratch_path('ffc_session_reject_c_pointer_01_deferred'))
     end function test_deferred_shape_fptr_without_shape_rejected
 
     logical function test_scalar_fptr_without_shape_accepted()
@@ -79,7 +79,7 @@ contains
             'end program main'
 
         test_scalar_fptr_without_shape_accepted = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_c_pointer_01_scalar_ok')
+            source, 7, scratch_path('ffc_session_c_pointer_01_scalar_ok'))
     end function test_scalar_fptr_without_shape_accepted
 
 end subroutine case_test_session_reject_c_pointer_01_compiler

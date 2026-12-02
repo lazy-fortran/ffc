@@ -13,7 +13,7 @@ subroutine case_test_session_transfer_compiler()
     ! TRANSFER(source, mold) for scalar intrinsic types of matching byte size:
     ! integer(4)<->real(4) and integer(8)<->real(8), reinterpreting source's
     ! bit pattern as mold's type.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
     logical :: all_passed
@@ -48,7 +48,7 @@ contains
             'end program main'
         test_int_to_real = expect_output( &
             source, '   3.00326287E-41'//new_line('a'), &
-            '/tmp/ffc_transfer_i2r_test')
+            scratch_path('ffc_transfer_i2r_test'))
     end function test_int_to_real
 
     logical function test_real_to_int()
@@ -65,7 +65,7 @@ contains
             'end program main'
         test_real_to_int = expect_output( &
             source, '  1065353216'//new_line('a'), &
-            '/tmp/ffc_transfer_r2i_test')
+            scratch_path('ffc_transfer_r2i_test'))
     end function test_real_to_int
 
     logical function test_int64_to_real64()
@@ -82,7 +82,7 @@ contains
             'end program main'
         test_int64_to_real64 = expect_output( &
             source, '  4607182418800017408'//new_line('a'), &
-            '/tmp/ffc_transfer_i642r64_test')
+            scratch_path('ffc_transfer_i642r64_test'))
     end function test_int64_to_real64
 
     logical function test_same_kind_identity()
@@ -97,7 +97,7 @@ contains
             'end program main'
         test_same_kind_identity = expect_output( &
             source, '          42'//new_line('a'), &
-            '/tmp/ffc_transfer_identity_test')
+            scratch_path('ffc_transfer_identity_test'))
     end function test_same_kind_identity
 
 end subroutine case_test_session_transfer_compiler

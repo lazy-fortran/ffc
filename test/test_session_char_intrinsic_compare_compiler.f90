@@ -10,7 +10,7 @@ module ffc_case_test_session_char_intrinsic_compare_compiler
 end module ffc_case_test_session_char_intrinsic_compare_compiler
 
 subroutine case_test_session_char_intrinsic_compare_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -37,7 +37,7 @@ contains
             'end program main'
 
         test_char_ordering = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_char_intrin_ord')
+            source, 0, scratch_path('ffc_session_char_intrin_ord'))
     end function test_char_ordering
 
     logical function test_char_print()
@@ -48,7 +48,7 @@ contains
 
         test_char_print = expect_output( &
             source, ' AB'//new_line('a'), &
-            '/tmp/ffc_session_char_intrin_print')
+            scratch_path('ffc_session_char_intrin_print'))
     end function test_char_print
 
 end subroutine case_test_session_char_intrinsic_compare_compiler

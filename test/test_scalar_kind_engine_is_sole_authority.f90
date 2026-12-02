@@ -10,6 +10,7 @@ module ffc_case_test_scalar_kind_engine_is_sole_authority
 end module ffc_case_test_scalar_kind_engine_is_sole_authority
 
 subroutine case_test_scalar_kind_engine_is_sole_authority()
+    use ffc_test_support, only: scratch_path
     !! Static check for #447: the ad hoc scalar-kind predicates the engine
     !! replaced must have no definitions and no callers left in src/. An engine
     !! that leaves the per-case code in place has replaced nothing, so this
@@ -35,7 +36,9 @@ contains
         !! explanatory header comment.
         character(len=*), intent(in) :: name
         integer :: stat, unit, count
-        character(len=*), parameter :: report = '/tmp/ffc_scalar_kind_grep.txt'
+        character(len=:), allocatable :: report
+
+        report = scratch_path('ffc_scalar_kind_grep.txt')
 
         call execute_command_line( &
             "grep -rn '"//name//"' src/ "// &

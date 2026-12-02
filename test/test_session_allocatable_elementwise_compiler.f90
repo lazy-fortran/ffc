@@ -10,7 +10,7 @@ module ffc_case_test_session_allocatable_elementwise_compiler
 end module ffc_case_test_session_allocatable_elementwise_compiler
 
 subroutine case_test_session_allocatable_elementwise_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -42,7 +42,7 @@ contains
 
         test_allocatable_sum_expression = expect_output( &
             source, '           5           7           9'//new_line('a'), &
-            '/tmp/ffc_alloc_ew_sum_test')
+            scratch_path('ffc_alloc_ew_sum_test'))
     end function test_allocatable_sum_expression
 
     logical function test_allocatable_self_referencing_expression()
@@ -58,7 +58,7 @@ contains
 
         test_allocatable_self_referencing_expression = expect_output( &
             source, '           3           6           9'//new_line('a'), &
-            '/tmp/ffc_alloc_ew_self_test')
+            scratch_path('ffc_alloc_ew_self_test'))
     end function test_allocatable_self_referencing_expression
 
     logical function test_runtime_extent_expression()
@@ -87,7 +87,7 @@ contains
             '           4           2           5           8          11'// &
             new_line('a')// &
             '   2.00000000       3.50000000       5.00000000       6.50000000    '// &
-            new_line('a'), '/tmp/ffc_alloc_ew_runtime_test')
+            new_line('a'), scratch_path('ffc_alloc_ew_runtime_test'))
     end function test_runtime_extent_expression
 
     logical function test_runtime_extent_rank2_expression()
@@ -108,7 +108,7 @@ contains
 
         test_runtime_extent_rank2_expression = expect_output(source, &
             '           2           3   3.50000000       2.00000000    '// &
-            new_line('a'), '/tmp/ffc_alloc_ew_runtime_rank2_test')
+            new_line('a'), scratch_path('ffc_alloc_ew_runtime_rank2_test'))
     end function test_runtime_extent_rank2_expression
 
     logical function test_automatic_array_expression()
@@ -132,7 +132,7 @@ contains
         test_automatic_array_expression = expect_output(source, &
             '   3.00000000       10.0000000       21.0000000       36.0000000    '// &
             new_line('a')//' F F T T'//new_line('a'), &
-            '/tmp/ffc_alloc_ew_automatic_test')
+            scratch_path('ffc_alloc_ew_automatic_test'))
     end function test_automatic_array_expression
 
 end subroutine case_test_session_allocatable_elementwise_compiler

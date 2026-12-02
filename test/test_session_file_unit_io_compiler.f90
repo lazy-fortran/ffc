@@ -10,7 +10,7 @@ module ffc_case_test_session_file_unit_io_compiler
 end module ffc_case_test_session_file_unit_io_compiler
 
 subroutine case_test_session_file_unit_io_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -31,11 +31,13 @@ contains
     ! OPEN(newunit=) then write two records, rewind, read them back. Exercises
     ! list-directed file write and read for integer and real scalars.
     logical function test_newunit_roundtrip()
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  integer :: u, n'//new_line('a')// &
             '  real :: x'//new_line('a')// &
-            '  open(newunit=u, file=''/tmp/ffc_fui_a.dat'', status=''replace'')'// &
+            '  open(newunit=u, file='''//scratch_path('ffc_fui_a.dat')//''', status=''replace'')'// &
             new_line('a')// &
             '  write(u, *) 7'//new_line('a')// &
             '  write(u, *) 2.5'//new_line('a')// &
@@ -51,18 +53,20 @@ contains
             source, &
             '           7'//new_line('a')// &
             '   2.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_file_unit_newunit')
+            scratch_path('ffc_session_file_unit_newunit'))
     end function test_newunit_roundtrip
 
     ! OPEN by a variable unit number, WRITE by the literal number, rewind, read
     ! back by the variable. The literal and the variable must resolve to the
     ! same connection.
     logical function test_variable_unit_literal_write()
-        character(len=*), parameter :: source = &
+        character(len=:), allocatable :: source
+
+        source = &
             'program main'//new_line('a')// &
             '  integer :: u, n'//new_line('a')// &
             '  u = 17'//new_line('a')// &
-            '  open(unit=u, file=''/tmp/ffc_fui_b.dat'', status=''unknown'')'// &
+            '  open(unit=u, file='''//scratch_path('ffc_fui_b.dat')//''', status=''unknown'')'// &
             new_line('a')// &
             '  write(17, ''(I0)'') 42'//new_line('a')// &
             '  rewind(u)'//new_line('a')// &
@@ -73,7 +77,7 @@ contains
 
         test_variable_unit_literal_write = expect_output( &
             source, '          42'//new_line('a'), &
-            '/tmp/ffc_session_file_unit_varlit')
+            scratch_path('ffc_session_file_unit_varlit'))
     end function test_variable_unit_literal_write
 
     ! A numeric unit used without OPEN is implicitly preconnected to fort.<N>.
@@ -89,7 +93,7 @@ contains
 
         test_implicit_unit_connection = expect_output( &
             source, '          99'//new_line('a'), &
-            '/tmp/ffc_session_file_unit_implicit')
+            scratch_path('ffc_session_file_unit_implicit'))
     end function test_implicit_unit_connection
 
 end subroutine case_test_session_file_unit_io_compiler

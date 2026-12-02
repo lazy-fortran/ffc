@@ -10,7 +10,7 @@ module ffc_case_test_session_select_rank_compiler
 end module ffc_case_test_session_select_rank_compiler
 
 subroutine case_test_session_select_rank_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -46,7 +46,7 @@ contains
             'end program main'
 
         test_select_rank_one_matches = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_select_rank_one_test')
+            source, 11, scratch_path('ffc_session_select_rank_one_test'))
     end function test_select_rank_one_matches
 
     logical function test_select_rank_two_matches()
@@ -65,7 +65,7 @@ contains
             'end program main'
 
         test_select_rank_two_matches = expect_exit_status( &
-            source, 22, '/tmp/ffc_session_select_rank_two_test')
+            source, 22, scratch_path('ffc_session_select_rank_two_test'))
     end function test_select_rank_two_matches
 
     logical function test_select_rank_default()
@@ -82,7 +82,7 @@ contains
             'end program main'
 
         test_select_rank_default = expect_exit_status( &
-            source, 99, '/tmp/ffc_session_select_rank_default_test')
+            source, 99, scratch_path('ffc_session_select_rank_default_test'))
     end function test_select_rank_default
 
     logical function test_select_rank_scalar()
@@ -100,7 +100,7 @@ contains
             'end program main'
 
         test_select_rank_scalar = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_select_rank_scalar_test')
+            source, 7, scratch_path('ffc_session_select_rank_scalar_test'))
     end function test_select_rank_scalar
 
 end subroutine case_test_session_select_rank_compiler

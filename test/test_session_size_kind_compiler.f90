@@ -12,7 +12,7 @@ end module ffc_case_test_session_size_kind_compiler
 subroutine case_test_session_size_kind_compiler()
     ! Regression for lfortran/integration_tests/arrays_01_size.f90: SIZE's
     ! ARRAY, DIM, and KIND actuals must not be interpreted by raw position.
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     implicit none
     save
 
@@ -58,7 +58,7 @@ subroutine case_test_session_size_kind_compiler()
         'end program main'
 
     print *, '=== direct session SIZE KIND compiler test ==='
-    if (.not. matches_gfortran(source, '/tmp/ffc_size_kind_test')) stop 1
+    if (.not. matches_gfortran(source, scratch_path('ffc_size_kind_test'))) stop 1
     print *, 'PASS: SIZE maps ARRAY, DIM, and KIND on constant/runtime paths'
 
 contains
@@ -82,7 +82,7 @@ contains
         open (newunit=unit, file=source_path, status='replace', action='write')
         write (unit, '(A)') program_source
         close (unit)
-        call execute_command_line('gfortran -w '//source_path//' -o '// &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//source_path//' -o '// &
                                   gfortran_exe, exitstat=gfortran_status, &
                                   cmdstat=cmd_status)
         if (cmd_status /= 0 .or. gfortran_status /= 0) then

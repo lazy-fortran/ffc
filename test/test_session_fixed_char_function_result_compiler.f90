@@ -10,6 +10,7 @@ module ffc_case_test_session_fixed_char_function_result_compiler
 end module ffc_case_test_session_fixed_char_function_result_compiler
 
 subroutine case_test_session_fixed_char_function_result_compiler()
+    use ffc_test_support, only: scratch_path
     ! #410: a fixed-length CHARACTER function result (character(len=N) :: s)
     ! returns exactly its declared length N. A shorter value pads with blanks,
     ! a longer one truncates, embedded blanks survive, and LEN of the result is
@@ -143,7 +144,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_fixedcharfn_'//trim(stem)
+        base = scratch_path('ffc_fixedcharfn_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -156,7 +157,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'
@@ -186,7 +187,7 @@ contains
         character(len=:), allocatable :: exe
 
         rejects_lowering = .false.
-        exe = '/tmp/ffc_fixedcharfn_'//trim(stem)//'.ffc'
+        exe = scratch_path('ffc_fixedcharfn_')//trim(stem)//'.ffc'
 
         options = compiler_frontend_options_t()
         options%run_semantics = .true.

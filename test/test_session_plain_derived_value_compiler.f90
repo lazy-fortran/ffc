@@ -10,7 +10,7 @@ module ffc_case_test_session_plain_derived_value_compiler
 end module ffc_case_test_session_plain_derived_value_compiler
 
 subroutine case_test_session_plain_derived_value_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
     implicit none
     save
 
@@ -51,7 +51,7 @@ contains
 
         ! 4 + 2 + 6 = 12.
         test_nested_constructor_update_copy = expect_exit_status( &
-            source, 12, '/tmp/ffc_session_plain_derived_nested')
+            source, 12, scratch_path('ffc_session_plain_derived_nested'))
     end function test_nested_constructor_update_copy
 
     logical function test_same_named_components_keep_layouts()
@@ -75,7 +75,7 @@ contains
             'end program main'
 
         test_same_named_components_keep_layouts = expect_exit_status( &
-            source, 16, '/tmp/ffc_session_plain_derived_same_names')
+            source, 16, scratch_path('ffc_session_plain_derived_same_names'))
     end function test_same_named_components_keep_layouts
 
     logical function test_missing_constructor_component_diagnostic()
@@ -91,7 +91,7 @@ contains
 
         test_missing_constructor_component_diagnostic = expect_error_contains( &
             source, 'unsupported derived type constructor', &
-            '/tmp/ffc_session_plain_derived_missing')
+            scratch_path('ffc_session_plain_derived_missing'))
     end function test_missing_constructor_component_diagnostic
 
     logical function test_duplicate_constructor_component_diagnostic()
@@ -107,7 +107,7 @@ contains
 
         test_duplicate_constructor_component_diagnostic = expect_error_contains( &
             source, 'unsupported derived type constructor', &
-            '/tmp/ffc_session_plain_derived_duplicate')
+            scratch_path('ffc_session_plain_derived_duplicate'))
     end function test_duplicate_constructor_component_diagnostic
 
     logical function test_incompatible_nested_constructor_diagnostic()
@@ -128,7 +128,7 @@ contains
 
         test_incompatible_nested_constructor_diagnostic = expect_error_contains( &
             source, 'derived type constructor', &
-            '/tmp/ffc_session_plain_derived_incompatible')
+            scratch_path('ffc_session_plain_derived_incompatible'))
     end function test_incompatible_nested_constructor_diagnostic
 
 end subroutine case_test_session_plain_derived_value_compiler

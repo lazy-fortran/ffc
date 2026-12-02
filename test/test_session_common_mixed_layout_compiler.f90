@@ -15,7 +15,7 @@ subroutine case_test_session_common_mixed_layout_compiler()
     ! same bytes: a real(8) consumes eight bytes and must not overlap the
     ! integers that follow it, and a real(8) written through the second unit's
     ! ordering must not run past the block into unrelated storage.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
     logical :: all_passed
@@ -64,7 +64,7 @@ contains
             'end subroutine sub_reordered'
         test_reordered_mixed_widths = expect_output( &
             source, ' PASS: common_18'//new_line('a'), &
-            '/tmp/ffc_common_mixed_reorder_test')
+            scratch_path('ffc_common_mixed_reorder_test'))
     end function test_reordered_mixed_widths
 
     logical function test_double_over_two_integers()
@@ -93,7 +93,7 @@ contains
         test_double_over_two_integers = expect_output( &
             source, '           0'//new_line('a')// &
             '  1072693248'//new_line('a'), &
-            '/tmp/ffc_common_mixed_double_test')
+            scratch_path('ffc_common_mixed_double_test'))
     end function test_double_over_two_integers
 
     logical function test_integer_halves_of_double()
@@ -119,7 +119,7 @@ contains
         test_integer_halves_of_double = expect_output( &
             source, '           0'//new_line('a')// &
             '  1072693248'//new_line('a'), &
-            '/tmp/ffc_common_mixed_halves_test')
+            scratch_path('ffc_common_mixed_halves_test'))
     end function test_integer_halves_of_double
 
 end subroutine case_test_session_common_mixed_layout_compiler

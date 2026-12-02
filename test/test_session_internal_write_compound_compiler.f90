@@ -12,7 +12,7 @@ end module ffc_case_test_session_internal_write_compound_compiler
 subroutine case_test_session_internal_write_compound_compiler()
     ! Compound literal format string in an internal write: write (buf, '(A,I0)')
     ! s, n formats one edit descriptor per value in order.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -41,7 +41,7 @@ contains
 
         test_compound_string_then_integer = expect_output( &
             source, 'via entry: 42'//new_line('a'), &
-            '/tmp/ffc_iwrite_compound_ai_test')
+            scratch_path('ffc_iwrite_compound_ai_test'))
     end function test_compound_string_then_integer
 
     logical function test_compound_integer_then_string()
@@ -56,7 +56,7 @@ contains
 
         test_compound_integer_then_string = expect_output( &
             source, '7 items'//new_line('a'), &
-            '/tmp/ffc_iwrite_compound_ia_test')
+            scratch_path('ffc_iwrite_compound_ia_test'))
     end function test_compound_integer_then_string
 
 end subroutine case_test_session_internal_write_compound_compiler

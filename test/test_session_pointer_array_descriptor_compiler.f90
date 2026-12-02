@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_array_descriptor_compiler
 end module ffc_case_test_session_pointer_array_descriptor_compiler
 
 subroutine case_test_session_pointer_array_descriptor_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_output, &
         expect_output_matches_gfortran, &
         expect_exit_status
     implicit none
@@ -33,7 +33,7 @@ subroutine case_test_session_pointer_array_descriptor_compiler()
         'end program main', &
         '           5           2           4           6           8           8           6           4           2'// &
         new_line('a'), &
-        '/tmp/ffc_session_pointer_array_descriptor')) stop 1
+        scratch_path('ffc_session_pointer_array_descriptor'))) stop 1
 
     ! associated(p) is true once p => a has run.
     if (.not. expect_exit_status( &
@@ -44,7 +44,7 @@ subroutine case_test_session_pointer_array_descriptor_compiler()
         'if (.not. associated(p)) stop 1'//new_line('a')// &
         'stop 0'//new_line('a')// &
         'end program main', 0, &
-        '/tmp/ffc_session_pointer_array_descriptor_associated')) stop 2
+        scratch_path('ffc_session_pointer_array_descriptor_associated'))) stop 2
 
     ! The section path must retain the ordinary pointer-association checks.
     if (.not. expect_error_contains( &
@@ -54,7 +54,7 @@ subroutine case_test_session_pointer_array_descriptor_compiler()
         'p => a(:)'//new_line('a')// &
         'end program main', &
         'pointer and target array element kinds do not match', &
-        '/tmp/ffc_session_pointer_array_descriptor_kind_mismatch')) stop 3
+        scratch_path('ffc_session_pointer_array_descriptor_kind_mismatch'))) stop 3
 
     if (.not. expect_error_contains( &
         'program main'//new_line('a')// &
@@ -63,7 +63,7 @@ subroutine case_test_session_pointer_array_descriptor_compiler()
         'p => a(:)'//new_line('a')// &
         'end program main', &
         'right of => is not a target or pointer', &
-        '/tmp/ffc_session_pointer_array_descriptor_target_check')) stop 4
+        scratch_path('ffc_session_pointer_array_descriptor_target_check'))) stop 4
 
     if (.not. expect_error_contains( &
         'program main'//new_line('a')// &
@@ -73,7 +73,7 @@ subroutine case_test_session_pointer_array_descriptor_compiler()
         'p => q(2:4:2)'//new_line('a')// &
         'end program main', &
         'pointer array section source must be a contiguous target', &
-        '/tmp/ffc_session_pointer_array_descriptor_nested')) stop 5
+        scratch_path('ffc_session_pointer_array_descriptor_nested'))) stop 5
 
     ! Unsupported element layouts must be rejected instead of using the
     ! four-byte integer address helper and corrupting the section base.
@@ -90,7 +90,7 @@ subroutine case_test_session_pointer_array_descriptor_compiler()
         'p => a(:)'//new_line('a')// &
         'end program main', &
         'array sections support integer, logical, real(4), and real(8) arrays', &
-        '/tmp/ffc_session_pointer_array_descriptor_unsupported_kind')) stop 6
+        scratch_path('ffc_session_pointer_array_descriptor_unsupported_kind'))) stop 6
 
     ! Positive guard for the LOGICAL entry the refusal message above
     ! claims: strided and reverse-strided logical pointer sections must

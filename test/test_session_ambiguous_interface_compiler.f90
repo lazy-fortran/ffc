@@ -10,7 +10,7 @@ module ffc_case_test_session_ambiguous_interface_compiler
 end module ffc_case_test_session_ambiguous_interface_compiler
 
 subroutine case_test_session_ambiguous_interface_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -54,7 +54,7 @@ contains
             'end program main'
 
         test_ambiguous_rejected = expect_error_contains( &
-            source, 'ambiguous interfaces', '/tmp/ffc_session_ambiguous_iface')
+            source, 'ambiguous interfaces', scratch_path('ffc_session_ambiguous_iface'))
     end function test_ambiguous_rejected
 
     logical function test_distinguishable_accepted()
@@ -85,7 +85,7 @@ contains
             'end program main'
 
         test_distinguishable_accepted = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_distinct_iface')
+            source, 0, scratch_path('ffc_session_distinct_iface'))
     end function test_distinguishable_accepted
 
 end subroutine case_test_session_ambiguous_interface_compiler

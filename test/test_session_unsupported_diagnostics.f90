@@ -10,7 +10,7 @@ module ffc_case_test_session_unsupported_diagnostics
 end module ffc_case_test_session_unsupported_diagnostics
 
 subroutine case_test_session_unsupported_diagnostics()
-    use ffc_test_support, only: expect_error_contains, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, &
         expect_cli_error_contains, &
         expect_cli_error_on_stderr, &
         expect_cli_json_error_contains, &
@@ -94,7 +94,7 @@ contains
 
         test_character_expression_diagnostic = expect_error_contains( &
             source, 'unsupported character assignment', &
-            '/tmp/ffc_session_character_diagnostic_test')
+            scratch_path('ffc_session_character_diagnostic_test'))
     end function test_character_expression_diagnostic
 
     logical function test_character_print_lowers()
@@ -131,7 +131,7 @@ contains
 
         test_module_diagnostic = expect_error_contains( &
             source, 'unsupported module variable', &
-            '/tmp/ffc_session_module_diagnostic_test')
+            scratch_path('ffc_session_module_diagnostic_test'))
     end function test_module_diagnostic
 
     ! A fixed-length character dummy (character(len=N)) now lowers: it reads
@@ -152,7 +152,7 @@ contains
 
         test_character_parameter_lowers = expect_output( &
             source, ' hi'//new_line('a'), &
-            '/tmp/ffc_session_char_param_test')
+            scratch_path('ffc_session_char_param_test'))
     end function test_character_parameter_lowers
 
     ! complex scalars are supported now; verify they lower and match gfortran.
@@ -166,7 +166,7 @@ contains
 
         test_complex_scalar_lowers = expect_output( &
             source, '             (1.00000000,2.00000000)'//new_line('a'), &
-            '/tmp/ffc_session_scalar_type_test')
+            scratch_path('ffc_session_scalar_type_test'))
     end function test_complex_scalar_lowers
 
     logical function test_select_case_no_default_lowers()
@@ -184,7 +184,7 @@ contains
 
         test_select_case_no_default_lowers = expect_output( &
             source, '           1'//new_line('a'), &
-            '/tmp/ffc_session_select_case_test')
+            scratch_path('ffc_session_select_case_test'))
     end function test_select_case_no_default_lowers
 
     logical function test_do_zero_step_diagnostic()
@@ -198,7 +198,7 @@ contains
 
         test_do_zero_step_diagnostic = expect_error_contains( &
             source, 'nonzero literal step', &
-            '/tmp/ffc_session_do_zero_step_test')
+            scratch_path('ffc_session_do_zero_step_test'))
     end function test_do_zero_step_diagnostic
 
     logical function test_do_terminating_body_diagnostic()
@@ -212,7 +212,7 @@ contains
 
         test_do_terminating_body_diagnostic = expect_error_contains( &
             source, 'unsupported terminating do loop body', &
-            '/tmp/ffc_session_do_terminating_body_test')
+            scratch_path('ffc_session_do_terminating_body_test'))
     end function test_do_terminating_body_diagnostic
 
     logical function test_derived_type_diagnostic()
@@ -232,7 +232,7 @@ contains
         test_derived_type_diagnostic = expect_error_contains( &
             source, &
             'character array', &
-            '/tmp/ffc_session_derived_type_test')
+            scratch_path('ffc_session_derived_type_test'))
     end function test_derived_type_diagnostic
 
     logical function test_component_assignment_target_diagnostic()
@@ -246,7 +246,7 @@ contains
 
         test_component_assignment_target_diagnostic = expect_error_contains( &
             source, expected, &
-            '/tmp/ffc_session_component_target_test')
+            scratch_path('ffc_session_component_target_test'))
     end function test_component_assignment_target_diagnostic
 
     logical function test_component_expression_diagnostic()
@@ -260,7 +260,7 @@ contains
 
         test_component_expression_diagnostic = expect_error_contains( &
             source, expected, &
-            '/tmp/ffc_session_component_expr_test')
+            scratch_path('ffc_session_component_expr_test'))
     end function test_component_expression_diagnostic
 
     logical function test_unsupported_intrinsic_diagnostic()
@@ -271,7 +271,7 @@ contains
 
         test_unsupported_intrinsic_diagnostic = expect_error_contains( &
             source, 'unsupported scalar intrinsic: sqrt', &
-            '/tmp/ffc_session_intrinsic_diagnostic_test')
+            scratch_path('ffc_session_intrinsic_diagnostic_test'))
     end function test_unsupported_intrinsic_diagnostic
 
     logical function test_external_function_call_diagnostic()
@@ -283,7 +283,7 @@ contains
 
         test_external_function_call_diagnostic = expect_error_contains( &
             source, 'unsupported scalar function call', &
-            '/tmp/ffc_session_external_call_test')
+            scratch_path('ffc_session_external_call_test'))
     end function test_external_function_call_diagnostic
 
     logical function test_external_real_function_call_diagnostic()
@@ -296,7 +296,7 @@ contains
         test_external_real_function_call_diagnostic = &
             expect_error_contains(source, &
             'unsupported scalar real(4) function call', &
-            '/tmp/ffc_session_external_real_call_test')
+            scratch_path('ffc_session_external_real_call_test'))
     end function test_external_real_function_call_diagnostic
 
     logical function test_external_logical_function_call_diagnostic()
@@ -310,7 +310,7 @@ contains
         test_external_logical_function_call_diagnostic = &
             expect_error_contains(source, &
             'unsupported scalar logical function call', &
-            '/tmp/ffc_session_external_logical_call_test')
+            scratch_path('ffc_session_external_logical_call_test'))
     end function test_external_logical_function_call_diagnostic
 
     logical function test_allocate_statement_diagnostic()
@@ -322,7 +322,7 @@ contains
         test_allocate_statement_diagnostic = expect_error_contains( &
             source, &
             'unsupported allocate statement', &
-            '/tmp/ffc_session_allocate_test')
+            scratch_path('ffc_session_allocate_test'))
     end function test_allocate_statement_diagnostic
 
     logical function test_deallocate_statement_diagnostic()
@@ -334,7 +334,7 @@ contains
         test_deallocate_statement_diagnostic = expect_error_contains( &
             source, &
             'unsupported deallocate statement', &
-            '/tmp/ffc_session_deallocate_test')
+            scratch_path('ffc_session_deallocate_test'))
     end function test_deallocate_statement_diagnostic
 
     logical function test_return_statement_lowers()
@@ -358,7 +358,7 @@ contains
         test_include_statement_diagnostic = expect_error_contains( &
             source, &
             'unsupported include statement', &
-            '/tmp/ffc_session_include_test')
+            scratch_path('ffc_session_include_test'))
     end function test_include_statement_diagnostic
 
     logical function test_cli_character_expression_diagnostic()
@@ -377,7 +377,7 @@ contains
 
         test_cli_character_expression_diagnostic = expect_cli_error_contains( &
             source, 'unsupported character assignment', &
-            '/tmp/ffc_cli_character_diagnostic_test')
+            scratch_path('ffc_cli_character_diagnostic_test'))
     end function test_cli_character_expression_diagnostic
 
     logical function test_cli_diagnostic_uses_stderr()
@@ -390,7 +390,7 @@ contains
 
         test_cli_diagnostic_uses_stderr = expect_cli_error_on_stderr( &
             source, 'unsupported character assignment', &
-            '/tmp/ffc_cli_diagnostic_stderr_test')
+            scratch_path('ffc_cli_diagnostic_stderr_test'))
     end function test_cli_diagnostic_uses_stderr
 
     logical function test_cli_json_diagnostic()
@@ -403,7 +403,7 @@ contains
 
         test_cli_json_diagnostic = expect_cli_json_error_contains( &
             source, 'unsupported character assignment', &
-            '/tmp/ffc_cli_diagnostic_json_test')
+            scratch_path('ffc_cli_diagnostic_json_test'))
     end function test_cli_json_diagnostic
 
     logical function test_cli_character_print_lowers()
@@ -438,7 +438,7 @@ contains
 
         test_cli_module_diagnostic = expect_cli_error_contains( &
             source, 'unsupported module variable', &
-            '/tmp/ffc_cli_module_diagnostic_test')
+            scratch_path('ffc_cli_module_diagnostic_test'))
     end function test_cli_module_diagnostic
 
     ! Same construct through the CLI: it compiles cleanly with no diagnostic.
@@ -456,7 +456,7 @@ contains
             'end program main'
 
         test_cli_character_parameter_lowers = expect_cli_no_error( &
-            source, '/tmp/ffc_cli_char_param_test')
+            source, scratch_path('ffc_cli_char_param_test'))
     end function test_cli_character_parameter_lowers
 
     logical function test_cli_complex_scalar_lowers()
@@ -468,7 +468,7 @@ contains
             'end program main'
 
         test_cli_complex_scalar_lowers = expect_cli_no_error( &
-            source, '/tmp/ffc_cli_scalar_type_test')
+            source, scratch_path('ffc_cli_scalar_type_test'))
     end function test_cli_complex_scalar_lowers
 
 
@@ -485,7 +485,7 @@ contains
             'end program main'
 
         test_cli_select_case_no_default_lowers = expect_cli_no_error( &
-            source, '/tmp/ffc_cli_select_case_test')
+            source, scratch_path('ffc_cli_select_case_test'))
     end function test_cli_select_case_no_default_lowers
 
     logical function test_cli_do_zero_step_diagnostic()
@@ -499,7 +499,7 @@ contains
 
         test_cli_do_zero_step_diagnostic = expect_cli_error_contains( &
             source, 'nonzero literal step', &
-            '/tmp/ffc_cli_do_zero_step_test')
+            scratch_path('ffc_cli_do_zero_step_test'))
     end function test_cli_do_zero_step_diagnostic
 
     logical function test_cli_do_terminating_body_diagnostic()
@@ -513,7 +513,7 @@ contains
 
         test_cli_do_terminating_body_diagnostic = expect_cli_error_contains( &
             source, 'unsupported terminating do loop body', &
-            '/tmp/ffc_cli_do_terminating_body_test')
+            scratch_path('ffc_cli_do_terminating_body_test'))
     end function test_cli_do_terminating_body_diagnostic
 
     logical function test_cli_derived_type_diagnostic()
@@ -533,7 +533,7 @@ contains
         test_cli_derived_type_diagnostic = expect_cli_error_contains( &
             source, &
             'character array', &
-            '/tmp/ffc_cli_derived_type_test')
+            scratch_path('ffc_cli_derived_type_test'))
     end function test_cli_derived_type_diagnostic
 
     logical function test_cli_component_assignment_target_diagnostic()
@@ -547,7 +547,7 @@ contains
 
         test_cli_component_assignment_target_diagnostic = &
             expect_cli_error_contains(source, expected, &
-            '/tmp/ffc_cli_component_target_test')
+            scratch_path('ffc_cli_component_target_test'))
     end function test_cli_component_assignment_target_diagnostic
 
     logical function test_cli_component_expression_diagnostic()
@@ -561,7 +561,7 @@ contains
 
         test_cli_component_expression_diagnostic = expect_cli_error_contains( &
             source, expected, &
-            '/tmp/ffc_cli_component_expr_test')
+            scratch_path('ffc_cli_component_expr_test'))
     end function test_cli_component_expression_diagnostic
 
     logical function test_cli_unsupported_intrinsic_diagnostic()
@@ -572,7 +572,7 @@ contains
 
         test_cli_unsupported_intrinsic_diagnostic = expect_cli_error_contains( &
             source, 'unsupported scalar intrinsic: sqrt', &
-            '/tmp/ffc_cli_intrinsic_diagnostic_test')
+            scratch_path('ffc_cli_intrinsic_diagnostic_test'))
     end function test_cli_unsupported_intrinsic_diagnostic
 
     logical function test_cli_external_function_call_diagnostic()
@@ -584,7 +584,7 @@ contains
 
         test_cli_external_function_call_diagnostic = expect_cli_error_contains( &
             source, 'unsupported scalar function call', &
-            '/tmp/ffc_cli_external_call_test')
+            scratch_path('ffc_cli_external_call_test'))
     end function test_cli_external_function_call_diagnostic
 
     logical function test_cli_external_real_function_call_diagnostic()
@@ -597,7 +597,7 @@ contains
         test_cli_external_real_function_call_diagnostic = &
             expect_cli_error_contains(source, &
             'unsupported scalar real(4) function call', &
-            '/tmp/ffc_cli_external_real_call_test')
+            scratch_path('ffc_cli_external_real_call_test'))
     end function test_cli_external_real_function_call_diagnostic
 
     logical function test_cli_external_logical_function_call_diagnostic()
@@ -611,7 +611,7 @@ contains
         test_cli_external_logical_function_call_diagnostic = &
             expect_cli_error_contains(source, &
             'unsupported scalar logical function call', &
-            '/tmp/ffc_cli_external_logical_call_test')
+            scratch_path('ffc_cli_external_logical_call_test'))
     end function test_cli_external_logical_function_call_diagnostic
 
     logical function test_cli_allocate_statement_diagnostic()
@@ -625,7 +625,7 @@ contains
 
         test_cli_allocate_statement_diagnostic = expect_cli_no_error( &
             source, &
-            '/tmp/ffc_cli_allocate_test')
+            scratch_path('ffc_cli_allocate_test'))
     end function test_cli_allocate_statement_diagnostic
 
     logical function test_cli_deallocate_statement_diagnostic()
@@ -637,7 +637,7 @@ contains
         test_cli_deallocate_statement_diagnostic = expect_cli_error_contains( &
             source, &
             'unsupported deallocate statement', &
-            '/tmp/ffc_cli_deallocate_test')
+            scratch_path('ffc_cli_deallocate_test'))
     end function test_cli_deallocate_statement_diagnostic
 
     logical function test_cli_return_statement_lowers()
@@ -663,7 +663,7 @@ contains
         test_cli_include_statement_diagnostic = expect_cli_error_contains( &
             source, &
             'include file not found', &
-            '/tmp/ffc_cli_include_test')
+            scratch_path('ffc_cli_include_test'))
     end function test_cli_include_statement_diagnostic
 
 end subroutine case_test_session_unsupported_diagnostics

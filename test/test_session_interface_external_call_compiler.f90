@@ -10,7 +10,7 @@ module ffc_case_test_session_interface_external_call_compiler
 end module ffc_case_test_session_interface_external_call_compiler
 
 subroutine case_test_session_interface_external_call_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -52,7 +52,7 @@ subroutine case_test_session_interface_external_call_compiler()
         '    if (.not. pos(2)) error stop'//new_line('a')// &
         '    if (pos(-1)) error stop'//new_line('a')// &
         'end program', 0, &
-        '/tmp/ffc_session_interface_external_call_test')) stop 1
+        scratch_path('ffc_session_interface_external_call_test'))) stop 1
 
     ! An INTERFACE block inside the specification part of a module procedure
     ! only declares signatures; it must not terminate the procedure. The
@@ -86,7 +86,7 @@ subroutine case_test_session_interface_external_call_compiler()
         '    call run(1)'//new_line('a')// &
         '    if (twice(3) /= 6) error stop'//new_line('a')// &
         'end program p', 0, &
-        '/tmp/ffc_session_interface_unused_body_test')) stop 1
+        scratch_path('ffc_session_interface_unused_body_test'))) stop 1
 
     print *, 'PASS: external functions called through explicit interfaces'
 end subroutine case_test_session_interface_external_call_compiler

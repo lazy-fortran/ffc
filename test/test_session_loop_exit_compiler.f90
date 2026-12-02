@@ -10,7 +10,7 @@ module ffc_case_test_session_loop_exit_compiler
 end module ffc_case_test_session_loop_exit_compiler
 
 subroutine case_test_session_loop_exit_compiler()
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -43,7 +43,7 @@ contains
 
         test_exit_terminates_simple_loop = expect_exit_status( &
             source, 5, &
-            '/tmp/ffc_session_exit_simple_test')
+            scratch_path('ffc_session_exit_simple_test'))
     end function test_exit_terminates_simple_loop
 
     logical function test_exit_carries_accumulator()
@@ -64,7 +64,7 @@ contains
 
         test_exit_carries_accumulator = expect_exit_status( &
             source, 10, &
-            '/tmp/ffc_session_exit_accum_test')
+            scratch_path('ffc_session_exit_accum_test'))
     end function test_exit_carries_accumulator
 
     logical function test_exit_inside_nested_loops_targets_inner()
@@ -88,7 +88,7 @@ contains
 
         test_exit_inside_nested_loops_targets_inner = expect_exit_status( &
             source, 6, &
-            '/tmp/ffc_session_exit_nested_test')
+            scratch_path('ffc_session_exit_nested_test'))
     end function test_exit_inside_nested_loops_targets_inner
 
 end subroutine case_test_session_loop_exit_compiler

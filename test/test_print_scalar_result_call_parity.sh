@@ -9,7 +9,7 @@
 set -u
 FFC=${FFC:-$(cd "$(dirname "$0")/.." && pwd)/build/fo/bin/ffc}
 RUNS=${RUNS:-20}
-TMP=$(mktemp -d /var/tmp/ffc-print-call-XXXXXX)
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/ffc-print-call-XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
 fail=0
 

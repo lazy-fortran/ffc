@@ -10,6 +10,7 @@ module ffc_case_test_session_elemental_procedure_compiler
 end module ffc_case_test_session_elemental_procedure_compiler
 
 subroutine case_test_session_elemental_procedure_compiler()
+    use ffc_test_support, only: scratch_path
     ! Verify that a user-defined ELEMENTAL function with more than one dummy
     ! lowers through the shared array-expression iterator: array-array and
     ! array-scalar actuals produce one scalar call per result element, and the
@@ -145,7 +146,7 @@ contains
             return
         end if
         call lower_program_to_liric_exe(frontend_result%arena, &
-            frontend_result%root_index, '/tmp/ffc_elemproc_'//stem, error_msg)
+            frontend_result%root_index, scratch_path('ffc_elemproc_')//stem, error_msg)
         if (len_trim(error_msg) == 0) then
             print *, 'FAIL[', trim(stem), ']: invalid elemental call was '// &
                 'accepted without a diagnostic'
@@ -164,7 +165,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        base = '/tmp/ffc_elemproc_'//trim(stem)
+        base = scratch_path('ffc_elemproc_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'
@@ -191,7 +192,7 @@ contains
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') source
         close (unit)
-        call execute_command_line('gfortran -w '//src//' -o '//ref, &
+        call execute_command_line('gfortran -ffree-line-length-none -w '//src//' -o '//ref, &
             exitstat=exit_stat)
         if (exit_stat /= 0) then
             print *, 'FAIL[', trim(stem), ']: gfortran rejected source'

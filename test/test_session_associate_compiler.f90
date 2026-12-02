@@ -10,7 +10,7 @@ module ffc_case_test_session_associate_compiler
 end module ffc_case_test_session_associate_compiler
 
 subroutine case_test_session_associate_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -50,7 +50,7 @@ contains
 
         test_associate_scalar_alias = expect_exit_status( &
             source, 7, &
-            '/tmp/ffc_session_associate_scalar')
+            scratch_path('ffc_session_associate_scalar'))
     end function test_associate_scalar_alias
 
     logical function test_associate_scalar_write_alias()
@@ -68,7 +68,7 @@ contains
 
         test_associate_scalar_write_alias = expect_output( &
             source, '           8'//new_line('a'), &
-            '/tmp/ffc_session_associate_scalar_write')
+            scratch_path('ffc_session_associate_scalar_write'))
     end function test_associate_scalar_write_alias
 
     logical function test_associate_expression_selector()
@@ -85,7 +85,7 @@ contains
 
         test_associate_expression_selector = expect_exit_status( &
             source, 8, &
-            '/tmp/ffc_session_associate_expr')
+            scratch_path('ffc_session_associate_expr'))
     end function test_associate_expression_selector
 
     logical function test_associate_rank2_expression_selector()
@@ -113,7 +113,7 @@ contains
             'end program main'
 
         test_associate_rank2_expression_selector = expect_exit_status( &
-            source, 37, '/tmp/ffc_session_associate_rank2_expr')
+            source, 37, scratch_path('ffc_session_associate_rank2_expr'))
     end function test_associate_rank2_expression_selector
 
     logical function test_associate_rank3_expression_selector()
@@ -136,7 +136,7 @@ contains
             'end program main'
 
         test_associate_rank3_expression_selector = expect_exit_status( &
-            source, 38, '/tmp/ffc_session_associate_rank3_expr')
+            source, 38, scratch_path('ffc_session_associate_rank3_expr'))
     end function test_associate_rank3_expression_selector
 
     logical function test_associate_two_names()
@@ -153,7 +153,7 @@ contains
 
         test_associate_two_names = expect_exit_status( &
             source, 10, &
-            '/tmp/ffc_session_associate_two')
+            scratch_path('ffc_session_associate_two'))
     end function test_associate_two_names
 
     logical function test_associate_scope_drops_binding()
@@ -171,7 +171,7 @@ contains
 
         test_associate_scope_drops_binding = expect_exit_status( &
             source, 2, &
-            '/tmp/ffc_session_associate_scope')
+            scratch_path('ffc_session_associate_scope'))
     end function test_associate_scope_drops_binding
 
     logical function test_associate_print_value()
@@ -186,7 +186,7 @@ contains
 
         test_associate_print_value = expect_output( &
             source, '          42'//new_line('a'), &
-            '/tmp/ffc_session_associate_print')
+            scratch_path('ffc_session_associate_print'))
     end function test_associate_print_value
 
     logical function test_associate_real_expr_alias()
@@ -207,7 +207,7 @@ contains
 
         test_associate_real_expr_alias = expect_output( &
             source, '   7.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_associate_real_expr')
+            scratch_path('ffc_session_associate_real_expr'))
     end function test_associate_real_expr_alias
 
     logical function test_associate_kind_constant_selector()
@@ -226,7 +226,7 @@ contains
 
         test_associate_kind_constant_selector = expect_output( &
             source, '           4'//new_line('a'), &
-            '/tmp/ffc_session_associate_kind_const')
+            scratch_path('ffc_session_associate_kind_const'))
     end function test_associate_kind_constant_selector
 
     logical function test_associate_kind_constant_expression()
@@ -244,7 +244,7 @@ contains
 
         test_associate_kind_constant_expression = expect_exit_status( &
             source, 9, &
-            '/tmp/ffc_session_associate_kind_expr')
+            scratch_path('ffc_session_associate_kind_expr'))
     end function test_associate_kind_constant_expression
 
     logical function test_associate_complex_component_kind()
@@ -269,7 +269,7 @@ contains
             'end program main'
 
         test_associate_complex_component_kind = expect_exit_status( &
-            source, 37, '/tmp/ffc_session_associate_complex_kind')
+            source, 37, scratch_path('ffc_session_associate_complex_kind'))
     end function test_associate_complex_component_kind
 
     logical function test_associate_complex_function_result()
@@ -303,7 +303,7 @@ contains
             'end program main'
 
         test_associate_complex_function_result = expect_exit_status( &
-            source, 37, '/tmp/ffc_session_associate_complex_result')
+            source, 37, scratch_path('ffc_session_associate_complex_result'))
     end function test_associate_complex_function_result
 
 end subroutine case_test_session_associate_compiler

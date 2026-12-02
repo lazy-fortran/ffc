@@ -13,7 +13,7 @@ subroutine case_test_session_elseif_chain_compiler()
     ! #280: ELSE IF arms must be lowered. lower_if previously ignored
     ! elseif_blocks, so the middle arm of an arithmetic IF (its expr==0 branch
     ! desugars to an elseif) was dropped. Cover the cascade directly.
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
     logical :: all_passed
@@ -53,7 +53,7 @@ contains
             '  print *, r'//new_line('a')// &
             'end program main'
         test_middle_arm_selected = expect_output( &
-            source, '          20'//new_line('a'), '/tmp/ffc_elseif_mid_test')
+            source, '          20'//new_line('a'), scratch_path('ffc_elseif_mid_test'))
     end function test_middle_arm_selected
 
     logical function test_arithmetic_if_zero()
@@ -71,7 +71,7 @@ contains
             'end program main'
         ! The equal arm jumps to label 20, which stops with code 2.
         test_arithmetic_if_zero = expect_exit_status( &
-            source, 2, '/tmp/ffc_arith_if_zero_test')
+            source, 2, scratch_path('ffc_arith_if_zero_test'))
     end function test_arithmetic_if_zero
 
     logical function test_logical_connectives()
@@ -91,7 +91,7 @@ contains
             '  print *, r'//new_line('a')// &
             'end program main'
         test_logical_connectives = expect_output( &
-            source, '           4'//new_line('a'), '/tmp/ffc_logical_conn_test')
+            source, '           4'//new_line('a'), scratch_path('ffc_logical_conn_test'))
     end function test_logical_connectives
 
 end subroutine case_test_session_elseif_chain_compiler

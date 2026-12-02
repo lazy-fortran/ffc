@@ -10,7 +10,7 @@ module ffc_case_test_session_c_interop_compiler
 end module ffc_case_test_session_c_interop_compiler
 
 subroutine case_test_session_c_interop_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status, &
                                 expect_output, expect_output_with_c
     implicit none
     save
@@ -33,7 +33,7 @@ subroutine case_test_session_c_interop_compiler()
         'call c_f_pointer(cp, p)'//new_line('a')// &
         'stop p'//new_line('a')// &
         'end program main', 5, &
-        '/tmp/ffc_session_c_interop_status_test')) stop 1
+        scratch_path('ffc_session_c_interop_status_test'))) stop 1
 
     ! The same round-trip prints the dereferenced value.
     if (.not. expect_output( &
@@ -51,7 +51,7 @@ subroutine case_test_session_c_interop_compiler()
         'end if'//new_line('a')// &
         'end program main', &
         '           7'//new_line('a'), &
-        '/tmp/ffc_session_c_interop_output_test')) stop 2
+        scratch_path('ffc_session_c_interop_output_test'))) stop 2
 
     ! c_f_strpointer(cptr, fptr, nchars) associates a deferred-length
     ! character pointer with borrowed C character storage: len(fptr) is the
@@ -76,7 +76,7 @@ subroutine case_test_session_c_interop_compiler()
         'if (fp /= "Xello world!") stop 104'//new_line('a')// &
         'stop 12'//new_line('a')// &
         'end program main', 12, &
-        '/tmp/ffc_session_c_strpointer_status_test')) stop 3
+        scratch_path('ffc_session_c_strpointer_status_test'))) stop 3
 
     ! The associated length is a runtime value usable in expressions.
     if (.not. expect_output( &
@@ -92,7 +92,7 @@ subroutine case_test_session_c_interop_compiler()
         'print *, len(fp)'//new_line('a')// &
         'end program main', &
         '           7'//new_line('a'), &
-        '/tmp/ffc_session_c_strpointer_output_test')) stop 4
+        scratch_path('ffc_session_c_strpointer_output_test'))) stop 4
 
     ! A scalar character cstring carries its own declared length, so nchars is
     ! optional; an explicit nchars still caps the view (F2018 18.2.3.5, #361).
@@ -111,7 +111,7 @@ subroutine case_test_session_c_interop_compiler()
         'if (fp5 /= "hello") stop 103'//new_line('a')// &
         'stop 21'//new_line('a')// &
         'end program main', 21, &
-        '/tmp/ffc_session_c_strpointer_char_status_test')) stop 6
+        scratch_path('ffc_session_c_strpointer_char_status_test'))) stop 6
 
     ! The implied length of a scalar character cstring is a runtime value.
     if (.not. expect_output( &
@@ -125,7 +125,7 @@ subroutine case_test_session_c_interop_compiler()
         'print *, len(fp)'//new_line('a')// &
         'end program main', &
         '           6'//new_line('a'), &
-        '/tmp/ffc_session_c_strpointer_char_output_test')) stop 7
+        scratch_path('ffc_session_c_strpointer_char_output_test'))) stop 7
 
     ! A c_ptr cstring carries no length metadata, so omitting nchars must
     ! produce a diagnostic instead of an unbounded view (#361).
@@ -138,7 +138,7 @@ subroutine case_test_session_c_interop_compiler()
         'cp = c_null_ptr'//new_line('a')// &
         'call c_f_strpointer(cp, fp)'//new_line('a')// &
         'end program main', 'c_f_strpointer', &
-        '/tmp/ffc_session_c_strpointer_reject_test')) stop 5
+        scratch_path('ffc_session_c_strpointer_reject_test'))) stop 5
 
     ! The result kind of a BIND(C) interface function comes from its RESULT
     ! variable or from the function name declared in the interface body.
@@ -175,7 +175,7 @@ subroutine case_test_session_c_interop_compiler()
         'end program main', &
         '   3.0000000000000000     '//new_line('a')// &
         '   2.50000000    '//new_line('a'), &
-        '/tmp/ffc_session_bindc_interface_result_test')) stop 8
+        scratch_path('ffc_session_bindc_interface_result_test'))) stop 8
 
     ! A VALUE dummy of a BIND(C) procedure defined in Fortran is passed as the
     ! value itself, as for a C callee (F2018 18.3.6).
@@ -213,7 +213,7 @@ subroutine case_test_session_c_interop_compiler()
         '          76'//new_line('a')// &
         '          37'//new_line('a')// &
         '          15000000000'//new_line('a'), &
-        '/tmp/ffc_session_bindc_value_dummy_test')) stop 9
+        scratch_path('ffc_session_bindc_value_dummy_test'))) stop 9
 
     ! An assumed-size dummy x(*) of a BIND(C) interface takes the array's
     ! base address, like an explicit-shape dummy.
@@ -260,7 +260,7 @@ subroutine case_test_session_c_interop_compiler()
         '   10.000000000000000     '//new_line('a')// &
         '           0           1           4           9          16'// &
         new_line('a'), &
-        '/tmp/ffc_session_bindc_assumed_size_test')) stop 10
+        scratch_path('ffc_session_bindc_assumed_size_test'))) stop 10
 
     ! PRINT formats C_ASSOCIATED with one and two arguments as a logical.
     if (.not. expect_output( &
@@ -277,7 +277,7 @@ subroutine case_test_session_c_interop_compiler()
         'end program main', &
         ' F T F'//new_line('a')// &
         ' T'//new_line('a'), &
-        '/tmp/ffc_session_c_associated_print_test')) stop 11
+        scratch_path('ffc_session_c_associated_print_test'))) stop 11
 
     ! A BIND(C) derived type has the layout of the C struct, with every
     ! component at its natural alignment, and a non-VALUE dummy of that type
@@ -392,7 +392,7 @@ subroutine case_test_session_c_interop_compiler()
         '                   16                    7                   24'// &
         '                   72'//new_line('a')// &
         '         192         128'//new_line('a'), &
-        '/tmp/ffc_session_c_sizeof_test')) stop 14
+        scratch_path('ffc_session_c_sizeof_test'))) stop 14
 
     ! The ISO_C_BINDING character constants are one character long, so
     ! C_NULL_CHAR terminates a C string at the expected place
@@ -420,7 +420,7 @@ subroutine case_test_session_c_interop_compiler()
         '                    5                    2'//new_line('a')// &
         '           7           8          12          13          11'// &
         '           1'//new_line('a'), &
-        '/tmp/ffc_session_c_character_constants_test')) stop 15
+        scratch_path('ffc_session_c_character_constants_test'))) stop 15
 
     ! C_FUNLOC gives C the address of a BIND(C) procedure, here called back
     ! by C and by qsort, and C_NULL_FUNPTR is a disassociated C_FUNPTR

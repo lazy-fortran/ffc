@@ -10,7 +10,7 @@ module ffc_case_test_session_deferred_char_compiler
 end module ffc_case_test_session_deferred_char_compiler
 
 subroutine case_test_session_deferred_char_compiler()
-    use ffc_test_support, only: expect_output, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status, &
         expect_no_leaks, expect_error_contains, expect_output_matches_gfortran
     implicit none
     save
@@ -102,7 +102,7 @@ contains
             '           8 abcdefgh'//new_line('a')// &
             '           1 z'//new_line('a')// &
             '           3 xyz'//new_line('a'), &
-            '/tmp/ffc_session_deferred_relength_test')
+            scratch_path('ffc_session_deferred_relength_test'))
     end function test_repeated_length_changes_report_each_length
 
     logical function test_explicit_allocation_is_released_on_deallocate()
@@ -170,7 +170,7 @@ contains
             ' world'//new_line('a')// &
             ' h'//new_line('a')// &
             '           7'//new_line('a'), &
-            '/tmp/ffc_session_substring_deferred_test')
+            scratch_path('ffc_session_substring_deferred_test'))
     end function test_substring_of_deferred_character
 
     logical function test_substring_of_fixed_character()
@@ -188,7 +188,7 @@ contains
             source, &
             ' hello'//new_line('a')// &
             ' world'//new_line('a'), &
-            '/tmp/ffc_session_substring_fixed_test')
+            scratch_path('ffc_session_substring_fixed_test'))
     end function test_substring_of_fixed_character
 
     logical function test_substring_with_runtime_bounds()
@@ -210,7 +210,7 @@ contains
             source, &
             ' llo wor'//new_line('a')// &
             '           7'//new_line('a'), &
-            '/tmp/ffc_session_substring_runtime_test')
+            scratch_path('ffc_session_substring_runtime_test'))
     end function test_substring_with_runtime_bounds
 
     logical function test_substring_of_literal()
@@ -271,7 +271,7 @@ contains
             '           5 hello'//new_line('a')// &
             ' [world   ]'//new_line('a')// &
             '          10 helloworld'//new_line('a'), &
-            '/tmp/ffc_session_substring_expr_test')
+            scratch_path('ffc_session_substring_expr_test'))
     end function test_substring_assigned_and_concatenated
 
     logical function test_substring_does_not_leak()
@@ -306,7 +306,7 @@ contains
         test_substring_constant_bound_past_end_is_rejected = &
             expect_error_contains(source, &
                 'substring end index exceeds the string length', &
-                '/tmp/ffc_session_substring_overrun_test')
+                scratch_path('ffc_session_substring_overrun_test'))
     end function test_substring_constant_bound_past_end_is_rejected
 
     logical function test_substring_with_stride_is_rejected()
@@ -321,7 +321,7 @@ contains
 
         test_substring_with_stride_is_rejected = expect_error_contains( &
             source, 'a substring has no stride', &
-            '/tmp/ffc_session_substring_stride_test')
+            scratch_path('ffc_session_substring_stride_test'))
     end function test_substring_with_stride_is_rejected
 
     logical function test_nested_concat_three_operands()
@@ -345,7 +345,7 @@ contains
             source, &
             '           5 [AB-CD]'//new_line('a')// &
             '           8 [ABCDABCD]'//new_line('a'), &
-            '/tmp/ffc_session_nested_concat_test')
+            scratch_path('ffc_session_nested_concat_test'))
     end function test_nested_concat_three_operands
 
     logical function test_nested_concat_mixed_kinds()
@@ -373,7 +373,7 @@ contains
 
         test_nested_concat_mixed_kinds = expect_output( &
             source, '          10 [xy-PQ  -xy]'//new_line('a'), &
-            '/tmp/ffc_session_nested_concat_kinds_test')
+            scratch_path('ffc_session_nested_concat_kinds_test'))
     end function test_nested_concat_mixed_kinds
 
     logical function test_nested_concat_self_append()
@@ -397,7 +397,7 @@ contains
             source, &
             '           5 [ab-cd]'//new_line('a')// &
             '          10 [ab-cdab-cd]'//new_line('a'), &
-            '/tmp/ffc_session_nested_concat_self_test')
+            scratch_path('ffc_session_nested_concat_self_test'))
     end function test_nested_concat_self_append
 
     logical function test_nested_concat_into_shorter_fixed()
@@ -422,7 +422,7 @@ contains
             source, &
             ' [ABC-D]'//new_line('a')// &
             ' [ABC-DEF       ]'//new_line('a'), &
-            '/tmp/ffc_session_nested_concat_fixed_test')
+            scratch_path('ffc_session_nested_concat_fixed_test'))
     end function test_nested_concat_into_shorter_fixed
 
     logical function test_nested_concat_does_not_leak()
@@ -462,7 +462,7 @@ contains
             'end program main'
 
         test_assumed_length_len_inside_callee = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_assumed_len_call_test')
+            source, 5, scratch_path('ffc_session_assumed_len_call_test'))
     end function test_assumed_length_len_inside_callee
 
     logical function test_assumed_length_len_trim()
@@ -482,7 +482,7 @@ contains
             'end program main'
 
         test_assumed_length_len_trim = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_assumed_len_trim_test')
+            source, 2, scratch_path('ffc_session_assumed_len_trim_test'))
     end function test_assumed_length_len_trim
 
     logical function test_pass_deferred_to_assumed_length_dummy_uses_len()
@@ -502,7 +502,7 @@ contains
             'end program main'
 
         test_pass_deferred_to_assumed_length_dummy_uses_len = expect_exit_status( &
-            source, 11, '/tmp/ffc_session_assumed_len_deferred_test')
+            source, 11, scratch_path('ffc_session_assumed_len_deferred_test'))
     end function test_pass_deferred_to_assumed_length_dummy_uses_len
 
     logical function test_pass_literal_to_assumed_length_dummy()
@@ -520,7 +520,7 @@ contains
             'end program main'
 
         test_pass_literal_to_assumed_length_dummy = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_assumed_len_literal_test')
+            source, 5, scratch_path('ffc_session_assumed_len_literal_test'))
     end function test_pass_literal_to_assumed_length_dummy
 
     logical function test_declare_deferred_character_compiles()
@@ -531,7 +531,7 @@ contains
             'end program main'
 
         test_declare_deferred_character_compiles = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_deferred_declare_test')
+            source, 0, scratch_path('ffc_session_deferred_declare_test'))
     end function test_declare_deferred_character_compiles
 
     logical function test_two_deferred_characters_get_independent_descriptors()
@@ -544,7 +544,7 @@ contains
 
         test_two_deferred_characters_get_independent_descriptors = &
             expect_exit_status( &
-            source, 0, '/tmp/ffc_session_deferred_two_decl_test')
+            source, 0, scratch_path('ffc_session_deferred_two_decl_test'))
     end function test_two_deferred_characters_get_independent_descriptors
 
     logical function test_deferred_literal_assignment_sets_length()
@@ -557,7 +557,7 @@ contains
 
         test_deferred_literal_assignment_sets_length = expect_output( &
             source, ' hello'//new_line('a'), &
-            '/tmp/ffc_session_deferred_literal_assign_test')
+            scratch_path('ffc_session_deferred_literal_assign_test'))
     end function test_deferred_literal_assignment_sets_length
 
     logical function test_deferred_assignment_after_assignment_replaces()
@@ -571,7 +571,7 @@ contains
 
         test_deferred_assignment_after_assignment_replaces = expect_output( &
             source, ' world'//new_line('a'), &
-            '/tmp/ffc_session_deferred_reassign_test')
+            scratch_path('ffc_session_deferred_reassign_test'))
     end function test_deferred_assignment_after_assignment_replaces
 
     logical function test_deferred_freed_on_normal_exit()
@@ -586,7 +586,7 @@ contains
             'end program main'
 
         test_deferred_freed_on_normal_exit = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_deferred_free_exit_test')
+            source, 0, scratch_path('ffc_session_deferred_free_exit_test'))
     end function test_deferred_freed_on_normal_exit
 
     logical function test_unallocated_descriptor_does_not_free()
@@ -598,7 +598,7 @@ contains
             'end program main'
 
         test_unallocated_descriptor_does_not_free = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_deferred_unalloc_free_test')
+            source, 0, scratch_path('ffc_session_deferred_unalloc_free_test'))
     end function test_unallocated_descriptor_does_not_free
 
     logical function test_deferred_literal_concat_assign()
@@ -610,7 +610,7 @@ contains
             'end program main'
 
         test_deferred_literal_concat_assign = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_deferred_concat2_test')
+            source, 5, scratch_path('ffc_session_deferred_concat2_test'))
     end function test_deferred_literal_concat_assign
 
     logical function test_deferred_three_literal_concat()
@@ -622,7 +622,7 @@ contains
             'end program main'
 
         test_deferred_three_literal_concat = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_deferred_concat3_test')
+            source, 3, scratch_path('ffc_session_deferred_concat3_test'))
     end function test_deferred_three_literal_concat
 
     logical function test_function_returns_concatenated_deferred_character()
@@ -642,7 +642,7 @@ contains
 
         test_function_returns_concatenated_deferred_character = expect_output( &
             source, ' abcd'//new_line('a'), &
-            '/tmp/ffc_deferred_char_func_concat')
+            scratch_path('ffc_deferred_char_func_concat'))
     end function test_function_returns_concatenated_deferred_character
 
     logical function test_function_returns_input_with_suffix()
@@ -663,7 +663,7 @@ contains
 
         test_function_returns_input_with_suffix = expect_output( &
             source, ' hi!x'//new_line('a'), &
-            '/tmp/ffc_deferred_char_func_suffix')
+            scratch_path('ffc_deferred_char_func_suffix'))
     end function test_function_returns_input_with_suffix
 
     logical function test_function_result_prints_directly()
@@ -681,7 +681,7 @@ contains
 
         test_function_result_prints_directly = expect_output( &
             source, ' hello, world'//new_line('a'), &
-            '/tmp/ffc_deferred_char_func_print')
+            scratch_path('ffc_deferred_char_func_print'))
     end function test_function_result_prints_directly
 
     logical function test_class_derived_actual_to_deferred_result()
@@ -722,7 +722,7 @@ contains
         test_class_derived_actual_to_deferred_result = expect_output(source, &
             ' ok'//new_line('a')// &
             ' error'//new_line('a'), &
-            '/tmp/ffc_deferred_char_class_derived_actual')
+            scratch_path('ffc_deferred_char_class_derived_actual'))
     end function test_class_derived_actual_to_deferred_result
 
 end subroutine case_test_session_deferred_char_compiler

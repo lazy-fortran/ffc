@@ -11,7 +11,7 @@ end module ffc_case_test_session_intrinsic_dispatch_compiler
 
 subroutine case_test_session_intrinsic_dispatch_compiler()
     !! Independent GNU-output oracle for scalar intrinsic result kinds (#453).
-    use ffc_test_support, only: expect_error_contains, expect_exit_status, &
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status, &
         expect_output
     implicit none
     save
@@ -36,7 +36,7 @@ subroutine case_test_session_intrinsic_dispatch_compiler()
         '  print *, r'//new_line('a')// &
         'end program main', &
         '   3.5000000000000000     '//new_line('a'), &
-        '/tmp/ffc_probe_real_k8')) ok = .false.
+        scratch_path('ffc_probe_real_k8'))) ok = .false.
     if (.not. expect_output( &
         'program main'//new_line('a')// &
         '  complex(8) :: z'//new_line('a')// &
@@ -46,7 +46,7 @@ subroutine case_test_session_intrinsic_dispatch_compiler()
         '  print *, r'//new_line('a')// &
         'end program main', &
         '   3.50000000    '//new_line('a'), &
-        '/tmp/ffc_probe_real_k4')) ok = .false.
+        scratch_path('ffc_probe_real_k4'))) ok = .false.
     if (.not. expect_output( &
         'program main'//new_line('a')// &
         '  complex(8) :: z'//new_line('a')// &
@@ -56,7 +56,7 @@ subroutine case_test_session_intrinsic_dispatch_compiler()
         '  print *, r'//new_line('a')// &
         'end program main', &
         '   3.5000000000000000     '//new_line('a'), &
-        '/tmp/ffc_probe_real_default')) ok = .false.
+        scratch_path('ffc_probe_real_default'))) ok = .false.
     if (.not. expect_output( &
         'program main'//new_line('a')// &
         '  complex :: z'//new_line('a')// &
@@ -66,7 +66,7 @@ subroutine case_test_session_intrinsic_dispatch_compiler()
         '  print *, r'//new_line('a')// &
         'end program main', &
         '   4.25000000    '//new_line('a'), &
-        '/tmp/ffc_probe_aimag')) ok = .false.
+        scratch_path('ffc_probe_aimag'))) ok = .false.
 
     if (.not. ok) stop 1
     print *, 'PASS: typed scalar conversion and complex component kinds'
@@ -96,7 +96,7 @@ contains
             'end program main'
 
         test_legacy_integer_conversions = expect_exit_status( &
-            source, 0, '/tmp/ffc_probe_legacy_integer_conversions')
+            source, 0, scratch_path('ffc_probe_legacy_integer_conversions'))
     end function test_legacy_integer_conversions
 
     logical function test_legacy_conversion_arity()
@@ -109,7 +109,7 @@ contains
 
         test_legacy_conversion_arity = expect_error_contains( &
             source, 'invalid argument count', &
-            '/tmp/ffc_probe_legacy_conversion_arity')
+            scratch_path('ffc_probe_legacy_conversion_arity'))
     end function test_legacy_conversion_arity
 
     logical function test_legacy_conversion_type()
@@ -121,7 +121,7 @@ contains
 
         test_legacy_conversion_type = expect_error_contains( &
             source, 'argument must be INTEGER', &
-            '/tmp/ffc_probe_legacy_conversion_type')
+            scratch_path('ffc_probe_legacy_conversion_type'))
     end function test_legacy_conversion_type
 
     logical function test_legacy_conversion_kind_type()
@@ -138,11 +138,11 @@ contains
 
         test_legacy_conversion_kind_type = expect_error_contains( &
             float_source, 'argument must be INTEGER', &
-            '/tmp/ffc_probe_legacy_kind_float_type')
+            scratch_path('ffc_probe_legacy_kind_float_type'))
         if (.not. test_legacy_conversion_kind_type) return
         test_legacy_conversion_kind_type = expect_error_contains( &
             dfloat_source, 'argument must be INTEGER', &
-            '/tmp/ffc_probe_legacy_kind_dfloat_type')
+            scratch_path('ffc_probe_legacy_kind_dfloat_type'))
     end function test_legacy_conversion_kind_type
 
     logical function test_legacy_conversion_shadowing()
@@ -193,19 +193,19 @@ contains
 
         test_legacy_conversion_shadowing = expect_output( &
             f32_float, '   7.00000000    '//new_line('a'), &
-            '/tmp/ffc_probe_legacy_shadow_f32_float')
+            scratch_path('ffc_probe_legacy_shadow_f32_float'))
         if (.not. test_legacy_conversion_shadowing) return
         test_legacy_conversion_shadowing = expect_output( &
             f64_float, '   8.0000000000000000     '//new_line('a'), &
-            '/tmp/ffc_probe_legacy_shadow_f64_float')
+            scratch_path('ffc_probe_legacy_shadow_f64_float'))
         if (.not. test_legacy_conversion_shadowing) return
         test_legacy_conversion_shadowing = expect_output( &
             f32_dfloat, '   9.00000000    '//new_line('a'), &
-            '/tmp/ffc_probe_legacy_shadow_f32_dfloat')
+            scratch_path('ffc_probe_legacy_shadow_f32_dfloat'))
         if (.not. test_legacy_conversion_shadowing) return
         test_legacy_conversion_shadowing = expect_output( &
             f64_dfloat, '   10.000000000000000     '//new_line('a'), &
-            '/tmp/ffc_probe_legacy_shadow_f64_dfloat')
+            scratch_path('ffc_probe_legacy_shadow_f64_dfloat'))
     end function test_legacy_conversion_shadowing
 
     logical function test_real_kind8_of_complex4()
@@ -219,7 +219,7 @@ contains
             '  print *, r'//new_line('a')// &
             'end program main', &
             '   3.5000000000000000     '//new_line('a'), &
-            '/tmp/ffc_probe_real_k8')
+            scratch_path('ffc_probe_real_k8'))
     end function test_real_kind8_of_complex4
 
     logical function test_real_kind4_of_complex8()
@@ -233,7 +233,7 @@ contains
             '  print *, r'//new_line('a')// &
             'end program main', &
             '   3.50000000    '//new_line('a'), &
-            '/tmp/ffc_probe_real_k4')
+            scratch_path('ffc_probe_real_k4'))
     end function test_real_kind4_of_complex8
 
     logical function test_real_no_kind_keeps_component_width()
@@ -247,7 +247,7 @@ contains
             '  print *, r'//new_line('a')// &
             'end program main', &
             '   3.5000000000000000     '//new_line('a'), &
-            '/tmp/ffc_probe_real_default')
+            scratch_path('ffc_probe_real_default'))
     end function test_real_no_kind_keeps_component_width
 
     logical function test_aimag_keeps_component_width()
@@ -261,7 +261,7 @@ contains
             '  print *, r'//new_line('a')// &
             'end program main', &
             '   4.25000000    '//new_line('a'), &
-            '/tmp/ffc_probe_aimag')
+            scratch_path('ffc_probe_aimag'))
     end function test_aimag_keeps_component_width
 
 end subroutine case_test_session_intrinsic_dispatch_compiler

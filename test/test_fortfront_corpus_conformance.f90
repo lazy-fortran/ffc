@@ -112,9 +112,11 @@ contains
         call validate_selection(suite, report, selection, failed)
     end subroutine run_suite
 
-    subroutine validate_selection(suite, report, selection, failed)
+    subroutine validate_selection(suite, report, selection, failed, quiet)
         character(len=*), intent(in) :: suite, report, selection
         integer, intent(inout) :: failed
+        ! Self-checks expect rejection and must not log false FAIL lines.
+        logical, intent(in), optional :: quiet
         integer :: report_unit, selection_unit, io_stat, start, finish
         character(len=4096) :: line, expected
         logical :: mismatch
@@ -160,6 +162,9 @@ contains
         close(selection_unit)
         if (.not. mismatch) return
         failed = failed + 1
+        if (present(quiet)) then
+            if (quiet) return
+        end if
         print *, 'FAIL[', suite, ']: report membership differs from selection'
     end subroutine validate_selection
 
@@ -174,55 +179,60 @@ contains
         close(unit)
         synthetic_failures = 0
         call validate_selection('synthetic', SYNTHETIC_XPASS_REPORT, &
-            selection, synthetic_failures)
+            selection, synthetic_failures, quiet=.true.)
         if (synthetic_failures /= 0) failed = failed + 1
         open(newunit=unit, file=selection, status='replace', action='write')
         write(unit, '(A)') 'different.f90'
         close(unit)
         call validate_selection('synthetic', SYNTHETIC_XPASS_REPORT, &
-            selection, synthetic_failures)
+            selection, synthetic_failures, quiet=.true.)
         if (synthetic_failures /= 1) failed = failed + 1
     end subroutine verify_selection_rejection
 
-    subroutine validate_report(suite, report, expected_total, failed)
+    subroutine validate_report(suite, report, expected_total, failed, quiet)
         character(len=*), intent(in) :: suite
         character(len=*), intent(in) :: report
         integer, intent(in) :: expected_total
         integer, intent(inout) :: failed
+        ! Self-checks expect rejection and must not log false FAIL lines.
+        logical, intent(in), optional :: quiet
+        logical :: loud
         character(len=32) :: expected_text
         character(len=4096) :: summary
         logical :: has_summary
         logical :: rejects_report
 
+        loud = .true.
+        if (present(quiet)) loud = .not. quiet
         call read_summary(report, summary, has_summary)
         if (.not. has_summary) then
             failed = failed + 1
-            print *, 'FAIL[', suite, ']: no SUMMARY record in ', report
+            if (loud) print *, 'FAIL[', suite, ']: no SUMMARY record in ', report
             return
         end if
 
-        print *, trim(suite)//' summary: '//trim(summary)
+        if (loud) print *, trim(suite)//' summary: '//trim(summary)
 
         rejects_report = .false.
         if (index(summary, '"fail":0') == 0) then
             rejects_report = .true.
-            print *, 'FAIL[', suite, ']: SUMMARY has nonzero FAIL count'
+            if (loud) print *, 'FAIL[', suite, ']: SUMMARY has nonzero FAIL count'
         end if
 
         if (index(summary, '"xpass":0') == 0) then
             rejects_report = .true.
-            print *, 'FAIL[', suite, ']: SUMMARY has nonzero XPASS count'
+            if (loud) print *, 'FAIL[', suite, ']: SUMMARY has nonzero XPASS count'
         end if
 
         if (rejects_report) then
             failed = failed + 1
-            call print_failures(report)
+            if (loud) call print_failures(report)
         end if
 
         write (expected_text, '(A,I0,A)') '"total":', expected_total, ','
         if (index(summary, trim(expected_text)) == 0) then
             failed = failed + 1
-            print *, 'FAIL[', suite, ']: SUMMARY total differs from ', &
+            if (loud) print *, 'FAIL[', suite, ']: SUMMARY total differs from ', &
                 expected_total
         end if
     end subroutine validate_report
@@ -234,7 +244,7 @@ contains
         call write_synthetic_xpass_report()
         synthetic_failures = 0
         call validate_report('synthetic-xpass', SYNTHETIC_XPASS_REPORT, 1, &
-            synthetic_failures)
+            synthetic_failures, quiet=.true.)
         if (synthetic_failures /= 1) then
             failed = failed + 1
             print *, 'FAIL: synthetic XPASS did not fail report validation'

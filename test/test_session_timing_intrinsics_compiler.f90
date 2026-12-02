@@ -14,7 +14,7 @@ subroutine case_test_session_timing_intrinsics_compiler()
     ! are nondeterministic, so the tests assert observable invariants instead of
     ! exact numbers: cpu_time yields a non-negative real, system_clock yields a
     ! positive tick count, and both round-trip into their intent(out) arguments.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -45,7 +45,7 @@ contains
             'end program main'
 
         test_cpu_time_round_trips = expect_exit_status( &
-            source, 0, '/tmp/ffc_cpu_time')
+            source, 0, scratch_path('ffc_cpu_time'))
     end function test_cpu_time_round_trips
 
     logical function test_system_clock_positive()
@@ -62,7 +62,7 @@ contains
             'end program main'
 
         test_system_clock_positive = expect_exit_status( &
-            source, 0, '/tmp/ffc_system_clock')
+            source, 0, scratch_path('ffc_system_clock'))
     end function test_system_clock_positive
 
     logical function test_both_round_trip()
@@ -77,7 +77,7 @@ contains
             'end program main'
 
         test_both_round_trip = expect_exit_status( &
-            source, 0, '/tmp/ffc_timing_roundtrip')
+            source, 0, scratch_path('ffc_timing_roundtrip'))
     end function test_both_round_trip
 
 end subroutine case_test_session_timing_intrinsics_compiler

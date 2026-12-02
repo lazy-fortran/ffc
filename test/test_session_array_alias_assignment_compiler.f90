@@ -14,7 +14,7 @@ subroutine case_test_session_array_alias_assignment_compiler()
     !! side were fully evaluated before any element of the target is written
     !! (Fortran 2018 clause 10.2.1.3). Expected values are the gfortran output
     !! for the same program.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -42,7 +42,7 @@ contains
             source, &
             '           1           1           2           3           4'// &
             '           6'//new_line('a'), &
-            '/tmp/ffc_session_array_alias_forward_test')
+            scratch_path('ffc_session_array_alias_forward_test'))
     end function test_forward_overlap
 
     logical function test_backward_overlap()
@@ -59,7 +59,7 @@ contains
             source, &
             '           2           3           4           5           5'// &
             '           6'//new_line('a'), &
-            '/tmp/ffc_session_array_alias_backward_test')
+            scratch_path('ffc_session_array_alias_backward_test'))
     end function test_backward_overlap
 
     logical function test_strided_overlap()
@@ -78,7 +78,7 @@ contains
             source, &
             '           1           1           3           2           5'// &
             '           3'//new_line('a'), &
-            '/tmp/ffc_session_array_alias_strided_test')
+            scratch_path('ffc_session_array_alias_strided_test'))
     end function test_strided_overlap
 
     logical function test_whole_array_reverse_self()
@@ -96,7 +96,7 @@ contains
         test_whole_array_reverse_self = expect_output( &
             source, &
             '           4           3           2           1'//new_line('a'), &
-            '/tmp/ffc_session_array_alias_whole_reverse_test')
+            scratch_path('ffc_session_array_alias_whole_reverse_test'))
     end function test_whole_array_reverse_self
 
 end subroutine case_test_session_array_alias_assignment_compiler

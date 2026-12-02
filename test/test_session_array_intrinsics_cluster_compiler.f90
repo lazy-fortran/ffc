@@ -10,7 +10,7 @@ module ffc_case_test_session_array_intrinsics_cluster_compiler
 end module ffc_case_test_session_array_intrinsics_cluster_compiler
 
 subroutine case_test_session_array_intrinsics_cluster_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -43,7 +43,7 @@ contains
             source, '  -1.00000000    '//new_line('a')// &
             '   6.00000000    '//new_line('a')// &
             '   9.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_reshape_int_real_test')
+            scratch_path('ffc_session_reshape_int_real_test'))
     end function test_reshape_int_source_real_target
 
     ! reshape in a declaration initializer resolves a parameter shape and an
@@ -64,7 +64,7 @@ contains
             '   2.00000000    '//new_line('a')// &
             '   3.00000000    '//new_line('a')// &
             '   4.00000000    '//new_line('a'), &
-            '/tmp/ffc_session_reshape_param_test')
+            scratch_path('ffc_session_reshape_param_test'))
     end function test_reshape_param_shape_and_source
 
     ! count/any/all over a logical mask and product over an integer array all
@@ -85,7 +85,7 @@ contains
             ' T'//new_line('a')// &
             ' F'//new_line('a')// &
             '         120'//new_line('a'), &
-            '/tmp/ffc_session_mask_reductions_test')
+            scratch_path('ffc_session_mask_reductions_test'))
     end function test_mask_reductions_and_product
 
 end subroutine case_test_session_array_intrinsics_cluster_compiler

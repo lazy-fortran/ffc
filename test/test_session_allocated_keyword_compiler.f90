@@ -12,7 +12,7 @@ end module ffc_case_test_session_allocated_keyword_compiler
 subroutine case_test_session_allocated_keyword_compiler()
     ! Behavioral oracle for ALLOCATED keyword arguments: both the scalar and
     ! array inquiry forms must reflect their allocation state at run time.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -32,6 +32,6 @@ subroutine case_test_session_allocated_keyword_compiler()
 
     print *, '=== direct session allocated keyword compiler test ==='
     if (.not. expect_exit_status(source, 0, &
-        '/tmp/ffc_allocated_keyword_test')) stop 1
+        scratch_path('ffc_allocated_keyword_test'))) stop 1
     print *, 'PASS: ALLOCATED keyword arguments lower behaviorally'
 end subroutine case_test_session_allocated_keyword_compiler

@@ -14,7 +14,7 @@ subroutine case_test_session_reject_charlen_01_compiler()
     ! expression. Each invalid literal form is rejected with a source
     ! diagnostic, while the corrected integer neighbour still compiles and
     ! runs.
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -53,25 +53,25 @@ contains
     logical function test_real_length_rejected()
         test_real_length_rejected = expect_error_contains( &
             declaration_source('1.'), FRAGMENT, &
-            '/tmp/ffc_session_reject_charlen_real')
+            scratch_path('ffc_session_reject_charlen_real'))
     end function test_real_length_rejected
 
     logical function test_double_length_rejected()
         test_double_length_rejected = expect_error_contains( &
             declaration_source('1d1'), FRAGMENT, &
-            '/tmp/ffc_session_reject_charlen_double')
+            scratch_path('ffc_session_reject_charlen_double'))
     end function test_double_length_rejected
 
     logical function test_complex_length_rejected()
         test_complex_length_rejected = expect_error_contains( &
             declaration_source('(0.,1.)'), FRAGMENT, &
-            '/tmp/ffc_session_reject_charlen_complex')
+            scratch_path('ffc_session_reject_charlen_complex'))
     end function test_complex_length_rejected
 
     logical function test_logical_length_rejected()
         test_logical_length_rejected = expect_error_contains( &
             declaration_source('.true.'), FRAGMENT, &
-            '/tmp/ffc_session_reject_charlen_logical')
+            scratch_path('ffc_session_reject_charlen_logical'))
     end function test_logical_length_rejected
 
     logical function test_character_component_length_rejected()
@@ -83,7 +83,7 @@ contains
             'end program main'
 
         test_character_component_length_rejected = expect_error_contains( &
-            source, FRAGMENT, '/tmp/ffc_session_reject_charlen_component')
+            source, FRAGMENT, scratch_path('ffc_session_reject_charlen_component'))
     end function test_character_component_length_rejected
 
     logical function test_implicit_nonconstant_length_rejected()
@@ -96,7 +96,7 @@ contains
             'end function f'
 
         test_implicit_nonconstant_length_rejected = expect_error_contains( &
-            source, FRAGMENT, '/tmp/ffc_session_reject_charlen_implicit')
+            source, FRAGMENT, scratch_path('ffc_session_reject_charlen_implicit'))
     end function test_implicit_nonconstant_length_rejected
 
     logical function test_integer_length_accepted()
@@ -107,7 +107,7 @@ contains
             'end program main'
 
         test_integer_length_accepted = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_charlen_integer_ok')
+            source, 3, scratch_path('ffc_session_charlen_integer_ok'))
     end function test_integer_length_accepted
 
     logical function test_component_integer_length_accepted()
@@ -122,7 +122,7 @@ contains
             'end program main'
 
         test_component_integer_length_accepted = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_charlen_component_ok')
+            source, 2, scratch_path('ffc_session_charlen_component_ok'))
     end function test_component_integer_length_accepted
 
     logical function test_declared_character_dummy_accepted()
@@ -141,7 +141,7 @@ contains
             'end program main'
 
         test_declared_character_dummy_accepted = expect_exit_status( &
-            source, 4, '/tmp/ffc_session_charlen_dummy_ok')
+            source, 4, scratch_path('ffc_session_charlen_dummy_ok'))
     end function test_declared_character_dummy_accepted
 
 end subroutine case_test_session_reject_charlen_01_compiler

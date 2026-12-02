@@ -10,7 +10,7 @@ module ffc_case_test_session_scalar_pointer_compiler
 end module ffc_case_test_session_scalar_pointer_compiler
 
 subroutine case_test_session_scalar_pointer_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -42,7 +42,7 @@ subroutine case_test_session_scalar_pointer_compiler()
         'if (.not. flag) stop 6'//new_line('a')// &
         'stop i + int(r) + 1'//new_line('a')// &
         'end program main', 15, &
-        '/tmp/ffc_session_scalar_pointer_numeric')) stop 1
+        scratch_path('ffc_session_scalar_pointer_numeric'))) stop 1
 
     if (.not. expect_exit_status( &
         'program main'//new_line('a')// &
@@ -58,7 +58,7 @@ subroutine case_test_session_scalar_pointer_compiler()
         'p = 9'//new_line('a')// &
         'end subroutine bump'//new_line('a')// &
         'end program main', 9, &
-        '/tmp/ffc_session_scalar_pointer_dummy')) stop 2
+        scratch_path('ffc_session_scalar_pointer_dummy'))) stop 2
 
     if (.not. expect_exit_status( &
         'program main'//new_line('a')// &
@@ -73,7 +73,7 @@ subroutine case_test_session_scalar_pointer_compiler()
         'if (associated(ptext)) stop 3'//new_line('a')// &
         'stop len_trim(text)'//new_line('a')// &
         'end program main', 2, &
-        '/tmp/ffc_session_scalar_pointer_character')) stop 3
+        scratch_path('ffc_session_scalar_pointer_character'))) stop 3
 
     if (.not. expect_exit_status( &
         'program main'//new_line('a')// &
@@ -94,7 +94,7 @@ subroutine case_test_session_scalar_pointer_compiler()
         'if (associated(pvalue)) stop 2'//new_line('a')// &
         'stop copy%left + copy%right'//new_line('a')// &
         'end program main', 10, &
-        '/tmp/ffc_session_scalar_pointer_derived')) stop 4
+        scratch_path('ffc_session_scalar_pointer_derived'))) stop 4
 
     if (.not. expect_error_contains( &
         'program main'//new_line('a')// &
@@ -102,7 +102,7 @@ subroutine case_test_session_scalar_pointer_compiler()
         'integer, pointer :: p'//new_line('a')// &
         'p => value'//new_line('a')// &
         'end program main', 'right of => is not a target or pointer', &
-        '/tmp/ffc_session_scalar_pointer_non_target')) stop 5
+        scratch_path('ffc_session_scalar_pointer_non_target'))) stop 5
 
     if (.not. expect_error_contains( &
         'program main'//new_line('a')// &
@@ -110,7 +110,7 @@ subroutine case_test_session_scalar_pointer_compiler()
         'real, pointer :: p'//new_line('a')// &
         'p => value'//new_line('a')// &
         'end program main', 'pointer and target scalar kinds do not match', &
-        '/tmp/ffc_session_scalar_pointer_incompatible')) stop 6
+        scratch_path('ffc_session_scalar_pointer_incompatible'))) stop 6
 
     print *, 'PASS: scalar data-pointer storage, aliasing, queries, and diagnostics'
 end subroutine case_test_session_scalar_pointer_compiler

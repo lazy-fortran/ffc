@@ -10,7 +10,7 @@ module ffc_case_test_session_character_intrinsics_compiler
 end module ffc_case_test_session_character_intrinsics_compiler
 
 subroutine case_test_session_character_intrinsics_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -53,7 +53,7 @@ contains
             'end program main'
 
         test_len_of_deferred_after_assignment = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_len_deferred_test')
+            source, 5, scratch_path('ffc_session_len_deferred_test'))
     end function test_len_of_deferred_after_assignment
 
     logical function test_len_trim_of_padded_fixed_length()
@@ -65,7 +65,7 @@ contains
             'end program main'
 
         test_len_trim_of_padded_fixed_length = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_len_trim_padded_test')
+            source, 2, scratch_path('ffc_session_len_trim_padded_test'))
     end function test_len_trim_of_padded_fixed_length
 
     logical function test_len_of_unallocated_is_zero()
@@ -76,7 +76,7 @@ contains
             'end program main'
 
         test_len_of_unallocated_is_zero = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_len_unalloc_test')
+            source, 0, scratch_path('ffc_session_len_unalloc_test'))
     end function test_len_of_unallocated_is_zero
 
     logical function test_len_of_fixed_length()
@@ -88,7 +88,7 @@ contains
             'end program main'
 
         test_len_of_fixed_length = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_len_fixed_test')
+            source, 7, scratch_path('ffc_session_len_fixed_test'))
     end function test_len_of_fixed_length
 
     logical function test_trim_fixed_length_padded()
@@ -101,7 +101,7 @@ contains
 
         ! trim("hi" padded to 10) has length 2
         test_trim_fixed_length_padded = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_trim_len_test')
+            source, 2, scratch_path('ffc_session_trim_len_test'))
     end function test_trim_fixed_length_padded
 
     logical function test_trim_print()
@@ -113,7 +113,7 @@ contains
             'end program main'
 
         test_trim_print = expect_output( &
-            source, ' hi'//new_line('a'), '/tmp/ffc_session_trim_print_test')
+            source, ' hi'//new_line('a'), scratch_path('ffc_session_trim_print_test'))
     end function test_trim_print
 
     logical function test_trim_assigned_to_deferred()
@@ -128,7 +128,7 @@ contains
 
         ! trim("hey" padded to 8) assigned to t; len(t) == 3
         test_trim_assigned_to_deferred = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_trim_assign_test')
+            source, 3, scratch_path('ffc_session_trim_assign_test'))
     end function test_trim_assigned_to_deferred
 
     logical function test_iachar_of_literal()
@@ -138,7 +138,7 @@ contains
             'end program main'
 
         test_iachar_of_literal = expect_exit_status( &
-            source, 65, '/tmp/ffc_session_iachar_test')
+            source, 65, scratch_path('ffc_session_iachar_test'))
     end function test_iachar_of_literal
 
     logical function test_achar_iachar_roundtrip()
@@ -148,7 +148,7 @@ contains
             'end program main'
 
         test_achar_iachar_roundtrip = expect_exit_status( &
-            source, 67, '/tmp/ffc_session_achar_roundtrip_test')
+            source, 67, scratch_path('ffc_session_achar_roundtrip_test'))
     end function test_achar_iachar_roundtrip
 
     logical function test_achar_print()
@@ -158,7 +158,7 @@ contains
             'end program main'
 
         test_achar_print = expect_output( &
-            source, ' B'//new_line('a'), '/tmp/ffc_session_achar_print_test')
+            source, ' B'//new_line('a'), scratch_path('ffc_session_achar_print_test'))
     end function test_achar_print
 
     logical function test_index_found_position()
@@ -168,7 +168,7 @@ contains
             'end program main'
 
         test_index_found_position = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_index_found_test')
+            source, 3, scratch_path('ffc_session_index_found_test'))
     end function test_index_found_position
 
     logical function test_index_not_found_returns_zero()
@@ -178,7 +178,7 @@ contains
             'end program main'
 
         test_index_not_found_returns_zero = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_index_notfound_test')
+            source, 0, scratch_path('ffc_session_index_notfound_test'))
     end function test_index_not_found_returns_zero
 
     logical function test_adjustl_left_justifies()
@@ -189,7 +189,7 @@ contains
             'end program main'
 
         test_adjustl_left_justifies = expect_output( &
-            source, ' hi  '//new_line('a'), '/tmp/ffc_session_adjustl_test')
+            source, ' hi  '//new_line('a'), scratch_path('ffc_session_adjustl_test'))
     end function test_adjustl_left_justifies
 
     logical function test_adjustr_right_justifies()
@@ -200,7 +200,7 @@ contains
             'end program main'
 
         test_adjustr_right_justifies = expect_output( &
-            source, '   hi'//new_line('a'), '/tmp/ffc_session_adjustr_test')
+            source, '   hi'//new_line('a'), scratch_path('ffc_session_adjustr_test'))
     end function test_adjustr_right_justifies
 
     logical function test_scan_finds_first_char_in_set()
@@ -210,7 +210,7 @@ contains
             '  stop scan("hello", "aeiou")'//new_line('a')// &
             'end program main'
         test_scan_finds_first_char_in_set = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_scan_found_test')
+            source, 2, scratch_path('ffc_session_scan_found_test'))
     end function test_scan_finds_first_char_in_set
 
     logical function test_scan_not_found_returns_zero()
@@ -220,7 +220,7 @@ contains
             '  stop scan("xyz", "aeiou")'//new_line('a')// &
             'end program main'
         test_scan_not_found_returns_zero = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_scan_notfound_test')
+            source, 0, scratch_path('ffc_session_scan_notfound_test'))
     end function test_scan_not_found_returns_zero
 
     logical function test_verify_first_non_set_char()
@@ -230,7 +230,7 @@ contains
             '  stop verify("hello", "aeiou")'//new_line('a')// &
             'end program main'
         test_verify_first_non_set_char = expect_exit_status( &
-            source, 1, '/tmp/ffc_session_verify_nonset_test')
+            source, 1, scratch_path('ffc_session_verify_nonset_test'))
     end function test_verify_first_non_set_char
 
     logical function test_verify_all_in_set_returns_zero()
@@ -240,7 +240,7 @@ contains
             '  stop verify("aei", "aeiou")'//new_line('a')// &
             'end program main'
         test_verify_all_in_set_returns_zero = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_verify_allinset_test')
+            source, 0, scratch_path('ffc_session_verify_allinset_test'))
     end function test_verify_all_in_set_returns_zero
 
     logical function test_repeat_builds_string()
@@ -250,7 +250,7 @@ contains
             '  print *, repeat("ab", 3)'//new_line('a')// &
             'end program main'
         test_repeat_builds_string = expect_output( &
-            source, ' ababab'//new_line('a'), '/tmp/ffc_session_repeat_test')
+            source, ' ababab'//new_line('a'), scratch_path('ffc_session_repeat_test'))
     end function test_repeat_builds_string
 
 end subroutine case_test_session_character_intrinsics_compiler

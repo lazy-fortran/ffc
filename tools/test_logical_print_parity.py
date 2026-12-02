@@ -20,6 +20,7 @@ Rows gfortran refuses are REF_FAIL (reported, skipped, never a pass).
 Run:  python3 tools/test_logical_print_parity.py
 """
 from __future__ import annotations
+import os
 
 import hashlib
 import subprocess
@@ -28,8 +29,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FFC = ROOT / "build" / "fo" / "app" / "ffc"
-WORK = Path("/var/tmp/ffc-goal/perf/logprint")
-REPORT = Path("/var/tmp/ffc-goal/perf/logprint/report.tsv")
+WORK = Path(f"{os.environ.get('TMPDIR', '/tmp')}/ffc-goal-{os.getpid()}/logprint")
+REPORT = WORK / "report.tsv"
 
 # Known gaps kept visible by name, never deleted, so the count can only fall.
 #  - dotted_lt/dotted_ge: `print *, 1.lt.2` prints `   1.00000000`, the left

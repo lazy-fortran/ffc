@@ -10,7 +10,7 @@ module ffc_case_test_session_assumed_shape_rank2_runtime_compiler
 end module ffc_case_test_session_assumed_shape_rank2_runtime_compiler
 
 subroutine case_test_session_assumed_shape_rank2_runtime_compiler()
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -60,7 +60,7 @@ contains
             '          11          23          21'//new_line('a')
 
         test_integer_rank2_actual = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_rank2_int')
+            scratch_path('ffc_session_assumed_shape_rank2_int'))
     end function test_integer_rank2_actual
 
     logical function test_real_rank2_write()
@@ -89,7 +89,7 @@ contains
             new_line('a')
 
         test_real_rank2_write = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_rank2_real')
+            scratch_path('ffc_session_assumed_shape_rank2_real'))
     end function test_real_rank2_write
 
     logical function test_two_call_sites_differ()
@@ -116,7 +116,7 @@ contains
             '           5           2          10'//new_line('a')
 
         test_two_call_sites_differ = expect_output(source, expected, &
-            '/tmp/ffc_session_assumed_shape_two_sites')
+            scratch_path('ffc_session_assumed_shape_two_sites'))
     end function test_two_call_sites_differ
 
     logical function test_rank2_actual_extents_and_last_element()
@@ -146,7 +146,7 @@ contains
             '          43'//new_line('a')
 
         test_rank2_actual_extents_and_last_element = expect_output(source, &
-            expected, '/tmp/ffc_session_assumed_shape_rank2_last')
+            expected, scratch_path('ffc_session_assumed_shape_rank2_last'))
     end function test_rank2_actual_extents_and_last_element
 
     logical function test_nonunit_actual_bounds_rebind_to_one()
@@ -178,7 +178,7 @@ contains
             '          11          23'//new_line('a')
 
         test_nonunit_actual_bounds_rebind_to_one = expect_output(source, &
-            expected, '/tmp/ffc_session_assumed_shape_nonunit')
+            expected, scratch_path('ffc_session_assumed_shape_nonunit'))
     end function test_nonunit_actual_bounds_rebind_to_one
 
     logical function test_rank1_actual_to_rank2_dummy_rejected()
@@ -199,7 +199,7 @@ contains
 
         test_rank1_actual_to_rank2_dummy_rejected = expect_error_contains( &
             source, 'Rank mismatch in argument to take2', &
-            '/tmp/ffc_session_assumed_shape_rank_mismatch')
+            scratch_path('ffc_session_assumed_shape_rank_mismatch'))
     end function test_rank1_actual_to_rank2_dummy_rejected
 
 end subroutine case_test_session_assumed_shape_rank2_runtime_compiler

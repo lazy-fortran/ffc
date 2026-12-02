@@ -10,7 +10,7 @@ module ffc_case_test_session_shift_merge_compiler
 end module ffc_case_test_session_shift_merge_compiler
 
 subroutine case_test_session_shift_merge_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -49,7 +49,7 @@ contains
             '           3'//new_line('a')// &
             '           4'//new_line('a')// &
             '           1'//new_line('a'), &
-            '/tmp/ffc_session_cshift_pos_test')
+            scratch_path('ffc_session_cshift_pos_test'))
     end function test_cshift_positive
 
     ! A negative shift rotates to the right.
@@ -70,7 +70,7 @@ contains
             '           1'//new_line('a')// &
             '           2'//new_line('a')// &
             '           3'//new_line('a'), &
-            '/tmp/ffc_session_cshift_neg_test')
+            scratch_path('ffc_session_cshift_neg_test'))
     end function test_cshift_negative
 
     ! eoshift(a, 1) shifts left and fills the vacated tail with zero.
@@ -91,7 +91,7 @@ contains
             '           3'//new_line('a')// &
             '           4'//new_line('a')// &
             '           0'//new_line('a'), &
-            '/tmp/ffc_session_eoshift_zero_test')
+            scratch_path('ffc_session_eoshift_zero_test'))
     end function test_eoshift_fills_zero
 
     ! merge picks from the first array where the mask is .true., else the second.
@@ -115,7 +115,7 @@ contains
             source, '           1'//new_line('a')// &
             '           5'//new_line('a')// &
             '           3'//new_line('a'), &
-            '/tmp/ffc_session_merge_int_test')
+            scratch_path('ffc_session_merge_int_test'))
     end function test_merge_integer
 
     ! merge over real arrays keeps the result element kind.
@@ -136,7 +136,7 @@ contains
         test_merge_real = expect_output( &
             source, '   3.50000000    '//new_line('a')// &
             '   2.50000000    '//new_line('a'), &
-            '/tmp/ffc_session_merge_real_test')
+            scratch_path('ffc_session_merge_real_test'))
     end function test_merge_real
 
 end subroutine case_test_session_shift_merge_compiler

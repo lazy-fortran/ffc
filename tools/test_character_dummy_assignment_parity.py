@@ -99,7 +99,7 @@ def main() -> None:
     root = Path(__file__).resolve().parents[1]
     destination = os.environ.get("CHAR_DUMMY_WORK")
     work = Path(destination or tempfile.mkdtemp(
-        prefix="ffc-char-dummy-", dir="/var/tmp"))
+        prefix="ffc-char-dummy-", dir=os.environ.get("TMPDIR", "/tmp")))
     work.mkdir(parents=True, exist_ok=True)
     runs = int(os.environ.get("RUNS", "20"))
     if runs < 20:

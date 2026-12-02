@@ -12,7 +12,7 @@ end module ffc_case_test_session_optional_args_compiler
 subroutine case_test_session_optional_args_compiler()
     ! optional dummy arguments and the present() intrinsic. Absence is a null
     ! reference pointer; present(x) is a null check.
-    use ffc_test_support, only: expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_exit_status
     implicit none
     save
 
@@ -42,7 +42,7 @@ contains
             'end program main'
 
         test_optional_present_and_used = expect_exit_status( &
-            source, 7, '/tmp/ffc_optional_present_test')
+            source, 7, scratch_path('ffc_optional_present_test'))
     end function test_optional_present_and_used
 
     logical function test_optional_absent_takes_default()
@@ -58,7 +58,7 @@ contains
             'end program main'
 
         test_optional_absent_takes_default = expect_exit_status( &
-            source, 99, '/tmp/ffc_optional_absent_test')
+            source, 99, scratch_path('ffc_optional_absent_test'))
     end function test_optional_absent_takes_default
 
 end subroutine case_test_session_optional_args_compiler

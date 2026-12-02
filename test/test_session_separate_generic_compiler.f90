@@ -10,6 +10,7 @@ module ffc_case_test_session_separate_generic_compiler
 end module ffc_case_test_session_separate_generic_compiler
 
 subroutine case_test_session_separate_generic_compiler()
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -83,12 +84,18 @@ contains
         ! a real-argument subroutine. A separately compiled program USEs only the
         ! generic name and calls it with each type; the call must resolve to the
         ! matching specific across the .fmod and link against the module object.
-        character(len=*), parameter :: m_src = '/tmp/ffc_gen_m.f90'
-        character(len=*), parameter :: main_src = '/tmp/ffc_gen_main.f90'
-        character(len=*), parameter :: m_obj = '/tmp/ffc_gen_m.o'
-        character(len=*), parameter :: main_exe = '/tmp/ffc_gen_main'
-        character(len=*), parameter :: out_file = '/tmp/ffc_gen_out.txt'
+        character(len=:), allocatable :: m_src
+        character(len=:), allocatable :: main_src
+        character(len=:), allocatable :: m_obj
+        character(len=:), allocatable :: main_exe
+        character(len=:), allocatable :: out_file
         integer :: exit_stat, cmd_stat
+
+        m_src = scratch_path('ffc_gen_m.f90')
+        main_src = scratch_path('ffc_gen_main.f90')
+        m_obj = scratch_path('ffc_gen_m.o')
+        main_exe = scratch_path('ffc_gen_main')
+        out_file = scratch_path('ffc_gen_out.txt')
 
         ok = .false.
         if (.not. write_file(m_src, &
@@ -123,7 +130,7 @@ contains
             "  print *, 'OK'"//new_line('a')// &
             'end program main')) return
 
-        call execute_command_line('rm -f '//m_obj//' /tmp/ffc_gen_mod.fmod '// &
+        call execute_command_line('rm -f '//m_obj//' '//scratch_path('ffc_gen_mod.fmod')//' '// &
             main_exe//' '//out_file)
         call execute_command_line( &
             "sh -c 'exe=$(ls -t build/*/app/ffc build/fo/bin/ffc 2>/dev/null | "// &
@@ -148,7 +155,7 @@ contains
             return
         end if
         call execute_command_line('rm -f '//m_src//' '//main_src//' '//m_obj// &
-            ' /tmp/ffc_gen_mod.fmod '//main_exe//' '//out_file)
+            ' '//scratch_path('ffc_gen_mod.fmod')//' '//main_exe//' '//out_file)
         ok = .true.
     end function test_use_associated_generic_resolves
 
@@ -583,7 +590,7 @@ contains
         if (.not. write_file(dir//'/gprogram.f90', program_source)) return
         call execute_command_line( &
             'sh -c ''cd '//dir//' || exit 90; '// &
-            'gfortran -std=f2018 -w gbase.f90 gbridge.f90 gprogram.f90 '// &
+            'gfortran -ffree-line-length-none -std=f2018 -w gbase.f90 gbridge.f90 gprogram.f90 '// &
             '-o gfortran >gfortran.log 2>&1 || exit 91; '// &
             './gfortran >gfortran.out 2>&1; exit $?''', &
             exitstat=exit_stat, cmdstat=cmd_stat)
@@ -661,7 +668,7 @@ contains
         call date_and_time(values=values)
         write (stamp, '(I0,A,I0)') values(6)*60000 + values(7)*1000 + &
             values(8), '_', values(5)
-        dir = '/tmp/ffc_'//tag//'_'//trim(stamp)
+        dir = scratch_path('ffc_')//tag//'_'//trim(stamp)
         call execute_command_line('rm -rf '//dir//'; mkdir -p '//dir)
     end subroutine make_scratch_dir
 

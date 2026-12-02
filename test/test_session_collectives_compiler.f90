@@ -13,7 +13,7 @@ subroutine case_test_session_collectives_compiler()
     ! CO_SUM, CO_MIN, CO_MAX, CO_BROADCAST and CO_REDUCE on the single image
     ! leave A unchanged, set STAT= to 0 and leave ERRMSG= unchanged. Expected
     ! output from gfortran -fcoarray=single.
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, expect_error_contains
     implicit none
     save
 
@@ -63,7 +63,7 @@ subroutine case_test_session_collectives_compiler()
         '           0'//nl// &
         '           4           0'//nl// &
         '           4           0'//nl, &
-        '/tmp/ffc_session_collectives')) all_passed = .false.
+        scratch_path('ffc_session_collectives'))) all_passed = .false.
 
     if (.not. expect_error_contains( &
         'program main'//nl// &
@@ -72,7 +72,7 @@ subroutine case_test_session_collectives_compiler()
         '  call co_broadcast(n)'//nl// &
         'end program main', &
         'SOURCE_IMAGE is required', &
-        '/tmp/ffc_session_collectives_no_source')) all_passed = .false.
+        scratch_path('ffc_session_collectives_no_source'))) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: single-image collectives lower through direct LIRIC session'

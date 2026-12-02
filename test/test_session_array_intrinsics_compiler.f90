@@ -10,7 +10,7 @@ module ffc_case_test_session_array_intrinsics_compiler
 end module ffc_case_test_session_array_intrinsics_compiler
 
 subroutine case_test_session_array_intrinsics_compiler()
-    use ffc_test_support, only: expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
     implicit none
     save
 
@@ -75,7 +75,7 @@ contains
             '           1'//new_line('a')// &
             '           4'//new_line('a')// &
             '          10'//new_line('a'), &
-            '/tmp/ffc_session_array_intrinsics_test')
+            scratch_path('ffc_session_array_intrinsics_test'))
     end function test_rank2_array_intrinsics
 
     logical function test_lbound_default_lower()
@@ -86,7 +86,7 @@ contains
             '  stop lbound(a, 1)'//new_line('a')// &
             'end program main'
         test_lbound_default_lower = expect_exit_status( &
-            source, 1, '/tmp/ffc_session_lbound_default_test')
+            source, 1, scratch_path('ffc_session_lbound_default_test'))
     end function test_lbound_default_lower
 
     logical function test_lbound_nondefault_lower()
@@ -97,7 +97,7 @@ contains
             '  stop lbound(a, 1)'//new_line('a')// &
             'end program main'
         test_lbound_nondefault_lower = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_lbound_nondefault_test')
+            source, 3, scratch_path('ffc_session_lbound_nondefault_test'))
     end function test_lbound_nondefault_lower
 
     logical function test_ubound_default()
@@ -108,7 +108,7 @@ contains
             '  stop ubound(a, 1)'//new_line('a')// &
             'end program main'
         test_ubound_default = expect_exit_status( &
-            source, 5, '/tmp/ffc_session_ubound_default_test')
+            source, 5, scratch_path('ffc_session_ubound_default_test'))
     end function test_ubound_default
 
     logical function test_ubound_nondefault()
@@ -119,7 +119,7 @@ contains
             '  stop ubound(a, 1)'//new_line('a')// &
             'end program main'
         test_ubound_nondefault = expect_exit_status( &
-            source, 7, '/tmp/ffc_session_ubound_nondefault_test')
+            source, 7, scratch_path('ffc_session_ubound_nondefault_test'))
     end function test_ubound_nondefault
 
     logical function test_count_true_elements()
@@ -131,7 +131,7 @@ contains
             '  stop count(mask)'//new_line('a')// &
             'end program main'
         test_count_true_elements = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_count_test')
+            source, 3, scratch_path('ffc_session_count_test'))
     end function test_count_true_elements
 
     logical function test_any_returns_nonzero()
@@ -144,7 +144,7 @@ contains
             'end program main'
         ! stop exits with 1 (any returns nonzero OR of elements).
         test_any_returns_nonzero = expect_exit_status( &
-            source, 1, '/tmp/ffc_session_any_nonzero_test')
+            source, 1, scratch_path('ffc_session_any_nonzero_test'))
     end function test_any_returns_nonzero
 
     logical function test_any_all_false_returns_zero()
@@ -156,7 +156,7 @@ contains
             '  stop any(mask)'//new_line('a')// &
             'end program main'
         test_any_all_false_returns_zero = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_any_false_test')
+            source, 0, scratch_path('ffc_session_any_false_test'))
     end function test_any_all_false_returns_zero
 
     logical function test_all_all_true()
@@ -168,7 +168,7 @@ contains
             '  stop all(mask)'//new_line('a')// &
             'end program main'
         test_all_all_true = expect_exit_status( &
-            source, 1, '/tmp/ffc_session_all_true_test')
+            source, 1, scratch_path('ffc_session_all_true_test'))
     end function test_all_all_true
 
     logical function test_all_mixed_returns_zero()
@@ -180,7 +180,7 @@ contains
             '  stop all(mask)'//new_line('a')// &
             'end program main'
         test_all_mixed_returns_zero = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_all_mixed_test')
+            source, 0, scratch_path('ffc_session_all_mixed_test'))
     end function test_all_mixed_returns_zero
 
     logical function test_maxloc_integer_dim()
@@ -193,7 +193,7 @@ contains
             '  stop maxloc(a, dim=1)'//new_line('a')// &
             'end program main'
         test_maxloc_integer_dim = expect_exit_status( &
-            source, 4, '/tmp/ffc_session_maxloc_int_test')
+            source, 4, scratch_path('ffc_session_maxloc_int_test'))
     end function test_maxloc_integer_dim
 
     logical function test_minloc_integer_dim()
@@ -205,7 +205,7 @@ contains
             '  stop minloc(a, 1)'//new_line('a')// &
             'end program main'
         test_minloc_integer_dim = expect_exit_status( &
-            source, 3, '/tmp/ffc_session_minloc_int_test')
+            source, 3, scratch_path('ffc_session_minloc_int_test'))
     end function test_minloc_integer_dim
 
     logical function test_maxloc_real_first_tie()
@@ -217,7 +217,7 @@ contains
             '  stop maxloc(a, dim=1)'//new_line('a')// &
             'end program main'
         test_maxloc_real_first_tie = expect_exit_status( &
-            source, 2, '/tmp/ffc_session_maxloc_tie_test')
+            source, 2, scratch_path('ffc_session_maxloc_tie_test'))
     end function test_maxloc_real_first_tie
 
     logical function test_minloc_with_mask()
@@ -233,7 +233,7 @@ contains
             'end program main'
         ! Among masked indices 1 (3.0) and 5 (4.0), the minimum is index 1.
         test_minloc_with_mask = expect_exit_status( &
-            source, 1, '/tmp/ffc_session_minloc_mask_test')
+            source, 1, scratch_path('ffc_session_minloc_mask_test'))
     end function test_minloc_with_mask
 
     logical function test_whole_bounds_and_shape_arrays()
@@ -261,7 +261,7 @@ contains
             '           2           2           1           1'//new_line('a')// &
             '           2'//new_line('a')// &
             '           4'//new_line('a'), &
-            '/tmp/ffc_session_whole_bounds_test')
+            scratch_path('ffc_session_whole_bounds_test'))
     end function test_whole_bounds_and_shape_arrays
 
     logical function test_print_array_valued_intrinsics()
@@ -284,7 +284,7 @@ contains
             '       4.00000000       6.00000000    '//new_line('a')// &
             '           3           4           5           1           2'// &
             '           0           1           2           3           4'// &
-            new_line('a'), '/tmp/ffc_session_print_array_intrinsics_test')
+            new_line('a'), scratch_path('ffc_session_print_array_intrinsics_test'))
     end function test_print_array_valued_intrinsics
 
 end subroutine case_test_session_array_intrinsics_compiler

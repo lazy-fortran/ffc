@@ -10,7 +10,7 @@ module ffc_case_test_session_character_variable_compiler
 end module ffc_case_test_session_character_variable_compiler
 
 subroutine case_test_session_character_variable_compiler()
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -44,7 +44,7 @@ contains
 
         test_exact_length_character_print = expect_output( &
             source, ' hello'//new_line('a'), &
-            '/tmp/ffc_session_char_exact_test')
+            scratch_path('ffc_session_char_exact_test'))
     end function test_exact_length_character_print
 
     logical function test_short_character_assignment_pads()
@@ -57,7 +57,7 @@ contains
 
         test_short_character_assignment_pads = expect_output( &
             source, ' hi   '//new_line('a'), &
-            '/tmp/ffc_session_char_variable_pad_test')
+            scratch_path('ffc_session_char_variable_pad_test'))
     end function test_short_character_assignment_pads
 
     logical function test_long_character_assignment_truncates()
@@ -70,7 +70,7 @@ contains
 
         test_long_character_assignment_truncates = expect_output( &
             source, ' hel'//new_line('a'), &
-            '/tmp/ffc_session_char_variable_trunc_test')
+            scratch_path('ffc_session_char_variable_trunc_test'))
     end function test_long_character_assignment_truncates
 
     logical function test_character_concat_two_literals()
@@ -83,7 +83,7 @@ contains
 
         test_character_concat_two_literals = expect_output( &
             source, ' hello'//new_line('a'), &
-            '/tmp/ffc_session_char_concat_two_test')
+            scratch_path('ffc_session_char_concat_two_test'))
     end function test_character_concat_two_literals
 
     logical function test_character_concat_three_literals()
@@ -96,7 +96,7 @@ contains
 
         test_character_concat_three_literals = expect_output( &
             source, ' abc'//new_line('a'), &
-            '/tmp/ffc_session_char_concat_three_test')
+            scratch_path('ffc_session_char_concat_three_test'))
     end function test_character_concat_three_literals
 
     logical function test_character_concat_pads_short_result()
@@ -109,7 +109,7 @@ contains
 
         test_character_concat_pads_short_result = expect_output( &
             source, ' hi!  '//new_line('a'), &
-            '/tmp/ffc_session_char_concat_pad_test')
+            scratch_path('ffc_session_char_concat_pad_test'))
     end function test_character_concat_pads_short_result
 
     logical function test_character_concat_truncates_long_result()
@@ -122,7 +122,7 @@ contains
 
         test_character_concat_truncates_long_result = expect_output( &
             source, ' hello'//new_line('a'), &
-            '/tmp/ffc_session_char_concat_trunc_test')
+            scratch_path('ffc_session_char_concat_trunc_test'))
     end function test_character_concat_truncates_long_result
 
     logical function test_borrowed_character_dummy_assignment()
@@ -152,7 +152,7 @@ contains
         test_borrowed_character_dummy_assignment = expect_output( &
             source, ' XY '//new_line('a')//' XY def'//new_line('a')// &
             ' Y def '//new_line('a')//' Z     '//new_line('a'), &
-            '/var/tmp/ffc_character_dummy_assignment_test')
+            '/var'//scratch_path('ffc_character_dummy_assignment_test'))
     end function test_borrowed_character_dummy_assignment
 
 end subroutine case_test_session_character_variable_compiler

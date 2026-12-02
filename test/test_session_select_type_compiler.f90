@@ -10,7 +10,7 @@ module ffc_case_test_session_select_type_compiler
 end module ffc_case_test_session_select_type_compiler
 
 subroutine case_test_session_select_type_compiler()
-    use ffc_test_support, only: expect_exit_status, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
         expect_output_matches_gfortran
     use fortfront_compiler, only: INPUT_MODE_STANDARD
     implicit none
@@ -52,7 +52,7 @@ contains
             'end program main'
 
         test_class_star_dummy_compiles_without_use = expect_exit_status( &
-            source, 0, '/tmp/ffc_session_class_star_test')
+            source, 0, scratch_path('ffc_session_class_star_test'))
     end function test_class_star_dummy_compiles_without_use
 
     logical function test_select_type_single_arm_matches()
@@ -72,7 +72,7 @@ contains
             'end program main'
 
         test_select_type_single_arm_matches = expect_exit_status( &
-            source, 8, '/tmp/ffc_session_st_single_test')
+            source, 8, scratch_path('ffc_session_st_single_test'))
     end function test_select_type_single_arm_matches
 
     logical function test_select_type_single_arm_does_not_match()
@@ -95,23 +95,23 @@ contains
             'end program main'
 
         test_select_type_single_arm_does_not_match = expect_exit_status( &
-            source, 42, '/tmp/ffc_session_st_nomatch_test')
+            source, 42, scratch_path('ffc_session_st_nomatch_test'))
     end function test_select_type_single_arm_does_not_match
 
     logical function test_select_type_two_arms_first_matches()
         test_select_type_two_arms_first_matches = expect_exit_status( &
-            two_arm_source('1'), 1, '/tmp/ffc_session_st_first_test')
+            two_arm_source('1'), 1, scratch_path('ffc_session_st_first_test'))
     end function test_select_type_two_arms_first_matches
 
     logical function test_select_type_two_arms_second_matches()
         test_select_type_two_arms_second_matches = expect_exit_status( &
-            two_arm_source('2.5'), 2, '/tmp/ffc_session_st_second_test', &
+            two_arm_source('2.5'), 2, scratch_path('ffc_session_st_second_test'), &
             INPUT_MODE_STANDARD)
     end function test_select_type_two_arms_second_matches
 
     logical function test_select_type_two_arms_real8_matches()
         test_select_type_two_arms_real8_matches = expect_exit_status( &
-            two_arm_source('2.5d0'), 3, '/tmp/ffc_session_st_real8_test', &
+            two_arm_source('2.5d0'), 3, scratch_path('ffc_session_st_real8_test'), &
             INPUT_MODE_STANDARD)
     end function test_select_type_two_arms_real8_matches
 
@@ -144,7 +144,7 @@ contains
 
     logical function test_select_type_class_default_matches_neither()
         test_select_type_class_default_matches_neither = expect_exit_status( &
-            two_arm_source('.true.'), 9, '/tmp/ffc_session_st_default_test')
+            two_arm_source('.true.'), 9, scratch_path('ffc_session_st_default_test'))
     end function test_select_type_class_default_matches_neither
 
     logical function test_host_select_type_class_is()
@@ -168,7 +168,7 @@ contains
 
         test_host_select_type_class_is = expect_output( &
             source, ' class is t'//new_line('a'), &
-            '/tmp/ffc_session_host_class_select')
+            scratch_path('ffc_session_host_class_select'))
     end function test_host_select_type_class_is
 
     logical function test_host_select_type_type_is()
@@ -191,7 +191,7 @@ contains
 
         test_host_select_type_type_is = expect_output( &
             source, ' type is t'//new_line('a'), &
-            '/tmp/ffc_session_host_type_select')
+            scratch_path('ffc_session_host_type_select'))
     end function test_host_select_type_type_is
 
     logical function test_host_select_type_extension()
