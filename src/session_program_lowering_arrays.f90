@@ -1756,6 +1756,12 @@ contains
             call set_empty(error_msg)
             return
         end if
+        k = integer_operand_kind(arena, arg_index, context)
+        if (k > 0) then
+            constant_value = value_kind_number(int(k))
+            call set_empty(error_msg)
+            return
+        end if
         error_msg = 'kind argument is not a literal or named entity'
     end subroutine eval_kind_of_arg
 

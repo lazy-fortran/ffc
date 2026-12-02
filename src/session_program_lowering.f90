@@ -11314,6 +11314,17 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_legacy_integer_conversion
+        recursive module subroutine lower_legacy_double_narrowing(arena, &
+                                                                  node, &
+                                                                  context, &
+                                                                  value, &
+                                                                  error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(call_or_subscript_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: value
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_legacy_double_narrowing
         module subroutine lower_i64_from_f64_intrinsic(arena, &
                                                        node, &
                                                        libm_name, &

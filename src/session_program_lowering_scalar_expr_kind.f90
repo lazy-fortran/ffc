@@ -157,11 +157,12 @@ contains
             return
         end if
 
-        ! Legacy conversion spellings have fixed result kinds: FLOAT returns
-        ! default real and DFLOAT returns double precision. Keep them out of
+        ! Legacy conversion spellings have fixed result kinds: FLOAT and SNGL
+        ! return default real and DFLOAT returns double precision. Keep them out of
         ! the generic REAL(KIND=) inference so the call is lowered by the
         ! matching width-specific path.
-        if (same_name(node%name, 'float') .and. &
+        if ((same_name(node%name, 'float') .or. &
+             same_name(node%name, 'sngl')) .and. &
             .not. is_contained_f32_function(context, node%name) .and. &
             .not. is_contained_f64_function(context, node%name)) then
             vk = VALUE_F32

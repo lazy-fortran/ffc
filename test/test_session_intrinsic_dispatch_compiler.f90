@@ -19,7 +19,9 @@ subroutine case_test_session_intrinsic_dispatch_compiler()
 
     ok = .true.
     if (.not. test_legacy_integer_conversions()) ok = .false.
+    if (.not. test_legacy_real_conversions()) ok = .false.
     if (.not. test_legacy_conversion_arity()) ok = .false.
+    if (.not. test_legacy_real_conversion_checks()) ok = .false.
     if (.not. test_legacy_conversion_type()) ok = .false.
     if (.not. test_legacy_conversion_kind_type()) ok = .false.
     if (.not. test_legacy_conversion_shadowing()) ok = .false.
@@ -104,6 +106,32 @@ contains
             source, 0, scratch_path('ffc_probe_legacy_integer_conversions'))
     end function test_legacy_integer_conversions
 
+    logical function test_legacy_real_conversions()
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  real(8) :: d = 2.75d0'//new_line('a')// &
+            '  real :: r = 3.5'//new_line('a')// &
+            '  real :: x'//new_line('a')// &
+            '  integer :: k'//new_line('a')// &
+            '  x = sngl(d)'//new_line('a')// &
+            '  if (x /= 2.75) stop 1'//new_line('a')// &
+            '  if (kind(sngl(d)) /= kind(1.0)) stop 2'//new_line('a')// &
+            '  if (sngl(1d0) /= 1.0) stop 3'//new_line('a')// &
+            '  k = ifix(r)'//new_line('a')// &
+            '  if (k /= 3) stop 4'//new_line('a')// &
+            '  if (idint(d) /= 2) stop 5'//new_line('a')// &
+            '  if (idint(-d) /= -2) stop 6'//new_line('a')// &
+            '  if (ifix(-r) /= -3) stop 7'//new_line('a')// &
+            '  if (kind(idint(d)) /= kind(1)) stop 8'//new_line('a')// &
+            '  if (kind(ifix(r)) /= kind(1)) stop 9'//new_line('a')// &
+            '  stop 0'//new_line('a')// &
+            'end program main'
+
+        test_legacy_real_conversions = expect_exit_status( &
+            source, 0, scratch_path('ffc_probe_legacy_real_conversions'))
+    end function test_legacy_real_conversions
+
     logical function test_legacy_conversion_arity()
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
@@ -116,6 +144,27 @@ contains
             source, 'invalid argument count', &
             scratch_path('ffc_probe_legacy_conversion_arity'))
     end function test_legacy_conversion_arity
+
+    logical function test_legacy_real_conversion_checks()
+        test_legacy_real_conversion_checks = expect_error_contains( &
+            'program main'//new_line('a')// &
+            '  real :: r = 3.5'//new_line('a')// &
+            '  print *, ifix(r, 4)'//new_line('a')// &
+            'end program main', 'invalid argument count', &
+            scratch_path('ffc_probe_legacy_ifix_arity'))
+        if (.not. expect_error_contains( &
+            'program main'//new_line('a')// &
+            '  print *, idint(2.5)'//new_line('a')// &
+            'end program main', 'idint argument has the wrong type', &
+            scratch_path('ffc_probe_legacy_idint_type'))) &
+            test_legacy_real_conversion_checks = .false.
+        if (.not. expect_error_contains( &
+            'program main'//new_line('a')// &
+            '  print *, sngl(2)'//new_line('a')// &
+            'end program main', 'sngl argument must be REAL', &
+            scratch_path('ffc_probe_legacy_sngl_type'))) &
+            test_legacy_real_conversion_checks = .false.
+    end function test_legacy_real_conversion_checks
 
     logical function test_legacy_conversion_type()
         character(len=*), parameter :: source = &
