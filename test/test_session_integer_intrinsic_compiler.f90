@@ -49,6 +49,7 @@ subroutine case_test_session_integer_intrinsic_compiler()
     if (.not. test_integer_dim_zero()) all_passed = .false.
     if (.not. test_bit_model_intrinsics()) all_passed = .false.
     if (.not. test_integer8_intrinsic_results()) all_passed = .false.
+    if (.not. test_numeric_inquiry_intrinsics()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: scalar intrinsics lower through direct LIRIC session'
@@ -474,4 +475,25 @@ contains
         test_integer8_intrinsic_results = &
             expect_output_matches_gfortran(source, 'integer8_intrinsic_results')
     end function test_integer8_intrinsic_results
+    ! Numeric inquiry functions (16.9) of variables of several kinds.
+    logical function test_numeric_inquiry_intrinsics()
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer(8) :: n'//new_line('a')// &
+            '  real(8) :: x'//new_line('a')// &
+            '  real :: r'//new_line('a')// &
+            '  n = 1'//new_line('a')// &
+            '  x = 1.0d0'//new_line('a')// &
+            '  r = 1.0'//new_line('a')// &
+            '  print *, digits(x), digits(r), digits(1), digits(n)'//new_line('a')// &
+            '  print *, precision(x), range(x), range(r), range(n), radix(x)'// &
+            new_line('a')// &
+            '  print *, maxexponent(x), minexponent(r), digits(x) + 1'// &
+            new_line('a')// &
+            '  print *, huge(n), huge(1_8), huge(n) - n, huge(1)'//new_line('a')// &
+            'end program main'
+
+        test_numeric_inquiry_intrinsics = &
+            expect_output_matches_gfortran(source, 'numeric_inquiry_intrinsics')
+    end function test_numeric_inquiry_intrinsics
 end subroutine case_test_session_integer_intrinsic_compiler

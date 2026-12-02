@@ -211,6 +211,20 @@ contains
     end select
     end procedure lower_i32_expression
 
+    ! The numeric inquiry functions of 16.9 that return a default integer
+    ! fixed by the kind of their argument.
+    logical function is_numeric_inquiry_name(name)
+        character(len=*), intent(in) :: name
+
+        select case (lowercase_text(trim(name)))
+        case ('digits', 'precision', 'range', 'radix', 'minexponent', &
+                'maxexponent')
+            is_numeric_inquiry_name = .true.
+        case default
+            is_numeric_inquiry_name = .false.
+        end select
+    end function is_numeric_inquiry_name
+
     module procedure lower_i32_pow
     use liric_session_bindings, only: LR_OP_MUL
     integer(c_int64_t) :: exponent
@@ -285,6 +299,14 @@ contains
     call_name = degeneric_call_name(context, node%name, &
         call_arg_count, call_arg_kinds, call_arg_ranks)
 
+    if (is_numeric_inquiry_name(node%name) .and. .not. &
+        is_contained_i32_function(context, node%name)) then
+        call eval_kind_inquiry_constant(arena, node, context, constant_value, &
+            error_msg)
+        if (len_trim(error_msg) > 0) return
+        value = i32_immediate(context%session, constant_value)
+        return
+    end if
     if (same_name(node%name, 'merge') .or. same_name(node%name, 'product') .or. &
         same_name(node%name, 'dot_product') .or. same_name(node%name, 'sum') .or. &
         same_name(node%name, 'maxval') .or. same_name(node%name, 'minval')) then
