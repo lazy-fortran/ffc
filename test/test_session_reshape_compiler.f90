@@ -31,6 +31,7 @@ subroutine case_test_session_reshape_compiler()
     if (.not. test_order_identity_rank2()) all_passed = .false.
     if (.not. test_rank2_source_to_rank1()) all_passed = .false.
     if (.not. test_pad_cycling_rank2()) all_passed = .false.
+    if (.not. test_implied_do_source()) all_passed = .false.
     if (.not. test_invalid_order_is_rejected()) all_passed = .false.
     if (.not. test_negative_extent_is_rejected()) all_passed = .false.
     if (.not. test_short_source_without_pad_is_rejected()) all_passed = .false.
@@ -323,5 +324,23 @@ contains
             source, 'reshape requires source and target arrays of equal size', &
             '/tmp/ffc_session_reshape_short_source_test')
     end function test_short_source_without_pad_is_rejected
+
+    ! An implied-DO constructor as SOURCE, with and without ORDER=.
+    logical function test_implied_do_source()
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: a(2,3), b(3,2), i'//new_line('a')// &
+            '  a = reshape([(i, i=1,6)], [2,3])'//new_line('a')// &
+            '  print *, a'//new_line('a')// &
+            '  b = reshape([(i*10, i=1,6)], [3,2], order=[2,1])'//new_line('a')// &
+            '  print *, b'//new_line('a')// &
+            'end program main'
+        test_implied_do_source = expect_output(source, &
+            '           1           2           3           4           5'// &
+            '           6'//new_line('a')// &
+            '          10          30          50          20          40'// &
+            '          60'//new_line('a'), &
+            '/tmp/ffc_session_reshape_implied_do_test')
+    end function test_implied_do_source
 
 end subroutine case_test_session_reshape_compiler
