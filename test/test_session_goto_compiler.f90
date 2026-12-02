@@ -145,6 +145,24 @@ subroutine case_test_session_goto_compiler()
         '/tmp/ffc_session_goto_procedure_test')) stop 1
     print *, 'PASS: goto lowers inside procedure bodies'
 
+    ! A main program followed by an external subroutine keeps its labels.
+    if (.not. expect_output( &
+        'program main'//new_line('a')// &
+        '    implicit none'//new_line('a')// &
+        '    integer :: i'//new_line('a')// &
+        '    i = 0'//new_line('a')// &
+        '10  i = i + 1'//new_line('a')// &
+        '    if (i < 3) goto 10'//new_line('a')// &
+        '    call show(i)'//new_line('a')// &
+        'end program main'//new_line('a')// &
+        'subroutine show(k)'//new_line('a')// &
+        '    integer :: k'//new_line('a')// &
+        '    print *, k'//new_line('a')// &
+        'end subroutine show', &
+        '           3'//new_line('a'), &
+        '/tmp/ffc_session_goto_program_first_test')) stop 1
+    print *, 'PASS: goto in a main program placed before a subroutine'
+
     ! PAUSE writes its banner to stderr and waits on stdin; end-of-input ends
     ! the job after flushing earlier output, so "after" is never printed (#280).
     if (.not. expect_eof_stderr_and_exit( &

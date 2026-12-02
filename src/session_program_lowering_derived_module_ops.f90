@@ -2765,6 +2765,13 @@ contains
         context%current_block_terminated = .false.
 
         if (.not. allocated(program%body_indices)) return
+        ! A main program followed by external procedures in the same file
+        ! arrives here, so it needs the same GOTO-aware path as a lone one.
+        if (body_has_statement_labels(arena, program%body_indices)) then
+            call lower_labeled_program_body(arena, program%body_indices, &
+                                            .false., context, value, error_msg)
+            return
+        end if
         do i = 1, size(program%body_indices)
             if (is_internal_procedure_entry(arena, program%body_indices(i))) cycle
             call lower_statement(arena, program%body_indices(i), context, &
