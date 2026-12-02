@@ -262,5 +262,22 @@ subroutine case_test_session_c_interop_compiler()
         new_line('a'), &
         '/tmp/ffc_session_bindc_assumed_size_test')) stop 10
 
+    ! PRINT formats C_ASSOCIATED with one and two arguments as a logical.
+    if (.not. expect_output( &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'integer(c_int), target :: a, b'//new_line('a')// &
+        'type(c_ptr) :: pa, pb'//new_line('a')// &
+        'pa = c_loc(a)'//new_line('a')// &
+        'pb = c_loc(b)'//new_line('a')// &
+        'print *, c_associated(pa, pb), c_associated(pa, c_loc(a)), '// &
+        'c_associated(c_null_ptr)'//new_line('a')// &
+        'print *, c_associated(pb)'//new_line('a')// &
+        'end program main', &
+        ' F T F'//new_line('a')// &
+        ' T'//new_line('a'), &
+        '/tmp/ffc_session_c_associated_print_test')) stop 11
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler
