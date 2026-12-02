@@ -10770,13 +10770,15 @@ module session_program_lowering_impl
                                               value_kind, &
                                               derived_type_index, &
                                               error_msg, &
-                                              reference_index)
+                                              reference_index, &
+                                              keep_narrow_integer)
             type(function_def_node), intent(in) :: node
             type(lowering_context_t), intent(in) :: context
             integer, intent(out) :: value_kind
             integer, intent(out) :: derived_type_index
             character(len=:), allocatable, intent(out) :: error_msg
             integer, intent(in), optional :: reference_index
+            logical, intent(in), optional :: keep_narrow_integer
         end subroutine function_value_kind
         logical module function result_var_body_decl_is_f64(node, context) result(is_f64)
             type(function_def_node), intent(in) :: node

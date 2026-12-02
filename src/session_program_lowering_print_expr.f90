@@ -422,6 +422,14 @@ contains
                 end if
                 external_index = external_procedure_index(context, node%name)
                 if (external_index > 0) then
+                    if (context%external_procedures(external_index)% &
+                        return_value_kind == VALUE_LOGICAL) then
+                        call lower_logical_expression(arena, node_index, context, &
+                                                      value, error_msg)
+                        if (len_trim(error_msg) > 0) return
+                        call lower_print_logical_value(context, value, error_msg)
+                        return
+                    end if
                     if (context%external_procedures(external_index)%return_value_kind == &
                         VALUE_F64) then
                         call lower_f64_expression(arena, node_index, context, &
@@ -530,6 +538,24 @@ contains
                         error_msg)
                     return
                 end if
+            end if
+            if (operand_has_value_kind(arena, node_index, context, VALUE_I16)) then
+                call lower_i16_expression(arena, node_index, context, value, &
+                                          error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_liric_print_i16_value(context%session, &
+                                                     context%i16_print_format_id, &
+                                                     value, error_msg)) return
+                return
+            end if
+            if (operand_has_value_kind(arena, node_index, context, VALUE_I8)) then
+                call lower_i8_expression(arena, node_index, context, value, &
+                                         error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_liric_print_i8_value(context%session, &
+                                                    context%i8_print_format_id, &
+                                                    value, error_msg)) return
+                return
             end if
             if (is_i64_intrinsic_call(arena, node_index, context) .or. &
                 operand_has_value_kind(arena, node_index, context, VALUE_I64)) then
