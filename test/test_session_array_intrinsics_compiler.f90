@@ -10,7 +10,8 @@ module ffc_case_test_session_array_intrinsics_compiler
 end module ffc_case_test_session_array_intrinsics_compiler
 
 subroutine case_test_session_array_intrinsics_compiler()
-    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_output, expect_exit_status, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -36,6 +37,7 @@ subroutine case_test_session_array_intrinsics_compiler()
     if (.not. test_whole_bounds_and_shape_arrays()) all_passed = .false.
     if (.not. test_print_array_valued_intrinsics()) all_passed = .false.
     if (.not. test_large_array_reductions()) all_passed = .false.
+    if (.not. test_print_masked_reductions()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: array intrinsics lower through direct LIRIC'
@@ -307,5 +309,21 @@ contains
             '         -55          50         -50       -9768'//new_line('a'), &
             '/tmp/ffc_session_large_array_reductions_test')
     end function test_large_array_reductions
+
+    logical function test_print_masked_reductions()
+        ! A logical MASK argument does not make the reduction a logical
+        ! print item (#766).
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: a(5)'//new_line('a')// &
+            '  a = [1, 2, 3, 4, 5]'//new_line('a')// &
+            '  print *, sum(a, mask=a > 2), maxval(a, mask=a < 4), '// &
+            'minval(a, a > 2)'//new_line('a')// &
+            '  print *, count(a > 2), count(mask=a > 2), btest(a(3), 1)'// &
+            new_line('a')// &
+            'end program main'
+        test_print_masked_reductions = expect_output_matches_gfortran(source, &
+            'print_masked_reductions')
+    end function test_print_masked_reductions
 
 end subroutine case_test_session_array_intrinsics_compiler

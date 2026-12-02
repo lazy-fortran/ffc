@@ -882,17 +882,16 @@ contains
     end subroutine lower_print_logical_value
 
 
-    ! An intrinsic function reference the frontend types as a scalar
-    ! LOGICAL, such as BTEST or IEEE_IS_FINITE.
+    ! BTEST and the IEEE logical inquiries. The frontend's resolved type
+    ! alone is not enough: it types sum(a, mask=a > 2) as LOGICAL.
     logical function is_scalar_logical_intrinsic(node, context) result(is_log)
         type(call_or_subscript_node), intent(in) :: node
         type(lowering_context_t), intent(in) :: context
 
         is_log = .false.
         if (.not. node%is_intrinsic .or. node%base_expr_index > 0) return
-        if (.not. node%resolved_type_found) return
-        if (node%resolved_type_kind /= TLOGICAL .or. node%resolved_rank /= 0) &
-            return
+        if (.not. (same_name(node%name, 'btest') .or. &
+                   is_ieee_logical_inquiry(node%name))) return
         if (is_contained_function_reference(node, context)) return
         is_log = external_procedure_index(context, node%name) <= 0
     end function is_scalar_logical_intrinsic
