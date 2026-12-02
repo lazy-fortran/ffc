@@ -86,6 +86,7 @@ contains
         ! The else branch is either the next elseif arm or the final else body.
         if (.not. set_liric_block(context%session, else_block, error_msg)) return
         context%current_block_id = else_block
+        context%current_block_terminated = .false.
         if (has_more_arms) then
             call lower_if_arm(arena, node, elseif_index + 1, else_indices, &
                               context, value, error_msg)
@@ -152,6 +153,8 @@ contains
 
         if (.not. set_liric_block(context%session, block_id, error_msg)) return
         context%current_block_id = block_id
+        ! The previous arm may have ended in a GOTO; this arm is reachable.
+        context%current_block_terminated = .false.
 
         call lower_statement_list(arena, node_indices, context, value, &
                                   result%terminated, error_msg)
