@@ -184,6 +184,12 @@ contains
                 if (len_trim(error_msg) > 0) return
                 cycle
             end if
+            if (derived_value_type(arena, arg_indices(i), context) > 0) then
+                call derived_value_actual(arena, arg_indices(i), context, &
+                    callee_name, call_arg_param_pos(i, sp), args(i), error_msg)
+                if (len_trim(error_msg) > 0) return
+                cycle
+            end if
             if (actual_is_rank2_allocatable_component(arena, arg_indices(i), &
                                                       context)) then
                 error_msg = 'passing a rank-2 allocatable component as an actual '// &
@@ -2072,6 +2078,45 @@ contains
         address = context%symbols(symbol_index)%allocatable_descriptor_address
         call set_empty(error_msg)
     end subroutine allocatable_array_actual_descriptor_address
+
+    subroutine derived_value_actual(arena, node_index, context, callee_name, &
+                                    param_pos, address, error_msg)
+        ! A derived value without storage of its own (structure constructor,
+        ! function result, defined operation) is evaluated into a temporary
+        ! that the dummy then refers to.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=*), intent(in) :: callee_name
+        integer, intent(in) :: param_pos
+        type(lr_operand_desc_t), intent(out) :: address
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: temp_index, declared_index
+        logical :: handled
+
+        call define_derived_temporary(context, &
+            derived_value_type(arena, node_index, context), temp_index, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call lower_derived_value_into(arena, node_index, context, temp_index, &
+                                      handled, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. handled) then
+            call unsupported_feature_error('derived actual argument', &
+                get_node_line(arena, node_index), &
+                get_node_column(arena, node_index), &
+                'this derived value cannot be evaluated into a temporary', &
+                error_msg)
+            return
+        end if
+        call class_dummy_declared_type_index(context, arena, callee_name, &
+                                             param_pos, declared_index)
+        if (declared_index > 0) then
+            call build_class_scalar_descriptor(context, temp_index, &
+                                               declared_index, address, error_msg)
+            return
+        end if
+        address = context%symbols(temp_index)%element_address
+    end subroutine derived_value_actual
 
     subroutine class_or_derived_actual(arena, node_index, context, callee_name, &
                                        param_pos, address, error_msg)

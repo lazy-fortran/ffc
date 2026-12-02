@@ -6108,14 +6108,15 @@ contains
                                       error_msg)
     end subroutine lower_derived_result_call
 
-    subroutine lower_derived_operator_assignment(arena, node, dest_symbol_index, &
-                                                  context, handled, error_msg)
+    subroutine lower_derived_operator_assignment(arena, value_index, &
+                                                  dest_symbol_index, context, &
+                                                  handled, error_msg)
         ! A defined operator returning a derived value uses the same hidden
         ! sret convention as an ordinary derived function.  Materialize it
         ! directly in the assignment target instead of trying to represent a
         ! derived aggregate as a scalar expression operand.
         type(ast_arena_t), intent(in) :: arena
-        type(assignment_node), intent(in) :: node
+        integer, intent(in) :: value_index
         integer, intent(in) :: dest_symbol_index
         type(lowering_context_t), intent(inout) :: context
         logical, intent(out) :: handled
@@ -6129,12 +6130,13 @@ contains
 
         handled = .false.
         call set_empty(error_msg)
-        if (.not. node_exists(arena, node%value_index)) return
-        if (.not. is_binary_op(arena, node%value_index)) return
-        call get_binary_op_info(arena, node%value_index, op_name, left_index, &
-                                right_index, line, column, error_msg)
+        if (.not. node_exists(arena, value_index)) return
+        if (.not. is_binary_op(arena, value_index)) return
+        call defined_operation_operands(arena, value_index, op_name, &
+                                        left_index, right_index, line, column, &
+                                        error_msg)
         if (len_trim(error_msg) > 0) return
-        if (.not. overloaded_operator_slot(arena, node%value_index, context, slot)) &
+        if (.not. overloaded_operator_slot(arena, value_index, context, slot)) &
             return
         ret_kind = operator_return_kind(context, slot)
         if (ret_kind /= VALUE_DERIVED) return

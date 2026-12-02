@@ -3292,6 +3292,7 @@ contains
                 if (len_trim(error_msg) > 0) return
             end if
         end do
+        call refresh_operator_kinds(context)
         ! Register named generic interfaces from the module declaration section
         ! (#249 B7c). This must run after the procedure loop so the specific
         ! procedures are already in the function table when query_specific_kinds

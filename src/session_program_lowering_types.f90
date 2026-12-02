@@ -621,6 +621,10 @@ module session_program_lowering_types
         integer :: first_arg_kinds(MAX_GENERIC_SPECIFICS) = VALUE_I32
         integer :: second_arg_kinds(MAX_GENERIC_SPECIFICS) = VALUE_I32
         integer :: return_kinds(MAX_GENERIC_SPECIFICS) = VALUE_I32
+        ! Declared derived type of a derived dummy, 0 otherwise, so that
+        ! specifics for different types of one operator stay apart.
+        integer :: first_arg_types(MAX_GENERIC_SPECIFICS) = 0
+        integer :: second_arg_types(MAX_GENERIC_SPECIFICS) = 0
     end type operator_interface_t
 
     ! INTENT contract of a dummy argument as carried in a .fmod (#397).

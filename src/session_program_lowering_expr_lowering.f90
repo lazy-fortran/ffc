@@ -1387,7 +1387,8 @@ contains
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
     end subroutine lower_contained_f64_call_named
 
-    logical function overloaded_operator_slot(arena, node_index, context, slot)
+    recursive logical function overloaded_operator_slot(arena, node_index, &
+                                                        context, slot)
         ! When node_index is a binary op whose operator token is registered as a
         ! user-defined operator overload for the operand kinds, return .true. and
         ! the matching specific slot. Array operands fall through to the array
@@ -1404,8 +1405,8 @@ contains
         overloaded_operator_slot = .false.
         if (context%operator_count == 0) return
         if (.not. is_binary_op(arena, node_index)) return
-        call get_binary_op_info(arena, node_index, bin_op, bin_left, &
-                                bin_right, bin_line, bin_col, bin_err)
+        call defined_operation_operands(arena, node_index, bin_op, bin_left, &
+                                        bin_right, bin_line, bin_col, bin_err)
         if (len_trim(bin_err) > 0) return
         if (.not. allocated(bin_op)) return
         if (bin_left == 0) then
@@ -1414,26 +1415,84 @@ contains
         else
             left_kind = operand_overload_kind(arena, bin_left, context)
             right_kind = operand_overload_kind(arena, bin_right, context)
-            slot = find_operator(context, bin_op, left_kind, right_kind, .false.)
+            slot = find_operator(context, bin_op, left_kind, right_kind, .false., &
+                operand_derived_type(arena, bin_left, context), &
+                operand_derived_type(arena, bin_right, context))
         end if
         overloaded_operator_slot = slot > 0
     end function overloaded_operator_slot
 
-    integer function operand_overload_kind(arena, node_index, context) &
-        result(kind)
+    subroutine defined_operation_operands(arena, node_index, op, left_index, &
+                                          right_index, line, column, error_msg)
+        ! Operands of a possibly defined operation. FortFront stores prefix
+        ! minus as zero minus its operand, but for a defined operation it is
+        ! the unary operator applied to the operand alone (F2023 10.1.6.1),
+        ! so the synthetic zero is dropped and left_index is 0.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        character(len=:), allocatable, intent(out) :: op
+        integer, intent(out) :: left_index, right_index, line, column
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        call get_binary_op_info(arena, node_index, op, left_index, right_index, &
+                                line, column, error_msg)
+        if (len_trim(error_msg) > 0) return
+        select type (node => arena%entries(node_index)%node)
+        type is (binary_op_node)
+            if (node%is_unary_minus) left_index = 0
+        end select
+    end subroutine defined_operation_operands
+
+    recursive integer function operand_overload_kind(arena, node_index, &
+                                                     context) result(kind)
         ! Value kind of an operator operand for overload dispatch; a derived
         ! operand reports VALUE_DERIVED so it pairs with a derived dummy.
+        ! Structure constructors, derived function results and defined
+        ! operations with a derived result are derived operands too.
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         type(lowering_context_t), intent(in) :: context
+        integer :: slot
 
-        kind = VALUE_I32
-        if (actual_is_derived(arena, node_index, context)) then
-            kind = VALUE_DERIVED
-            return
+        kind = VALUE_DERIVED
+        if (actual_is_derived(arena, node_index, context)) return
+        if (operand_derived_type(arena, node_index, context) > 0) return
+        if (is_derived_result_call(arena, node_index, context)) return
+        if (overloaded_operator_slot(arena, node_index, context, slot)) then
+            if (operator_return_kind(context, slot) == VALUE_DERIVED) return
         end if
         kind = expression_value_kind(arena, node_index, context, VALUE_I32)
     end function operand_overload_kind
+
+    recursive integer function operand_derived_type(arena, node_index, &
+                                                    context) result(type_index)
+        ! Derived type of an operand when it is evident from the operand
+        ! itself: a derived variable or a structure constructor. 0 otherwise.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: id_name, id_err
+        integer :: symbol_index
+
+        type_index = 0
+        if (.not. node_exists(arena, node_index)) return
+        if (is_identifier(arena, node_index)) then
+            call get_identifier_name(arena, node_index, id_name, id_err)
+            if (len_trim(id_err) > 0) return
+            symbol_index = resolve_symbol_at_node(context, node_index, id_name)
+            if (symbol_index <= 0) return
+            if (context%symbols(symbol_index)%is_derived) type_index = &
+                context%symbols(symbol_index)%derived_type_index
+            return
+        end if
+        select type (node => arena%entries(node_index)%node)
+        type is (call_or_subscript_node)
+            if (.not. allocated(node%name) .or. node%base_expr_index /= 0) return
+            if (find_symbol_compat(context, node%name) > 0) return
+            if (contained_function_kind(context, node%name) /= 0) return
+            type_index = find_derived_type(context, node%name)
+        end select
+    end function operand_derived_type
 
     subroutine lower_overloaded_operator(arena, node_index, slot, context, &
                                          value, error_msg)
@@ -1451,8 +1510,8 @@ contains
         integer, allocatable :: copyback_indices(:)
         integer :: unary_indices(1), binary_indices(2)
 
-        call get_binary_op_info(arena, node_index, bin_op, bin_left, &
-                                bin_right, bin_line, bin_col, error_msg)
+        call defined_operation_operands(arena, node_index, bin_op, bin_left, &
+                                        bin_right, bin_line, bin_col, error_msg)
         if (len_trim(error_msg) > 0) return
         specific = operator_specific_name(context, slot)
         ret_kind = operator_return_kind(context, slot)
