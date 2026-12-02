@@ -655,17 +655,53 @@ module session_program_lowering_impl
         integer :: inner = 0 ! single inner value expression index
     end type data_value_cursor_t
 
-    ! Body emitter for the reusable counted-loop scaffold. lower_counted_loop
-    ! owns the header/body/latch/exit blocks and the induction phi; the emitter
-    ! fills the body block. FORALL passes a recursive emitter (inner loops plus
-    ! the optionally masked assignment); a plain DO lowers its own statements.
+    ! Body of the reusable counted-loop scaffold. lower_counted_loop owns the
+    ! header/body/latch/exit blocks and the induction phi, the body fills the
+    ! body block. A typed body replaces an internal procedure argument, whose
+    ! host access made gfortran emit stack trampolines and an executable stack.
+    type, abstract :: counted_loop_body_t
+    contains
+        procedure(counted_loop_body_emit_i), deferred :: emit
+    end type counted_loop_body_t
     abstract interface
-        subroutine counted_loop_body_i(context, terminated, error_msg)
-            import :: lowering_context_t
+        recursive subroutine counted_loop_body_emit_i(this, arena, context, &
+                terminated, error_msg)
+            import :: counted_loop_body_t, ast_arena_t, lowering_context_t
+            class(counted_loop_body_t), intent(in) :: this
+            type(ast_arena_t), intent(in) :: arena
             type(lowering_context_t), intent(inout) :: context
             logical, intent(out) :: terminated
             character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine counted_loop_body_i
+        end subroutine counted_loop_body_emit_i
+    end interface
+    type, extends(counted_loop_body_t) :: do_loop_body_t
+        integer, allocatable :: body_indices(:)
+    contains
+        procedure :: emit => emit_do_loop_body
+    end type do_loop_body_t
+    type, extends(counted_loop_body_t) :: forall_level_body_t
+        type(forall_node) :: node
+        integer :: level = 0
+    contains
+        procedure :: emit => emit_forall_level_body
+    end type forall_level_body_t
+    interface
+        recursive module subroutine emit_do_loop_body(this, arena, context, &
+                terminated, error_msg)
+            class(do_loop_body_t), intent(in) :: this
+            type(ast_arena_t), intent(in) :: arena
+            type(lowering_context_t), intent(inout) :: context
+            logical, intent(out) :: terminated
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine emit_do_loop_body
+        recursive module subroutine emit_forall_level_body(this, arena, context, &
+                terminated, error_msg)
+            class(forall_level_body_t), intent(in) :: this
+            type(ast_arena_t), intent(in) :: arena
+            type(lowering_context_t), intent(inout) :: context
+            logical, intent(out) :: terminated
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine emit_forall_level_body
     end interface
     ! Complex expression, component, and print lowering lives in a typed
     ! descendant.  Keep every entry point explicit: host-side expression,
@@ -2681,13 +2717,13 @@ module session_program_lowering_impl
         end subroutine lower_do_loop
         recursive module subroutine lower_counted_loop(arena, var_name, start_expr_index, &
                                              end_expr_index, step_expr_index, line, &
-                                             column, body_emit, context, value, &
+                                             column, body, context, value, &
                                              error_msg, construct_name)
             type(ast_arena_t), intent(in) :: arena
             character(len=*), intent(in) :: var_name
             integer, intent(in) :: start_expr_index, end_expr_index
             integer, intent(in) :: step_expr_index, line, column
-            procedure(counted_loop_body_i) :: body_emit
+            class(counted_loop_body_t), intent(in) :: body
             type(lowering_context_t), intent(inout) :: context
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg

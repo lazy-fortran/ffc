@@ -172,22 +172,25 @@ contains
         call lower_counted_loop(arena, trim(node%index_names(level)), &
             node%lower_bound_indices(level), &
             node%upper_bound_indices(level), stride_index, &
-            node%line, node%column, emit_forall_inner, &
+            node%line, node%column, forall_level_body_t(node, level), &
             context, value, error_msg)
-    contains
-        subroutine emit_forall_inner(ctx, terminated, err)
-            type(lowering_context_t), intent(inout) :: ctx
-            logical, intent(out) :: terminated
-            character(len=:), allocatable, intent(out) :: err
-
-            terminated = .false.
-            if (level < node%num_indices) then
-                call lower_forall_level(arena, node, level + 1, ctx, err)
-            else
-                call lower_forall_body(arena, node, ctx, err)
-            end if
-        end subroutine emit_forall_inner
     end subroutine lower_forall_level
+
+    recursive module subroutine emit_forall_level_body(this, arena, context, &
+            terminated, error_msg)
+        class(forall_level_body_t), intent(in) :: this
+        type(ast_arena_t), intent(in) :: arena
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(out) :: terminated
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        terminated = .false.
+        if (this%level < this%node%num_indices) then
+            call lower_forall_level(arena, this%node, this%level + 1, context, error_msg)
+        else
+            call lower_forall_body(arena, this%node, context, error_msg)
+        end if
+    end subroutine emit_forall_level_body
 
     subroutine lower_forall_body(arena, node, context, error_msg)
         ! Innermost body: lower each body assignment, guarded by the mask when
