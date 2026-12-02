@@ -3927,6 +3927,8 @@ contains
         ! Host-associate module-scope named constants and enumerators (#1826).
         call bind_module_constants_in_context(context, error_msg)
         if (len_trim(error_msg) > 0) return
+        call import_host_module_renames(context, error_msg)
+        if (len_trim(error_msg) > 0) return
 
         if (value_kind == VALUE_DEFERRED_CHARACTER_RESULT) then
             call initialize_character_prefix_result(node, result_binding, &

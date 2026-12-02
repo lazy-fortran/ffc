@@ -30,6 +30,7 @@ subroutine case_test_session_generic_interface_compiler()
     if (.not. test_procedure_declaration_direct_call()) all_passed = .false.
     if (.not. test_generic_literal_actuals()) all_passed = .false.
     if (.not. test_generic_and_operator_in_procedures()) all_passed = .false.
+    if (.not. test_module_use_renamed_procedure()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: generic interfaces resolve to correct specific procedures'
@@ -373,5 +374,46 @@ contains
         test_generic_and_operator_in_procedures = &
             expect_output_matches_gfortran(source, 'generic_operator_in_procedures')
     end function test_generic_and_operator_in_procedures
+
+    logical function test_module_use_renamed_procedure()
+        ! A module's USE renames are visible in its procedures, and the
+        ! program may rename the same procedure to the same local name.
+        character(len=*), parameter :: source = &
+            'module ma'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  integer :: shared = 5'//new_line('a')// &
+            '  integer, parameter :: lim = 7'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  integer function plus_i(a, b)'//new_line('a')// &
+            '    integer, intent(in) :: a, b'//new_line('a')// &
+            '    plus_i = a + b'//new_line('a')// &
+            '  end function plus_i'//new_line('a')// &
+            'end module ma'//new_line('a')// &
+            'module mb'//new_line('a')// &
+            '  use ma, only: cnt => shared, top => lim, pi => plus_i'// &
+            new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine show(x)'//new_line('a')// &
+            '    integer, intent(in) :: x'//new_line('a')// &
+            '    cnt = cnt + top'//new_line('a')// &
+            '    print *, cnt, pi(x, 2)'//new_line('a')// &
+            '  end subroutine show'//new_line('a')// &
+            '  integer function twice(x)'//new_line('a')// &
+            '    integer, intent(in) :: x'//new_line('a')// &
+            '    twice = pi(x, x)'//new_line('a')// &
+            '  end function twice'//new_line('a')// &
+            'end module mb'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use mb'//new_line('a')// &
+            '  use ma, only: shared, pi => plus_i'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  call show(10)'//new_line('a')// &
+            '  print *, shared, pi(1, 1), twice(4)'//new_line('a')// &
+            'end program main'
+
+        test_module_use_renamed_procedure = expect_output_matches_gfortran( &
+            source, 'module_use_renamed_procedure')
+    end function test_module_use_renamed_procedure
 
 end subroutine case_test_session_generic_interface_compiler

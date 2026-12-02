@@ -7546,6 +7546,10 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
         end function external_procedure_index
+        module subroutine import_host_module_renames(context, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine import_host_module_renames
         module subroutine copy_callable_tables(source, destination)
             type(lowering_context_t), intent(in) :: source
             type(lowering_context_t), intent(inout) :: destination
