@@ -1,7 +1,8 @@
 submodule (session_program_lowering_impl) runtime_elemental
-    !! Whole-array assignment `a = expr` over arrays whose extents are known
-    !! only at run time (allocatables sized from runtime values, automatic
-    !! arrays, descriptor-bound dummies). One LIRIC loop walks the linear
+    !! Whole-array assignment `a = expr` over elementwise expressions of
+    !! arrays, whether their extents are constant or known only at run time
+    !! (allocatables, automatic arrays, descriptor-bound dummies). One LIRIC
+    !! loop walks the linear
     !! element index. Inside the body every whole-array operand is rebound to
     !! its current element as a by-value scalar, so the ordinary scalar
     !! expression lowering supplies type promotion, intrinsics and operators
@@ -50,7 +51,17 @@ contains
             if (is_runtime_shaped(context, operands(k))) any_runtime = .true.
             if (operands(k) == target_sym) target_is_operand = .true.
         end do
-        if (.not. any_runtime) return
+        if (.not. any_runtime) then
+            ! Constant shapes take the loop too, so the generated code does
+            ! not grow with the element count. Nonconforming constant shapes
+            ! are left to the diagnosing path.
+            do k = 1, n_operands
+                if (any(context%symbols(operands(k))%array_dim_sizes(1:rank) /= &
+                        context%symbols(target_sym)%array_dim_sizes(1:rank))) return
+                if (context%symbols(operands(k))%array_size /= &
+                    context%symbols(target_sym)%array_size) return
+            end do
+        end if
         ! An element reference into the destination would observe partially
         ! assigned values, and one into a rebound operand would see the
         ! scalar element view instead of the array.
@@ -441,9 +452,19 @@ contains
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: real_value, wide_value
-        integer :: real_kind
+        type(lr_operand_desc_t) :: real_value, wide_value, own_value
+        integer :: real_kind, own_kind
 
+        own_kind = expression_value_kind(arena, expr_index, context, 0)
+        if (is_numeric_kind(own_kind) .and. is_numeric_kind(vk) .and. &
+            own_kind /= vk .and. is_identifier(arena, expr_index)) then
+            call lower_expression_by_kind(arena, expr_index, context, own_kind, &
+                                          own_value, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call convert_element_kind(context, own_value, own_kind, vk, value, &
+                                      error_msg)
+            return
+        end if
         real_kind = SCALAR_REAL_NONE
         if (vk == VALUE_I32 .or. vk == VALUE_I64) &
             real_kind = scalar_real_expr_kind(arena, expr_index, context)
@@ -472,6 +493,12 @@ contains
         end if
         call set_empty(error_msg)
     end subroutine lower_element_value
+
+    logical function is_numeric_kind(kind) result(numeric)
+        integer, intent(in) :: kind
+
+        numeric = kind == VALUE_I32 .or. kind == VALUE_F32 .or. kind == VALUE_F64
+    end function is_numeric_kind
 
     subroutine enter_block(context, block_id, error_msg)
         type(lowering_context_t), intent(inout) :: context

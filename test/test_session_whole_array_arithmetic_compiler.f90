@@ -17,6 +17,7 @@ subroutine case_test_session_whole_array_arithmetic_compiler()
     print *, '=== direct session whole-array arithmetic compiler test ==='
     if (.not. test_rank2_whole_array_arithmetic()) stop 1
     if (.not. test_mixed_kind_whole_array_expressions()) stop 1
+    if (.not. test_large_constant_shape_arrays()) stop 1
     print *, 'PASS: whole-array copy and elemental arithmetic lower through direct LIRIC'
 
 contains
@@ -86,5 +87,22 @@ contains
             '       1.00000000      -2.00000000       3.00000000    '//new_line('a'), &
             scratch_path('ffc_session_whole_array_mixed_kind_test'))
     end function test_mixed_kind_whole_array_expressions
+
+    logical function test_large_constant_shape_arrays()
+        ! Elementwise assignment over constant shapes is a loop, so 200000
+        ! elements compile like 2 and every element is assigned.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  real :: a(200000), b(200000)'//new_line('a')// &
+            '  integer :: k(200000)'//new_line('a')// &
+            '  a = 1.5'//new_line('a')// &
+            '  b = 2.0*a + 1.0'//new_line('a')// &
+            '  k = int(b) - 1'//new_line('a')// &
+            '  print *, b(1), b(200000), k(7)'//new_line('a')// &
+            'end program main'
+        test_large_constant_shape_arrays = expect_output(source, &
+            '   4.00000000       4.00000000               3'//new_line('a'), &
+            '/tmp/ffc_session_whole_array_large_test')
+    end function test_large_constant_shape_arrays
 
 end subroutine case_test_session_whole_array_arithmetic_compiler

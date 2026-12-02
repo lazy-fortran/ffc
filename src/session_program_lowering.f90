@@ -8448,6 +8448,14 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_dim_reduction_assignment
+        module subroutine convert_element_kind(context, value, from_kind, &
+                                               to_kind, converted, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(in) :: value
+            integer, intent(in) :: from_kind, to_kind
+            type(lr_operand_desc_t), intent(out) :: converted
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine convert_element_kind
         module subroutine split_reduction_args(arena, rhs, source_arg, dim_arg)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: rhs

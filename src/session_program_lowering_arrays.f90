@@ -3407,6 +3407,10 @@ contains
             return
         end if
 
+        call try_lower_runtime_elemental_assignment(arena, node, symbol_index, &
+                                                    context, runtime_handled, &
+                                                    error_msg)
+        if (runtime_handled .or. len_trim(error_msg) > 0) return
         call build_array_expression(context, symbol_index, node%value_index, &
                                     plan, error_msg)
         if (len_trim(error_msg) > 0) return
