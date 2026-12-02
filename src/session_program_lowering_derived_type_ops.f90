@@ -3029,7 +3029,7 @@ contains
         type(ast_arena_t), intent(in) :: arena
         type(call_or_subscript_node), intent(in) :: node
         type(lowering_context_t), intent(in) :: context
-        integer :: base_var_index, external_index
+        integer :: base_var_index, external_index, n
         character(len=:), allocatable :: impl_name, pass_name, err
         logical :: found
 
@@ -3040,8 +3040,22 @@ contains
         value_kind = contained_function_kind(context, impl_name)
         if (value_kind /= 0) return
         external_index = external_procedure_index(context, impl_name)
-        if (external_index > 0) value_kind = &
-            context%external_procedures(external_index)%return_value_kind
+        if (external_index > 0) then
+            value_kind = context%external_procedures(external_index)%return_value_kind
+            return
+        end if
+        ! A deferred binding resolves to its abstract interface body, which is
+        ! no registered procedure but still declares the result.
+        do n = 1, arena%size
+            if (.not. node_exists(arena, n)) cycle
+            select type (fn => arena%entries(n)%node)
+            type is (function_def_node)
+                if (.not. allocated(fn%name)) cycle
+                if (.not. same_name(fn%name, impl_name)) cycle
+                value_kind = procedure_value_kind(context, n)
+                return
+            end select
+        end do
     end function method_call_value_kind
 
     subroutine method_call_arg_indices(node, base_var_index, position, combined)
