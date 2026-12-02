@@ -5295,6 +5295,21 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: ptr_name
             character(len=:), allocatable, intent(out) :: callee_name
         end subroutine resolve_proc_pointer_callee_name
+        integer module function proc_pointer_interface_function(arena, ptr_name) &
+                result(fn_index)
+            type(ast_arena_t), intent(in) :: arena
+            character(len=*), intent(in) :: ptr_name
+        end function proc_pointer_interface_function
+        logical module function proc_pointer_has_c_abi(arena, ptr_name)
+            type(ast_arena_t), intent(in) :: arena
+            character(len=*), intent(in) :: ptr_name
+        end function proc_pointer_has_c_abi
+        integer module function proc_pointer_result_kind(arena, context, ptr_name) &
+                result(value_kind)
+            type(ast_arena_t), intent(in) :: arena
+            type(lowering_context_t), intent(in) :: context
+            character(len=*), intent(in) :: ptr_name
+        end function proc_pointer_result_kind
         logical module function is_proc_pointer_component_access(arena, &
                                                                  node_index, &
                                                                  context) result(is_proc)

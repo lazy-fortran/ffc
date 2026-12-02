@@ -2743,13 +2743,12 @@ recursive integer function expression_value_kind(arena, node_index, context, &
                 else if (is_contained_logical_function(context, node%name)) then
                     value_kind = VALUE_LOGICAL
                 else if (is_proc_pointer_call(context, node%name)) then
-                    call resolve_proc_pointer_callee_name(arena, node%name, &
-                                                         callee_name)
-                    if (is_contained_f32_function(context, callee_name)) then
-                        value_kind = VALUE_F32
-                    else if (is_contained_f64_function(context, callee_name)) then
-                        value_kind = VALUE_F64
-                    end if
+                    select case (proc_pointer_result_kind(arena, context, &
+                                                          node%name))
+                    case (VALUE_F32, VALUE_F64)
+                        value_kind = proc_pointer_result_kind(arena, context, &
+                                                              node%name)
+                    end select
                 else
                     external_index = external_procedure_index(context, node%name)
                     if (external_index > 0) then

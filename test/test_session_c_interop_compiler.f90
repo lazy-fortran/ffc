@@ -789,5 +789,115 @@ subroutine case_test_session_c_interop_compiler()
         '   2.0000000000000000     '//new_line('a'), &
         scratch_path('ffc_session_c_ptr_function_test'))) stop 27
 
+    ! A procedure pointer with a BIND(C) interface calls its target with the
+    ! C convention and the interface's result kind, also when the target came
+    ! from C through C_F_PROCPOINTER (F2018 15.4.3.6, 18.2.3.4).
+    if (.not. expect_output_with_c( &
+        'module m'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'abstract interface'//new_line('a')// &
+        'real(c_double) function fn_t(x) bind(c)'//new_line('a')// &
+        'import :: c_double'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'integer(c_int) function op_t(a, b) bind(c)'//new_line('a')// &
+        'import :: c_int'//new_line('a')// &
+        'integer(c_int), value :: a, b'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'end module'//new_line('a')// &
+        'program p'//new_line('a')// &
+        'use m'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'type(c_funptr) function pick(k) bind(c)'//new_line('a')// &
+        'import :: c_funptr, c_int'//new_line('a')// &
+        'integer(c_int), value :: k'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'procedure(fn_t), pointer :: f'//new_line('a')// &
+        'procedure(op_t), pointer :: g'//new_line('a')// &
+        'call c_f_procpointer(pick(1), f)'//new_line('a')// &
+        'call c_f_procpointer(pick(2), g)'//new_line('a')// &
+        'print *, f(3d0), g(7, 5)'//new_line('a')// &
+        'end program', &
+        'static double cube(double x) { return x*x*x; }'//new_line('a')// &
+        'static int sub(int a, int b) { return a - b; }'//new_line('a')// &
+        'void *pick(int k) { return k == 1 ? (void *)cube : (void *)sub; }', &
+        '   27.000000000000000                2'//new_line('a'), &
+        'c_procpointer_function')) stop 28
+    if (.not. expect_output_with_c( &
+        'module m'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'abstract interface'//new_line('a')// &
+        'subroutine cb_t(x, n) bind(c)'//new_line('a')// &
+        'import :: c_double, c_int'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'integer(c_int), value :: n'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'real(c_float) function ff_t(x) bind(c)'//new_line('a')// &
+        'import :: c_float'//new_line('a')// &
+        'real(c_float), value :: x'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'end module'//new_line('a')// &
+        'program p'//new_line('a')// &
+        'use m'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'type(c_funptr) function get_cb() bind(c)'//new_line('a')// &
+        'import :: c_funptr'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'type(c_funptr) function get_ff() bind(c)'//new_line('a')// &
+        'import :: c_funptr'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'procedure(cb_t), pointer :: cb'//new_line('a')// &
+        'procedure(ff_t), pointer :: ff'//new_line('a')// &
+        'call c_f_procpointer(get_cb(), cb)'//new_line('a')// &
+        'call c_f_procpointer(get_ff(), ff)'//new_line('a')// &
+        'call cb(2.5d0, 3)'//new_line('a')// &
+        'print *, ff(1.5)'//new_line('a')// &
+        'end program', &
+        '#include <stdio.h>'//new_line('a')// &
+        'static void show(double x, int n) { printf("%.2f %d\n", x, n); fflush(stdout); }'//new_line('a')// &
+        'static float twice(float x) { return 2 * x; }'//new_line('a')// &
+        'void *get_cb(void) { return (void *)show; }'//new_line('a')// &
+        'void *get_ff(void) { return (void *)twice; }', &
+        '2.50 3'//new_line('a')// &
+        '   3.00000000    '//new_line('a'), &
+        'c_procpointer_subroutine')) stop 29
+    if (.not. expect_output( &
+        'module m'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'abstract interface'//new_line('a')// &
+        'real(c_double) function fn_t(x) bind(c)'//new_line('a')// &
+        'import :: c_double'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'contains'//new_line('a')// &
+        'real(c_double) function sq(x) bind(c)'//new_line('a')// &
+        'real(c_double), value :: x'//new_line('a')// &
+        'sq = x*x'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end module'//new_line('a')// &
+        'program p'//new_line('a')// &
+        'use m'//new_line('a')// &
+        'type(c_funptr) :: fp'//new_line('a')// &
+        'procedure(fn_t), pointer :: f'//new_line('a')// &
+        'fp = c_funloc(sq)'//new_line('a')// &
+        'call c_f_procpointer(fp, f)'//new_line('a')// &
+        'print *, f(3d0)'//new_line('a')// &
+        'f => sq'//new_line('a')// &
+        'print *, f(2d0)'//new_line('a')// &
+        'end program', &
+        '   9.0000000000000000     '//new_line('a')// &
+        '   4.0000000000000000     '//new_line('a'), &
+        scratch_path('ffc_session_c_procpointer_fortran_test'))) stop 30
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler
