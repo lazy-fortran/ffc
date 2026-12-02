@@ -33,6 +33,8 @@ subroutine case_test_session_array_intrinsics_compiler()
     if (.not. test_minloc_integer_dim()) all_passed = .false.
     if (.not. test_maxloc_real_first_tie()) all_passed = .false.
     if (.not. test_minloc_with_mask()) all_passed = .false.
+    if (.not. test_whole_bounds_and_shape_arrays()) all_passed = .false.
+    if (.not. test_print_array_valued_intrinsics()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: array intrinsics lower through direct LIRIC'
@@ -233,5 +235,56 @@ contains
         test_minloc_with_mask = expect_exit_status( &
             source, 1, '/tmp/ffc_session_minloc_mask_test')
     end function test_minloc_with_mask
+
+    logical function test_whole_bounds_and_shape_arrays()
+        ! LBOUND and UBOUND without DIM keep declared and allocated lower
+        ! bounds, and a section has lower bounds 1.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: m(0:2,-1:3), b(2), c(1)'//new_line('a')// &
+            '  integer, allocatable :: x(:)'//new_line('a')// &
+            '  b = lbound(m)'//new_line('a')// &
+            '  print *, b'//new_line('a')// &
+            '  b = ubound(m)'//new_line('a')// &
+            '  print *, b'//new_line('a')// &
+            '  b = shape(m(1:2, 0:3:2))'//new_line('a')// &
+            '  print *, b, lbound(m(1:2, 0:3:2))'//new_line('a')// &
+            '  allocate(x(2:4))'//new_line('a')// &
+            '  c = lbound(x)'//new_line('a')// &
+            '  print *, c'//new_line('a')// &
+            '  c = ubound(x)'//new_line('a')// &
+            '  print *, c'//new_line('a')// &
+            'end program main'
+        test_whole_bounds_and_shape_arrays = expect_output(source, &
+            '           0          -1'//new_line('a')// &
+            '           2           3'//new_line('a')// &
+            '           2           2           1           1'//new_line('a')// &
+            '           2'//new_line('a')// &
+            '           4'//new_line('a'), &
+            '/tmp/ffc_session_whole_bounds_test')
+    end function test_whole_bounds_and_shape_arrays
+
+    logical function test_print_array_valued_intrinsics()
+        ! Array-valued transformational intrinsics as print items print
+        ! every result element.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: m(0:2,-1:3), i'//new_line('a')// &
+            '  real :: a(2,3)'//new_line('a')// &
+            '  integer :: v(5) = [1,2,3,4,5]'//new_line('a')// &
+            '  print *, lbound(m), ubound(m), shape(m)'//new_line('a')// &
+            '  a = reshape([(real(i), i=1,6)], [2,3])'//new_line('a')// &
+            '  print *, transpose(a)'//new_line('a')// &
+            '  print *, cshift(v, 2), eoshift(v, -1)'//new_line('a')// &
+            'end program main'
+        test_print_array_valued_intrinsics = expect_output(source, &
+            '           0          -1           2           3           3'// &
+            '           5'//new_line('a')// &
+            '   1.00000000       3.00000000       5.00000000       2.00000000'// &
+            '       4.00000000       6.00000000    '//new_line('a')// &
+            '           3           4           5           1           2'// &
+            '           0           1           2           3           4'// &
+            new_line('a'), '/tmp/ffc_session_print_array_intrinsics_test')
+    end function test_print_array_valued_intrinsics
 
 end subroutine case_test_session_array_intrinsics_compiler
