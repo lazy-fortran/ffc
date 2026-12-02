@@ -394,5 +394,33 @@ subroutine case_test_session_c_interop_compiler()
         '         192         128'//new_line('a'), &
         '/tmp/ffc_session_c_sizeof_test')) stop 14
 
+    ! The ISO_C_BINDING character constants are one character long, so
+    ! C_NULL_CHAR terminates a C string at the expected place
+    ! (F2018 18.2.2, table 18.1).
+    if (.not. expect_output( &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'integer(c_size_t) function strlen(s) bind(c)'//new_line('a')// &
+        'import :: c_char, c_size_t'//new_line('a')// &
+        'character(kind=c_char) :: s(*)'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'character(len=8) :: s'//new_line('a')// &
+        'character(len=:), allocatable :: t'//new_line('a')// &
+        's = ''ab''//c_null_char//''cd'''//new_line('a')// &
+        't = ''x''//c_horizontal_tab//''y''//c_new_line'//new_line('a')// &
+        'print *, len(t), iachar(t(2:2)), iachar(t(4:4)), iachar(s(3:3)), s(4:5)'//new_line('a')// &
+        'print *, strlen(''hello''//c_null_char), strlen(s)'//new_line('a')// &
+        'print *, iachar(c_alert), iachar(c_backspace), iachar(c_form_feed), &'//new_line('a')// &
+        '  iachar(c_carriage_return), iachar(c_vertical_tab), len(c_new_line)'//new_line('a')// &
+        'end program main', &
+        '           4           9          10           0 cd'//new_line('a')// &
+        '                    5                    2'//new_line('a')// &
+        '           7           8          12          13          11'// &
+        '           1'//new_line('a'), &
+        '/tmp/ffc_session_c_character_constants_test')) stop 15
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler
