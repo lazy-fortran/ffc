@@ -144,6 +144,7 @@ module session_program_lowering_types
     integer, parameter, public :: F64_INTRINSIC_MODULO = 29
     integer, parameter, public :: F64_INTRINSIC_AINT = 30
     integer, parameter, public :: F64_INTRINSIC_ANINT = 31
+    integer, parameter, public :: F64_INTRINSIC_REAL_MODEL = 32
     character(len=18), parameter, public :: I32_INTRINSIC_NAMES(38) = &
         [character(len=18) :: 'abs', 'min', 'max', 'mod', &
         'iand', 'ior', 'ieor', 'xor', 'not', 'ishft', &
@@ -173,14 +174,17 @@ module session_program_lowering_types
         I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_BIT_MODEL, &
         I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_BIT_MODEL, &
         I32_INTRINSIC_BIT_MODEL]
-    character(len=9), parameter, public :: F64_INTRINSIC_NAMES(31) = &
-        [character(len=9) :: 'abs', 'min', 'max', 'real', &
+    character(len=12), parameter, public :: F64_INTRINSIC_NAMES(44) = &
+        [character(len=12) :: 'abs', 'min', 'max', 'real', &
         'sign', 'sqrt', 'exp', 'log', 'sin', 'cos', &
         'tan', 'atan', 'atan2', 'asin', 'acos', 'sinh', &
         'cosh', 'tanh', 'asinh', 'acosh', 'atanh', &
         'log10', 'erf', 'erfc', 'gamma', 'log_gamma', &
-        'hypot', 'mod', 'modulo', 'aint', 'anint']
-    integer, parameter, public :: F64_INTRINSIC_IDS(31) = &
+        'hypot', 'mod', 'modulo', 'aint', 'anint', &
+        'fraction', 'spacing', 'rrspacing', 'nearest', 'scale', &
+        'set_exponent', 'dim', 'bessel_j0', 'bessel_j1', 'bessel_y0', &
+        'bessel_y1', 'bessel_jn', 'bessel_yn']
+    integer, parameter, public :: F64_INTRINSIC_IDS(44) = &
         [F64_INTRINSIC_ABS, F64_INTRINSIC_MIN, F64_INTRINSIC_MAX, &
         F64_INTRINSIC_REAL, F64_INTRINSIC_SIGN, F64_INTRINSIC_SQRT, &
         F64_INTRINSIC_EXP, F64_INTRINSIC_LOG, F64_INTRINSIC_SIN, &
@@ -194,7 +198,14 @@ module session_program_lowering_types
         F64_INTRINSIC_GAMMA, F64_INTRINSIC_LOG_GAMMA, &
         F64_INTRINSIC_HYPOT, F64_INTRINSIC_MOD, &
         F64_INTRINSIC_MODULO, F64_INTRINSIC_AINT, &
-        F64_INTRINSIC_ANINT]
+        F64_INTRINSIC_ANINT, &
+        F64_INTRINSIC_REAL_MODEL, F64_INTRINSIC_REAL_MODEL, &
+        F64_INTRINSIC_REAL_MODEL, F64_INTRINSIC_REAL_MODEL, &
+        F64_INTRINSIC_REAL_MODEL, F64_INTRINSIC_REAL_MODEL, &
+        F64_INTRINSIC_REAL_MODEL, F64_INTRINSIC_REAL_MODEL, &
+        F64_INTRINSIC_REAL_MODEL, F64_INTRINSIC_REAL_MODEL, &
+        F64_INTRINSIC_REAL_MODEL, F64_INTRINSIC_REAL_MODEL, &
+        F64_INTRINSIC_REAL_MODEL]
 
     ! COMMON-block slot (#1578, #1900): one shared global per variable in a
     ! COMMON block, keyed by block name and position. has_init/init_text carry

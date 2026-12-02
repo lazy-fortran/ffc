@@ -1069,6 +1069,20 @@ POPCNT, POPPAR, LEADZ, TRAILZ, SHIFTL, SHIFTR, SHIFTA, MASKL and MASKR are
 `op` 0 to 8. `i` holds the argument of a `bits`-bit integer sign-extended,
 `n` is the shift count, and the result is sign-extended from `bits` bits.
 
+### Real model and Bessel intrinsics
+
+| Symbol | Signature |
+|---|---|
+| `_ffc_real8` | `double _ffc_real8(int op, double x, double y)` |
+| `_ffc_real4` | `float _ffc_real4(int op, float x, float y)` |
+| `_ffc_exponent` | `int _ffc_exponent(double x)` |
+
+FRACTION, SPACING, RRSPACING, NEAREST, SCALE, SET_EXPONENT, DIM, BESSEL_J0,
+BESSEL_J1, BESSEL_Y0, BESSEL_Y1, BESSEL_JN and BESSEL_YN are `op` 0 to 12.
+`x` is the real argument and `y` the second argument converted to the real
+kind, the order N for BESSEL_JN and BESSEL_YN. EXPONENT takes either real kind
+widened to double.
+
 ## Store width and the declared store type
 
 A store takes its width from the **value** operand, with exactly one narrowing

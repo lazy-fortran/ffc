@@ -299,6 +299,38 @@ contains
     call_name = degeneric_call_name(context, node%name, &
         call_arg_count, call_arg_kinds, call_arg_ranks)
 
+    if (same_name(node%name, 'exponent') .and. .not. &
+        is_contained_i32_function(context, node%name)) then
+        block
+            type(lr_operand_desc_t) :: x_args(1)
+            if (.not. allocated(node%arg_indices)) then
+                error_msg = 'exponent requires one argument'
+                return
+            end if
+            if (size(node%arg_indices) /= 1) then
+                error_msg = 'exponent requires one argument'
+                return
+            end if
+            if (scalar_real_expr_kind(arena, node%arg_indices(1), context) == &
+                VALUE_F32) then
+                block
+                    type(lr_operand_desc_t) :: narrow
+                    call lower_f32_expression(arena, node%arg_indices(1), &
+                        context, narrow, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    if (.not. emit_liric_f32_to_f64(context%session, narrow, &
+                        x_args(1), error_msg)) return
+                end block
+            else
+                call lower_f64_expression(arena, node%arg_indices(1), context, &
+                    x_args(1), error_msg)
+                if (len_trim(error_msg) > 0) return
+            end if
+            if (.not. emit_c_i32_call(context%session, '_ffc_exponent', x_args, &
+                value, error_msg)) return
+        end block
+        return
+    end if
     if (is_numeric_inquiry_name(node%name) .and. .not. &
         is_contained_i32_function(context, node%name)) then
         call eval_kind_inquiry_constant(arena, node, context, constant_value, &

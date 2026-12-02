@@ -3100,3 +3100,85 @@ void _ffc_rd_char(char *p, long long len) {
     }
     x->rpos += w;
 }
+
+/* ---- Real model and Bessel intrinsics -------------------- */
+
+/* FRACTION, SPACING, RRSPACING, NEAREST, SCALE, SET_EXPONENT,
+ * DIM, BESSEL_J0, BESSEL_J1, BESSEL_Y0, BESSEL_Y1, BESSEL_JN
+ * and BESSEL_YN (F2018 16.9) are op codes 0 to 12. y is the
+ * second argument: S of NEAREST, I of SCALE and SET_EXPONENT,
+ * Y of DIM, and the order N of BESSEL_JN and BESSEL_YN, all
+ * passed as reals. p is the number of significand digits and
+ * tiny the smallest normal number of the result kind. The
+ * Bessel functions of real(4) are the real(8) ones rounded,
+ * since the float variants are not POSIX. */
+#include <math.h>
+#include <float.h>
+
+static double ffc_real_model(int op, double x, double y, int p,
+                             double tiny) {
+    int e = 0;
+    double m;
+
+    switch (op) {
+    case 0:
+        return frexp(x, &e);
+    case 1:
+        if (x == 0.0) {
+            return tiny;
+        }
+        frexp(x, &e);
+        m = ldexp(1.0, e - p);
+        return m < tiny ? tiny : m;
+    case 2:
+        if (x == 0.0) {
+            return 0.0;
+        }
+        return ldexp(fabs(frexp(x, &e)), p);
+    case 4:
+        return ldexp(x, (int)y);
+    case 5:
+        if (x == 0.0) {
+            return 0.0;
+        }
+        return ldexp(frexp(x, &e), (int)y);
+    case 6:
+        return x > y ? x - y : 0.0;
+    case 7:
+        return j0(x);
+    case 8:
+        return j1(x);
+    case 9:
+        return y0(x);
+    case 10:
+        return y1(x);
+    case 11:
+        return jn((int)y, x);
+    default:
+        return yn((int)y, x);
+    }
+}
+
+double _ffc_real8(int op, double x, double y) {
+    if (op == 3) {
+        return nextafter(x, y > 0.0 ? HUGE_VAL : -HUGE_VAL);
+    }
+    return ffc_real_model(op, x, y, DBL_MANT_DIG, DBL_MIN);
+}
+
+float _ffc_real4(int op, float x, float y) {
+    if (op == 3) {
+        return nextafterf(x, y > 0.0f ? HUGE_VALF : -HUGE_VALF);
+    }
+    return (float)ffc_real_model(op, x, y, FLT_MANT_DIG, FLT_MIN);
+}
+
+/* EXPONENT (16.9.75) of a real of either kind, 0 for zero. */
+int _ffc_exponent(double x) {
+    int e = 0;
+
+    if (x != 0.0) {
+        frexp(x, &e);
+    }
+    return e;
+}

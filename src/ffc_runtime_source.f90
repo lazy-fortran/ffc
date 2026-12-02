@@ -6050,6 +6050,162 @@ contains
             '    x->rpos += w;'//NL
         text = text// &
             '}'//NL
+        text = text//NL
+        text = text// &
+            '/* ---- Real model and Bessel intrinsics -------------------- */'//NL
+        text = text//NL
+        text = text// &
+            '/* FRACTION, SPACING, RRSPACING, NEAREST, SCALE, SET_EXPONENT,'//NL
+        text = text// &
+            ' * DIM, BESSEL_J0, BESSEL_J1, BESSEL_Y0, BESSEL_Y1, BESSEL_JN'//NL
+        text = text// &
+            ' * and BESSEL_YN (F2018 16.9) are op codes 0 to 12. y is the'//NL
+        text = text// &
+            ' * second argument: S of NEAREST, I of SCALE and SET_EXPONENT,'//NL
+        text = text// &
+            ' * Y of DIM, and the order N of BESSEL_JN and BESSEL_YN, all'//NL
+        text = text// &
+            ' * passed as reals. p is the number of significand digits and'//NL
+        text = text// &
+            ' * tiny the smallest normal number of the result kind. The'//NL
+        text = text// &
+            ' * Bessel functions of real(4) are the real(8) ones rounded,'//NL
+        text = text// &
+            ' * since the float variants are not POSIX. */'//NL
+        text = text// &
+            '#include <math.h>'//NL
+        text = text// &
+            '#include <float.h>'//NL
+        text = text//NL
+        text = text// &
+            'static double ffc_real_model(int op, double x, double y, int p,'//NL
+        text = text// &
+            '                             double tiny) {'//NL
+        text = text// &
+            '    int e = 0;'//NL
+        text = text// &
+            '    double m;'//NL
+        text = text//NL
+        text = text// &
+            '    switch (op) {'//NL
+        text = text// &
+            '    case 0:'//NL
+        text = text// &
+            '        return frexp(x, &e);'//NL
+        text = text// &
+            '    case 1:'//NL
+        text = text// &
+            '        if (x == 0.0) {'//NL
+        text = text// &
+            '            return tiny;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        frexp(x, &e);'//NL
+        text = text// &
+            '        m = ldexp(1.0, e - p);'//NL
+        text = text// &
+            '        return m < tiny ? tiny : m;'//NL
+        text = text// &
+            '    case 2:'//NL
+        text = text// &
+            '        if (x == 0.0) {'//NL
+        text = text// &
+            '            return 0.0;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        return ldexp(fabs(frexp(x, &e)), p);'//NL
+        text = text// &
+            '    case 4:'//NL
+        text = text// &
+            '        return ldexp(x, (int)y);'//NL
+        text = text// &
+            '    case 5:'//NL
+        text = text// &
+            '        if (x == 0.0) {'//NL
+        text = text// &
+            '            return 0.0;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        return ldexp(frexp(x, &e), (int)y);'//NL
+        text = text// &
+            '    case 6:'//NL
+        text = text// &
+            '        return x > y ? x - y : 0.0;'//NL
+        text = text// &
+            '    case 7:'//NL
+        text = text// &
+            '        return j0(x);'//NL
+        text = text// &
+            '    case 8:'//NL
+        text = text// &
+            '        return j1(x);'//NL
+        text = text// &
+            '    case 9:'//NL
+        text = text// &
+            '        return y0(x);'//NL
+        text = text// &
+            '    case 10:'//NL
+        text = text// &
+            '        return y1(x);'//NL
+        text = text// &
+            '    case 11:'//NL
+        text = text// &
+            '        return jn((int)y, x);'//NL
+        text = text// &
+            '    default:'//NL
+        text = text// &
+            '        return yn((int)y, x);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'double _ffc_real8(int op, double x, double y) {'//NL
+        text = text// &
+            '    if (op == 3) {'//NL
+        text = text// &
+            '        return nextafter(x, y > 0.0 ? HUGE_VAL : -HUGE_VAL);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return ffc_real_model(op, x, y, DBL_MANT_DIG, DBL_MIN);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'float _ffc_real4(int op, float x, float y) {'//NL
+        text = text// &
+            '    if (op == 3) {'//NL
+        text = text// &
+            '        return nextafterf(x, y > 0.0f ? HUGE_VALF : -HUGE_VALF);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return (float)ffc_real_model(op, x, y, FLT_MANT_DIG, FLT_MIN);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* EXPONENT (16.9.75) of a real of either kind, 0 for zero. */'//NL
+        text = text// &
+            'int _ffc_exponent(double x) {'//NL
+        text = text// &
+            '    int e = 0;'//NL
+        text = text//NL
+        text = text// &
+            '    if (x != 0.0) {'//NL
+        text = text// &
+            '        frexp(x, &e);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return e;'//NL
+        text = text// &
+            '}'//NL
     end subroutine ffc_runtime_source_text
 
 end module ffc_runtime_source
