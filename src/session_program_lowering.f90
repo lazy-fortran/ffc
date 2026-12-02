@@ -11540,6 +11540,13 @@ module session_program_lowering_impl
             integer, intent(in) :: symbol_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine release_owned_character_storage
+        module subroutine initialize_fixed_character_result(context, &
+                                                            symbol_index, &
+                                                            error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: symbol_index
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine initialize_fixed_character_result
         module subroutine bind_character_parameter_symbol(context, &
                                                           symbol_index, &
                                                           error_msg)
