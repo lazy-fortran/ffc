@@ -610,5 +610,50 @@ subroutine case_test_session_c_interop_compiler()
         ' wz'//new_line('a'), &
         'bindc_char_array_dummy')) stop 19
 
+    ! C_LOC of a character scalar is the address of its first character, and
+    ! a character pointer prints its own length of that storage
+    ! (F2018 18.2.3.6).
+    if (.not. expect_output( &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'integer(c_size_t) function strlen(p) bind(c)'//new_line('a')// &
+        'import :: c_ptr, c_size_t'//new_line('a')// &
+        'type(c_ptr), value :: p'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'character(kind=c_char, len=8), target :: s'//new_line('a')// &
+        'character(kind=c_char), pointer :: c'//new_line('a')// &
+        's = ''abc''//c_null_char'//new_line('a')// &
+        'print *, strlen(c_loc(s))'//new_line('a')// &
+        'call c_f_pointer(c_loc(s), c)'//new_line('a')// &
+        'print *, c'//new_line('a')// &
+        'end program main', &
+        '                    3'//new_line('a')// &
+        ' a'//new_line('a'), &
+        '/tmp/ffc_session_c_loc_character_test')) stop 20
+
+    ! C_F_STRPOINTER on C_LOC of TARGET character storage: the view stops at
+    ! the C null or after NCHARS characters and aliases the source
+    ! (F2023 18.2.3.5, #786).
+    if (.not. expect_output( &
+        'program p'//new_line('a')// &
+        'use iso_c_binding,only:c_char,c_loc,c_f_strpointer,c_null_char'//new_line('a')// &
+        'character(kind=c_char,len=3),target :: s'//new_line('a')// &
+        'character(kind=c_char,len=:),pointer :: pstr'//new_line('a')// &
+        's=''ab''//c_null_char'//new_line('a')// &
+        'call c_f_strpointer(c_loc(s),pstr,3)'//new_line('a')// &
+        'print *,len(pstr),pstr'//new_line('a')// &
+        'pstr(1:1) = ''X'''//new_line('a')// &
+        'print *, s(1:2)'//new_line('a')// &
+        'call c_f_strpointer(c_loc(s),pstr,1)'//new_line('a')// &
+        'print *,len(pstr),pstr'//new_line('a')// &
+        'end program p', &
+        '           2 ab'//new_line('a')// &
+        ' Xb'//new_line('a')// &
+        '           1 X'//new_line('a'), &
+        '/tmp/ffc_session_c_f_strpointer_cptr_test')) stop 21
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

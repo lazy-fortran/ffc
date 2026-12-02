@@ -69,12 +69,23 @@ contains
                 call define_deferred_character_symbol(context, node%var_names(i), &
                                                       error_msg)
                 if (len_trim(error_msg) > 0) return
+                call mark_pointer(node%var_names(i))
             end do
         else if (allocated(node%var_name)) then
             call define_deferred_character_symbol(context, node%var_name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call mark_pointer(node%var_name)
         else
             error_msg = 'pointer declaration did not expose a variable name'
         end if
+    contains
+        subroutine mark_pointer(name)
+            character(len=*), intent(in) :: name
+            integer :: index
+
+            index = find_symbol_compat(context, name)
+            if (index > 0) context%symbols(index)%is_pointer = .true.
+        end subroutine mark_pointer
     end subroutine define_deferred_character_pointer
 
     subroutine scalar_character_cstring_symbol(arena, node_index, context, &
