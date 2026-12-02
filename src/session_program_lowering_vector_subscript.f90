@@ -449,6 +449,12 @@ contains
             end if
         end select
 
+        if (.not. is_scalar_broadcast_rhs(arena, value_index, context)) then
+            call materialise_vector_subscript_expression(arena, value_index, &
+                context, vk, extent, values, error_msg)
+            return
+        end if
+
         ! Scalar broadcast.
         call lower_vector_subscript_scalar(arena, value_index, context, vk, &
                                            scalar_value, error_msg)
@@ -457,6 +463,38 @@ contains
             values(k) = scalar_value
         end do
     end subroutine materialise_vector_subscript_rhs
+
+    subroutine materialise_vector_subscript_expression(arena, value_index, &
+                                                       context, vk, extent, &
+                                                       values, error_msg)
+        ! Any other array expression is assigned to a temporary of the
+        ! target's element type through the ordinary array assignment, so
+        ! `a(v) = a(v) + 1` reads every element before the scatter.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: value_index
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: vk
+        integer, intent(in) :: extent
+        type(lr_operand_desc_t), intent(inout) :: values(:)
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(assignment_node) :: assignment
+        integer :: temp, k
+
+        call create_array_expression_temp(context, vk, extent, 0, temp, error_msg)
+        if (len_trim(error_msg) > 0) return
+        assignment%target_index = 0
+        assignment%value_index = value_index
+        assignment%line = get_node_line(arena, value_index)
+        assignment%column = get_node_column(arena, value_index)
+        call lower_array_whole_assignment(arena, assignment, temp, context, &
+                                          error_msg)
+        if (len_trim(error_msg) > 0) return
+        do k = 1, extent
+            call load_array_linear_element(context, temp, int(k - 1, c_int64_t), &
+                                           values(k), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+    end subroutine materialise_vector_subscript_expression
 
     subroutine lower_vector_subscript_scalar(arena, expr_index, context, vk, &
                                              value, error_msg)
