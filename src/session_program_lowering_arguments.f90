@@ -1503,9 +1503,37 @@ contains
         type(lr_operand_desc_t), intent(out) :: descriptor
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: value, data_addr_slot, type_slot, value_addr
-        integer :: value_kind
+        type(lr_operand_desc_t) :: type_value
+        character(len=:), allocatable :: name
+        integer :: value_kind, sym
         integer(c_int64_t) :: type_id
 
+        ! A class(*) scalar passes its own data and type id on.
+        if (is_identifier(arena, node_index)) then
+            call get_identifier_name(arena, node_index, name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            sym = resolve_symbol_at_node(context, node_index, name)
+            if (sym > 0) then
+                if (context%symbols(sym)%value_kind == VALUE_CLASS_STAR .and. &
+                    context%symbols(sym)%array_rank == 0) then
+                    if (.not. emit_ptr_load(context%session, &
+                            context%symbols(sym)%deferred_data, value_addr, &
+                            error_msg)) return
+                    if (.not. emit_i64_load(context%session, &
+                            context%symbols(sym)%deferred_length, type_value, &
+                            error_msg)) return
+                    call allocate_deferred_char_descriptor(context, descriptor, &
+                        data_addr_slot, type_slot, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    if (.not. emit_ptr_store(context%session, value_addr, &
+                            data_addr_slot, error_msg)) return
+                    if (.not. emit_i64_store(context%session, type_value, &
+                            type_slot, error_msg)) return
+                    call set_empty(error_msg)
+                    return
+                end if
+            end if
+        end if
         ! Literal suffixes determine the actual kind at a class(*) boundary;
         ! using only the contextual default would misclassify 2.5d0 as real(4).
         if (is_real_literal(arena, node_index)) then

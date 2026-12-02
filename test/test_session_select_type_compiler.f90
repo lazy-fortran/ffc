@@ -34,6 +34,7 @@ subroutine case_test_session_select_type_compiler()
     if (.not. test_host_select_type_type_is()) all_passed = .false.
     if (.not. test_host_select_type_extension()) all_passed = .false.
     if (.not. test_type_inquiry_intrinsics()) all_passed = .false.
+    if (.not. test_class_star_allocate_real_source()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: class(*) and select type lower through direct LIRIC'
@@ -314,5 +315,42 @@ contains
         test_type_inquiry_intrinsics = expect_output_matches_gfortran(source, &
             'select_type_type_inquiry')
     end function test_type_inquiry_intrinsics
+
+    logical function test_class_star_allocate_real_source()
+        ! A class(*) allocatable takes real(8) and real SOURCE= values, and
+        ! passes them on to a class(*) dummy whose SELECT TYPE finds the kind.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  class(*), allocatable :: u, v, w'//new_line('a')// &
+            '  real(8) :: d'//new_line('a')// &
+            '  real :: x'//new_line('a')// &
+            '  d = 2.5d0'//new_line('a')// &
+            '  x = 1.25'//new_line('a')// &
+            '  allocate (u, source=d)'//new_line('a')// &
+            '  allocate (v, source=2.0d0*d)'//new_line('a')// &
+            '  allocate (w, source=x)'//new_line('a')// &
+            '  call show(u)'//new_line('a')// &
+            '  call show(v)'//new_line('a')// &
+            '  call show(w)'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine show(a)'//new_line('a')// &
+            '    class(*), intent(in) :: a'//new_line('a')// &
+            '    select type (a)'//new_line('a')// &
+            '    type is (integer)'//new_line('a')// &
+            '      print *, ''integer'', a'//new_line('a')// &
+            '    type is (real(8))'//new_line('a')// &
+            '      print *, ''real(8)'', a'//new_line('a')// &
+            '    type is (real)'//new_line('a')// &
+            '      print *, ''real'', a'//new_line('a')// &
+            '    class default'//new_line('a')// &
+            '      print *, ''other'''//new_line('a')// &
+            '    end select'//new_line('a')// &
+            '  end subroutine show'//new_line('a')// &
+            'end program main'
+
+        test_class_star_allocate_real_source = expect_output_matches_gfortran(source, &
+            'select_type_class_star_real_source')
+    end function test_class_star_allocate_real_source
 
 end subroutine case_test_session_select_type_compiler
