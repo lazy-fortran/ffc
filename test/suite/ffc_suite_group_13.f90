@@ -45,6 +45,8 @@ module ffc_suite_group_13
         case_test_session_runtime_rank2_sum_compiler
     use ffc_case_test_session_runtime_rank4_array_compiler, only: &
         case_test_session_runtime_rank4_array_compiler
+    use ffc_case_test_session_runtime_read_compiler, only: &
+        case_test_session_runtime_read_compiler
     use ffc_case_test_session_save_attribute_compiler, only: &
         case_test_session_save_attribute_compiler
     use ffc_case_test_session_save_module_shadow_compiler, only: &
@@ -61,10 +63,6 @@ module ffc_suite_group_13
         case_test_session_scalar_intrinsics_compiler
     use ffc_case_test_session_scalar_pointer_compiler, only: &
         case_test_session_scalar_pointer_compiler
-    use ffc_case_test_session_scalar_print_compiler, only: &
-        case_test_session_scalar_print_compiler
-    use ffc_case_test_session_scalar_procedure_call_compiler, only: &
-        case_test_session_scalar_procedure_call_compiler
     implicit none
     private
     public :: run_group
@@ -121,6 +119,8 @@ contains
             call case_test_session_runtime_rank2_sum_compiler()
         case ("test_session_runtime_rank4_array_compiler")
             call case_test_session_runtime_rank4_array_compiler()
+        case ("test_session_runtime_read_compiler")
+            call case_test_session_runtime_read_compiler()
         case ("test_session_save_attribute_compiler")
             call case_test_session_save_attribute_compiler()
         case ("test_session_save_module_shadow_compiler")
@@ -137,10 +137,6 @@ contains
             call case_test_session_scalar_intrinsics_compiler()
         case ("test_session_scalar_pointer_compiler")
             call case_test_session_scalar_pointer_compiler()
-        case ("test_session_scalar_print_compiler")
-            call case_test_session_scalar_print_compiler()
-        case ("test_session_scalar_procedure_call_compiler")
-            call case_test_session_scalar_procedure_call_compiler()
         case default
             matched = .false.
         end select

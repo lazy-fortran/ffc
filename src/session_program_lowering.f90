@@ -3225,6 +3225,20 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_runtime_formatted_write
+        logical module function runtime_read_applies(arena, node, context) &
+                result(applies)
+            type(ast_arena_t), intent(in) :: arena
+            type(read_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(in) :: context
+        end function runtime_read_applies
+        module subroutine lower_runtime_read(arena, node_index, node, context, &
+                                             error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(read_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_runtime_read
         module subroutine lower_write_file(arena, node, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(write_statement_node), intent(in) :: node

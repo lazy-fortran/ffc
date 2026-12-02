@@ -1137,6 +1137,20 @@ struct ffc_xfer {
     long long rlen;
     long long rcap;
     long long rpos;
+    int input;
+    int unit;
+    int list;
+    int handles;
+    int status;
+    int blank_zero;
+    int ld_slash;
+    int ld_repeat;
+    int ld_rep_null;
+    int ld_rep_quoted;
+    int lo_char;
+    char *tok;
+    long long tlen;
+    long long tcap;
 };
 
 static struct ffc_xfer ffc_xfers[FFC_FMT_DEPTH];
@@ -1529,7 +1543,13 @@ static void ffc_rec_fill(struct ffc_xfer *x, char c,
 
 /* Ends the current record. newline is 0 only for the record a
  * nonadvancing WRITE leaves open. */
+static void ffc_rd_record(struct ffc_xfer *x);
+
 static void ffc_rec_emit(struct ffc_xfer *x, int newline) {
+    if (x->input) {
+        ffc_rd_record(x);
+        return;
+    }
     if (x->ibuf != NULL) {
         char *dst;
         if (x->irec >= x->nrec) {
@@ -1596,7 +1616,11 @@ static struct ffc_fnode *ffc_fmt_advance(struct ffc_xfer *x,
             continue;
         }
         case FFC_FK_STR:
-            ffc_rec_put(x, x->pool + n->str, n->len);
+            if (x->input) {
+                x->rpos += n->len;
+            } else {
+                ffc_rec_put(x, x->pool + n->str, n->len);
+            }
             break;
         case FFC_FK_X:
         case FFC_FK_TR:
@@ -1631,7 +1655,10 @@ static struct ffc_fnode *ffc_fmt_advance(struct ffc_xfer *x,
             x->scale = n->w;
             break;
         case FFC_FK_BN:
+            x->blank_zero = 0;
+            break;
         case FFC_FK_BZ:
+            x->blank_zero = 1;
             break;
         case FFC_FK_DC:
             x->dec_comma = 1;
@@ -1657,9 +1684,17 @@ static struct ffc_fnode *ffc_fmt_advance(struct ffc_xfer *x,
     }
 }
 
+/* A NULL format, or a negative length, selects list-directed
+ * editing. */
 static void ffc_xfer_start(struct ffc_xfer *x, const char *fmt,
                            long long fmt_len) {
-    ffc_fmt_parse(x, fmt, fmt_len);
+    x->list = fmt == NULL || fmt_len < 0;
+    if (x->list) {
+        x->nnodes = 0;
+        x->pool_len = 0;
+    } else {
+        ffc_fmt_parse(x, fmt, fmt_len);
+    }
     x->pc = 0;
     x->rep_left = 0;
     x->gdepth = 0;
@@ -1670,6 +1705,10 @@ static void ffc_xfer_start(struct ffc_xfer *x, const char *fmt,
     x->dec_comma = 0;
     x->rlen = 0;
     x->rpos = 0;
+    x->input = 0;
+    x->status = 0;
+    x->lo_char = 0;
+    x->blank_zero = 0;
 }
 
 static struct ffc_xfer *ffc_xfer_push(void) {
@@ -1722,7 +1761,9 @@ void _ffc_fmt_begin_internal(char *buf, long long reclen,
 
 int _ffc_fmt_end(void) {
     struct ffc_xfer *x = ffc_xfer_top();
-    ffc_fmt_advance(x, 1);
+    if (!x->list) {
+        ffc_fmt_advance(x, 1);
+    }
     if (x->ibuf != NULL) {
         if (x->rlen > 0 || x->irec == 0) {
             ffc_rec_emit(x, 1);
@@ -2130,10 +2171,56 @@ static void ffc_put_real(struct ffc_xfer *x, struct ffc_fnode *n,
     }
 }
 
+/* List-directed output (F2018 13.10.4) in gfortran's layout:
+ * a blank starts each record and separates items, except
+ * between two character items. Integers are right-justified
+ * in 4, 6, 11 or 20 columns by kind, and reals take 9 or 17
+ * significant digits under G editing with a 1P exponent form,
+ * in 16 or 25 columns. */
+static void ffc_lo_sep(struct ffc_xfer *x, int is_char) {
+    if (x->item == 1 || !(is_char && x->lo_char)) {
+        ffc_rec_put(x, " ", 1);
+    }
+    x->lo_char = is_char;
+}
+
+static void ffc_lo_int(struct ffc_xfer *x, long long v,
+                       int kind) {
+    char buf[32];
+    int w = kind == 1 ? 4 : kind == 2 ? 6 : kind == 8 ? 20 : 11;
+    int n = snprintf(buf, sizeof buf, "%lld", v);
+    ffc_lo_sep(x, 0);
+    ffc_put_field(x, buf, n, w);
+}
+
+static void ffc_lo_real(struct ffc_xfer *x, double v,
+                        int kind) {
+    int d = kind == 8 ? 17 : 9;
+    int w = kind == 8 ? 25 : 16;
+    int e = kind == 8 ? 3 : 2;
+    char digits[64];
+    int exp;
+    ffc_lo_sep(x, 0);
+    if (ffc_isnan(v) || ffc_isinf(v)) {
+        ffc_put_special(x, v, w);
+        return;
+    }
+    exp = v == 0.0 ? 1 : ffc_sig_digits(ffc_fabs(v), d, digits);
+    if (exp >= 0 && exp <= d) {
+        ffc_put_g(x, v, w, d, e);
+    } else {
+        ffc_put_e(x, v, w, d - 1, e, 'E', 1);
+    }
+}
+
 void _ffc_fmt_int(long long v, int kind) {
     struct ffc_xfer *x = ffc_xfer_top();
     struct ffc_fnode *n;
     x->item++;
+    if (x->list) {
+        ffc_lo_int(x, v, kind);
+        return;
+    }
     n = ffc_fmt_advance(x, 0);
     switch (n->kind) {
     case FFC_FK_I:
@@ -2160,6 +2247,10 @@ void _ffc_fmt_real(double v, int kind) {
     struct ffc_xfer *x = ffc_xfer_top();
     struct ffc_fnode *n;
     x->item++;
+    if (x->list) {
+        ffc_lo_real(x, v, kind);
+        return;
+    }
     n = ffc_fmt_advance(x, 0);
     if (n->kind == FFC_FK_B || n->kind == FFC_FK_O ||
         n->kind == FFC_FK_Z) {
@@ -2188,6 +2279,11 @@ void _ffc_fmt_logical(int v) {
     struct ffc_fnode *n;
     int w;
     x->item++;
+    if (x->list) {
+        ffc_lo_sep(x, 0);
+        ffc_rec_put(x, v ? "T" : "F", 1);
+        return;
+    }
     n = ffc_fmt_advance(x, 0);
     if (n->kind != FFC_FK_L && n->kind != FFC_FK_G) {
         ffc_fmt_type_error(x, n->kind == FFC_FK_A ? "CHARACTER"
@@ -2204,6 +2300,11 @@ void _ffc_fmt_char(const char *s, long long len) {
     struct ffc_fnode *n;
     long long w;
     x->item++;
+    if (x->list) {
+        ffc_lo_sep(x, 1);
+        ffc_rec_put(x, s, len);
+        return;
+    }
     n = ffc_fmt_advance(x, 0);
     if (n->kind != FFC_FK_A && n->kind != FFC_FK_G) {
         ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"
@@ -2264,4 +2365,714 @@ long long _ffc_bits(int op, long long i, long long n, int bits) {
         r |= ~width;
     }
     return (long long)r;
+}
+
+/* ---- Formatted and list-directed input transfer ------------ */
+
+/* READ interprets its format, or the list-directed rules of
+ * F2018 13.10.3, at run time on whole records, the input mirror
+ * of the output transfer above. A statement runs as
+ * _ffc_rd_begin*, one _ffc_rd_<type> call per input item and
+ * _ffc_rd_end, which returns the IOSTAT= value. After the first
+ * error or end-of-file condition the remaining items are left
+ * unchanged. Records shorter than a field are blank padded,
+ * which is PAD='YES'. */
+
+#define FFC_IOSTAT_READ_VALUE 5010
+
+static void ffc_rd_fail(struct ffc_xfer *x, int status) {
+    if (x->status == 0) {
+        x->status = status;
+    }
+}
+
+/* Loads the next record into x->rec, or sets end of file. */
+static void ffc_rd_record(struct ffc_xfer *x) {
+    x->rlen = 0;
+    x->rpos = 0;
+    if (x->status != 0) {
+        return;
+    }
+    if (x->ibuf != NULL) {
+        if (x->irec >= x->nrec) {
+            ffc_rd_fail(x, FFC_IOSTAT_END);
+            return;
+        }
+        ffc_rec_reserve(x, x->ilen);
+        memcpy(x->rec, x->ibuf + x->irec * x->ilen,
+               (size_t)x->ilen);
+        x->rlen = x->ilen;
+        x->irec++;
+        return;
+    }
+    if (x->fp == NULL) {
+        ffc_rd_fail(x, FFC_IOSTAT_NOUNIT);
+        return;
+    }
+    for (;;) {
+        int c = getc(x->fp);
+        if (c == EOF) {
+            if (x->rlen == 0) {
+                ffc_rd_fail(x, FFC_IOSTAT_END);
+            }
+            return;
+        }
+        if (c == '\n') {
+            if (x->rlen > 0 && x->rec[x->rlen - 1] == '\r') {
+                x->rlen--;
+            }
+            return;
+        }
+        ffc_rec_reserve(x, x->rlen + 1);
+        x->rec[x->rlen++] = (char)c;
+    }
+}
+
+static struct ffc_xfer *ffc_rd_push(const char *fmt,
+                                    long long fmt_len,
+                                    int handles) {
+    struct ffc_xfer *x = ffc_xfer_push();
+    ffc_xfer_start(x, fmt, fmt_len);
+    x->input = 1;
+    x->handles = handles;
+    x->ld_slash = 0;
+    x->ld_repeat = 0;
+    x->ld_rep_null = 0;
+    x->ld_rep_quoted = 0;
+    x->tlen = 0;
+    return x;
+}
+
+/* Begins a READ from an external unit. A NULL format, or a
+ * negative length, selects list-directed input. handles is
+ * nonzero when the statement has IOSTAT=, END= or ERR=, and
+ * otherwise an error or end of file stops the program. */
+void _ffc_rd_begin(int unit, const char *fmt, long long fmt_len,
+                   int handles) {
+    struct ffc_xfer *x = ffc_rd_push(fmt, fmt_len, handles);
+    x->unit = unit;
+    x->ibuf = NULL;
+    x->fp = _ffc_unit_file_read(unit);
+    ffc_rd_record(x);
+}
+
+/* Begins a READ from an internal file of nrec records of reclen
+ * characters each. */
+void _ffc_rd_begin_internal(const char *buf, long long reclen,
+                            long long nrec, const char *fmt,
+                            long long fmt_len, int handles) {
+    struct ffc_xfer *x = ffc_rd_push(fmt, fmt_len, handles);
+    x->unit = -1;
+    x->fp = NULL;
+    x->ibuf = (char *)buf;
+    x->ilen = reclen;
+    x->nrec = nrec;
+    x->irec = 0;
+    ffc_rd_record(x);
+}
+
+int _ffc_rd_end(void) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    int status;
+    if (!x->list && x->status == 0) {
+        ffc_fmt_advance(x, 1);
+    }
+    status = x->status;
+    ffc_xfer_depth--;
+    ffc_unit_last_status = status;
+    if (status != 0 && !x->handles) {
+        char msg[96];
+        if (status == FFC_IOSTAT_READ_VALUE) {
+            snprintf(msg, sizeof msg,
+                     "Bad value during read of item %d", x->item);
+            ffc_fmt_fatal(msg);
+        }
+        ffc_fmt_fatal(ffc_iostat_text(status));
+    }
+    return status;
+}
+
+static int ffc_rd_char_at(struct ffc_xfer *x, long long i) {
+    return i < x->rlen ? (unsigned char)x->rec[i] : ' ';
+}
+
+static void ffc_tok_put(struct ffc_xfer *x, char c) {
+    if (x->tlen + 1 >= x->tcap) {
+        x->tcap = x->tcap ? 2 * x->tcap : 64;
+        x->tok = realloc(x->tok, (size_t)x->tcap);
+        if (x->tok == NULL) {
+            ffc_fmt_fatal("out of memory");
+        }
+    }
+    x->tok[x->tlen++] = c;
+    x->tok[x->tlen] = '\0';
+}
+
+static int ffc_blank(char c) {
+    return c == ' ' || c == '\t';
+}
+
+static int ffc_ld_is_sep(struct ffc_xfer *x, int c) {
+    return c == ' ' || c == '\t' || c == '/' ||
+           c == (x->dec_comma ? ';' : ',');
+}
+
+/* Skips blanks, and records while at their end, up to the next
+ * nonblank character. Returns 0 at end of file. */
+static int ffc_ld_skip_blanks(struct ffc_xfer *x) {
+    for (;;) {
+        while (x->rpos < x->rlen && ffc_blank(x->rec[x->rpos])) {
+            x->rpos++;
+        }
+        if (x->rpos < x->rlen) {
+            return 1;
+        }
+        ffc_rd_record(x);
+        if (x->status != 0) {
+            return 0;
+        }
+    }
+}
+
+/* After a value: blanks, then at most one value separator, as
+ * long as it lies in the same record. A slash ends the input
+ * list. */
+static void ffc_ld_after_value(struct ffc_xfer *x) {
+    while (x->rpos < x->rlen && ffc_blank(x->rec[x->rpos])) {
+        x->rpos++;
+    }
+    if (x->rpos >= x->rlen) {
+        return;
+    }
+    if (x->rec[x->rpos] == (x->dec_comma ? ';' : ',')) {
+        x->rpos++;
+    } else if (x->rec[x->rpos] == '/') {
+        x->rpos++;
+        x->ld_slash = 1;
+    }
+}
+
+/* The next list-directed value as text in x->tok. Returns 1 for
+ * a value, 0 for a null value or after a slash, which leave the
+ * item unchanged, and -1 on end of file. quoted is set for a
+ * delimited character constant. */
+static int ffc_ld_value(struct ffc_xfer *x, int *quoted) {
+    int c;
+    long long start;
+    *quoted = x->ld_rep_quoted;
+    if (x->ld_slash) {
+        return 0;
+    }
+    if (x->ld_repeat > 0) {
+        x->ld_repeat--;
+        return x->ld_rep_null ? 0 : 1;
+    }
+    *quoted = 0;
+    x->ld_rep_quoted = 0;
+    x->tlen = 0;
+    if (x->tcap > 0) {
+        x->tok[0] = '\0';
+    }
+    if (!ffc_ld_skip_blanks(x)) {
+        return -1;
+    }
+    c = (unsigned char)x->rec[x->rpos];
+    if (c == (x->dec_comma ? ';' : ',')) {
+        x->rpos++;
+        return 0;
+    }
+    if (c == '/') {
+        x->rpos++;
+        x->ld_slash = 1;
+        return 0;
+    }
+    /* r*c and r* repeat forms. */
+    start = x->rpos;
+    while (x->rpos < x->rlen && x->rec[x->rpos] >= '0' &&
+           x->rec[x->rpos] <= '9') {
+        x->rpos++;
+    }
+    if (x->rpos > start && x->rpos < x->rlen &&
+        x->rec[x->rpos] == '*') {
+        int r = atoi(x->rec + start);
+        x->rpos++;
+        if (r <= 0) {
+            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            return -1;
+        }
+        if (x->rpos >= x->rlen ||
+            ffc_ld_is_sep(x, x->rec[x->rpos])) {
+            x->ld_repeat = r - 1;
+            x->ld_rep_null = 1;
+            ffc_ld_after_value(x);
+            return 0;
+        }
+        x->ld_repeat = r - 1;
+        x->ld_rep_null = 0;
+    } else {
+        x->rpos = start;
+    }
+    c = (unsigned char)x->rec[x->rpos];
+    if (c == '\'' || c == '"') {
+        *quoted = 1;
+        x->ld_rep_quoted = 1;
+        x->rpos++;
+        for (;;) {
+            if (x->rpos >= x->rlen) {
+                ffc_rd_record(x);
+                if (x->status != 0) {
+                    return -1;
+                }
+                continue;
+            }
+            if ((unsigned char)x->rec[x->rpos] == c) {
+                if (x->rpos + 1 < x->rlen &&
+                    (unsigned char)x->rec[x->rpos + 1] == c) {
+                    ffc_tok_put(x, (char)c);
+                    x->rpos += 2;
+                    continue;
+                }
+                x->rpos++;
+                break;
+            }
+            ffc_tok_put(x, x->rec[x->rpos++]);
+        }
+    } else if (c == '(') {
+        /* A complex constant may break across records after
+         * either part. */
+        for (;;) {
+            if (x->rpos >= x->rlen) {
+                ffc_rd_record(x);
+                if (x->status != 0) {
+                    return -1;
+                }
+                continue;
+            }
+            c = (unsigned char)x->rec[x->rpos++];
+            if (c != ' ' && c != '\t') {
+                ffc_tok_put(x, (char)c);
+            }
+            if (c == ')') {
+                break;
+            }
+        }
+    } else {
+        while (x->rpos < x->rlen &&
+               !ffc_ld_is_sep(x, x->rec[x->rpos])) {
+            ffc_tok_put(x, x->rec[x->rpos++]);
+        }
+    }
+    if (x->tlen == 0) {
+        ffc_tok_put(x, '\0');
+        x->tlen = 0;
+    }
+    ffc_ld_after_value(x);
+    return 1;
+}
+
+/* Formatted input field of width w at the record position, blank
+ * padded past the record end. A comma ends the field early, as
+ * in other processors. */
+static void ffc_rd_field(struct ffc_xfer *x, long long w) {
+    long long k;
+    x->tlen = 0;
+    ffc_tok_put(x, '\0');
+    x->tlen = 0;
+    if (w == 0) {
+        /* Width 0 is invalid on input, and like other processors
+         * this reads the next blank-delimited field. */
+        while (x->rpos < x->rlen && ffc_blank(x->rec[x->rpos])) {
+            x->rpos++;
+        }
+        w = 0;
+        while (x->rpos + w < x->rlen &&
+               !ffc_ld_is_sep(x, x->rec[x->rpos + w])) {
+            w++;
+        }
+    }
+    for (k = 0; k < w; k++) {
+        int c = ffc_rd_char_at(x, x->rpos);
+        x->rpos++;
+        if (c == (x->dec_comma ? ';' : ',')) {
+            break;
+        }
+        ffc_tok_put(x, (char)c);
+    }
+}
+
+/* Removes blanks from a numeric field, or turns embedded and
+ * trailing blanks into zeros under BZ editing. */
+static void ffc_rd_blanks(struct ffc_xfer *x) {
+    long long i, j = 0, first = 0;
+    while (first < x->tlen && x->tok[first] == ' ') {
+        first++;
+    }
+    for (i = first; i < x->tlen; i++) {
+        if (x->tok[i] == ' ' || x->tok[i] == '\t') {
+            if (x->blank_zero) {
+                x->tok[j++] = '0';
+            }
+        } else {
+            x->tok[j++] = x->tok[i];
+        }
+    }
+    x->tlen = j;
+    x->tok[j] = '\0';
+}
+
+static int ffc_parse_int(const char *s, int base,
+                         long long *out) {
+    unsigned long long v = 0;
+    int neg = 0;
+    int digits = 0;
+    if (*s == '+' || *s == '-') {
+        neg = *s == '-';
+        s++;
+    }
+    for (; *s != '\0'; s++) {
+        int c = toupper((unsigned char)*s);
+        int dv = c >= '0' && c <= '9' ? c - '0'
+               : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 99;
+        if (dv >= base) {
+            return 0;
+        }
+        v = v * (unsigned)base + (unsigned)dv;
+        digits++;
+    }
+    if (digits == 0) {
+        return 0;
+    }
+    *out = neg ? -(long long)v : (long long)v;
+    return 1;
+}
+
+/* A real field: an optional exponent letter E, D or Q, or a
+ * signed exponent without letter. Without a decimal point the
+ * last d digits are the fraction, and without an exponent the
+ * scale factor divides the value (F2018 13.7.2.3.2). d < 0 is
+ * list-directed input, where neither applies. */
+static int ffc_parse_real(struct ffc_xfer *x, const char *s,
+                          int d, double *out) {
+    char buf[512];
+    char *end;
+    size_t n = 0;
+    int point = 0, expo = 0, digits = 0;
+    char dp = x->dec_comma ? ',' : '.';
+    const char *p = s + (s[0] == '+' || s[0] == '-');
+    double v;
+    if (strlen(s) + 4 >= sizeof buf) {
+        return 0;
+    }
+    if (toupper((unsigned char)*p) == 'I' ||
+        toupper((unsigned char)*p) == 'N') {
+        v = strtod(s, &end);
+        if (end == s || *end != '\0') {
+            return 0;
+        }
+        *out = v;
+        return 1;
+    }
+    p = s;
+    if (*p == '+' || *p == '-') {
+        buf[n++] = *p++;
+    }
+    for (; *p != '\0'; p++) {
+        char c = (char)toupper((unsigned char)*p);
+        if (c >= '0' && c <= '9') {
+            buf[n++] = c;
+            digits++;
+        } else if (c == dp && !point && !expo) {
+            buf[n++] = '.';
+            point = 1;
+        } else if (expo || digits == 0) {
+            return 0;
+        } else if (c == 'E' || c == 'D' || c == 'Q') {
+            buf[n++] = 'E';
+            expo = 1;
+            if (p[1] == '+' || p[1] == '-') {
+                buf[n++] = *++p;
+            }
+        } else if (c == '+' || c == '-') {
+            buf[n++] = 'E';
+            buf[n++] = c;
+            expo = 1;
+        } else {
+            return 0;
+        }
+    }
+    if (digits == 0 || (expo && (buf[n - 1] < '0' ||
+                                 buf[n - 1] > '9'))) {
+        return 0;
+    }
+    buf[n] = '\0';
+    v = strtod(buf, &end);
+    if (*end != '\0') {
+        return 0;
+    }
+    if (d >= 0) {
+        if (!point && d > 0) {
+            v /= ffc_pow10(d);
+        }
+        if (!expo && x->scale != 0) {
+            v /= ffc_pow10(x->scale);
+        }
+    }
+    *out = v;
+    return 1;
+}
+
+static void ffc_store_int(void *p, int kind, long long v) {
+    switch (kind) {
+    case 1: {
+        signed char c = (signed char)v;
+        memcpy(p, &c, 1);
+        break;
+    }
+    case 2: {
+        short h = (short)v;
+        memcpy(p, &h, 2);
+        break;
+    }
+    case 8:
+        memcpy(p, &v, 8);
+        break;
+    default: {
+        int i = (int)v;
+        memcpy(p, &i, 4);
+    }
+    }
+}
+
+static void ffc_store_real(void *p, int kind, double v) {
+    if (kind == 4) {
+        float f = (float)v;
+        memcpy(p, &f, 4);
+    } else {
+        memcpy(p, &v, 8);
+    }
+}
+
+static int ffc_parse_logical(const char *s, int *out) {
+    while (*s == ' ') {
+        s++;
+    }
+    if (*s == '.') {
+        s++;
+    }
+    switch (toupper((unsigned char)*s)) {
+    case 'T':
+        *out = 1;
+        return 1;
+    case 'F':
+        *out = 0;
+        return 1;
+    }
+    return 0;
+}
+
+/* The next data edit descriptor for an input item, or NULL once
+ * the transfer has failed. */
+static struct ffc_fnode *ffc_rd_node(struct ffc_xfer *x) {
+    x->item++;
+    if (x->status != 0) {
+        return NULL;
+    }
+    return ffc_fmt_advance(x, 0);
+}
+
+static long long ffc_rd_width(struct ffc_fnode *n,
+                              long long dflt) {
+    return n->w >= 0 ? n->w : dflt;
+}
+
+void _ffc_rd_int(void *p, int kind) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    long long v;
+    if (x->list) {
+        int quoted;
+        x->item++;
+        if (x->status != 0 || ffc_ld_value(x, &quoted) != 1) {
+            return;
+        }
+        if (quoted || !ffc_parse_int(x->tok, 10, &v)) {
+            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            return;
+        }
+    } else {
+        struct ffc_fnode *n = ffc_rd_node(x);
+        int base = 10;
+        if (n == NULL) {
+            return;
+        }
+        switch (n->kind) {
+        case FFC_FK_B: base = 2; break;
+        case FFC_FK_O: base = 8; break;
+        case FFC_FK_Z: base = 16; break;
+        case FFC_FK_I:
+        case FFC_FK_G:
+            break;
+        default:
+            ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"
+                               : n->kind == FFC_FK_A ? "CHARACTER"
+                               : "REAL", "INTEGER");
+        }
+        ffc_rd_field(x, ffc_rd_width(n, 1));
+        ffc_rd_blanks(x);
+        if (x->tlen == 0) {
+            v = 0;
+        } else if (!ffc_parse_int(x->tok, base, &v)) {
+            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            return;
+        }
+    }
+    ffc_store_int(p, kind, v);
+}
+
+void _ffc_rd_real(void *p, int kind) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    double v;
+    if (x->list) {
+        int quoted;
+        x->item++;
+        if (x->status != 0 || ffc_ld_value(x, &quoted) != 1) {
+            return;
+        }
+        if (quoted || !ffc_parse_real(x, x->tok, -1, &v)) {
+            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            return;
+        }
+    } else {
+        struct ffc_fnode *n = ffc_rd_node(x);
+        if (n == NULL) {
+            return;
+        }
+        switch (n->kind) {
+        case FFC_FK_F: case FFC_FK_E: case FFC_FK_EN:
+        case FFC_FK_ES: case FFC_FK_D: case FFC_FK_G:
+            break;
+        default:
+            ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"
+                               : n->kind == FFC_FK_A ? "CHARACTER"
+                               : "INTEGER", "REAL");
+        }
+        ffc_rd_field(x, ffc_rd_width(n, 1));
+        ffc_rd_blanks(x);
+        if (x->tlen == 0) {
+            v = 0.0;
+        } else if (!ffc_parse_real(x, x->tok, n->d < 0 ? 0 : n->d,
+                                   &v)) {
+            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            return;
+        }
+    }
+    ffc_store_real(p, kind, v);
+}
+
+/* A complex item: one parenthesized pair in list-directed input,
+ * two real edit descriptors in formatted input. */
+void _ffc_rd_complex(void *p, int kind) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    double re, im;
+    char *comma;
+    int quoted;
+    if (!x->list) {
+        _ffc_rd_real(p, kind);
+        x->item--;
+        _ffc_rd_real((char *)p + kind, kind);
+        return;
+    }
+    x->item++;
+    if (x->status != 0 || ffc_ld_value(x, &quoted) != 1) {
+        return;
+    }
+    if (quoted || x->tlen < 5 || x->tok[0] != '(' ||
+        x->tok[x->tlen - 1] != ')') {
+        ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+        return;
+    }
+    x->tok[x->tlen - 1] = '\0';
+    comma = strchr(x->tok, x->dec_comma ? ';' : ',');
+    if (comma == NULL) {
+        ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+        return;
+    }
+    *comma = '\0';
+    if (!ffc_parse_real(x, x->tok + 1, -1, &re) ||
+        !ffc_parse_real(x, comma + 1, -1, &im)) {
+        ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+        return;
+    }
+    ffc_store_real(p, kind, re);
+    ffc_store_real((char *)p + kind, kind, im);
+}
+
+void _ffc_rd_logical(void *p, int kind) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    int v;
+    if (x->list) {
+        int quoted;
+        x->item++;
+        if (x->status != 0 || ffc_ld_value(x, &quoted) != 1) {
+            return;
+        }
+        if (quoted || !ffc_parse_logical(x->tok, &v)) {
+            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            return;
+        }
+    } else {
+        struct ffc_fnode *n = ffc_rd_node(x);
+        if (n == NULL) {
+            return;
+        }
+        if (n->kind != FFC_FK_L && n->kind != FFC_FK_G) {
+            ffc_fmt_type_error(x,
+                               n->kind == FFC_FK_A ? "CHARACTER"
+                               : n->kind == FFC_FK_I ? "INTEGER"
+                               : "REAL", "LOGICAL");
+        }
+        ffc_rd_field(x, ffc_rd_width(n, 1));
+        if (!ffc_parse_logical(x->tok, &v)) {
+            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            return;
+        }
+    }
+    ffc_store_int(p, kind, v);
+}
+
+/* A character item of length len, blank padded. Under Aw with w
+ * greater than len the rightmost len characters of the field are
+ * kept (F2018 13.7.4). */
+void _ffc_rd_char(char *p, long long len) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    long long w, k, from;
+    if (x->list) {
+        int quoted;
+        x->item++;
+        if (x->status != 0 || ffc_ld_value(x, &quoted) != 1) {
+            return;
+        }
+        for (k = 0; k < len; k++) {
+            p[k] = k < x->tlen ? x->tok[k] : ' ';
+        }
+        return;
+    } else {
+        struct ffc_fnode *n = ffc_rd_node(x);
+        if (n == NULL) {
+            return;
+        }
+        if (n->kind != FFC_FK_A && n->kind != FFC_FK_G) {
+            ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"
+                               : n->kind == FFC_FK_I ? "INTEGER"
+                               : "REAL", "CHARACTER");
+        }
+        w = n->w > 0 ? n->w : len;
+    }
+    from = x->rpos;
+    if (w > len) {
+        from += w - len;
+    }
+    for (k = 0; k < len; k++) {
+        p[k] = k < w ? (char)ffc_rd_char_at(x, from + k) : ' ';
+    }
+    x->rpos += w;
 }
