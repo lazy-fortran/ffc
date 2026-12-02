@@ -2017,10 +2017,10 @@ contains
     end subroutine emit_array_literal_print_items
 
     subroutine emit_allocatable_print_items(context, sym, vk, handled, error_msg)
-        !! Whole-array print of a rank-1 allocatable whose extent is known at
-        !! compile time (allocatable_static_size). Loads the descriptor data
-        !! pointer and emits one typed print per element with list-directed
-        !! spacing. A runtime-only extent leaves handled false (xfail).
+        !! Whole-array print of an allocatable. A rank-1 allocatable whose
+        !! extent is known at compile time (allocatable_static_size) is
+        !! unrolled. Every other shape is printed by a runtime loop over the
+        !! descriptor's element count.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: sym
         integer, intent(in) :: vk
@@ -2031,10 +2031,8 @@ contains
 
         handled = .false.
         call set_empty(error_msg)
-        if (context%symbols(sym)%array_rank == 2) return
         n = int(context%symbols(sym)%allocatable_static_size, c_int64_t)
-        if (n <= 0_c_int64_t) then
-            if (context%symbols(sym)%array_rank /= 1) return
+        if (n <= 0_c_int64_t .or. context%symbols(sym)%array_rank > 1) then
             handled = .true.
             call emit_runtime_alloc_print(context, sym, vk, error_msg)
             return
