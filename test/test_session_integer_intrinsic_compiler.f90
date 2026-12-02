@@ -48,6 +48,7 @@ subroutine case_test_session_integer_intrinsic_compiler()
     if (.not. test_integer_dim_positive()) all_passed = .false.
     if (.not. test_integer_dim_zero()) all_passed = .false.
     if (.not. test_bit_model_intrinsics()) all_passed = .false.
+    if (.not. test_integer8_intrinsic_results()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: scalar intrinsics lower through direct LIRIC session'
@@ -448,4 +449,29 @@ contains
         test_bit_model_intrinsics = &
             expect_output_matches_gfortran(source, 'bit_model_intrinsics')
     end function test_bit_model_intrinsics
+    ! Elemental integer intrinsics return the kind of their arguments
+    ! (16.9), so these print and compute as integer(8).
+    logical function test_integer8_intrinsic_results()
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: i'//new_line('a')// &
+            '  integer(8) :: k, m'//new_line('a')// &
+            '  i = 12'//new_line('a')// &
+            '  k = 255_8'//new_line('a')// &
+            '  m = -7_8'//new_line('a')// &
+            '  print *, ishft(k, 40), iand(k, k), not(k), bit_size(k)'// &
+            new_line('a')// &
+            '  print *, abs(m), mod(k, 7_8), modulo(m, 3_8), sign(k, m)'// &
+            new_line('a')// &
+            '  print *, ibset(k, 40), ibits(k, 4, 4), ishftc(k, 2, 8)'// &
+            new_line('a')// &
+            '  print *, shiftl(k, 40), max(k, 1_8) * 2, iand(k, k) + 1'// &
+            new_line('a')// &
+            '  k = iand(k, 15_8) + ishft(k, 33) + i'//new_line('a')// &
+            '  print *, k'//new_line('a')// &
+            'end program main'
+
+        test_integer8_intrinsic_results = &
+            expect_output_matches_gfortran(source, 'integer8_intrinsic_results')
+    end function test_integer8_intrinsic_results
 end subroutine case_test_session_integer_intrinsic_compiler

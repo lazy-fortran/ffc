@@ -534,8 +534,8 @@ contains
     intrinsic_id = i32_intrinsic_id(call_name)
     if (.not. is_contained_i32_function(context, call_name)) then
         if (intrinsic_id /= I32_INTRINSIC_NONE) then
-            call lower_i32_intrinsic_call(arena, node, intrinsic_id, &
-                context, value, error_msg)
+            call lower_int_intrinsic_call(arena, node, intrinsic_id, &
+                VALUE_I32, context, value, error_msg)
             return
         end if
         if (node%is_intrinsic) then

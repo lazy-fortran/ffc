@@ -573,7 +573,7 @@ module session_program_lowering_impl
     public :: lower_derived_component_element_load, lower_external_i32_call
     public :: lower_derived_component_load
     public :: lower_i32_array_element_address, lower_i32_dot_product_intrinsic
-    public :: lower_i32_intrinsic_call, lower_i32_legacy_minmax_call
+    public :: lower_int_intrinsic_call, lower_i32_legacy_minmax_call
     public :: i32_intrinsic_id
     public :: lower_i32_len_intrinsic, lower_i32_len_trim_intrinsic
     public :: lower_i32_proc_ptr_call, lower_iachar_intrinsic
@@ -10451,6 +10451,15 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function integer_operand_kind
+        recursive module subroutine lower_integer_operand(arena, node_index, &
+                                                          integer_kind, context, &
+                                                          value, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index, integer_kind
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: value
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_integer_operand
         integer module function wider_integer_kind(left_kind, right_kind) result(kind)
             integer, intent(in) :: left_kind, right_kind
         end function wider_integer_kind
@@ -10522,11 +10531,11 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function is_i64_binary_op
-        logical module function is_i64_minmax_call(arena, node_index, context)
+        logical module function is_i64_intrinsic_call(arena, node_index, context)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
-        end function is_i64_minmax_call
+        end function is_i64_intrinsic_call
         recursive module subroutine lower_i64_expression(arena, &
                                                          node_index, &
                                                          context, &
@@ -11130,19 +11139,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_btest_intrinsic
-        module subroutine lower_i64_minmax_intrinsic(arena, &
-                                                     node, &
-                                                     predicate, &
-                                                     context, &
-                                                     value, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            integer(c_int), intent(in) :: predicate
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i64_minmax_intrinsic
         module subroutine lower_f64_minmax_intrinsic(arena, &
                                                      node, &
                                                      predicate, &
@@ -11222,19 +11218,17 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_f64_dot_product_intrinsic
-        module subroutine lower_i32_intrinsic_call(arena, &
-                                                   node, &
-                                                   intrinsic_id, &
-                                                   context, &
-                                                   value, &
+        module subroutine lower_int_intrinsic_call(arena, node, intrinsic_id, &
+                                                   ikind, context, value, &
                                                    error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node
             integer, intent(in) :: intrinsic_id
+            integer, intent(in) :: ikind
             type(lowering_context_t), intent(inout) :: context
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_intrinsic_call
+        end subroutine lower_int_intrinsic_call
         module subroutine lower_f32_intrinsic_call(arena, &
                                                    node, &
                                                    intrinsic_id, &
