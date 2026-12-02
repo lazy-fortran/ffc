@@ -369,6 +369,7 @@ contains
             '  stop x'//new_line('a')// &
             'contains'//new_line('a')// &
             '  integer function min(a, b)'//new_line('a')// &
+            '    integer, intent(in) :: a, b'//new_line('a')// &
             '    min = a + b'//new_line('a')// &
             '  end function min'//new_line('a')// &
             'end program main'
