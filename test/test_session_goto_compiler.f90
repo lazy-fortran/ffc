@@ -145,6 +145,31 @@ subroutine case_test_session_goto_compiler()
         scratch_path('ffc_session_goto_procedure_test'))) stop 1
     print *, 'PASS: goto lowers inside procedure bodies'
 
+    ! Every arm of an IF construct ends in a GOTO, as in an arithmetic IF:
+    ! the GOTO of a later arm must still branch after an earlier arm's GOTO.
+    if (.not. expect_output( &
+        'program main'//new_line('a')// &
+        '    implicit none'//new_line('a')// &
+        '    integer :: y'//new_line('a')// &
+        '    y = 5'//new_line('a')// &
+        '    if (y) 100, 200, 300'//new_line('a')// &
+        '100 print *, 1'//new_line('a')// &
+        '    goto 400'//new_line('a')// &
+        '200 print *, 2'//new_line('a')// &
+        '    goto 400'//new_line('a')// &
+        '300 print *, 3'//new_line('a')// &
+        '    if (y < 0) then'//new_line('a')// &
+        '        goto 400'//new_line('a')// &
+        '    else'//new_line('a')// &
+        '        goto 500'//new_line('a')// &
+        '    end if'//new_line('a')// &
+        '400 print *, 4'//new_line('a')// &
+        '500 print *, 5'//new_line('a')// &
+        'end program main', &
+        '           3'//new_line('a')//'           5'//new_line('a'), &
+        scratch_path('ffc_session_goto_if_arms_test'))) stop 1
+    print *, 'PASS: goto from every if arm'
+
     ! A main program followed by an external subroutine keeps its labels.
     if (.not. expect_output( &
         'program main'//new_line('a')// &
