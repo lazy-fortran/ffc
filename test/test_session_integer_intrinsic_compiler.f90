@@ -430,7 +430,8 @@ contains
             source, 0, scratch_path('ffc_session_integer_dim_zero_test'))
     end function test_integer_dim_zero
 
-    ! F2018 16.9: counts, shifts and masks at the bit width of each kind.
+    ! F2018 16.9: counts, shifts and masks at the bit width of each kind,
+    ! and BTEST as a printed logical.
     logical function test_bit_model_intrinsics()
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
@@ -445,6 +446,7 @@ contains
             '  print *, shiftl(i, i), shiftr(-8, 1), shifta(-8, 1)'// &
             new_line('a')// &
             '  print *, maskl(3), maskr(3), maskr(32), maskl(0)'//new_line('a')// &
+            '  print *, btest(i, 2), btest(i, 0), btest(k, 40)'//new_line('a')// &
             'end program main'
 
         test_bit_model_intrinsics = &
