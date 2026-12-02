@@ -412,7 +412,7 @@ module session_program_lowering_impl
     public :: is_alloc_array_result_call, is_char_expr_call
     public :: is_character_concat, is_character_operand
     public :: is_character_substring, is_complex_component_extract
-    public :: is_complex_valued, complex_value_kind, is_contained_deferred_char_function
+    public :: is_complex_valued, complex_value_kind, is_scalar_complex_intrinsic, is_contained_deferred_char_function
     public :: is_contained_f32_function, is_contained_f64_function
     public :: is_contained_function_reference
     public :: is_allocatable_element_ref, is_declared_array_element_ref
@@ -746,6 +746,14 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             integer :: vk
         end function complex_value_kind
+        module function is_scalar_complex_intrinsic(arena, node, node_index, &
+                                                    context) result(is_c)
+            type(ast_arena_t), intent(in) :: arena
+            type(call_or_subscript_node), intent(in) :: node
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(in) :: context
+            logical :: is_c
+        end function is_scalar_complex_intrinsic
         recursive module subroutine eval_c4_rhs(arena, rhs_index, context, &
                                                 re_val, im_val, error_msg)
             type(ast_arena_t), intent(in) :: arena

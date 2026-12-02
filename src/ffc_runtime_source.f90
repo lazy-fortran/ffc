@@ -1849,6 +1849,120 @@ contains
             '    return 0;'//NL
         text = text// &
             '}'//NL
+        text = text//NL
+        text = text// &
+            '/* ---- Elemental complex math intrinsics -------------------- */'//NL
+        text = text//NL
+        text = text// &
+            '/* op selects SIN, COS, TAN, EXP, LOG, SQRT, SINH, COSH, TANH,'//NL
+        text = text// &
+            ' * ASIN, ACOS, ATAN, ASINH, ACOSH, ATANH (1..15), part selects'//NL
+        text = text// &
+            ' * the real (0) or imaginary (1) component of the result. The'//NL
+        text = text// &
+            ' * C99 functions are the ones gfortran calls, so results agree'//NL
+        text = text// &
+            ' * bit for bit. One component per call keeps the ABI to scalar'//NL
+        text = text// &
+            ' * floating-point arguments and results on every target. */'//NL
+        text = text// &
+            '#include <complex.h>'//NL
+        text = text//NL
+        text = text// &
+            'static double complex ffc_cmath(int op, double complex z) {'//NL
+        text = text// &
+            '    switch (op) {'//NL
+        text = text// &
+            '    case 1: return csin(z);'//NL
+        text = text// &
+            '    case 2: return ccos(z);'//NL
+        text = text// &
+            '    case 3: return ctan(z);'//NL
+        text = text// &
+            '    case 4: return cexp(z);'//NL
+        text = text// &
+            '    case 5: return clog(z);'//NL
+        text = text// &
+            '    case 6: return csqrt(z);'//NL
+        text = text// &
+            '    case 7: return csinh(z);'//NL
+        text = text// &
+            '    case 8: return ccosh(z);'//NL
+        text = text// &
+            '    case 9: return ctanh(z);'//NL
+        text = text// &
+            '    case 10: return casin(z);'//NL
+        text = text// &
+            '    case 11: return cacos(z);'//NL
+        text = text// &
+            '    case 12: return catan(z);'//NL
+        text = text// &
+            '    case 13: return casinh(z);'//NL
+        text = text// &
+            '    case 14: return cacosh(z);'//NL
+        text = text// &
+            '    default: return catanh(z);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static float complex ffc_cmathf(int op, float complex z) {'//NL
+        text = text// &
+            '    switch (op) {'//NL
+        text = text// &
+            '    case 1: return csinf(z);'//NL
+        text = text// &
+            '    case 2: return ccosf(z);'//NL
+        text = text// &
+            '    case 3: return ctanf(z);'//NL
+        text = text// &
+            '    case 4: return cexpf(z);'//NL
+        text = text// &
+            '    case 5: return clogf(z);'//NL
+        text = text// &
+            '    case 6: return csqrtf(z);'//NL
+        text = text// &
+            '    case 7: return csinhf(z);'//NL
+        text = text// &
+            '    case 8: return ccoshf(z);'//NL
+        text = text// &
+            '    case 9: return ctanhf(z);'//NL
+        text = text// &
+            '    case 10: return casinf(z);'//NL
+        text = text// &
+            '    case 11: return cacosf(z);'//NL
+        text = text// &
+            '    case 12: return catanf(z);'//NL
+        text = text// &
+            '    case 13: return casinhf(z);'//NL
+        text = text// &
+            '    case 14: return cacoshf(z);'//NL
+        text = text// &
+            '    default: return catanhf(z);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'double _ffc_cmath8(int op, int part, double re, double im) {'//NL
+        text = text// &
+            '    double complex w = ffc_cmath(op, CMPLX(re, im));'//NL
+        text = text// &
+            '    return part ? cimag(w) : creal(w);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'float _ffc_cmath4(int op, int part, float re, float im) {'//NL
+        text = text// &
+            '    float complex w = ffc_cmathf(op, CMPLXF(re, im));'//NL
+        text = text// &
+            '    return part ? cimagf(w) : crealf(w);'//NL
+        text = text// &
+            '}'//NL
     end subroutine ffc_runtime_source_text
 
 end module ffc_runtime_source

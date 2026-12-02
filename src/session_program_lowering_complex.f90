@@ -89,6 +89,10 @@ contains
         type is (complex_literal_node)
             is_c = .true.
         type is (call_or_subscript_node)
+            if (complex_math_op(arena, node, context) > 0) then
+                is_c = .true.
+                return
+            end if
             ! A complex array element reference (a(i)): recognized by the
             ! declared array symbol's element kind, same as the identifier case.
             if (.not. allocated(node%name)) return
@@ -115,9 +119,10 @@ contains
         end select
     end function is_complex_valued
 
-    ! VALUE_C4 or VALUE_C8 for a complex expression, 0 otherwise.  The
-    ! frontend's resolved type carries the kind promotion rules of the
-    ! standard (10.1.9.3), which is_complex_valued does not distinguish.
+    ! VALUE_C4 or VALUE_C8 for a complex expression, 0 otherwise, following
+    ! the kind rules of 10.1.9.3 and 16.9.  Declared symbols and literal
+    ! components carry the lowering's own kinds; the frontend's resolved type
+    ! decides only for references the lowering does not model.
     recursive module function complex_value_kind(arena, node_index, context) &
             result(vk)
         type(ast_arena_t), intent(in) :: arena
@@ -130,38 +135,224 @@ contains
 
         vk = 0
         if (.not. node_exists(arena, node_index)) return
-        query = query_resolved_type(arena, node_index)
-        if (query%found .and. query%type_kind == TCOMPLEX .and. &
-            query%kind_value > 0) then
-            vk = VALUE_C4
-            if (query%kind_value == 8) vk = VALUE_C8
-            return
-        end if
         if (.not. is_complex_valued(arena, node_index, context)) return
         vk = VALUE_C4
         if (is_binary_op(arena, node_index)) then
             call get_binary_op_info(arena, node_index, op, li, ri, ln, cl, err)
             if (len_trim(err) > 0) return
-            if (complex_value_kind(arena, li, context) == VALUE_C8 .or. &
-                complex_value_kind(arena, ri, context) == VALUE_C8 .or. &
-                scalar_real_expr_kind(arena, li, context) == VALUE_F64 .or. &
-                scalar_real_expr_kind(arena, ri, context) == VALUE_F64) &
-                vk = VALUE_C8
+            if (operand_is_c8(li) .or. operand_is_c8(ri)) vk = VALUE_C8
+            return
+        end if
+        if (conjg_call_arg(arena, node_index, li)) then
+            vk = complex_value_kind(arena, li, context)
+            return
+        end if
+        if (cmplx_call_args(arena, node_index, li, ri)) then
+            vk = cmplx_result_kind(arena, node_index, context)
             return
         end if
         name = ''
         select type (node => arena%entries(node_index)%node)
+        type is (complex_literal_node)
+            if (scalar_real_expr_kind(arena, node%real_index, context) == &
+                VALUE_F64 .or. scalar_real_expr_kind(arena, node%imag_index, &
+                                                     context) == VALUE_F64) &
+                vk = VALUE_C8
+            return
         type is (call_or_subscript_node)
+            if (complex_math_op(arena, node, context) > 0) then
+                vk = complex_value_kind(arena, node%arg_indices(1), context)
+                return
+            end if
             if (allocated(node%name)) name = node%name
         class default
             if (is_identifier(arena, node_index)) &
                 call get_identifier_name(arena, node_index, name, err)
         end select
-        if (len(name) == 0) return
-        sym = find_symbol_compat(context, name)
-        if (sym <= 0) return
-        if (context%symbols(sym)%value_kind == VALUE_C8) vk = VALUE_C8
+        if (len(name) > 0) then
+            sym = find_symbol_compat(context, name)
+            if (sym > 0) then
+                if (context%symbols(sym)%value_kind == VALUE_C8) vk = VALUE_C8
+                return
+            end if
+        end if
+        query = query_resolved_type(arena, node_index)
+        if (query%found .and. query%type_kind == TCOMPLEX .and. &
+            query%kind_value == 8) vk = VALUE_C8
+    contains
+        recursive logical function operand_is_c8(operand)
+            integer, intent(in) :: operand
+
+            operand_is_c8 = complex_value_kind(arena, operand, context) == &
+                            VALUE_C8
+            if (.not. operand_is_c8) operand_is_c8 = &
+                scalar_real_expr_kind(arena, operand, context) == VALUE_F64
+        end function operand_is_c8
     end function complex_value_kind
+
+    ! CMPLX without KIND is default complex even for real(8) arguments
+    ! (16.9.55); DCMPLX is double complex.
+    integer function cmplx_result_kind(arena, node_index, context) result(vk)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: kw_name, kind_name, err
+        integer(c_int64_t) :: kind_number
+        integer :: i, npos, kind_index
+
+        vk = VALUE_C4
+        select type (node => arena%entries(node_index)%node)
+        type is (call_or_subscript_node)
+            if (same_name(node%name, 'dcmplx')) then
+                vk = VALUE_C8
+                return
+            end if
+            kind_index = 0
+            npos = 0
+            do i = 1, size(node%arg_indices)
+                if (keyword_arg_name(arena, node%arg_indices(i), kw_name)) then
+                    if (kw_name /= 'kind') cycle
+                    select type (kw => arena%entries(node%arg_indices(i))%node)
+                    type is (assignment_node)
+                        kind_index = kw%value_index
+                    end select
+                    cycle
+                end if
+                npos = npos + 1
+                if (npos == 3) kind_index = node%arg_indices(i)
+            end do
+            if (kind_index <= 0) return
+            if (is_identifier(arena, kind_index)) then
+                call get_identifier_name(arena, kind_index, kind_name, err)
+                if (complex_kind_is_c8(kind_name, context, kind_index)) &
+                    vk = VALUE_C8
+                return
+            end if
+            call parse_i32_constant(arena, kind_index, kind_number, 'kind', err)
+            if (len_trim(err) == 0 .and. kind_number == 8_c_int64_t) vk = VALUE_C8
+        end select
+    end function cmplx_result_kind
+
+    ! Runtime operation code of an elemental complex math intrinsic applied
+    ! to one complex argument, or 0.  The codes match _ffc_cmath4/_ffc_cmath8.
+    integer function complex_math_op(arena, node, context) result(op)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+        character(len=*), parameter :: names(15) = [character(len=5) :: &
+            'sin', 'cos', 'tan', 'exp', 'log', 'sqrt', 'sinh', 'cosh', &
+            'tanh', 'asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh']
+        integer :: i
+
+        op = 0
+        if (.not. allocated(node%name)) return
+        if (node%is_array_access) return
+        if (.not. allocated(node%arg_indices)) return
+        if (size(node%arg_indices) /= 1) return
+        if (find_symbol_compat(context, node%name) > 0) return
+        if (is_contained_function_reference(node, context)) return
+        if (external_procedure_index(context, node%name) > 0) return
+        do i = 1, size(names)
+            if (same_name(node%name, names(i))) then
+                if (.not. is_complex_valued(arena, node%arg_indices(1), &
+                                            context)) return
+                ! An array argument makes the reference elemental.
+                if (.not. is_scalar_operand(arena, node%arg_indices(1), &
+                                            context)) return
+                op = i
+                return
+            end if
+        end do
+    end function complex_math_op
+
+    logical function is_scalar_operand(arena, node_index, context)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        type(resolved_type_query_t) :: query
+        character(len=:), allocatable :: name, err
+        integer :: sym
+
+        is_scalar_operand = .false.
+        if (is_identifier(arena, node_index)) then
+            call get_identifier_name(arena, node_index, name, err)
+            sym = find_symbol_compat(context, name)
+            if (sym > 0) then
+                if (context%symbols(sym)%is_array) return
+            end if
+        end if
+        query = query_resolved_type(arena, node_index)
+        if (query%found .and. query%rank > 0) return
+        is_scalar_operand = .true.
+    end function is_scalar_operand
+
+    ! A scalar reference to a complex-valued intrinsic that eval_c4_rhs and
+    ! eval_c8_rhs evaluate directly.
+    module function is_scalar_complex_intrinsic(arena, node, node_index, &
+                                                context) result(is_c)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        logical :: is_c
+        integer :: arg, im_arg
+
+        is_c = complex_math_op(arena, node, context) > 0
+        if (is_c) return
+        if (conjg_call_arg(arena, node_index, arg)) then
+            is_c = is_complex_valued(arena, arg, context) .and. &
+                   is_scalar_operand(arena, arg, context)
+        else if (cmplx_call_args(arena, node_index, arg, im_arg)) then
+            is_c = is_scalar_operand(arena, arg, context)
+        end if
+    end function is_scalar_complex_intrinsic
+
+    ! The runtime returns one component per call so that the C99 complex
+    ! functions gfortran also calls produce bit-identical results without a
+    ! complex return ABI in LIRIC.
+    subroutine lower_complex_math_c4(arena, node, context, re_val, im_val, &
+                                     error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: re_val, im_val
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: args(4)
+
+        call eval_c4_rhs(arena, node%arg_indices(1), context, args(3), args(4), &
+                         error_msg)
+        if (len_trim(error_msg) > 0) return
+        args(1) = i32_immediate(context%session, &
+                                int(complex_math_op(arena, node, context), c_int64_t))
+        args(2) = i32_immediate(context%session, 0_c_int64_t)
+        if (.not. emit_liric_f32_call(context%session, '_ffc_cmath4', args, &
+                                      re_val, error_msg)) return
+        args(2) = i32_immediate(context%session, 1_c_int64_t)
+        if (.not. emit_liric_f32_call(context%session, '_ffc_cmath4', args, &
+                                      im_val, error_msg)) return
+    end subroutine lower_complex_math_c4
+
+    subroutine lower_complex_math_c8(arena, node, context, re_val, im_val, &
+                                     error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: re_val, im_val
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: args(4)
+
+        call eval_c8_rhs(arena, node%arg_indices(1), context, args(3), args(4), &
+                         error_msg)
+        if (len_trim(error_msg) > 0) return
+        args(1) = i32_immediate(context%session, &
+                                int(complex_math_op(arena, node, context), c_int64_t))
+        args(2) = i32_immediate(context%session, 0_c_int64_t)
+        if (.not. emit_liric_f64_call(context%session, '_ffc_cmath8', args, &
+                                      re_val, error_msg)) return
+        args(2) = i32_immediate(context%session, 1_c_int64_t)
+        if (.not. emit_liric_f64_call(context%session, '_ffc_cmath8', args, &
+                                      im_val, error_msg)) return
+    end subroutine lower_complex_math_c8
 
     ! Evaluate an operand of a complex(4) binary combination: route through
     ! eval_c4_rhs when it is genuinely complex, otherwise widen the real value
@@ -327,6 +518,11 @@ contains
             call lower_real_component_f32(arena, rhs%imag_index, context, im_val, &
                                           error_msg)
         type is (call_or_subscript_node)
+            if (complex_math_op(arena, rhs, context) > 0) then
+                call lower_complex_math_c4(arena, rhs, context, re_val, im_val, &
+                                            error_msg)
+                return
+            end if
             sym = 0
             if (allocated(rhs%name)) sym = find_symbol_compat(context, rhs%name)
             ext_idx = 0
@@ -451,6 +647,11 @@ contains
             call lower_real_component_f64(arena, rhs%imag_index, context, im_val, &
                                           error_msg)
         type is (call_or_subscript_node)
+            if (complex_math_op(arena, rhs, context) > 0) then
+                call lower_complex_math_c8(arena, rhs, context, re_val, im_val, &
+                                            error_msg)
+                return
+            end if
             sym = 0
             if (allocated(rhs%name)) sym = find_symbol_compat(context, rhs%name)
             ext_idx = 0
@@ -859,6 +1060,8 @@ contains
         else if (is_complex_array_element_arg(arena, node%arg_indices(1), &
                                              context, VALUE_C8)) then
             kind = VALUE_C8
+        else if (complex_value_kind(arena, node%arg_indices(1), context) > 0) then
+            kind = complex_value_kind(arena, node%arg_indices(1), context)
         end if
     end function complex_component_kind
 
@@ -912,15 +1115,28 @@ contains
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
         character(len=:), allocatable :: arg_name
-        type(lr_operand_desc_t) :: slot
+        type(lr_operand_desc_t) :: slot, re_val, im_val
         integer :: sym
         logical :: want_imag
 
         call set_empty(error_msg)
         want_imag = lowercase_text(trim(node%name)) == 'aimag'
         if (.not. is_identifier(arena, node%arg_indices(1))) then
-            call lower_complex_array_element_extract(arena, node%arg_indices(1), &
-                    context, is_f32, want_imag, value, error_msg)
+            if (is_complex_array_element_arg(arena, node%arg_indices(1), &
+                    context, merge(VALUE_C4, VALUE_C8, is_f32))) then
+                call lower_complex_array_element_extract(arena, &
+                    node%arg_indices(1), context, is_f32, want_imag, value, &
+                    error_msg)
+                return
+            end if
+            if (is_f32) then
+                call eval_c4_rhs(arena, node%arg_indices(1), context, re_val, &
+                                 im_val, error_msg)
+            else
+                call eval_c8_rhs(arena, node%arg_indices(1), context, re_val, &
+                                 im_val, error_msg)
+            end if
+            value = merge(im_val, re_val, want_imag)
             return
         end if
         call get_identifier_name(arena, node%arg_indices(1), arg_name, error_msg)
