@@ -6982,6 +6982,16 @@ contains
         integer(c_int64_t) :: linear_index, pad_slot
 
         target_size = int(context%symbols(symbol_index)%array_size, c_int64_t)
+        if (pad_index <= 0 .and. node_exists(arena, source_index_in)) then
+            select type (source => arena%entries(source_index_in)%node)
+            type is (array_literal_node)
+                if (is_implied_do_constructor(arena, source)) then
+                    call lower_reshape_implied_do_source(arena, source, &
+                        order_perm, symbol_index, context, error_msg)
+                    return
+                end if
+            end select
+        end if
         call analyze_reshape_operand(arena, source_index_in, context, source_form, &
                                      source_sym, source_nodes, source_consts, &
                                      source_count, error_msg)
@@ -7028,6 +7038,46 @@ contains
         end do
         call set_empty(error_msg)
     end subroutine lower_reshape_source
+
+    subroutine lower_reshape_implied_do_source(arena, source, order_perm, &
+                                               symbol_index, context, error_msg)
+        !! The implied-do values only exist while its loop variable is bound,
+        !! so they are expanded in array element order: straight into the
+        !! target without ORDER=, otherwise into a temporary that is then
+        !! permuted.
+        type(ast_arena_t), intent(in) :: arena
+        type(array_literal_node), intent(in) :: source
+        integer, intent(in) :: order_perm(:)
+        integer, intent(in) :: symbol_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: value
+        integer :: temp_sym
+        integer(c_int64_t) :: k
+
+        if (size(order_perm) == 0) then
+            call expand_implied_do_constructor(arena, source, symbol_index, &
+                                               context, error_msg)
+            return
+        end if
+        call create_array_expression_temp(context, &
+            context%symbols(symbol_index)%value_kind, &
+            context%symbols(symbol_index)%array_size, 0, temp_sym, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call expand_implied_do_constructor(arena, source, temp_sym, context, &
+                                           error_msg)
+        if (len_trim(error_msg) > 0) return
+        do k = 0_c_int64_t, &
+                int(context%symbols(symbol_index)%array_size, c_int64_t) - 1_c_int64_t
+            call load_array_linear_element(context, temp_sym, k, value, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call store_array_linear_element(context, symbol_index, &
+                reshape_target_slot(order_perm, symbol_index, context, k), value, &
+                error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        call set_empty(error_msg)
+    end subroutine lower_reshape_implied_do_source
 
     ! Classify a reshape source or pad actual and report its element count.
     ! form 1: inline array constructor, elements are the nodes in `nodes`.
