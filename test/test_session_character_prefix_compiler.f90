@@ -59,7 +59,7 @@ subroutine case_test_session_character_prefix_compiler()
     if (.not. expect_output_matches_gfortran(source, &
                                              'character_function_prefix')) stop 1
     if (.not. expect_no_leaks(source, &
-                              'test/ffc_character_prefix_ownership')) stop 1
+                              'character_prefix_ownership')) stop 1
     source = constant_width_source('5_8')
     if (.not. expect_output_matches_gfortran(source, &
         'character_prefix_constant_width')) stop 1

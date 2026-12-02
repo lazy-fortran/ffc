@@ -215,7 +215,7 @@ subroutine case_test_session_character_function_result_compiler()
         '    s = "Hello, " // name'//new_line('a')// &
         '  end function greet'//new_line('a')// &
         'end program main', &
-        '/tmp/ffc_charfn_result_temp_leak')) all_passed = .false.
+        'charfn_result_temp_leak')) all_passed = .false.
 
     ! Ownership oracle: a deferred destination assumes ownership of each
     ! result, releases the previous one, and the explicit deallocate returns
@@ -236,7 +236,7 @@ subroutine case_test_session_character_function_result_compiler()
         '    s = repeat("Z", k)'//new_line('a')// &
         '  end function make'//new_line('a')// &
         'end program main', &
-        '/tmp/ffc_charfn_result_transfer_leak')) all_passed = .false.
+        'charfn_result_transfer_leak')) all_passed = .false.
 
     ! A character result consumed through the generic character-expression
     ! path is a temporary belonging to the statement that produced it. These
@@ -278,7 +278,7 @@ subroutine case_test_session_character_function_result_compiler()
         '    t = repeat("z", k)'//new_line('a')// &
         '  end function pad'//new_line('a')// &
         'end program main', &
-        '/tmp/ffc_charfn_expr_temp_leak')) all_passed = .false.
+        'charfn_expr_temp_leak')) all_passed = .false.
 
     ! Two result temporaries alive at once in a single statement: both are
     ! consumed by the concatenation and both must be released.
@@ -311,7 +311,7 @@ subroutine case_test_session_character_function_result_compiler()
         '    t = repeat("z", k)'//new_line('a')// &
         '  end function tag'//new_line('a')// &
         'end program main', &
-        '/tmp/ffc_charfn_two_operand_leak')) all_passed = .false.
+        'charfn_two_operand_leak')) all_passed = .false.
 
     ! A result temporary inside a loop must be released each iteration rather
     ! than accumulating, which a single-shot release would miss.
@@ -332,7 +332,7 @@ subroutine case_test_session_character_function_result_compiler()
         '    t = repeat("z", k)'//new_line('a')// &
         '  end function pad'//new_line('a')// &
         'end program main', &
-        '/tmp/ffc_charfn_loop_temp_leak')) all_passed = .false.
+        'charfn_loop_temp_leak')) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: character function results lower through direct LIRIC session'

@@ -41,7 +41,7 @@ subroutine case_test_session_runtime_character_result_compiler()
     if (.not. expect_exit_status(source, 0, &
             '/tmp/ffc_runtime_character_result_exit')) all_passed = .false.
     if (.not. expect_no_leaks(source, &
-            '/tmp/ffc_runtime_character_result_leak')) all_passed = .false.
+            'runtime_character_result_leak')) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: runtime-length character result transfers ownership'
