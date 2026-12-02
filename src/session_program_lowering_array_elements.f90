@@ -1806,6 +1806,11 @@ contains
             call dim_reduction_result_shape(arena, call_node, context, vk, rank, &
                                             dims)
             if (rank > 0) return
+            if (same_name(call_node%name, 'matmul')) then
+                call matmul_result_shape(arena, call_node, context, vk, rank, &
+                                         dims)
+                return
+            end if
             if (nargs /= 1) then
                 if (.not. same_name(call_node%name, 'cshift') .and. &
                     .not. same_name(call_node%name, 'eoshift')) return
@@ -1855,6 +1860,58 @@ contains
             end if
         end select
     end subroutine array_intrinsic_result_shape
+
+    subroutine matmul_result_shape(arena, call_node, context, vk, rank, dims)
+        !! MATMUL of two fixed-shape arrays of one numeric kind (F2018
+        !! 16.9.124): (n,k)x(k,m) is (n,m), (k)x(k,m) is (m), (n,k)x(k) is (n).
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: call_node
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(out) :: vk, rank
+        integer, intent(out) :: dims(ARRAY_MAX_RANK)
+        character(len=:), allocatable :: name, err
+        integer :: syms(2), i, ra, rb
+
+        vk = 0
+        rank = 0
+        dims = 0
+        if (size(call_node%arg_indices) /= 2) return
+        if (is_contained_function_reference(call_node, context)) return
+        do i = 1, 2
+            if (.not. is_identifier(arena, call_node%arg_indices(i))) return
+            call identifier_name(arena, call_node%arg_indices(i), name, err)
+            if (len_trim(err) > 0) return
+            syms(i) = find_symbol_compat(context, name)
+            if (syms(i) <= 0) return
+            if (.not. context%symbols(syms(i))%is_array) return
+            if (context%symbols(syms(i))%is_runtime_array) return
+            if (context%symbols(syms(i))%is_allocatable) return
+            if (context%symbols(syms(i))%array_size <= 0) return
+        end do
+        if (context%symbols(syms(1))%value_kind /= &
+            context%symbols(syms(2))%value_kind) return
+        select case (context%symbols(syms(1))%value_kind)
+        case (VALUE_I32, VALUE_F32, VALUE_F64)
+        case default
+            return
+        end select
+        ra = context%symbols(syms(1))%array_rank
+        rb = context%symbols(syms(2))%array_rank
+        if (ra == 2 .and. rb == 2) then
+            rank = 2
+            dims(1) = context%symbols(syms(1))%array_dim_sizes(1)
+            dims(2) = context%symbols(syms(2))%array_dim_sizes(2)
+        else if (ra == 1 .and. rb == 2) then
+            rank = 1
+            dims(1) = context%symbols(syms(2))%array_dim_sizes(2)
+        else if (ra == 2 .and. rb == 1) then
+            rank = 1
+            dims(1) = context%symbols(syms(1))%array_dim_sizes(1)
+        else
+            return
+        end if
+        vk = context%symbols(syms(1))%value_kind
+    end subroutine matmul_result_shape
 
     subroutine emit_whole_array_expr_print_items(arena, expr_index, context, &
                                                  handled, error_msg)

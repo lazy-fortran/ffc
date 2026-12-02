@@ -38,6 +38,7 @@ subroutine case_test_session_array_intrinsics_compiler()
     if (.not. test_print_array_valued_intrinsics()) all_passed = .false.
     if (.not. test_large_array_reductions()) all_passed = .false.
     if (.not. test_print_masked_reductions()) all_passed = .false.
+    if (.not. test_print_matmul()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: array intrinsics lower through direct LIRIC'
@@ -325,5 +326,29 @@ contains
         test_print_masked_reductions = expect_output_matches_gfortran(source, &
             'print_masked_reductions')
     end function test_print_masked_reductions
+
+    logical function test_print_matmul()
+        ! Matrix-matrix, matrix-vector and vector-matrix products as print
+        ! items, for integer, real(4) and real(8).
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  real :: a(2,3), b(3,2), v(3)'//new_line('a')// &
+            '  integer :: ia(2,2), ib(2,2), iv(2)'//new_line('a')// &
+            '  real(8) :: d(2,2), e(2)'//new_line('a')// &
+            '  a = reshape([1., 2., 3., 4., 5., 6.], [2, 3])'//new_line('a')// &
+            '  b = reshape([1., 0., 2., 1., 0., 3.], [3, 2])'//new_line('a')// &
+            '  v = [1., -1., 2.]'//new_line('a')// &
+            '  ia = reshape([1, 2, 3, 4], [2, 2])'//new_line('a')// &
+            '  ib = reshape([0, 1, 1, 0], [2, 2])'//new_line('a')// &
+            '  iv = [5, 7]'//new_line('a')// &
+            '  d = reshape([0.5d0, 1d0, 2d0, 0.25d0], [2, 2])'//new_line('a')// &
+            '  e = [3d0, 1d0]'//new_line('a')// &
+            '  print *, matmul(a, b)'//new_line('a')// &
+            '  print *, matmul(a, v), matmul(v, b)'//new_line('a')// &
+            '  print *, matmul(ia, ib), matmul(iv, ia)'//new_line('a')// &
+            '  print *, matmul(d, e), matmul(e, d), matmul(d, d)'//new_line('a')// &
+            'end program main'
+        test_print_matmul = expect_output_matches_gfortran(source, 'print_matmul')
+    end function test_print_matmul
 
 end subroutine case_test_session_array_intrinsics_compiler
