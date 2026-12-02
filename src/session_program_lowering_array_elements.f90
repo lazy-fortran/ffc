@@ -2995,6 +2995,8 @@ contains
         context%symbols(proxy) = context%symbols(target_symbol_index)
         context%symbols(proxy)%name = trim(proxy_name)
         context%symbols(proxy)%value_kind = kind
+        ! A reference to the target must never resolve to its proxy.
+        context%symbols(proxy)%has_binding = .false.
     end function kind_proxy_symbol
 
     subroutine convert_element_kind(context, value, from_kind, to_kind, &
