@@ -493,15 +493,31 @@ contains
                 integer :: op_slot
                 if (overloaded_operator_slot(arena, node_index, context, &
                                               op_slot)) then
-                    if (operator_return_kind(context, op_slot) == &
-                        VALUE_LOGICAL) then
+                    select case (operator_return_kind(context, op_slot))
+                    case (VALUE_LOGICAL)
                         call lower_overloaded_operator(arena, node_index, &
                                                        op_slot, context, value, &
                                                        error_msg)
                         if (len_trim(error_msg) > 0) return
                         call lower_print_logical_value(context, value, error_msg)
                         return
-                    end if
+                    case (VALUE_F32)
+                        call lower_overloaded_operator(arena, node_index, &
+                                                       op_slot, context, value, &
+                                                       error_msg)
+                        if (len_trim(error_msg) > 0) return
+                        if (.not. emit_liric_print_f32_value(context%session, &
+                                                             value, error_msg)) return
+                        return
+                    case (VALUE_F64)
+                        call lower_overloaded_operator(arena, node_index, &
+                                                       op_slot, context, value, &
+                                                       error_msg)
+                        if (len_trim(error_msg) > 0) return
+                        if (.not. emit_liric_print_f64_value(context%session, &
+                                                             value, error_msg)) return
+                        return
+                    end select
                 end if
             end block
             if (complex_value_kind(arena, node_index, context) == VALUE_C8) then
