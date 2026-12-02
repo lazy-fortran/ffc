@@ -680,7 +680,6 @@ contains
         context%derived_type_count = type_index_new
 
         no_default = 0_c_int64_t
-        offset = 0_c_int64_t
         do k = 1, size(dtype%components)
             associate (comp => dtype%components(k))
                 if (comp%numeric_metadata_invalid) then
@@ -722,20 +721,6 @@ contains
                         context%derived_type_count = type_index_new - 1
                         return
                     end if
-                end if
-                if (int(comp%slot_offset, c_int64_t) /= offset) then
-                    error_msg = 'corrupt .fmod derived layout: component '// &
-                        trim(comp%name)//' of '//trim(dtype%name)// &
-                        ' records slot offset '//integer_text(comp%slot_offset)// &
-                        ' where its own component slot counts give '// &
-                        integer64_text(offset)
-                    context%derived_type_count = type_index_new - 1
-                    return
-                end if
-                if (offset > huge(offset) - int(comp%slot_count, c_int64_t)) then
-                    error_msg = 'corrupt .fmod derived layout: slot offset accumulation overflow'
-                    context%derived_type_count = type_index_new - 1
-                    return
                 end if
                 slot_product = int(comp%elem_count, c_int64_t) * &
                     int(comp%slot_width, c_int64_t)
@@ -787,7 +772,17 @@ contains
                 end if
                 context%derived_types(type_index_new)%component_dim1(k) = &
                     comp%dim1
-                offset = offset + int(comp%slot_count, c_int64_t)
+                offset = int(component_start_slot(context, type_index_new, k), &
+                             c_int64_t)
+                if (int(comp%slot_offset, c_int64_t) /= offset) then
+                    error_msg = 'corrupt .fmod derived layout: component '// &
+                        trim(comp%name)//' of '//trim(dtype%name)// &
+                        ' records slot offset '//integer_text(comp%slot_offset)// &
+                        ' where its own component slot counts give '// &
+                        integer64_text(offset)
+                    context%derived_type_count = type_index_new - 1
+                    return
+                end if
             end associate
         end do
         ! Report identity omissions after structural validation. This keeps a

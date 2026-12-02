@@ -90,9 +90,11 @@ contains
         if (context%derived_types(type_index)%component_value_kind(comp_index) == &
             VALUE_F64 .or. context%derived_types(type_index)% &
             component_value_kind(comp_index) == VALUE_I64) component_slot_width = 2
-        ! A procedure-pointer component holds an 8-byte callee address (#372).
+        ! Procedure-pointer (#372) and C_PTR components hold an 8-byte address.
         if (context%derived_types(type_index)%component_value_kind(comp_index) == &
-            VALUE_PROC_PTR) component_slot_width = 2
+            VALUE_PROC_PTR .or. context%derived_types(type_index)% &
+            component_value_kind(comp_index) == VALUE_C_PTR) &
+            component_slot_width = 2
     end function component_slot_width
 
     integer function nested_element_count(context, type_index, comp_index)
@@ -250,35 +252,95 @@ contains
             context%derived_types(type_index)%component_value_kind(comp_index)
     end function component_kind
 
-    integer function total_component_slots(context, type_index)
-        ! Total i32 slots for a derived instance: each component contributes
-        ! element_count * slot_width(kind).
+    recursive integer function total_component_slots(context, type_index)
+        ! Total i32 slots for a derived instance, padded to the type's
+        ! alignment so consecutive array elements stay aligned.
         type(lowering_context_t), intent(in) :: context
         integer, intent(in) :: type_index
-        integer :: c
+        integer :: c, alignment
 
         total_component_slots = 0
         do c = 1, context%derived_types(type_index)%component_count
-            total_component_slots = total_component_slots + &
+            total_component_slots = align_slot(total_component_slots, &
+                component_slot_alignment(context, type_index, c)) + &
                 context%derived_types(type_index)%component_array_size(c) * &
                 component_slot_width(context, type_index, c)
         end do
+        alignment = derived_type_slot_alignment(context, type_index)
+        total_component_slots = align_slot(total_component_slots, alignment)
     end function total_component_slots
 
-    integer function component_start_slot(context, type_index, comp_index)
-        ! Starting slot of component comp_index = sum of the sizes before it.
+    recursive integer function component_start_slot(context, type_index, &
+                                                    comp_index)
+        ! Components sit at their natural alignment, which is the layout C
+        ! gives the matching struct of an interoperable type (F2018 18.3.4).
         type(lowering_context_t), intent(in) :: context
         integer, intent(in) :: type_index
         integer, intent(in) :: comp_index
         integer :: c
 
         component_start_slot = 0
-        do c = 1, comp_index - 1
+        do c = 1, comp_index
+            component_start_slot = align_slot(component_start_slot, &
+                component_slot_alignment(context, type_index, c))
+            if (c == comp_index) exit
             component_start_slot = component_start_slot + &
                 context%derived_types(type_index)%component_array_size(c) * &
                 component_slot_width(context, type_index, c)
         end do
     end function component_start_slot
+
+    integer function align_slot(slot, alignment)
+        integer, intent(in) :: slot, alignment
+
+        align_slot = slot
+        if (alignment > 1) align_slot = ((slot + alignment - 1) / alignment) * &
+            alignment
+    end function align_slot
+
+    recursive integer function component_slot_alignment(context, type_index, &
+                                                        comp_index) &
+            result(alignment)
+        ! Character storage is byte data, a nested type aligns like its
+        ! strictest component, and every 8-byte scalar, address or descriptor
+        ! word aligns to two slots.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: type_index
+        integer, intent(in) :: comp_index
+        integer :: nested
+
+        alignment = 2
+        if (component_is_alloc_array(context, type_index, comp_index) .or. &
+            component_is_allocatable(context, type_index, comp_index) .or. &
+            component_is_polymorphic(context, type_index, comp_index) .or. &
+            component_is_pointer(context, type_index, comp_index)) return
+        alignment = 1
+        nested = 0
+        if (allocated(context%derived_types(type_index)%component_type_index)) &
+            nested = context%derived_types(type_index)%component_type_index( &
+                comp_index)
+        if (nested > 0) then
+            alignment = derived_type_slot_alignment(context, nested)
+            return
+        end if
+        if (component_kind(context, type_index, comp_index) == VALUE_CHARACTER) &
+            return
+        alignment = min(component_slot_width(context, type_index, comp_index), 2)
+    end function component_slot_alignment
+
+    recursive integer function derived_type_slot_alignment(context, type_index) &
+            result(alignment)
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: type_index
+        integer :: c
+
+        alignment = 1
+        do c = 1, context%derived_types(type_index)%component_count
+            alignment = max(alignment, component_slot_alignment(context, &
+                type_index, c))
+            if (alignment >= 2) return
+        end do
+    end function derived_type_slot_alignment
 
     subroutine init_derived_component_defaults(context, symbol_index, &
                                                type_index, error_msg)
