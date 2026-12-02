@@ -4325,6 +4325,97 @@ contains
             '    }'//NL
         text = text// &
             '}'//NL
+        text = text//NL
+        text = text// &
+            '/* ---- Bit model intrinsics -------------------------------- */'//NL
+        text = text//NL
+        text = text// &
+            '/* POPCNT, POPPAR, LEADZ, TRAILZ, SHIFTL, SHIFTR, SHIFTA, MASKL'//NL
+        text = text// &
+            ' * and MASKR (F2018 16.3, 16.9) of an integer of `bits` bits'//NL
+        text = text// &
+            ' * that i holds sign-extended. Op codes follow that order from'//NL
+        text = text// &
+            ' * 0. The result is sign-extended from `bits` again, so it is'//NL
+        text = text// &
+            ' * the Fortran value of that kind. Shifts by `bits` or more'//NL
+        text = text// &
+            ' * are defined here although the standard forbids them, the'//NL
+        text = text// &
+            ' * same way gfortran folds them. */'//NL
+        text = text// &
+            'long long _ffc_bits(int op, long long i, long long n, int bits) {'//NL
+        text = text// &
+            '    unsigned long long width ='//NL
+        text = text// &
+            '        bits >= 64 ? ~0ull : (1ull << bits) - 1ull;'//NL
+        text = text// &
+            '    unsigned long long u = (unsigned long long)i & width;'//NL
+        text = text// &
+            '    unsigned long long r;'//NL
+        text = text//NL
+        text = text// &
+            '    switch (op) {'//NL
+        text = text// &
+            '    case 0:'//NL
+        text = text// &
+            '        return __builtin_popcountll(u);'//NL
+        text = text// &
+            '    case 1:'//NL
+        text = text// &
+            '        return __builtin_popcountll(u) & 1;'//NL
+        text = text// &
+            '    case 2:'//NL
+        text = text// &
+            '        return u ? __builtin_clzll(u) - (64 - bits) : bits;'//NL
+        text = text// &
+            '    case 3:'//NL
+        text = text// &
+            '        return u ? __builtin_ctzll(u) : bits;'//NL
+        text = text// &
+            '    case 4:'//NL
+        text = text// &
+            '        r = n >= bits ? 0ull : u << n;'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    case 5:'//NL
+        text = text// &
+            '        r = n >= bits ? 0ull : u >> n;'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    case 6:'//NL
+        text = text// &
+            '        r = (unsigned long long)(i >> (n < bits ? n : bits - 1));'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    case 7:'//NL
+        text = text// &
+            '        r = i <= 0 ? 0ull : (width << (bits - i)) & width;'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    default:'//NL
+        text = text// &
+            '        r = i >= bits ? width : (1ull << i) - 1ull;'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    r &= width;'//NL
+        text = text// &
+            '    if (bits < 64 && (r >> (bits - 1)) & 1ull) {'//NL
+        text = text// &
+            '        r |= ~width;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return (long long)r;'//NL
+        text = text// &
+            '}'//NL
     end subroutine ffc_runtime_source_text
 
 end module ffc_runtime_source

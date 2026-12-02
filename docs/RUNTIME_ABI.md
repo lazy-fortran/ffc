@@ -1033,6 +1033,16 @@ A default-integer `x**n` whose exponent is not a nonnegative literal calls
 this entry. A negative exponent gives `1/(x**|n|)` in integer division, and
 products wrap modulo $2^{32}$.
 
+### Bit model intrinsics
+
+| Symbol | Signature |
+|---|---|
+| `_ffc_bits` | `long long _ffc_bits(int op, long long i, long long n, int bits)` |
+
+POPCNT, POPPAR, LEADZ, TRAILZ, SHIFTL, SHIFTR, SHIFTA, MASKL and MASKR are
+`op` 0 to 8. `i` holds the argument of a `bits`-bit integer sign-extended,
+`n` is the shift count, and the result is sign-extended from `bits` bits.
+
 ## Store width and the declared store type
 
 A store takes its width from the **value** operand, with exactly one narrowing

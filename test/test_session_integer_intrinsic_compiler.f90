@@ -47,6 +47,7 @@ subroutine case_test_session_integer_intrinsic_compiler()
     if (.not. test_integer_modulo_negative_divisor()) all_passed = .false.
     if (.not. test_integer_dim_positive()) all_passed = .false.
     if (.not. test_integer_dim_zero()) all_passed = .false.
+    if (.not. test_bit_model_intrinsics()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: scalar intrinsics lower through direct LIRIC session'
@@ -324,7 +325,7 @@ contains
         ! verify that a genuinely unsupported integer intrinsic still errors
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
-            '  stop popcnt(0)'//new_line('a')// &
+            '  stop dshiftl(1, 2, 3)'//new_line('a')// &
             'end program main'
 
         test_unsupported_intrinsic_diagnostic = expect_error_contains( &
@@ -427,4 +428,24 @@ contains
             source, 0, '/tmp/ffc_session_integer_dim_zero_test')
     end function test_integer_dim_zero
 
+    ! F2018 16.9: counts, shifts and masks at the bit width of each kind.
+    logical function test_bit_model_intrinsics()
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: i'//new_line('a')// &
+            '  integer(1) :: b'//new_line('a')// &
+            '  integer(8) :: k'//new_line('a')// &
+            '  i = 12'//new_line('a')// &
+            '  b = 3_1'//new_line('a')// &
+            '  k = 1099511627776_8'//new_line('a')// &
+            '  print *, popcnt(i), poppar(i), leadz(i), trailz(i)'//new_line('a')// &
+            '  print *, popcnt(k), leadz(k), trailz(k), leadz(b)'//new_line('a')// &
+            '  print *, shiftl(i, i), shiftr(-8, 1), shifta(-8, 1)'// &
+            new_line('a')// &
+            '  print *, maskl(3), maskr(3), maskr(32), maskl(0)'//new_line('a')// &
+            'end program main'
+
+        test_bit_model_intrinsics = &
+            expect_output_matches_gfortran(source, 'bit_model_intrinsics')
+    end function test_bit_model_intrinsics
 end subroutine case_test_session_integer_intrinsic_compiler

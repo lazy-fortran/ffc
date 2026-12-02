@@ -80,6 +80,15 @@ contains
         case (I32_INTRINSIC_BIT_SIZE)
             call lower_i32_bit_size_intrinsic(arena, node, context, value, &
                                               error_msg)
+        case (I32_INTRINSIC_BIT_MODEL)
+            block
+                type(lr_operand_desc_t) :: wide
+                call lower_bit_model_intrinsic(arena, node, context, wide, &
+                                               error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_liric_i64_to_i32(context%session, wide, value, &
+                                                error_msg)) return
+            end block
         case default
             call unsupported_intrinsic_error(node, error_msg)
         end select
@@ -340,6 +349,91 @@ contains
         if (.not. emit_i32_binary(context%session, LR_OP_OR, low_part, high_part, &
                                   value, error_msg)) return
     end subroutine lower_i32_ishftc_intrinsic
+
+    ! POPCNT, POPPAR, LEADZ, TRAILZ, SHIFTL, SHIFTR, SHIFTA, MASKL and MASKR
+    ! through _ffc_bits, which sees the bit width of the argument's kind.
+    ! The i64 result is the value at that kind, or the default-integer
+    ! result of the counting functions.
+    subroutine lower_bit_model_intrinsic(arena, node, context, value, &
+                                         error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=6), parameter :: names(9) = [character(len=6) :: &
+            'popcnt', 'poppar', 'leadz', 'trailz', 'shiftl', 'shiftr', &
+            'shifta', 'maskl', 'maskr']
+        type(lr_operand_desc_t) :: args(4)
+        integer :: op, bits, dummy_bits
+
+        do op = 0, size(names) - 1
+            if (same_name(node%name, trim(names(op + 1)))) exit
+        end do
+        select case (op)
+        case (0:3)
+            if (.not. require_intrinsic_arg_count(node, 1, 1, error_msg)) return
+        case (4:6)
+            if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) return
+        case default
+            if (.not. require_intrinsic_arg_count(node, 1, 2, error_msg)) return
+        end select
+        call lower_integer_as_i64(arena, node%arg_indices(1), context, &
+                                  args(2), bits, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (op >= 7) then
+            bits = 32
+            if (size(node%arg_indices) == 2) then
+                block
+                    integer(c_int64_t) :: kind_value
+                    call eval_i32_constant(arena, node%arg_indices(2), context, &
+                                           kind_value, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    bits = 8*int(kind_value)
+                end block
+            end if
+            args(3) = i64_immediate(context%session, 0_c_int64_t)
+        else if (op >= 4) then
+            call lower_integer_as_i64(arena, node%arg_indices(2), context, &
+                                      args(3), dummy_bits, error_msg)
+            if (len_trim(error_msg) > 0) return
+        else
+            args(3) = i64_immediate(context%session, 0_c_int64_t)
+        end if
+        args(1) = i32_immediate(context%session, int(op, c_int64_t))
+        args(4) = i32_immediate(context%session, int(bits, c_int64_t))
+        if (.not. emit_c_i64_call(context%session, '_ffc_bits', args, value, &
+                                  error_msg)) return
+    end subroutine lower_bit_model_intrinsic
+
+    ! An integer expression of any kind as a sign-extended i64, with the
+    ! bit width of its kind.
+    subroutine lower_integer_as_i64(arena, node_index, context, value, bits, &
+                                    error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        integer, intent(out) :: bits
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: narrow
+
+        if (operand_has_value_kind(arena, node_index, context, VALUE_I64)) then
+            bits = 64
+            call lower_i64_expression(arena, node_index, context, value, &
+                                      error_msg)
+            return
+        end if
+        bits = 32
+        if (operand_has_value_kind(arena, node_index, context, VALUE_I8)) &
+            bits = 8
+        if (operand_has_value_kind(arena, node_index, context, VALUE_I16)) &
+            bits = 16
+        call lower_i32_expression(arena, node_index, context, narrow, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_liric_i32_to_i64(context%session, narrow, value, &
+                                        error_msg, sign_extend=.true.)) return
+    end subroutine lower_integer_as_i64
 
     subroutine literal_shift_count(arena, shift_index, shift_count, name, &
                                    error_msg)
@@ -1418,23 +1512,26 @@ contains
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: i_val, pos_val, shifted, one, bit, zero
+        type(lr_operand_desc_t) :: i_val, pos_val, shifted, bit, narrow
+        integer :: bits
 
         if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) return
-        call lower_i32_expression(arena, node%arg_indices(1), context, i_val, &
-                                  error_msg)
+        call lower_integer_as_i64(arena, node%arg_indices(1), context, i_val, &
+                                  bits, error_msg)
         if (len_trim(error_msg) > 0) return
-        call lower_i32_expression(arena, node%arg_indices(2), context, pos_val, &
-                                  error_msg)
+        call lower_integer_as_i64(arena, node%arg_indices(2), context, pos_val, &
+                                  bits, error_msg)
         if (len_trim(error_msg) > 0) return
 
-        if (.not. emit_i32_binary(context%session, LR_OP_LSHR, i_val, pos_val, &
+        if (.not. emit_i64_binary(context%session, LR_OP_LSHR, i_val, pos_val, &
                                   shifted, error_msg)) return
-        one = i32_immediate(context%session, 1_c_int64_t)
-        if (.not. emit_i32_binary(context%session, LR_OP_AND, shifted, one, &
+        if (.not. emit_i64_binary(context%session, LR_OP_AND, shifted, &
+                                  i64_immediate(context%session, 1_c_int64_t), &
                                   bit, error_msg)) return
-        zero = i32_immediate(context%session, 0_c_int64_t)
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, bit, zero, &
+        if (.not. emit_liric_i64_to_i32(context%session, bit, narrow, &
+                                        error_msg)) return
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, narrow, &
+                                      i32_immediate(context%session, 0_c_int64_t), &
                                       value, error_msg)) return
     end subroutine lower_btest_intrinsic
 
