@@ -1990,6 +1990,207 @@ contains
         end do
     end function proc_pointer_interface_function
 
+    module function proc_component_call_kind(arena, node, context) &
+            result(value_kind)
+        ! Result kind of obj%p(args) through a NOPASS procedure-pointer
+        ! component with a function interface. Zero when the node is not such a
+        ! call, -1 when it is one the lowering cannot take.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+        integer :: value_kind
+        integer :: fn_index, derived_index
+        character(len=:), allocatable :: comp_name, kind_error
+
+        value_kind = 0
+        if (node%base_expr_index <= 0) return
+        if (.not. is_proc_pointer_component_access(arena, node%base_expr_index, &
+                                                   context)) return
+        value_kind = -1
+        call proc_component_interface(arena, node%base_expr_index, context, &
+                                      comp_name, fn_index)
+        if (fn_index <= 0) return
+        if (interface_passes_object(arena, fn_index)) return
+        select type (fn => arena%entries(fn_index)%node)
+        type is (function_def_node)
+            call function_value_kind(fn, context, value_kind, derived_index, &
+                                     kind_error, fn_index)
+            if (len_trim(kind_error) > 0) value_kind = -1
+        end select
+        select case (value_kind)
+        case (VALUE_I32, VALUE_F32, VALUE_F64)
+        case default
+            value_kind = -1
+        end select
+    end function proc_component_call_kind
+
+    subroutine proc_component_interface(arena, access_index, context, &
+                                        comp_name, fn_index)
+        ! The component's name and the node of its declared interface body.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: access_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable, intent(out) :: comp_name
+        integer, intent(out) :: fn_index
+        character(len=:), allocatable :: local_error
+        integer :: sym, type_index, comp_index
+
+        fn_index = 0
+        call resolve_component_ref(arena, access_index, context, sym, type_index, &
+                                   comp_index, comp_name, local_error)
+        if (len_trim(local_error) > 0) return
+        fn_index = proc_pointer_interface_function(arena, comp_name)
+    end subroutine proc_component_interface
+
+    logical function interface_passes_object(arena, fn_index) result(passes)
+        ! FortFront does not keep NOPASS on a procedure component. Without it
+        ! the interface's first dummy must be a CLASS object (F2018 C760), so
+        ! an interface without one belongs to a NOPASS component.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: fn_index
+        character(len=:), allocatable :: first, local_error
+        integer :: i
+
+        integer, allocatable :: params(:), body(:)
+
+        passes = .false.
+        select type (fn => arena%entries(fn_index)%node)
+        type is (function_def_node)
+            if (allocated(fn%param_indices)) params = fn%param_indices
+            if (allocated(fn%body_indices)) body = fn%body_indices
+        type is (subroutine_def_node)
+            if (allocated(fn%param_indices)) params = fn%param_indices
+            if (allocated(fn%body_indices)) body = fn%body_indices
+        end select
+        if (.not. allocated(params) .or. .not. allocated(body)) return
+        if (size(params) == 0) return
+        call get_identifier_name(arena, params(1), first, local_error)
+        if (len_trim(local_error) > 0) return
+        do i = 1, size(body)
+            if (.not. node_exists(arena, body(i))) cycle
+            select type (decl => arena%entries(body(i))%node)
+            type is (declaration_node)
+                if (.not. allocated(decl%type_name)) cycle
+                if (.not. declaration_declares_name(decl, &
+                    lowercase_text(trim(first)))) cycle
+                passes = index(lowercase_text(adjustl(decl%type_name)), &
+                               'class') == 1
+                return
+            end select
+        end do
+    end function interface_passes_object
+
+    module subroutine lower_proc_component_call(arena, node, context, value, &
+                                                error_msg)
+        ! obj%p(args): an indirect call through the component's callee address.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: callee_ptr
+        type(lr_operand_desc_t), allocatable :: args(:)
+        integer, allocatable :: copyback_indices(:)
+        character(len=:), allocatable :: comp_name, iface
+        integer :: value_kind, fn_index
+
+        value_kind = proc_component_call_kind(arena, node, context)
+        if (value_kind <= 0) then
+            call unsupported_feature_error('procedure pointer component call', &
+                node%line, node%column, 'only a NOPASS component with an '// &
+                'integer or real function interface is supported', error_msg)
+            return
+        end if
+        call proc_component_interface(arena, node%base_expr_index, context, &
+                                      comp_name, fn_index)
+        iface = interface_body_name(arena, fn_index)
+        call load_proc_pointer_operand(arena, node%base_expr_index, context, &
+                                       callee_ptr, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (allocated(node%arg_indices)) then
+            call prepare_reference_args(arena, node%arg_indices, context, &
+                                        value_kind, iface, args, &
+                                        copyback_indices, error_msg)
+            if (len_trim(error_msg) > 0) return
+        else
+            allocate (args(0))
+            allocate (copyback_indices(0))
+        end if
+        select case (value_kind)
+        case (VALUE_F64)
+            if (.not. emit_f64_indirect_call(context%session, callee_ptr, args, &
+                    value, error_msg)) return
+        case (VALUE_F32)
+            if (.not. emit_f32_indirect_call(context%session, callee_ptr, args, &
+                    value, error_msg)) return
+        case default
+            if (.not. emit_i32_indirect_call(context%session, callee_ptr, args, &
+                    value, error_msg)) return
+        end select
+        call copy_back_reference_args(context, args, copyback_indices, error_msg)
+    end subroutine lower_proc_component_call
+
+    module subroutine lower_proc_component_subroutine_call(arena, symbol_index, &
+            type_index, comp_index, arg_indices, context, error_msg)
+        ! call obj%p(args) through a NOPASS procedure-pointer component.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: symbol_index, type_index, comp_index
+        integer, allocatable, intent(in) :: arg_indices(:)
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: addr, callee_ptr
+        type(lr_operand_desc_t), allocatable :: args(:)
+        integer, allocatable :: copyback_indices(:), actuals(:)
+        character(len=:), allocatable :: comp_name
+        integer :: fn_index
+
+        comp_name = trim(context%derived_types(type_index)%component_names( &
+                         comp_index))
+        fn_index = proc_pointer_interface_function(arena, comp_name)
+        if (fn_index <= 0) then
+            error_msg = 'procedure pointer component has no interface: '// &
+                        comp_name
+            return
+        end if
+        if (interface_passes_object(arena, fn_index)) then
+            call unsupported_feature_error('procedure pointer component call', &
+                0, 0, 'only a NOPASS component is supported', error_msg)
+            return
+        end if
+        call component_element_address_at(context, symbol_index, type_index, &
+                                          comp_index, 0, addr, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_ptr_load(context%session, addr, callee_ptr, error_msg)) &
+            return
+        if (allocated(arg_indices)) then
+            actuals = arg_indices
+        else
+            allocate (actuals(0))
+        end if
+        call prepare_reference_args(arena, actuals, context, VALUE_I32, &
+                                    interface_body_name(arena, fn_index), args, &
+                                    copyback_indices, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_void_indirect_call(context%session, callee_ptr, args, &
+                                          error_msg)) return
+        call copy_back_reference_args(context, args, copyback_indices, error_msg)
+    end subroutine lower_proc_component_subroutine_call
+
+    function interface_body_name(arena, fn_index) result(name)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: fn_index
+        character(len=:), allocatable :: name
+
+        name = ''
+        if (fn_index <= 0) return
+        select type (proc => arena%entries(fn_index)%node)
+        type is (function_def_node)
+            name = proc%name
+        type is (subroutine_def_node)
+            name = proc%name
+        end select
+    end function interface_body_name
+
     module function proc_pointer_has_c_abi(arena, ptr_name) result(c_abi)
         ! A pointer whose interface has BIND(C) calls its target with the C
         ! calling convention.
