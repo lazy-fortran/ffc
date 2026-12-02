@@ -1011,7 +1011,7 @@ contains
             value_kind = VALUE_I16
             return
         case ('', '4', 'c_int', 'c_int32_t', 'c_bool', 'c_char', 'int32', &
-              'c_int_least32_t', 'c_int_fast32_t')
+                'c_int_least32_t', 'c_int_fast32_t', 'atomic_int_kind')
             value_kind = VALUE_I32
             return
         case ('8', 'int64', 'c_int64_t', 'c_long', 'c_long_long', &

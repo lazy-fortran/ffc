@@ -40,7 +40,7 @@ contains
             value = 1_c_int64_t
         case ('int16')
             value = 2_c_int64_t
-        case ('int32', 'real32')
+        case ('int32', 'real32', 'atomic_int_kind', 'atomic_logical_kind')
             value = 4_c_int64_t
         case ('int64', 'real64')
             value = 8_c_int64_t

@@ -1,4 +1,6 @@
 module ffc_suite_group_04
+    use ffc_case_test_session_character_locate_compiler, only: &
+        case_test_session_character_locate_compiler
     use ffc_case_test_session_character_module_intrinsics_compiler, only: &
         case_test_session_character_module_intrinsics_compiler
     use ffc_case_test_session_character_prefix_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_04
         case_test_session_construct_name_branches_compiler
     use ffc_case_test_session_contained_call_operand_compiler, only: &
         case_test_session_contained_call_operand_compiler
-    use ffc_case_test_session_container_contained_fn_compiler, only: &
-        case_test_session_container_contained_fn_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_character_locate_compiler")
+            call case_test_session_character_locate_compiler()
         case ("test_session_character_module_intrinsics_compiler")
             call case_test_session_character_module_intrinsics_compiler()
         case ("test_session_character_prefix_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_construct_name_branches_compiler()
         case ("test_session_contained_call_operand_compiler")
             call case_test_session_contained_call_operand_compiler()
-        case ("test_session_container_contained_fn_compiler")
-            call case_test_session_container_contained_fn_compiler()
         case default
             matched = .false.
         end select

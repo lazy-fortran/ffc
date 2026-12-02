@@ -15,6 +15,8 @@ module ffc_suite_group_03
         case_test_session_assumed_shape_target_compiler
     use ffc_case_test_session_assumed_size_array_compiler, only: &
         case_test_session_assumed_size_array_compiler
+    use ffc_case_test_session_atomics_compiler, only: &
+        case_test_session_atomics_compiler
     use ffc_case_test_session_bindc_module_scalar_compiler, only: &
         case_test_session_bindc_module_scalar_compiler
     use ffc_case_test_session_block_data_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_03
         case_test_session_character_length_runtime_compiler
     use ffc_case_test_session_character_literal_print_compiler, only: &
         case_test_session_character_literal_print_compiler
-    use ffc_case_test_session_character_locate_compiler, only: &
-        case_test_session_character_locate_compiler
     implicit none
     private
     public :: run_group
@@ -89,6 +89,8 @@ contains
             call case_test_session_assumed_shape_target_compiler()
         case ("test_session_assumed_size_array_compiler")
             call case_test_session_assumed_size_array_compiler()
+        case ("test_session_atomics_compiler")
+            call case_test_session_atomics_compiler()
         case ("test_session_bindc_module_scalar_compiler")
             call case_test_session_bindc_module_scalar_compiler()
         case ("test_session_block_data_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_character_length_runtime_compiler()
         case ("test_session_character_literal_print_compiler")
             call case_test_session_character_literal_print_compiler()
-        case ("test_session_character_locate_compiler")
-            call case_test_session_character_locate_compiler()
         case default
             matched = .false.
         end select
