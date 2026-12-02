@@ -10854,11 +10854,12 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine collect_host_associated_symbols
-        logical module function host_array_scope_is_program(arena, &
-                                                            scope_node_index) result(is_program_scope)
+        logical module function host_array_scope_is_static(arena, &
+                scope_node_index, has_initializer) result(is_static)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: scope_node_index
-        end function host_array_scope_is_program
+            logical, intent(in) :: has_initializer
+        end function host_array_scope_is_static
         module subroutine materialize_host_character_globals(context, error_msg)
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg

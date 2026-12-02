@@ -24,6 +24,7 @@ subroutine case_test_session_host_dummy_compiler()
     all_passed = .true.
     if (.not. test_external_host_dummies()) all_passed = .false.
     if (.not. test_module_host_dummy()) all_passed = .false.
+    if (.not. test_default_real_host_dummy()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: internal procedures associate host dummies'
@@ -92,5 +93,30 @@ contains
         test_module_host_dummy = expect_output_matches_gfortran(source, &
             'ffc_session_host_dummy_module')
     end function test_module_host_dummy
+
+    logical function test_default_real_host_dummy()
+        ! Default REAL storage is four bytes. Accessing the dummy as real(8)
+        ! would read garbage and clobber the caller's neighbouring storage.
+        character(len=*), parameter :: source = &
+            'subroutine outer(x, n)'//new_line('a')// &
+            '  real, intent(inout) :: x'//new_line('a')// &
+            '  integer, intent(in) :: n'//new_line('a')// &
+            '  call add()'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine add()'//new_line('a')// &
+            '    print *, x'//new_line('a')// &
+            '    x = x + n'//new_line('a')// &
+            '  end subroutine add'//new_line('a')// &
+            'end subroutine outer'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  real :: y(2)'//new_line('a')// &
+            '  y = [1.5, 7.25]'//new_line('a')// &
+            '  call outer(y(1), 3)'//new_line('a')// &
+            '  print *, y'//new_line('a')// &
+            'end program main'
+
+        test_default_real_host_dummy = expect_output_matches_gfortran(source, &
+            'ffc_session_host_dummy_real')
+    end function test_default_real_host_dummy
 
 end subroutine case_test_session_host_dummy_compiler

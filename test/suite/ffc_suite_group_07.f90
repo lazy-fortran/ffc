@@ -19,6 +19,8 @@ module ffc_suite_group_07
         case_test_session_goto_compiler
     use ffc_case_test_session_hoisted_contained_name_compiler, only: &
         case_test_session_hoisted_contained_name_compiler
+    use ffc_case_test_session_host_array_compiler, only: &
+        case_test_session_host_array_compiler
     use ffc_case_test_session_host_dummy_compiler, only: &
         case_test_session_host_dummy_compiler
     use ffc_case_test_session_host_shadowed_dummy_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_07
         case_test_session_inquire_file_expression_compiler
     use ffc_case_test_session_inquiry_fold_compiler, only: &
         case_test_session_inquiry_fold_compiler
-    use ffc_case_test_session_integer8_array_reduction_compiler, only: &
-        case_test_session_integer8_array_reduction_compiler
     implicit none
     private
     public :: run_group
@@ -93,6 +93,8 @@ contains
             call case_test_session_goto_compiler()
         case ("test_session_hoisted_contained_name_compiler")
             call case_test_session_hoisted_contained_name_compiler()
+        case ("test_session_host_array_compiler")
+            call case_test_session_host_array_compiler()
         case ("test_session_host_dummy_compiler")
             call case_test_session_host_dummy_compiler()
         case ("test_session_host_shadowed_dummy_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_inquire_file_expression_compiler()
         case ("test_session_inquiry_fold_compiler")
             call case_test_session_inquiry_fold_compiler()
-        case ("test_session_integer8_array_reduction_compiler")
-            call case_test_session_integer8_array_reduction_compiler()
         case default
             matched = .false.
         end select

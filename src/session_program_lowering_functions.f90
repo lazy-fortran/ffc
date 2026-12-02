@@ -1818,6 +1818,10 @@ contains
                 procedure_index = containing_procedure_node(arena, i)
                 call get_identifier_name(arena, i, name, resolve_error)
                 if (len_trim(resolve_error) > 0) cycle
+            else if (subscripted_name(arena, i, name)) then
+                ! An element or section reference names its host array only
+                ! through the subscripted base.
+                procedure_index = containing_procedure_node(arena, i)
             else
                 call character_prefix_host_reference(arena, i, name, &
                                                      procedure_index)
@@ -1960,6 +1964,22 @@ contains
         ! local symbol instead of colliding with this pre-pass storage.
         context%block_scope_floor = context%symbol_count
     end subroutine collect_host_associated_symbols
+
+    logical function subscripted_name(arena, node_index, name)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        character(len=:), allocatable, intent(out) :: name
+
+        subscripted_name = .false.
+        name = ''
+        select type (node => arena%entries(node_index)%node)
+        type is (call_or_subscript_node)
+            if (.not. allocated(node%name)) return
+            if (len_trim(node%name) == 0) return
+            name = trim(node%name)
+            subscripted_name = .true.
+        end select
+    end function subscripted_name
 
     subroutine register_host_proc_pointer_global(context, binding, name, &
                                                  error_msg)
@@ -2395,12 +2415,12 @@ contains
         if (find_symbol_for_binding(context, binding) > 0) return
         if (record%rank /= 1) return
         if (.not. node_exists(context%arena, binding%declaration_node_index)) return
-        if (.not. host_array_scope_is_program(context%arena, &
-                                              binding%scope_node_index)) return
         select type (decl => &
                 context%arena%entries(binding%declaration_node_index)%node)
         type is (declaration_node)
             if (decl%is_allocatable .or. decl%is_pointer .or. decl%is_target) return
+            if (.not. host_array_scope_is_static(context%arena, &
+                    binding%scope_node_index, decl%has_initializer)) return
             call get_array_bounds(decl, context, array_lower, array_size, error_msg)
         class default
             return
@@ -2470,18 +2490,26 @@ contains
         call set_empty(error_msg)
     end subroutine register_host_array_global_symbol
 
-    logical function host_array_scope_is_program(arena, scope_node_index) &
-        result(is_program_scope)
+    logical function host_array_scope_is_static(arena, scope_node_index, &
+                                                has_initializer) result(is_static)
+        ! One static array serves every activation of a main program and of a
+        ! non-recursive procedure. A procedure's initialized array would need
+        ! its initial value in the static data, which is not emitted here.
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: scope_node_index
+        logical, intent(in) :: has_initializer
 
-        is_program_scope = .false.
+        is_static = .false.
         if (.not. node_exists(arena, scope_node_index)) return
         select type (scope => arena%entries(scope_node_index)%node)
         type is (program_node)
-            is_program_scope = .true.
+            is_static = .true.
+        type is (function_def_node)
+            is_static = .not. scope%is_recursive .and. .not. has_initializer
+        type is (subroutine_def_node)
+            is_static = .not. scope%is_recursive .and. .not. has_initializer
         end select
-    end function host_array_scope_is_program
+    end function host_array_scope_is_static
 
     subroutine materialize_host_character_globals(context, error_msg)
         ! Host-associated character results and variables use a mutable global

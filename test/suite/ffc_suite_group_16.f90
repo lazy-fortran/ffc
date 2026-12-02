@@ -1,4 +1,6 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_whole_array_ops_compiler, only: &
+        case_test_session_whole_array_ops_compiler
     use ffc_case_test_session_write_stdout_compiler, only: &
         case_test_session_write_stdout_compiler
     implicit none
@@ -11,6 +13,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_whole_array_ops_compiler")
+            call case_test_session_whole_array_ops_compiler()
         case ("test_session_write_stdout_compiler")
             call case_test_session_write_stdout_compiler()
         case default

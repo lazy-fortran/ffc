@@ -2106,7 +2106,7 @@ contains
         integer(c_int64_t) :: upper_value
         integer(c_int64_t) :: extent
         logical :: is_dummy
-        logical :: is_prebound_parameter_array
+        logical :: is_prebound_array
         logical :: is_assumed
         integer :: binding_index
         type(declaration_binding_t) :: binding
@@ -2116,7 +2116,7 @@ contains
         type(array_expr_plan_t) :: expression_plan
 
         is_assumed = present(assumed_extents)
-        is_prebound_parameter_array = .false.
+        is_prebound_array = .false.
 
         ! An array body declaration whose name matches a dummy argument binds
         ! the explicit-shape array view onto the parameter pointer instead of
@@ -2149,12 +2149,14 @@ contains
                 if (context%symbols(index)%value_kind /= value_kind) then
                     error_msg = 'conflicting array declaration metadata: '// &
                                 trim(name)
-                else
-                    call set_empty(error_msg)
+                    return
                 end if
-                return
-            end if
-            if (context%symbols(index)%is_parameter .and. &
+                call set_empty(error_msg)
+                ! Host-associated storage was created before the host body,
+                ! so its initializer is lowered into that storage here.
+                if (.not. node%has_initializer) return
+                is_prebound_array = .true.
+            else if (context%symbols(index)%is_parameter .and. &
                 .not. context%symbols(index)%is_array) then
                 is_dummy = .true.
                 param_base = context%symbols(index)%address
@@ -2163,7 +2165,7 @@ contains
                 ! A host-associated named-constant array was materialized before
                 ! internal procedures were emitted. Reuse its global storage and
                 ! lower the declaration's constructor into it below.
-                is_prebound_parameter_array = .true.
+                is_prebound_array = .true.
             else if (context%symbols(index)%is_array_result) then
                 ! The result array was pre-bound to the sret buffer (param 0);
                 ! this body declaration fills in its shape and element kind and
@@ -2200,7 +2202,7 @@ contains
             return
         end if
 
-        if (.not. is_dummy .and. .not. is_prebound_parameter_array) then
+        if (.not. is_dummy .and. .not. is_prebound_array) then
             call grow_symbols(context)
             index = context%symbol_count + 1
         end if
@@ -2351,7 +2353,7 @@ contains
             return
         end if
 
-        if (.not. is_prebound_parameter_array) then
+        if (.not. is_prebound_array) then
         select case (value_kind)
         case (VALUE_F32)
             if (.not. emit_f32_array_alloca(context%session, array_size, &
@@ -2417,7 +2419,7 @@ contains
         end select
         end if
 
-        context%symbol_count = index
+        context%symbol_count = max(context%symbol_count, index)
 
         if (node%has_initializer .and. node%initializer_index > 0) then
             if (node_exists(context%arena, node%initializer_index)) then
