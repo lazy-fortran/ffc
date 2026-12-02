@@ -31,6 +31,8 @@ module ffc_suite_group_07
         case_test_session_host_shadowed_dummy_compiler
     use ffc_case_test_session_huge_intrinsic_compiler, only: &
         case_test_session_huge_intrinsic_compiler
+    use ffc_case_test_session_ieee_inquiry_compiler, only: &
+        case_test_session_ieee_inquiry_compiler
     use ffc_case_test_session_if_condition_general_compiler, only: &
         case_test_session_if_condition_general_compiler
     use ffc_case_test_session_if_merge_character_compiler, only: &
@@ -105,6 +107,8 @@ contains
             call case_test_session_host_shadowed_dummy_compiler()
         case ("test_session_huge_intrinsic_compiler")
             call case_test_session_huge_intrinsic_compiler()
+        case ("test_session_ieee_inquiry_compiler")
+            call case_test_session_ieee_inquiry_compiler()
         case ("test_session_if_condition_general_compiler")
             call case_test_session_if_condition_general_compiler()
         case ("test_session_if_merge_character_compiler")

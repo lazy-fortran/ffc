@@ -6839,6 +6839,53 @@ contains
             '    return status;'//NL
         text = text// &
             '}'//NL
+        text = text//NL
+        text = text// &
+            '/* ---- IEEE_ARITHMETIC inquiries --------------------------- */'//NL
+        text = text//NL
+        text = text// &
+            '/* IEEE_IS_FINITE, IEEE_IS_NEGATIVE, IEEE_IS_NORMAL,'//NL
+        text = text// &
+            ' * IEEE_SIGNBIT and IEEE_UNORDERED (F2018 17.11) are op codes'//NL
+        text = text// &
+            ' * 0 to 4. A real(4) argument (kind 4) arrives widened to'//NL
+        text = text// &
+            ' * double and is classified as a float again, so that its'//NL
+        text = text// &
+            ' * subnormals stay subnormal. IEEE_IS_NEGATIVE is false for'//NL
+        text = text// &
+            ' * NaN and true for -0.0. */'//NL
+        text = text// &
+            'int _ffc_ieee_test(int op, double x, double y, int kind) {'//NL
+        text = text// &
+            '    int cls = kind == 4 ? fpclassify((float)x) : fpclassify(x);'//NL
+        text = text//NL
+        text = text// &
+            '    switch (op) {'//NL
+        text = text// &
+            '    case 0:'//NL
+        text = text// &
+            '        return cls != FP_NAN && cls != FP_INFINITE;'//NL
+        text = text// &
+            '    case 1:'//NL
+        text = text// &
+            '        return cls != FP_NAN && signbit(x) != 0;'//NL
+        text = text// &
+            '    case 2:'//NL
+        text = text// &
+            '        return cls == FP_NORMAL || cls == FP_ZERO;'//NL
+        text = text// &
+            '    case 3:'//NL
+        text = text// &
+            '        return signbit(x) != 0;'//NL
+        text = text// &
+            '    default:'//NL
+        text = text// &
+            '        return isnan(x) || isnan(y);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
     end subroutine ffc_runtime_source_text
 
 end module ffc_runtime_source

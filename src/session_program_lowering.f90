@@ -11227,6 +11227,17 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_ieee_value_intrinsic
+        logical module function is_ieee_logical_inquiry(name) result(is_inquiry)
+            character(len=*), intent(in) :: name
+        end function is_ieee_logical_inquiry
+        module subroutine lower_ieee_logical_inquiry(arena, node, context, value, &
+                                                     error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(call_or_subscript_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: value
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_ieee_logical_inquiry
         module subroutine lower_ieee_is_nan_intrinsic(arena, &
                                                       node, &
                                                       context, &

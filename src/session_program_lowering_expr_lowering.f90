@@ -234,6 +234,12 @@ contains
                                              error_msg)
             return
         end if
+        if (is_ieee_logical_inquiry(call_name) .and. &
+            .not. is_contained_logical_function(context, call_name)) then
+            call lower_ieee_logical_inquiry(arena, node, context, value, &
+                                            error_msg)
+            return
+        end if
 
         if (same_name(call_name, 'kind') .and. .not. &
             is_contained_logical_function(context, call_name)) then
@@ -764,6 +770,9 @@ contains
             if (len_trim(error_msg) > 0) return
             call lower_f32_operand(arena, bin_left, context, lhs, error_msg)
             if (len_trim(error_msg) > 0) return
+            ! -x is -0.0 - x, so that -(+0.0) is -0.0 (IEEE 754 negate).
+            if (is_unary_minus_op(arena, node_index)) &
+                lhs = liric_f32_immediate(context%session, -0.0_c_float)
             call lower_f32_operand(arena, bin_right, context, rhs, error_msg)
             if (len_trim(error_msg) > 0) return
             if (trim(bin_op) == '**') then
@@ -1112,6 +1121,8 @@ contains
             if (len_trim(error_msg) > 0) return
             call lower_f64_operand(arena, bin_left, context, lhs, error_msg)
             if (len_trim(error_msg) > 0) return
+            if (is_unary_minus_op(arena, node_index)) &
+                lhs = liric_f64_immediate(context%session, -0.0_c_double)
             call lower_f64_operand(arena, bin_right, context, rhs, error_msg)
             if (len_trim(error_msg) > 0) return
             if (trim(bin_op) == '**') then
@@ -1724,6 +1735,18 @@ contains
         if (size(node%arg_indices) /= 1) return
         is_huge = integer_operand_kind(arena, node%arg_indices(1), context) > 0
     end function is_integer_huge_call
+
+    logical function is_unary_minus_op(arena, node_index) result(is_minus)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+
+        is_minus = .false.
+        if (.not. node_exists(arena, node_index)) return
+        select type (node => arena%entries(node_index)%node)
+        type is (binary_op_node)
+            is_minus = node%is_unary_minus
+        end select
+    end function is_unary_minus_op
 
     ! Integer intrinsics whose integer(8) result lower_int_intrinsic_call
     ! computes at 64 bits.
