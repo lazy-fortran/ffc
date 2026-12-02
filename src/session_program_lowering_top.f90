@@ -1321,6 +1321,8 @@ contains
             ! PAUSE writes a banner to stderr and waits on stdin; end-of-input
             ! terminates the job, matching gfortran (#280).
             call lower_pause(node, context, error_msg)
+        type is (image_control_node)
+            call lower_image_control(arena, node, context, error_msg)
         type is (continue_node)
             ! CONTINUE is a no-op; it commonly only anchors a statement label
             ! that a GOTO targets (the labeled-body driver owns the branch).
