@@ -362,5 +362,37 @@ subroutine case_test_session_c_interop_compiler()
         '  0.75000000000000000      T'//new_line('a'), &
         'c_ptr_component')) stop 13
 
+    ! C_SIZEOF is the byte size of the whole entity as C sizeof gives it,
+    ! including struct padding, and STORAGE_SIZE is the bit size of one
+    ! element (F2018 18.2.3.7, 16.9.184).
+    if (.not. expect_output( &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'type, bind(c) :: rec_t'//new_line('a')// &
+        'integer(c_int) :: i'//new_line('a')// &
+        'real(c_double) :: d'//new_line('a')// &
+        'character(kind=c_char) :: c'//new_line('a')// &
+        'end type'//new_line('a')// &
+        'real(c_double) :: d(10)'//new_line('a')// &
+        'real(c_float) :: m(3,4)'//new_line('a')// &
+        'complex(c_double_complex) :: z'//new_line('a')// &
+        'character(kind=c_char) :: s(7)'//new_line('a')// &
+        'type(rec_t) :: r, rs(3)'//new_line('a')// &
+        'integer(c_size_t) :: n'//new_line('a')// &
+        'integer :: k'//new_line('a')// &
+        'n = c_sizeof(d) + c_sizeof(k)'//new_line('a')// &
+        'k = c_sizeof(m)'//new_line('a')// &
+        'print *, c_sizeof(d), c_sizeof(m(1,1)), c_sizeof(1.0_c_float), n, k'//new_line('a')// &
+        'print *, c_sizeof(z), c_sizeof(s), c_sizeof(r), c_sizeof(rs)'//new_line('a')// &
+        'print *, storage_size(r), storage_size(z)'//new_line('a')// &
+        'end program main', &
+        '                   80                    4                    4'// &
+        '                   84          48'//new_line('a')// &
+        '                   16                    7                   24'// &
+        '                   72'//new_line('a')// &
+        '         192         128'//new_line('a'), &
+        '/tmp/ffc_session_c_sizeof_test')) stop 14
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

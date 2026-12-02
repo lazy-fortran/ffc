@@ -368,6 +368,18 @@ contains
             error_msg)
         return
     end if
+    if (same_name(node%name, 'c_sizeof') .and. .not. &
+        is_contained_i32_function(context, node%name)) then
+        block
+            type(lr_operand_desc_t) :: wide_value
+            call lower_c_sizeof_intrinsic(arena, node, context, wide_value, &
+                error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_liric_i64_to_i32(context%session, wide_value, value, &
+                error_msg)) return
+        end block
+        return
+    end if
     if (same_name(node%name, 'kind') .and. .not. &
         is_contained_i32_function(context, node%name)) then
         call lower_kind_intrinsic(arena, node, context, value, error_msg)
@@ -558,47 +570,118 @@ contains
     end procedure lower_i32_call
 
     module procedure lower_storage_size_intrinsic
-    character(len=:), allocatable :: name, name_error
-    integer :: symbol_index, bytes
-    integer(c_int64_t) :: kind_value
+    integer :: bytes, symbol_index
 
-    call set_empty(error_msg)
-    if (.not. allocated(node%arg_indices) .or. &
-        size(node%arg_indices) < 1) then
-        error_msg = 'storage_size requires an argument'
-        return
+    call storage_argument_bytes(arena, node, context, 'storage_size', bytes, &
+                                symbol_index, error_msg)
+    if (len_trim(error_msg) > 0) return
+    value = i32_immediate(context%session, int(8 * bytes, c_int64_t))
+    end procedure lower_storage_size_intrinsic
+
+    module procedure lower_c_sizeof_intrinsic
+    ! C_SIZEOF(X) is the byte size of the whole entity, unlike STORAGE_SIZE,
+    ! which measures one element (F2018 18.2.3.7).
+    integer :: bytes, symbol_index, d
+    integer(c_int64_t) :: total
+
+    call storage_argument_bytes(arena, node, context, 'c_sizeof', bytes, &
+                                symbol_index, error_msg)
+    if (len_trim(error_msg) > 0) return
+    total = int(bytes, c_int64_t)
+    if (symbol_index > 0) then
+        if (context%symbols(symbol_index)%is_array) then
+            do d = 1, context%symbols(symbol_index)%array_rank
+                if (context%symbols(symbol_index)%array_dim_sizes(d) <= 0) then
+                    error_msg = 'c_sizeof of an array whose size is known '// &
+                        'only at run time is not supported'
+                    return
+                end if
+                total = total * int(context%symbols(symbol_index)% &
+                                    array_dim_sizes(d), c_int64_t)
+            end do
+        end if
     end if
+    value = i64_immediate(context%session, total)
+    end procedure lower_c_sizeof_intrinsic
 
-    bytes = 0
-    if (is_identifier(arena, node%arg_indices(1))) then
-        call get_identifier_name(arena, node%arg_indices(1), name, name_error)
-        if (len_trim(name_error) > 0) then
-            error_msg = name_error
+    subroutine storage_argument_bytes(arena, node, context, intrinsic, bytes, &
+                                      symbol_index, error_msg)
+        ! Byte size of one element of the intrinsic's argument. symbol_index
+        ! names a whole argument variable, or is 0 for a literal or element.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+        character(len=*), intent(in) :: intrinsic
+        integer, intent(out) :: bytes, symbol_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: name, name_error
+        integer(c_int64_t) :: kind_value
+        integer :: value_kind, element
+
+        call set_empty(error_msg)
+        bytes = 0
+        symbol_index = 0
+        if (.not. allocated(node%arg_indices)) then
+            error_msg = intrinsic//' requires an argument'
             return
         end if
-        symbol_index = resolve_symbol_at_node(context, node%arg_indices(1), name)
-        if (symbol_index > 0) then
-            bytes = transfer_kind_bytes( &
-                context%symbols(symbol_index)%value_kind)
-            if (context%symbols(symbol_index)%value_kind == VALUE_LOGICAL .and. &
-                context%symbols(symbol_index)%logical_kind_bytes > 0) then
-                bytes = context%symbols(symbol_index)%logical_kind_bytes
-            end if
+        if (size(node%arg_indices) < 1) then
+            error_msg = intrinsic//' requires an argument'
+            return
         end if
-    else if (is_literal(arena, node%arg_indices(1))) then
-        call kind_of_literal(arena, node%arg_indices(1), context, kind_value, &
-            error_msg)
-        if (len_trim(error_msg) > 0) return
-        bytes = int(kind_value)
-    end if
-
-    if (bytes <= 0) then
-        error_msg = 'storage_size argument has no supported scalar kind'
-        return
-    end if
-    value = i32_immediate(context%session, &
-        int(8 * bytes, c_int64_t))
-    end procedure lower_storage_size_intrinsic
+        element = 0
+        select type (arg => arena%entries(node%arg_indices(1))%node)
+        type is (call_or_subscript_node)
+            if (arg%base_expr_index <= 0 .and. allocated(arg%name)) then
+                if (arg%is_array_access .or. &
+                    is_declared_array_element_ref(arg, context)) &
+                    element = resolve_symbol_at_node(context, &
+                        node%arg_indices(1), arg%name)
+            end if
+        end select
+        if (element > 0 .or. is_identifier(arena, node%arg_indices(1))) then
+            if (element > 0) then
+                symbol_index = element
+            else
+                call get_identifier_name(arena, node%arg_indices(1), name, &
+                                         name_error)
+                if (len_trim(name_error) > 0) then
+                    error_msg = name_error
+                    return
+                end if
+                symbol_index = resolve_symbol_at_node(context, &
+                    node%arg_indices(1), name)
+            end if
+            if (symbol_index > 0) then
+                value_kind = context%symbols(symbol_index)%value_kind
+                if (context%symbols(symbol_index)%is_derived) then
+                    if (context%symbols(symbol_index)%derived_type_index > 0) &
+                        bytes = 4 * total_component_slots(context, &
+                            context%symbols(symbol_index)%derived_type_index)
+                else if (value_kind == VALUE_CHARACTER) then
+                    bytes = context%symbols(symbol_index)%character_length
+                else if (value_kind == VALUE_LOGICAL .and. &
+                         context%symbols(symbol_index)%logical_kind_bytes > 0) then
+                    bytes = context%symbols(symbol_index)%logical_kind_bytes
+                else if (value_kind == VALUE_C4 .or. value_kind == VALUE_C_PTR) then
+                    bytes = 8
+                else if (value_kind == VALUE_C8) then
+                    bytes = 16
+                else
+                    bytes = transfer_kind_bytes(value_kind)
+                end if
+            end if
+        else if (is_literal(arena, node%arg_indices(1))) then
+            call kind_of_literal(arena, node%arg_indices(1), context, kind_value, &
+                error_msg)
+            if (len_trim(error_msg) > 0) return
+            bytes = int(kind_value)
+        end if
+        if (bytes <= 0) error_msg = intrinsic//' argument has no supported '// &
+            'scalar kind'
+        ! An array element measures one element even though it names an array.
+        if (element > 0) symbol_index = 0
+    end subroutine storage_argument_bytes
 
     module procedure lower_kind_intrinsic
     integer(c_int64_t) :: kind_value

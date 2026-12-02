@@ -1533,6 +1533,10 @@ contains
                 matches = contained_function_kind(context, node%name) == want_kind
                 return
             end if
+            if (is_c_sizeof_call(node, context)) then
+                matches = want_kind == VALUE_I64
+                return
+            end if
             if (.not. (node%is_array_access .or. &
                        is_declared_array_element_ref(node, context))) then
                 external_index = external_procedure_index(context, node%name)
@@ -1591,6 +1595,17 @@ contains
             end do
         end select
     end function is_i64_minmax_call
+
+    logical function is_c_sizeof_call(node, context)
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+
+        is_c_sizeof_call = .false.
+        if (.not. allocated(node%name)) return
+        if (.not. same_name(node%name, 'c_sizeof')) return
+        if (is_contained_function_reference(node, context)) return
+        is_c_sizeof_call = external_procedure_index(context, node%name) <= 0
+    end function is_c_sizeof_call
 
     recursive subroutine lower_i64_expression(arena, node_index, context, &
                                                value, error_msg)
@@ -1711,6 +1726,11 @@ contains
                     same_name(node%name, 'size')) then
                     call lower_array_size_intrinsic_i64(arena, node, context, &
                                                         value, error_msg)
+                    return
+                end if
+                if (is_c_sizeof_call(node, context)) then
+                    call lower_c_sizeof_intrinsic(arena, node, context, value, &
+                                                  error_msg)
                     return
                 end if
                 if (.not. is_contained_function_reference(node, context) .and. &
