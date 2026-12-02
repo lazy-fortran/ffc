@@ -111,6 +111,7 @@ module session_program_lowering_types
     integer, parameter, public :: I32_INTRINSIC_IBSET = 26
     integer, parameter, public :: I32_INTRINSIC_IBCLR = 27
     integer, parameter, public :: I32_INTRINSIC_BIT_SIZE = 28
+    integer, parameter, public :: I32_INTRINSIC_BIT_MODEL = 29
     integer, parameter, public :: F64_INTRINSIC_NONE = 0
     integer, parameter, public :: F64_INTRINSIC_ABS = 1
     integer, parameter, public :: F64_INTRINSIC_MIN = 2
@@ -143,15 +144,17 @@ module session_program_lowering_types
     integer, parameter, public :: F64_INTRINSIC_MODULO = 29
     integer, parameter, public :: F64_INTRINSIC_AINT = 30
     integer, parameter, public :: F64_INTRINSIC_ANINT = 31
-    character(len=18), parameter, public :: I32_INTRINSIC_NAMES(29) = &
+    character(len=18), parameter, public :: I32_INTRINSIC_NAMES(38) = &
         [character(len=18) :: 'abs', 'min', 'max', 'mod', &
         'iand', 'ior', 'ieor', 'xor', 'not', 'ishft', &
         'ishftc', 'sign', 'int', 'nint', 'floor', &
         'ceiling', 'matmul', 'transpose', &
         'dot_product', 'reshape', 'selected_int_kind', &
         'selected_real_kind', 'modulo', 'dim', 'iabs', &
-        'ibits', 'ibset', 'ibclr', 'bit_size']
-    integer, parameter, public :: I32_INTRINSIC_IDS(29) = &
+        'ibits', 'ibset', 'ibclr', 'bit_size', &
+        'popcnt', 'poppar', 'leadz', 'trailz', 'shiftl', 'shiftr', &
+        'shifta', 'maskl', 'maskr']
+    integer, parameter, public :: I32_INTRINSIC_IDS(38) = &
         [I32_INTRINSIC_ABS, I32_INTRINSIC_MIN, I32_INTRINSIC_MAX, &
         I32_INTRINSIC_MOD, I32_INTRINSIC_IAND, I32_INTRINSIC_IOR, &
         I32_INTRINSIC_IEOR, I32_INTRINSIC_IEOR, I32_INTRINSIC_NOT, &
@@ -164,7 +167,12 @@ module session_program_lowering_types
         I32_INTRINSIC_SELECTED_REAL_KIND, I32_INTRINSIC_MODULO, &
         I32_INTRINSIC_DIM, I32_INTRINSIC_IABS, I32_INTRINSIC_IBITS, &
         I32_INTRINSIC_IBSET, I32_INTRINSIC_IBCLR, &
-        I32_INTRINSIC_BIT_SIZE]
+        I32_INTRINSIC_BIT_SIZE, &
+        I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_BIT_MODEL, &
+        I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_BIT_MODEL, &
+        I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_BIT_MODEL, &
+        I32_INTRINSIC_BIT_MODEL, I32_INTRINSIC_BIT_MODEL, &
+        I32_INTRINSIC_BIT_MODEL]
     character(len=9), parameter, public :: F64_INTRINSIC_NAMES(31) = &
         [character(len=9) :: 'abs', 'min', 'max', 'real', &
         'sign', 'sqrt', 'exp', 'log', 'sin', 'cos', &

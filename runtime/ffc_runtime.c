@@ -2218,3 +2218,50 @@ void _ffc_fmt_char(const char *s, long long len) {
         ffc_rec_put(x, s, w);
     }
 }
+
+/* ---- Bit model intrinsics -------------------------------- */
+
+/* POPCNT, POPPAR, LEADZ, TRAILZ, SHIFTL, SHIFTR, SHIFTA, MASKL
+ * and MASKR (F2018 16.3, 16.9) of an integer of `bits` bits
+ * that i holds sign-extended. Op codes follow that order from
+ * 0. The result is sign-extended from `bits` again, so it is
+ * the Fortran value of that kind. Shifts by `bits` or more
+ * are defined here although the standard forbids them, the
+ * same way gfortran folds them. */
+long long _ffc_bits(int op, long long i, long long n, int bits) {
+    unsigned long long width =
+        bits >= 64 ? ~0ull : (1ull << bits) - 1ull;
+    unsigned long long u = (unsigned long long)i & width;
+    unsigned long long r;
+
+    switch (op) {
+    case 0:
+        return __builtin_popcountll(u);
+    case 1:
+        return __builtin_popcountll(u) & 1;
+    case 2:
+        return u ? __builtin_clzll(u) - (64 - bits) : bits;
+    case 3:
+        return u ? __builtin_ctzll(u) : bits;
+    case 4:
+        r = n >= bits ? 0ull : u << n;
+        break;
+    case 5:
+        r = n >= bits ? 0ull : u >> n;
+        break;
+    case 6:
+        r = (unsigned long long)(i >> (n < bits ? n : bits - 1));
+        break;
+    case 7:
+        r = i <= 0 ? 0ull : (width << (bits - i)) & width;
+        break;
+    default:
+        r = i >= bits ? width : (1ull << i) - 1ull;
+        break;
+    }
+    r &= width;
+    if (bits < 64 && (r >> (bits - 1)) & 1ull) {
+        r |= ~width;
+    }
+    return (long long)r;
+}
