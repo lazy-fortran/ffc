@@ -26,7 +26,7 @@ The descriptor is a 200-byte, 8-byte-aligned `bind(C)` record on supported
 | 16 | 4 | `element_type` | Element type code |
 | 20 | 4 | `rank` | Number of dimensions, 1 to 7 |
 | 24 | 4 | `flags` | Allocation, association, ownership, contiguity bits |
-| 28 | 4 | `reserved` | Zero for ordinary arrays; intrinsic type id for a `class(*)` array view |
+| 28 | 4 | `reserved` | Zero for ordinary arrays; intrinsic type id for a `class(*)` array view; dynamic type identity for a `class(t)` array view |
 | 32 | 168 | `dim(7)` | Per-dimension metadata, seven entries of 24 bytes |
 
 Each `dim` entry is an `array_dimension_t`:
@@ -49,6 +49,9 @@ compiler-private intrinsic type id used by `select type`; ordinary arrays keep
 it zero. Integer, default real, `real(8)`, and logical have distinct ids, so
 the default-real and `real(8)` guards remain distinguishable. This metadata
 uses the existing word and does not change descriptor size or alignment.
+A `class(t)` array view carries the dynamic type identity of
+`docs/RUNTIME_ABI.md` in the same word. An identity is an offset within one
+link unit and fits 32 bits, and readers sign-extend it.
 
 ## Addressing
 
@@ -329,12 +332,10 @@ idempotent per module name; a renames-free repeat writes nothing, while a
 USE carrying renames always runs to its collision check, so the legal
 repeat stays valid and the ambiguous rename stays ambiguous. Cross-unit
 `type(T)` dummies keep the working bare by-reference address ABI. A
-cross-unit `class(T)` dummy is refused with
-`unsupported call argument: cross-unit CLASS dummy argument ... awaits
-the unified class descriptor ABI`: the caller's scalar class descriptor
-box is not consumed by the separately compiled callee, and passing the
-bare address silently loses the actual. Type-bound dispatch through
-recorded vtables is unaffected.
+cross-unit scalar `class(T)` dummy receives the scalar class descriptor,
+whose declared type the caller reads from the callee's `.fmod` record.
+Type identities are link-time values (`docs/RUNTIME_ABI.md`), so the callee's
+`select type` and type-bound dispatch see the caller's dynamic type.
 
 ### Assumed-shape derived dummies with runtime extents (#337)
 

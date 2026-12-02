@@ -22,6 +22,7 @@ subroutine case_test_session_separate_compilation_compiler()
     if (.not. test_module_print_and_real_state()) all_passed = .false.
     if (.not. test_two_module_container_object_links()) all_passed = .false.
     if (.not. test_procedures_only_module_links()) all_passed = .false.
+    if (.not. test_polymorphic_dispatch_across_units()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: two-file separate compilation'
@@ -284,5 +285,109 @@ contains
         close (unit)
         ok = io_stat == 0
     end function write_file
+
+    logical function test_polymorphic_dispatch_across_units() result(ok)
+        ! A program passes base and extension values to a class(t) dummy of a
+        ! separately compiled module, which dispatches type-bound calls and
+        ! selects on their dynamic type. Both units must agree on the type
+        ! identities. The expected output is gfortran's.
+        character(len=*), parameter :: m_src = '/tmp/ffc_sep5_m.f90'
+        character(len=*), parameter :: main_src = '/tmp/ffc_sep5_main.f90'
+        character(len=*), parameter :: m_obj = '/tmp/ffc_sep5_m.o'
+        character(len=*), parameter :: main_exe = '/tmp/ffc_sep5_main'
+        character(len=*), parameter :: out_file = '/tmp/ffc_sep5_out.txt'
+        character(len=*), parameter :: expected = &
+            ' animal           4'//new_line('a') // &
+            ' walks on           4'//new_line('a') // &
+            ' some animal'//new_line('a') // &
+            ' tweet           2'//new_line('a') // &
+            ' walks on           2'//new_line('a') // &
+            ' a bird'//new_line('a') // &
+            ' tweet           2'//new_line('a') // &
+            ' walks on           2'//new_line('a')
+        character(len=:), allocatable :: actual
+
+        ok = .false.
+        if (.not. write_file(m_src, &
+            'module ffc_sep_zoo'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type :: animal'//new_line('a')// &
+            '    integer :: legs'//new_line('a')// &
+            '  contains'//new_line('a')// &
+            '    procedure :: speak => animal_speak'//new_line('a')// &
+            '    procedure :: walk => animal_walk'//new_line('a')// &
+            '  end type animal'//new_line('a')// &
+            '  type, extends(animal) :: bird'//new_line('a')// &
+            '  contains'//new_line('a')// &
+            '    procedure :: speak => bird_speak'//new_line('a')// &
+            '  end type bird'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine animal_speak(self)'//new_line('a')// &
+            '    class(animal), intent(in) :: self'//new_line('a')// &
+            '    print *, ''animal'', self%legs'//new_line('a')// &
+            '  end subroutine animal_speak'//new_line('a')// &
+            '  subroutine animal_walk(self)'//new_line('a')// &
+            '    class(animal), intent(in) :: self'//new_line('a')// &
+            '    print *, ''walks on'', self%legs'//new_line('a')// &
+            '  end subroutine animal_walk'//new_line('a')// &
+            '  subroutine bird_speak(self)'//new_line('a')// &
+            '    class(bird), intent(in) :: self'//new_line('a')// &
+            '    print *, ''tweet'', self%legs'//new_line('a')// &
+            '  end subroutine bird_speak'//new_line('a')// &
+            '  subroutine visit(a)'//new_line('a')// &
+            '    class(animal), intent(in) :: a'//new_line('a')// &
+            '    call a%speak()'//new_line('a')// &
+            '    call a%walk()'//new_line('a')// &
+            '    select type (a)'//new_line('a')// &
+            '    type is (bird)'//new_line('a')// &
+            '      print *, ''a bird'''//new_line('a')// &
+            '    class is (animal)'//new_line('a')// &
+            '      print *, ''some animal'''//new_line('a')// &
+            '    end select'//new_line('a')// &
+            '  end subroutine visit'//new_line('a')// &
+            'end module ffc_sep_zoo')) return
+        if (.not. write_file(main_src, &
+            'program main'//new_line('a')// &
+            '  use ffc_sep_zoo'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type(animal) :: a'//new_line('a')// &
+            '  type(bird) :: b'//new_line('a')// &
+            '  class(animal), allocatable :: x'//new_line('a')// &
+            '  a%legs = 4'//new_line('a')// &
+            '  b%legs = 2'//new_line('a')// &
+            '  call visit(a)'//new_line('a')// &
+            '  call visit(b)'//new_line('a')// &
+            '  allocate(x, source=b)'//new_line('a')// &
+            '  call x%speak()'//new_line('a')// &
+            '  call x%walk()'//new_line('a')// &
+            'end program main')) return
+        if (.not. build_and_run(m_src, main_src, m_obj, main_exe, out_file, &
+            '/tmp/ffc_sep_zoo.fmod')) return
+        actual = read_whole_file(out_file)
+        if (actual /= expected) then
+            print *, 'FAIL: polymorphic dispatch across units printed:'
+            print '(a)', actual
+            return
+        end if
+        ok = .true.
+    end function test_polymorphic_dispatch_across_units
+
+    function read_whole_file(path) result(text)
+        character(len=*), intent(in) :: path
+        character(len=:), allocatable :: text
+        integer :: unit, io_stat
+        character(len=512) :: line
+
+        text = ''
+        open (newunit=unit, file=path, status='old', action='read', &
+            iostat=io_stat)
+        if (io_stat /= 0) return
+        do
+            read (unit, '(A)', iostat=io_stat) line
+            if (io_stat /= 0) exit
+            text = text//trim(line)//new_line('a')
+        end do
+        close (unit)
+    end function read_whole_file
 
 end subroutine case_test_session_separate_compilation_compiler

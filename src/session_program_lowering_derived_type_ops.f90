@@ -658,7 +658,7 @@ contains
         integer, intent(in), optional :: size_index3
         integer, intent(in), optional :: size_index4
         type(lr_operand_desc_t) :: lowers(4), extents(4), count_i64, data_ptr
-        type(lr_operand_desc_t) :: product_i64, descriptor
+        type(lr_operand_desc_t) :: product_i64, descriptor, dynamic_id
         integer :: rank, type_index, resolved_size_index4
         integer(c_int64_t) :: element_bytes
 
@@ -736,8 +736,10 @@ contains
         if (len_trim(error_msg) > 0) return
         context%symbols(symbol_index)%element_address = data_ptr
         if (context%symbols(symbol_index)%is_polymorphic) then
+            call type_identity(context, type_index, dynamic_id, error_msg)
+            if (len_trim(error_msg) > 0) return
             call record_class_allocation(context, symbol_index, data_ptr, &
-                i64_immediate(context%session, int(type_index, c_int64_t)), error_msg)
+                dynamic_id, error_msg)
         end if
     end subroutine lower_allocate_derived_array
 
@@ -3510,7 +3512,7 @@ contains
         character(len=:), allocatable :: source_name, id_error
         integer :: source_index, declared_type, dynamic_type
         type(lr_operand_desc_t) :: descriptor, source_data, old_data
-        type(lr_operand_desc_t) :: data_ptr, dynamic_id, size_bytes, field_addr
+        type(lr_operand_desc_t) :: data_ptr, dynamic_id, size_bytes, field_addr, declared_id
 
         call set_empty(error_msg)
         if (.not. is_identifier(arena, node%value_index)) then
@@ -3571,14 +3573,14 @@ contains
 
         if (context%symbols(source_index)%is_polymorphic .and. &
             context%symbols(source_index)%has_dynamic_type_address) then
-            if (.not. emit_i64_load(context%session, &
-                    context%symbols(source_index)%dynamic_type_address, dynamic_id, &
-                    error_msg)) return
+            call load_dynamic_identity(context, source_index, dynamic_id, error_msg)
+            if (len_trim(error_msg) > 0) return
             call dynamic_type_size_bytes(context, source_index, dynamic_id, &
                 dynamic_type, size_bytes, error_msg)
             if (len_trim(error_msg) > 0) return
         else
-            dynamic_id = i64_immediate(context%session, int(dynamic_type, c_int64_t))
+            call type_identity(context, dynamic_type, dynamic_id, error_msg)
+            if (len_trim(error_msg) > 0) return
             size_bytes = i64_immediate(context%session, int( &
                 total_component_slots(context, dynamic_type), c_int64_t) * 4_c_int64_t)
         end if
@@ -3597,8 +3599,10 @@ contains
         if (.not. emit_ptr_offset(context%session, descriptor, &
                 int(POLYMORPHIC_DESCRIPTOR_DECLARED_TYPE_OFFSET, c_int64_t), &
                 field_addr, error_msg)) return
-        if (.not. emit_i64_store(context%session, i64_immediate(context%session, &
-                int(declared_type, c_int64_t)), field_addr, error_msg)) return
+        call type_identity(context, declared_type, declared_id, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_i64_store(context%session, declared_id, field_addr, &
+                error_msg)) return
         if (.not. emit_ptr_offset(context%session, descriptor, &
                 int(POLYMORPHIC_DESCRIPTOR_DYNAMIC_TYPE_OFFSET, c_int64_t), &
                 field_addr, error_msg)) return
@@ -4090,7 +4094,7 @@ contains
         type(lowering_context_t), intent(inout) :: context
         logical, intent(out) :: handled
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: descriptor, data_ptr, field_addr
+        type(lr_operand_desc_t) :: descriptor, data_ptr, field_addr, declared_id
         integer :: base_type, component_index, declared_type
         integer(c_int64_t) :: bytes
 
@@ -4115,13 +4119,15 @@ contains
         if (.not. emit_ptr_offset(context%session, descriptor, &
                 int(POLYMORPHIC_DESCRIPTOR_DECLARED_TYPE_OFFSET, c_int64_t), &
                 field_addr, error_msg)) return
-        if (.not. emit_i64_store(context%session, i64_immediate(context%session, &
-                int(declared_type, c_int64_t)), field_addr, error_msg)) return
+        call type_identity(context, declared_type, declared_id, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_i64_store(context%session, declared_id, field_addr, &
+                error_msg)) return
         if (.not. emit_ptr_offset(context%session, descriptor, &
                 int(POLYMORPHIC_DESCRIPTOR_DYNAMIC_TYPE_OFFSET, c_int64_t), &
                 field_addr, error_msg)) return
-        if (.not. emit_i64_store(context%session, i64_immediate(context%session, &
-                int(declared_type, c_int64_t)), field_addr, error_msg)) return
+        if (.not. emit_i64_store(context%session, declared_id, field_addr, &
+                error_msg)) return
         if (.not. emit_ptr_offset(context%session, descriptor, &
                 int(POLYMORPHIC_DESCRIPTOR_OWNERSHIP_OFFSET, c_int64_t), &
                 field_addr, error_msg)) return

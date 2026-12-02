@@ -13,6 +13,7 @@ module liric_session_memory_bindings
 
     integer(c_int), parameter :: LR_OP_ALLOCA = 26_c_int
     integer(c_int), parameter :: LR_OP_GEP = 29_c_int
+    integer(c_int), parameter :: LR_OP_PTRTOINT = 37_c_int
     integer(c_int), parameter :: LR_OP_LOAD = 27_c_int
     integer(c_int), parameter :: LR_OP_STORE = 28_c_int
     integer(c_int), parameter :: LR_OP_ADD = 5_c_int
@@ -34,7 +35,7 @@ module liric_session_memory_bindings
     public :: emit_i32_load, emit_i64_load, emit_ptr_load
     public :: emit_i32_store, emit_i64_store
     public :: emit_i64_load_at, emit_i64_store_at
-    public :: emit_ptr_offset, emit_ptr_offset_dyn
+    public :: emit_ptr_offset, emit_ptr_offset_dyn, emit_ptr_to_i64
     public :: emit_alloca_bytes, emit_malloc, emit_calloc, emit_free, emit_ptr_store, emit_memcpy
     public :: emit_strnlen
     public :: emit_i32_array_alloca, emit_i32_array_element_addr
@@ -903,6 +904,31 @@ contains
         call set_empty(error_msg)
         emit_ptr_offset_dyn = .true.
     end function emit_ptr_offset_dyn
+
+    logical function emit_ptr_to_i64(session, address, result, error_msg)
+        type(liric_session_t), intent(inout) :: session
+        type(lr_operand_desc_t), intent(in) :: address
+        type(lr_operand_desc_t), intent(out) :: result
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_error_t) :: error
+        type(lr_operand_desc_t), target :: operands(1)
+        type(lr_inst_desc_t) :: inst
+        integer(c_int32_t) :: vreg
+
+        emit_ptr_to_i64 = .false.
+        if (.not. require_open_session(session, error_msg)) return
+        operands(1) = address
+        inst%op = LR_OP_PTRTOINT
+        inst%typ = lr_type_i64_s(session%handle)
+        inst%operands = c_loc(operands)
+        inst%num_operands = 1_c_int32_t
+        call clear_liric_error(error)
+        vreg = lr_session_emit(session%handle, inst, error)
+        if (.not. status_ok(error%code, error, error_msg)) return
+        result = i64_vreg(session, vreg)
+        call set_empty(error_msg)
+        emit_ptr_to_i64 = .true.
+    end function emit_ptr_to_i64
 
     logical function emit_i64_store_at(session, value, base, offset, &
             error_msg)

@@ -276,8 +276,8 @@ contains
     end function test_monomorphic_receiver_stays_static
 
     logical function test_vtable_symbols_are_emitted()
-        ! One vtable per type carrying bindings, plus the link-unit table the
-        ! dynamic type id indexes, are present in the linked executable.
+        ! One vtable per type carrying bindings, plus the type anchor the
+        ! dynamic identities are offsets from, are in the linked executable.
         character(len=:), allocatable :: source
         logical :: ok
 
@@ -301,7 +301,7 @@ contains
         if (.not. expect_exe_has_symbol(source, '/tmp/ffc_tbp_vtable_syms2.o', &
             '__ffc_vtable_h6d3a3a6578745f74')) ok = .false.
         if (.not. expect_exe_has_symbol(source, '/tmp/ffc_tbp_vtable_syms3.o', &
-            '__ffc_vtable_table')) ok = .false.
+            '__ffc_type_anchor')) ok = .false.
         test_vtable_symbols_are_emitted = ok
     end function test_vtable_symbols_are_emitted
 
