@@ -16,9 +16,9 @@ subroutine case_test_session_cli_backend()
 
     call check_implicit_backend()
     call check_named('isel', 1)
-    call check_named('copy-patch', 2)
     call check_named('llvm', 3)
     call check_rejected_default()
+    call check_rejected_copy_patch()
     call check_unknown()
     call check_missing_value()
 
@@ -36,7 +36,7 @@ contains
             print *, 'FAIL [implicit backend]: ', opts%error_message
             stop 1
         end if
-        if (opts%backend /= 2) then
+        if (opts%backend /= 1) then
             print *, 'FAIL [implicit backend]: backend=', opts%backend
             stop 1
         end if
@@ -53,6 +53,18 @@ contains
             stop 1
         end if
     end subroutine check_rejected_default
+
+    subroutine check_rejected_copy_patch()
+        type(cli_options_t) :: opts
+        character(len=CLI_PATH_LEN) :: argv(3)
+
+        argv = [character(len=CLI_PATH_LEN) :: 'test.f90', '--backend', 'copy-patch']
+        call parse_arguments(argv, opts)
+        if (.not. opts%error) then
+            print *, 'FAIL [copy-patch]: removed backend was accepted'
+            stop 1
+        end if
+    end subroutine check_rejected_copy_patch
 
     subroutine check_named(name, expected)
         character(len=*), intent(in) :: name

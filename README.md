@@ -71,7 +71,7 @@ ffc <input.f90> [options]
   -c             emit an object file
   -I <dir>       add a module/include search directory
   <file>.o       link an object file (its directory is searched for .fmod)
-  --backend <b>  code generation backend: isel, copy-patch or llvm
+  --backend <b>  code generation backend: isel or llvm
   --json         emit diagnostics as JSON
 ```
 

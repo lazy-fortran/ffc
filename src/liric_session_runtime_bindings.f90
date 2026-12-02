@@ -16,15 +16,13 @@ module liric_session_runtime_bindings
     implicit none
     private
 
-    public :: LR_SESSION_BACKEND_ISEL, &
-        LR_SESSION_BACKEND_COPY_PATCH, LR_SESSION_BACKEND_LLVM
+    public :: LR_SESSION_BACKEND_ISEL, LR_SESSION_BACKEND_LLVM
     public :: runtime_archive_backend_name, runtime_archive_name, &
         runtime_archive_path
     public :: install_runtime_archive
 
     ! Frozen LIRIC session backend enumerators (LIRIC #527 ABI freeze).
     integer(c_int), parameter :: LR_SESSION_BACKEND_ISEL = 1_c_int
-    integer(c_int), parameter :: LR_SESSION_BACKEND_COPY_PATCH = 2_c_int
     integer(c_int), parameter :: LR_SESSION_BACKEND_LLVM = 3_c_int
 
     ! Artifact naming version; see docs/RUNTIME_ABI.md.
@@ -52,8 +50,6 @@ contains
         select case (backend)
         case (LR_SESSION_BACKEND_ISEL)
             name = 'isel'
-        case (LR_SESSION_BACKEND_COPY_PATCH)
-            name = 'copy-patch'
         case (LR_SESSION_BACKEND_LLVM)
             name = 'llvm'
         case default

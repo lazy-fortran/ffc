@@ -783,7 +783,6 @@ collide. Within it the names are:
 | Backend | Artifact |
 |---|---|
 | isel | `ffc-runtime-v2-isel.lrarch` |
-| copy-patch | `ffc-runtime-v2-copy-patch.lrarch` |
 | llvm | `ffc-runtime-v2-llvm.lrarch` (only when LLVM is available) |
 
 `v2` is the artifact naming version. It is bumped when the artifact layout or
@@ -800,7 +799,7 @@ Each file is a LIRIC runtime archive. Its header is the 8-byte magic
 `LRARCH1\0`, then little-endian `u32` format version, `u32` backend code,
 `u32` target-name length, `u64` IR text length, and `u64` blob-package length.
 The current format version is 2. The backend code is the LIRIC session backend
-enumerator: 1 for isel, 2 for copy-patch, 3 for LLVM. Because the backend is
+enumerator: 1 for isel, 3 for LLVM. Because the backend is
 recorded in the file, two archives built for different backends are never
 byte-identical.
 
