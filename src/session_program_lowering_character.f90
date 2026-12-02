@@ -570,6 +570,9 @@ contains
                     context%symbols(existing_index)%is_deferred_character) then
                     context%symbols(existing_index)%character_length = &
                         character_length
+                    call initialize_fixed_character_result(context, &
+                        existing_index, error_msg)
+                    if (len_trim(error_msg) > 0) return
                 end if
                 call set_empty(error_msg)
                 return

@@ -86,6 +86,35 @@ subroutine case_test_session_fixed_char_function_result_compiler()
         'end program main', &
         'concat_pad')) all_passed = .false.
 
+    ! A result defined only through substrings, in a module function with a
+    ! typed prefix and in a result variable, is written in place.
+    if (.not. matches_gfortran( &
+        'module sm'//new_line('a')// &
+        'contains'//new_line('a')// &
+        '  character(len=4) function rev(x)'//new_line('a')// &
+        '    character(len=4), intent(in) :: x'//new_line('a')// &
+        '    integer :: i'//new_line('a')// &
+        '    do i = 1, 4'//new_line('a')// &
+        '      rev(i:i) = x(5-i:5-i)'//new_line('a')// &
+        '    end do'//new_line('a')// &
+        '  end function rev'//new_line('a')// &
+        'end module sm'//new_line('a')// &
+        'program main'//new_line('a')// &
+        '  use sm'//new_line('a')// &
+        '  print *, "[", rev("abcd"), "]", "[", upper3("xyz"), "]"'// &
+        new_line('a')// &
+        'contains'//new_line('a')// &
+        '  function upper3(x) result(r)'//new_line('a')// &
+        '    character(len=3), intent(in) :: x'//new_line('a')// &
+        '    character(len=3) :: r'//new_line('a')// &
+        '    integer :: i'//new_line('a')// &
+        '    do i = 1, 3'//new_line('a')// &
+        '      r(i:i) = achar(iachar(x(i:i)) - 32)'//new_line('a')// &
+        '    end do'//new_line('a')// &
+        '  end function upper3'//new_line('a')// &
+        'end program main', &
+        'substring_only')) all_passed = .false.
+
     ! Negative: a result length taken from a local variable is not a valid
     ! specification expression and must be diagnosed, not silently lowered.
     if (.not. rejects_lowering( &

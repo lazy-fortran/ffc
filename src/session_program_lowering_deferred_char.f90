@@ -332,6 +332,39 @@ integer function resolve_concat_operand(arena, node_index, context, &
         call set_empty(error_msg)
     end subroutine lower_deferred_folded_literal_assignment
 
+    module subroutine initialize_fixed_character_result(context, symbol_index, &
+                                                        error_msg)
+        ! A fixed-length result may be defined piecewise through substrings
+        ! before, or without, any whole assignment, so it owns N blank bytes
+        ! from function entry.
+        use, intrinsic :: iso_c_binding, only: c_int64_t
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: symbol_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: buf, blank_op, len_op, length
+        integer :: n
+
+        n = context%symbols(symbol_index)%character_length
+        if (.not. emit_malloc(context%session, &
+                i64_immediate(context%session, int(n + 1, c_int64_t)), buf, &
+                error_msg)) return
+        call materialize_concat_literal(context, ' ', blank_op, len_op, &
+                                        error_msg)
+        if (len_trim(error_msg) > 0) return
+        call emit_blank_pad_string(context, n, blank_op, buf, error_msg)
+        if (len_trim(error_msg) > 0) return
+        length = i64_immediate(context%session, int(n, c_int64_t))
+        if (.not. emit_ptr_store(context%session, buf, &
+                context%symbols(symbol_index)%deferred_data, error_msg)) return
+        if (.not. emit_i64_store(context%session, length, &
+                context%symbols(symbol_index)%deferred_length, error_msg)) return
+        call set_character_storage(context, symbol_index, length, &
+                                   LOWERING_CHARACTER_STORAGE_OWNED, error_msg)
+        if (len_trim(error_msg) > 0) return
+        context%symbols(symbol_index)%value = buf
+        context%symbols(symbol_index)%has_character_value = .true.
+    end subroutine initialize_fixed_character_result
+
     subroutine register_char_temp(context, data_addr, storage_addr)
         ! Record a character result temporary so the statement that created it
         ! releases it. Registration is unconditional: a consumer that wants
