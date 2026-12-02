@@ -1582,6 +1582,27 @@ contains
         end if
     end subroutine lower_proc_pointer_declaration
 
+    module subroutine lower_c_funloc(arena, arg_indices, context, value, &
+                                     error_msg)
+        ! c_funloc(x): the C function address of a procedure or of the target
+        ! of a procedure pointer (F2018 18.2.3.6).
+        type(ast_arena_t), intent(in) :: arena
+        integer, allocatable, intent(in) :: arg_indices(:)
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        if (.not. allocated(arg_indices)) then
+            error_msg = 'c_funloc requires exactly one argument'
+            return
+        end if
+        if (size(arg_indices) /= 1) then
+            error_msg = 'c_funloc requires exactly one argument'
+            return
+        end if
+        call proc_target_address(arena, arg_indices(1), context, value, error_msg)
+    end subroutine lower_c_funloc
+
     subroutine lower_c_f_procpointer(arena, arg_indices, context, error_msg)
         ! c_f_procpointer(cfunptr, fptr): copy a C function address into a
         ! Fortran procedure-pointer slot. C_FUNPTR uses the same pointer-sized
