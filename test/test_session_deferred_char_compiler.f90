@@ -110,7 +110,7 @@ contains
         ! must release it exactly once, and only once, at deallocate.
         test_explicit_allocation_is_released_on_deallocate = expect_no_leaks( &
             repeated_length_source(), &
-            '/tmp/ffc_session_deferred_relength_leak_test')
+            'session_deferred_relength_leak_test')
     end function test_explicit_allocation_is_released_on_deallocate
 
     logical function test_reassignment_releases_the_previous_allocation()
@@ -130,7 +130,7 @@ contains
             'end program main'
 
         test_reassignment_releases_the_previous_allocation = expect_no_leaks( &
-            source, '/tmp/ffc_session_deferred_reassign_leak_test')
+            source, 'session_deferred_reassign_leak_test')
     end function test_reassignment_releases_the_previous_allocation
 
     logical function test_repeated_deallocate_is_not_a_double_free()
@@ -147,7 +147,7 @@ contains
             'end program main'
 
         test_repeated_deallocate_is_not_a_double_free = expect_no_leaks( &
-            source, '/tmp/ffc_session_deferred_double_free_test')
+            source, 'session_deferred_double_free_test')
     end function test_repeated_deallocate_is_not_a_double_free
 
     logical function test_substring_of_deferred_character()
@@ -289,7 +289,7 @@ contains
             'end program main'
 
         test_substring_does_not_leak = expect_no_leaks( &
-            source, '/tmp/ffc_session_substring_leak_test')
+            source, 'session_substring_leak_test')
     end function test_substring_does_not_leak
 
     logical function test_substring_constant_bound_past_end_is_rejected()
@@ -445,7 +445,7 @@ contains
             'end program main'
 
         test_nested_concat_does_not_leak = expect_no_leaks( &
-            source, '/tmp/ffc_session_nested_concat_leak_test')
+            source, 'session_nested_concat_leak_test')
     end function test_nested_concat_does_not_leak
 
     logical function test_assumed_length_len_inside_callee()

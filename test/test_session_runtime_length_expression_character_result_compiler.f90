@@ -39,7 +39,7 @@ subroutine case_7f5152b0a55651ce7b58b5e4()
     if (.not. expect_exit_status(source, 0, &
             '/tmp/ffc_runtime_length_expression_result_exit')) all_passed = .false.
     if (.not. expect_no_leaks(source, &
-            '/tmp/ffc_runtime_length_expression_result_leak')) all_passed = .false.
+            'runtime_length_expression_result_leak')) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: runtime length expression result has exact LEN/value and clean ownership'

@@ -33,7 +33,26 @@ module ffc_test_support
 
 contains
 
-    logical function expect_no_leaks(source, exe_path) result(ok)
+    function scratch_path(name) result(path)
+        ! Test checkouts may be read-only views and parallel lanes share /tmp,
+        ! so scratch files follow TMPDIR.
+        character(len=*), intent(in) :: name
+        character(len=:), allocatable :: path, base
+        integer :: temp_length, temp_status
+
+        call get_environment_variable('TMPDIR', length=temp_length, &
+                                      status=temp_status)
+        if (temp_status == 0 .and. temp_length > 0) then
+            allocate (character(len=temp_length) :: base)
+            call get_environment_variable('TMPDIR', base)
+        else
+            base = '/tmp'
+        end if
+        if (len_trim(base) == 0) base = '/tmp'
+        path = trim(base)//'/'//name
+    end function scratch_path
+
+    logical function expect_no_leaks(source, stem) result(ok)
         ! Compiles source and runs the executable under valgrind, requiring a
         ! clean memcheck report: no definitely/indirectly lost blocks, no
         ! invalid free, no invalid read or write. This is an ownership oracle
@@ -41,11 +60,12 @@ contains
         ! behaviour rather than the emitted IR. When valgrind is not installed
         ! the check reports success so the suite still runs.
         character(len=*), intent(in) :: source
-        character(len=*), intent(in) :: exe_path
-        character(len=:), allocatable :: error_msg, out_path
+        character(len=*), intent(in) :: stem
+        character(len=:), allocatable :: error_msg, out_path, exe_path
         integer :: cmd_stat, exit_stat, probe_stat
 
         ok = .false.
+        exe_path = scratch_path('ffc_leak_'//stem)
         call execute_command_line('command -v valgrind > /dev/null 2>&1', &
             exitstat=probe_stat, cmdstat=cmd_stat)
         if (cmd_stat /= 0 .or. probe_stat /= 0) then
@@ -365,19 +385,9 @@ contains
         character(len=:), allocatable :: gfortran_exe, ffc_out, gfortran_out
         character(len=:), allocatable :: error_msg
         integer :: unit, ffc_status, gfortran_status, cmd_stat, diff_status
-        integer :: temp_length, temp_status
 
         ok = .false.
-        call get_environment_variable('TMPDIR', length=temp_length, &
-                                      status=temp_status)
-        if (temp_status == 0 .and. temp_length > 0) then
-            allocate (character(len=temp_length) :: base)
-            call get_environment_variable('TMPDIR', base)
-        else
-            base = '/tmp'
-        end if
-        if (len_trim(base) == 0) base = '/tmp'
-        base = trim(base)//'/ffc_gfortran_'//trim(stem)
+        base = scratch_path('ffc_gfortran_'//trim(stem))
         source_path = base//'.f90'
         ffc_exe = base//'.ffc'
         gfortran_exe = base//'.gfortran'
