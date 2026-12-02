@@ -25,6 +25,8 @@ module ffc_suite_group_13
         case_test_session_runtime_extreme_compiler
     use ffc_case_test_session_runtime_fixed_character_compiler, only: &
         case_test_session_runtime_fixed_character_compiler
+    use ffc_case_test_session_runtime_format_compiler, only: &
+        case_test_session_runtime_format_compiler
     use ffc_case_7f5152b0a55651ce7b58b5e4, only: &
         case_7f5152b0a55651ce7b58b5e4
     use ffc_case_test_session_runtime_local_array_compiler, only: &
@@ -99,6 +101,8 @@ contains
             call case_test_session_runtime_extreme_compiler()
         case ("test_session_runtime_fixed_character_compiler")
             call case_test_session_runtime_fixed_character_compiler()
+        case ("test_session_runtime_format_compiler")
+            call case_test_session_runtime_format_compiler()
         case ("test_session_runtime_length_expression_character_result_compiler")
             call case_7f5152b0a55651ce7b58b5e4()
         case ("test_session_runtime_local_array_compiler")

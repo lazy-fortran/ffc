@@ -183,6 +183,8 @@ contains
         text = text// &
             '    int connected;'//NL
         text = text// &
+            '    int sign_plus;'//NL
+        text = text// &
             '    char path[FFC_PATH_MAX];'//NL
         text = text// &
             '};'//NL
@@ -470,6 +472,8 @@ contains
         text = text// &
             '    ffc_units[unit].connected = 1;'//NL
         text = text// &
+            '    ffc_units[unit].sign_plus = 0;'//NL
+        text = text// &
             '    if (n > 0) {'//NL
         text = text// &
             '        memcpy(ffc_units[unit].path, name, (size_t)n + 1);'//NL
@@ -715,6 +719,8 @@ contains
             '        ffc_units[unit].fp = NULL;'//NL
         text = text// &
             '        ffc_units[unit].connected = 0;'//NL
+        text = text// &
+            '        ffc_units[unit].sign_plus = 0;'//NL
         text = text// &
             '        remove_status = 0;'//NL
         text = text// &
@@ -2018,6 +2024,2305 @@ contains
             '    }'//NL
         text = text// &
             '    return (int)result;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* ---- Formatted output transfer ----------------------------- */'//NL
+        text = text//NL
+        text = text// &
+            '/* Formatted WRITE and PRINT interpret their format at run time'//NL
+        text = text// &
+            ' * (F2018 13), so a format held in a character variable, a'//NL
+        text = text// &
+            ' * FORMAT statement, array items of run-time size and format'//NL
+        text = text// &
+            ' * reversion all share one implementation. A statement runs as'//NL
+        text = text// &
+            ' * _ffc_fmt_begin*, one call per output item, _ffc_fmt_end.'//NL
+        text = text// &
+            ' * Transfers nest because an output item may call a function'//NL
+        text = text// &
+            ' * that performs its own internal WRITE. */'//NL
+        text = text//NL
+        text = text// &
+            '/* The runtime links without libm, so these stand in for the'//NL
+        text = text// &
+            ' * <math.h> classification and magnitude helpers. */'//NL
+        text = text// &
+            'static int ffc_signbit(double v) {'//NL
+        text = text// &
+            '    unsigned long long bits;'//NL
+        text = text// &
+            '    memcpy(&bits, &v, sizeof bits);'//NL
+        text = text// &
+            '    return (int)(bits >> 63);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static int ffc_isnan(double v) {'//NL
+        text = text// &
+            '    return v != v;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static int ffc_isinf(double v) {'//NL
+        text = text// &
+            '    return v == v && v - v != v - v;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static double ffc_fabs(double v) {'//NL
+        text = text// &
+            '    return ffc_signbit(v) ? -v : v;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static double ffc_pow10(int k) {'//NL
+        text = text// &
+            '    double r = 1.0;'//NL
+        text = text// &
+            '    while (k > 0) {'//NL
+        text = text// &
+            '        r *= 10.0;'//NL
+        text = text// &
+            '        k--;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    while (k < 0) {'//NL
+        text = text// &
+            '        r /= 10.0;'//NL
+        text = text// &
+            '        k++;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return r;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'enum {'//NL
+        text = text// &
+            '    FFC_FK_END, FFC_FK_GSTART, FFC_FK_GEND, FFC_FK_I,'//NL
+        text = text// &
+            '    FFC_FK_B, FFC_FK_O, FFC_FK_Z, FFC_FK_F, FFC_FK_E,'//NL
+        text = text// &
+            '    FFC_FK_EN, FFC_FK_ES, FFC_FK_D, FFC_FK_G, FFC_FK_L,'//NL
+        text = text// &
+            '    FFC_FK_A, FFC_FK_STR, FFC_FK_X, FFC_FK_T, FFC_FK_TL,'//NL
+        text = text// &
+            '    FFC_FK_TR, FFC_FK_SLASH, FFC_FK_COLON, FFC_FK_S,'//NL
+        text = text// &
+            '    FFC_FK_SP, FFC_FK_SS, FFC_FK_P, FFC_FK_BN, FFC_FK_BZ,'//NL
+        text = text// &
+            '    FFC_FK_DC, FFC_FK_DP'//NL
+        text = text// &
+            '};'//NL
+        text = text//NL
+        text = text// &
+            'struct ffc_fnode {'//NL
+        text = text// &
+            '    int kind;'//NL
+        text = text// &
+            '    int rep;'//NL
+        text = text// &
+            '    int w;'//NL
+        text = text// &
+            '    int d;'//NL
+        text = text// &
+            '    int e;'//NL
+        text = text// &
+            '    int str;'//NL
+        text = text// &
+            '    int len;'//NL
+        text = text// &
+            '};'//NL
+        text = text//NL
+        text = text// &
+            '#define FFC_FMT_DEPTH 16'//NL
+        text = text// &
+            '#define FFC_GROUP_DEPTH 64'//NL
+        text = text//NL
+        text = text// &
+            'struct ffc_xfer {'//NL
+        text = text// &
+            '    FILE *fp;'//NL
+        text = text// &
+            '    char *ibuf;'//NL
+        text = text// &
+            '    long long ilen;'//NL
+        text = text// &
+            '    long long nrec;'//NL
+        text = text// &
+            '    long long irec;'//NL
+        text = text// &
+            '    struct ffc_fnode *nodes;'//NL
+        text = text// &
+            '    int nnodes;'//NL
+        text = text// &
+            '    int cap;'//NL
+        text = text// &
+            '    char *pool;'//NL
+        text = text// &
+            '    int pool_len;'//NL
+        text = text// &
+            '    int pool_cap;'//NL
+        text = text// &
+            '    int pc;'//NL
+        text = text// &
+            '    int rep_left;'//NL
+        text = text// &
+            '    int gpc[FFC_GROUP_DEPTH];'//NL
+        text = text// &
+            '    int gcnt[FFC_GROUP_DEPTH];'//NL
+        text = text// &
+            '    int gdepth;'//NL
+        text = text// &
+            '    int rev;'//NL
+        text = text// &
+            '    int pass_items;'//NL
+        text = text// &
+            '    int item;'//NL
+        text = text// &
+            '    int sign_plus;'//NL
+        text = text// &
+            '    int scale;'//NL
+        text = text// &
+            '    int dec_comma;'//NL
+        text = text// &
+            '    int advance;'//NL
+        text = text// &
+            '    char *rec;'//NL
+        text = text// &
+            '    long long rlen;'//NL
+        text = text// &
+            '    long long rcap;'//NL
+        text = text// &
+            '    long long rpos;'//NL
+        text = text// &
+            '};'//NL
+        text = text//NL
+        text = text// &
+            'static struct ffc_xfer ffc_xfers[FFC_FMT_DEPTH];'//NL
+        text = text// &
+            'static int ffc_xfer_depth = 0;'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_fmt_fatal(const char *what) {'//NL
+        text = text// &
+            '    fflush(stdout);'//NL
+        text = text// &
+            '    fputs("Fortran runtime error: ", stderr);'//NL
+        text = text// &
+            '    fputs(what, stderr);'//NL
+        text = text// &
+            '    fputc(''\n'', stderr);'//NL
+        text = text// &
+            '    exit(2);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static struct ffc_xfer *ffc_xfer_top(void) {'//NL
+        text = text// &
+            '    if (ffc_xfer_depth <= 0) {'//NL
+        text = text// &
+            '        ffc_fmt_fatal("formatted transfer item outside I/O");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return &ffc_xfers[ffc_xfer_depth - 1];'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_fmt_add(struct ffc_xfer *x, int kind, int rep,'//NL
+        text = text// &
+            '                        int w, int d, int e) {'//NL
+        text = text// &
+            '    struct ffc_fnode *n;'//NL
+        text = text// &
+            '    if (x->nnodes == x->cap) {'//NL
+        text = text// &
+            '        x->cap = x->cap ? 2 * x->cap : 32;'//NL
+        text = text// &
+            '        x->nodes = realloc(x->nodes,'//NL
+        text = text// &
+            '                           (size_t)x->cap * sizeof(*x->nodes));'//NL
+        text = text// &
+            '        if (x->nodes == NULL) {'//NL
+        text = text// &
+            '            ffc_fmt_fatal("out of memory");'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    n = &x->nodes[x->nnodes++];'//NL
+        text = text// &
+            '    n->kind = kind;'//NL
+        text = text// &
+            '    n->rep = rep;'//NL
+        text = text// &
+            '    n->w = w;'//NL
+        text = text// &
+            '    n->d = d;'//NL
+        text = text// &
+            '    n->e = e;'//NL
+        text = text// &
+            '    n->str = 0;'//NL
+        text = text// &
+            '    n->len = 0;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_fmt_pool(struct ffc_xfer *x, char c) {'//NL
+        text = text// &
+            '    if (x->pool_len == x->pool_cap) {'//NL
+        text = text// &
+            '        x->pool_cap = x->pool_cap ? 2 * x->pool_cap : 64;'//NL
+        text = text// &
+            '        x->pool = realloc(x->pool, (size_t)x->pool_cap);'//NL
+        text = text// &
+            '        if (x->pool == NULL) {'//NL
+        text = text// &
+            '            ffc_fmt_fatal("out of memory");'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    x->pool[x->pool_len++] = c;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'struct ffc_fmt_src {'//NL
+        text = text// &
+            '    const char *s;'//NL
+        text = text// &
+            '    long long n;'//NL
+        text = text// &
+            '    long long i;'//NL
+        text = text// &
+            '};'//NL
+        text = text//NL
+        text = text// &
+            'static int ffc_fmt_peek(struct ffc_fmt_src *f) {'//NL
+        text = text// &
+            '    while (f->i < f->n && f->s[f->i] == '' '') {'//NL
+        text = text// &
+            '        f->i++;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (f->i >= f->n) {'//NL
+        text = text// &
+            '        return -1;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return toupper((unsigned char)f->s[f->i]);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static int ffc_fmt_int(struct ffc_fmt_src *f) {'//NL
+        text = text// &
+            '    int v = -1;'//NL
+        text = text// &
+            '    while (ffc_fmt_peek(f) >= ''0'' && ffc_fmt_peek(f) <= ''9'') {'//NL
+        text = text// &
+            '        if (v < 0) {'//NL
+        text = text// &
+            '            v = 0;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        v = 10 * v + (f->s[f->i] - ''0'');'//NL
+        text = text// &
+            '        f->i++;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return v;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_fmt_bad(const char *why) {'//NL
+        text = text// &
+            '    char msg[128];'//NL
+        text = text// &
+            '    snprintf(msg, sizeof msg, "%s in format", why);'//NL
+        text = text// &
+            '    ffc_fmt_fatal(msg);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* w, w.d and w.dEe of a data edit descriptor. need_w and'//NL
+        text = text// &
+            ' * need_d say which parts the descriptor requires. */'//NL
+        text = text// &
+            'static void ffc_fmt_wde(struct ffc_xfer *x,'//NL
+        text = text// &
+            '                        struct ffc_fmt_src *f, int kind,'//NL
+        text = text// &
+            '                        int rep, int need_w, int need_d,'//NL
+        text = text// &
+            '                        int allow_e) {'//NL
+        text = text// &
+            '    int w = ffc_fmt_int(f);'//NL
+        text = text// &
+            '    int d = -1;'//NL
+        text = text// &
+            '    int e = -1;'//NL
+        text = text// &
+            '    if (w < 0 && need_w) {'//NL
+        text = text// &
+            '        ffc_fmt_bad("Nonnegative width required");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (ffc_fmt_peek(f) == ''.'') {'//NL
+        text = text// &
+            '        f->i++;'//NL
+        text = text// &
+            '        d = ffc_fmt_int(f);'//NL
+        text = text// &
+            '        if (d < 0) {'//NL
+        text = text// &
+            '            ffc_fmt_bad("Nonnegative digit count required");'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (allow_e && ffc_fmt_peek(f) == ''E'') {'//NL
+        text = text// &
+            '            f->i++;'//NL
+        text = text// &
+            '            e = ffc_fmt_int(f);'//NL
+        text = text// &
+            '            if (e <= 0) {'//NL
+        text = text// &
+            '                ffc_fmt_bad("Positive exponent width required");'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    } else if (need_d && w != 0) {'//NL
+        text = text// &
+            '        ffc_fmt_bad("Period required");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_fmt_add(x, kind, rep, w, d, e);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_fmt_parse_list(struct ffc_xfer *x,'//NL
+        text = text// &
+            '                               struct ffc_fmt_src *f,'//NL
+        text = text// &
+            '                               int depth) {'//NL
+        text = text// &
+            '    for (;;) {'//NL
+        text = text// &
+            '        int c = ffc_fmt_peek(f);'//NL
+        text = text// &
+            '        int rep = -1;'//NL
+        text = text// &
+            '        int neg = 0;'//NL
+        text = text// &
+            '        if (c == '','') {'//NL
+        text = text// &
+            '            f->i++;'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (c < 0) {'//NL
+        text = text// &
+            '            ffc_fmt_bad("Missing closing parenthesis");'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (c == '')'') {'//NL
+        text = text// &
+            '            f->i++;'//NL
+        text = text// &
+            '            return;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (c == ''-'' || c == ''+'') {'//NL
+        text = text// &
+            '            neg = c == ''-'';'//NL
+        text = text// &
+            '            f->i++;'//NL
+        text = text// &
+            '            rep = ffc_fmt_int(f);'//NL
+        text = text// &
+            '            if (rep < 0 || ffc_fmt_peek(f) != ''P'') {'//NL
+        text = text// &
+            '                ffc_fmt_bad("Expected P edit descriptor");'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '        } else if (c == ''*'') {'//NL
+        text = text// &
+            '            f->i++;'//NL
+        text = text// &
+            '            if (ffc_fmt_peek(f) != ''('') {'//NL
+        text = text// &
+            '                ffc_fmt_bad("Expected ''('' after ''*''");'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            rep = -2;'//NL
+        text = text// &
+            '        } else {'//NL
+        text = text// &
+            '            rep = ffc_fmt_int(f);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        c = ffc_fmt_peek(f);'//NL
+        text = text// &
+            '        if (c < 0) {'//NL
+        text = text// &
+            '            ffc_fmt_bad("Missing closing parenthesis");'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        f->i++;'//NL
+        text = text// &
+            '        if (c == ''('') {'//NL
+        text = text// &
+            '            int start = x->nnodes;'//NL
+        text = text// &
+            '            if (depth + 1 >= FFC_GROUP_DEPTH) {'//NL
+        text = text// &
+            '                ffc_fmt_bad("Format nested too deeply");'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            /* An unlimited group counts down from -1, so it'//NL
+        text = text// &
+            '             * never reaches zero. */'//NL
+        text = text// &
+            '            ffc_fmt_add(x, FFC_FK_GSTART,'//NL
+        text = text// &
+            '                        rep == -2 ? -1 : rep < 0 ? 1 : rep,'//NL
+        text = text// &
+            '                        0, 0, 0);'//NL
+        text = text// &
+            '            ffc_fmt_parse_list(x, f, depth + 1);'//NL
+        text = text// &
+            '            ffc_fmt_add(x, FFC_FK_GEND, 0, 0, 0, 0);'//NL
+        text = text// &
+            '            if (depth == 0) {'//NL
+        text = text// &
+            '                x->rev = start;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (c == ''\'''' || c == ''"'') {'//NL
+        text = text// &
+            '            int q = c;'//NL
+        text = text// &
+            '            int start = x->pool_len;'//NL
+        text = text// &
+            '            for (;;) {'//NL
+        text = text// &
+            '                if (f->i >= f->n) {'//NL
+        text = text// &
+            '                    ffc_fmt_bad("Unterminated string");'//NL
+        text = text// &
+            '                }'//NL
+        text = text// &
+            '                if (f->s[f->i] == q) {'//NL
+        text = text// &
+            '                    if (f->i + 1 < f->n && f->s[f->i + 1] == q) {'//NL
+        text = text// &
+            '                        ffc_fmt_pool(x, (char)q);'//NL
+        text = text// &
+            '                        f->i += 2;'//NL
+        text = text// &
+            '                        continue;'//NL
+        text = text// &
+            '                    }'//NL
+        text = text// &
+            '                    f->i++;'//NL
+        text = text// &
+            '                    break;'//NL
+        text = text// &
+            '                }'//NL
+        text = text// &
+            '                ffc_fmt_pool(x, f->s[f->i++]);'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            ffc_fmt_add(x, FFC_FK_STR, 1, 0, 0, 0);'//NL
+        text = text// &
+            '            x->nodes[x->nnodes - 1].str = start;'//NL
+        text = text// &
+            '            x->nodes[x->nnodes - 1].len = x->pool_len - start;'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        switch (c) {'//NL
+        text = text// &
+            '        case ''H'': {'//NL
+        text = text// &
+            '            int start = x->pool_len;'//NL
+        text = text// &
+            '            int k;'//NL
+        text = text// &
+            '            if (rep <= 0) {'//NL
+        text = text// &
+            '                ffc_fmt_bad("Positive count required before H");'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            for (k = 0; k < rep; k++) {'//NL
+        text = text// &
+            '                if (f->i >= f->n) {'//NL
+        text = text// &
+            '                    ffc_fmt_bad("H edit descriptor too long");'//NL
+        text = text// &
+            '                }'//NL
+        text = text// &
+            '                ffc_fmt_pool(x, f->s[f->i++]);'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            ffc_fmt_add(x, FFC_FK_STR, 1, 0, 0, 0);'//NL
+        text = text// &
+            '            x->nodes[x->nnodes - 1].str = start;'//NL
+        text = text// &
+            '            x->nodes[x->nnodes - 1].len = rep;'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        case ''P'':'//NL
+        text = text// &
+            '            if (rep < 0) {'//NL
+        text = text// &
+            '                ffc_fmt_bad("Scale factor required before P");'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            ffc_fmt_add(x, FFC_FK_P, 1, neg ? -rep : rep, 0, 0);'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        case ''X'':'//NL
+        text = text// &
+            '            ffc_fmt_add(x, FFC_FK_X, 1, rep < 0 ? 1 : rep, 0, 0);'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        case ''/'':'//NL
+        text = text// &
+            '            ffc_fmt_add(x, FFC_FK_SLASH, rep < 0 ? 1 : rep,'//NL
+        text = text// &
+            '                        0, 0, 0);'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        case '':'':'//NL
+        text = text// &
+            '            ffc_fmt_add(x, FFC_FK_COLON, 1, 0, 0, 0);'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (rep == 0) {'//NL
+        text = text// &
+            '            ffc_fmt_bad("Zero repeat count");'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (rep < 0) {'//NL
+        text = text// &
+            '            rep = 1;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        switch (c) {'//NL
+        text = text// &
+            '        case ''I'':'//NL
+        text = text// &
+            '            ffc_fmt_wde(x, f, FFC_FK_I, rep, 1, 0, 0);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''O'':'//NL
+        text = text// &
+            '            ffc_fmt_wde(x, f, FFC_FK_O, rep, 1, 0, 0);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''Z'':'//NL
+        text = text// &
+            '            ffc_fmt_wde(x, f, FFC_FK_Z, rep, 1, 0, 0);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''B'':'//NL
+        text = text// &
+            '            c = ffc_fmt_peek(f);'//NL
+        text = text// &
+            '            if (c == ''N'' || c == ''Z'') {'//NL
+        text = text// &
+            '                f->i++;'//NL
+        text = text// &
+            '                ffc_fmt_add(x, c == ''N'' ? FFC_FK_BN : FFC_FK_BZ,'//NL
+        text = text// &
+            '                            1, 0, 0, 0);'//NL
+        text = text// &
+            '            } else {'//NL
+        text = text// &
+            '                ffc_fmt_wde(x, f, FFC_FK_B, rep, 1, 0, 0);'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''F'':'//NL
+        text = text// &
+            '            ffc_fmt_wde(x, f, FFC_FK_F, rep, 1, 1, 0);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''E'':'//NL
+        text = text// &
+            '            c = ffc_fmt_peek(f);'//NL
+        text = text// &
+            '            if (c == ''N'' || c == ''S'') {'//NL
+        text = text// &
+            '                f->i++;'//NL
+        text = text// &
+            '                ffc_fmt_wde(x, f,'//NL
+        text = text// &
+            '                            c == ''N'' ? FFC_FK_EN : FFC_FK_ES,'//NL
+        text = text// &
+            '                            rep, 1, 1, 1);'//NL
+        text = text// &
+            '            } else if (c == ''X'') {'//NL
+        text = text// &
+            '                ffc_fmt_bad("EX edit descriptor not supported");'//NL
+        text = text// &
+            '            } else {'//NL
+        text = text// &
+            '                ffc_fmt_wde(x, f, FFC_FK_E, rep, 1, 1, 1);'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''D'':'//NL
+        text = text// &
+            '            c = ffc_fmt_peek(f);'//NL
+        text = text// &
+            '            if (c == ''C'' || c == ''P'') {'//NL
+        text = text// &
+            '                f->i++;'//NL
+        text = text// &
+            '                ffc_fmt_add(x, c == ''C'' ? FFC_FK_DC : FFC_FK_DP,'//NL
+        text = text// &
+            '                            1, 0, 0, 0);'//NL
+        text = text// &
+            '            } else if (c == ''T'') {'//NL
+        text = text// &
+            '                ffc_fmt_bad("DT edit descriptor not supported");'//NL
+        text = text// &
+            '            } else {'//NL
+        text = text// &
+            '                ffc_fmt_wde(x, f, FFC_FK_D, rep, 1, 1, 0);'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''G'':'//NL
+        text = text// &
+            '            ffc_fmt_wde(x, f, FFC_FK_G, rep, 1, 0, 1);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''L'':'//NL
+        text = text// &
+            '            ffc_fmt_wde(x, f, FFC_FK_L, rep, 0, 0, 0);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''A'':'//NL
+        text = text// &
+            '            ffc_fmt_wde(x, f, FFC_FK_A, rep, 0, 0, 0);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''T'': {'//NL
+        text = text// &
+            '            int k;'//NL
+        text = text// &
+            '            c = ffc_fmt_peek(f);'//NL
+        text = text// &
+            '            k = FFC_FK_T;'//NL
+        text = text// &
+            '            if (c == ''L'' || c == ''R'') {'//NL
+        text = text// &
+            '                f->i++;'//NL
+        text = text// &
+            '                k = c == ''L'' ? FFC_FK_TL : FFC_FK_TR;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            ffc_fmt_add(x, k, 1, ffc_fmt_int(f), 0, 0);'//NL
+        text = text// &
+            '            if (x->nodes[x->nnodes - 1].w < 0 ||'//NL
+        text = text// &
+            '                (k == FFC_FK_T &&'//NL
+        text = text// &
+            '                 x->nodes[x->nnodes - 1].w == 0)) {'//NL
+        text = text// &
+            '                ffc_fmt_bad("Positive width required with T");'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        case ''S'':'//NL
+        text = text// &
+            '            c = ffc_fmt_peek(f);'//NL
+        text = text// &
+            '            if (c == ''P'') {'//NL
+        text = text// &
+            '                f->i++;'//NL
+        text = text// &
+            '                ffc_fmt_add(x, FFC_FK_SP, 1, 0, 0, 0);'//NL
+        text = text// &
+            '            } else if (c == ''S'') {'//NL
+        text = text// &
+            '                f->i++;'//NL
+        text = text// &
+            '                ffc_fmt_add(x, FFC_FK_SS, 1, 0, 0, 0);'//NL
+        text = text// &
+            '            } else {'//NL
+        text = text// &
+            '                ffc_fmt_add(x, FFC_FK_S, 1, 0, 0, 0);'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case ''R'':'//NL
+        text = text// &
+            '            ffc_fmt_bad("Rounding edit descriptor not supported");'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        default:'//NL
+        text = text// &
+            '            ffc_fmt_bad("Unexpected element");'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_fmt_parse(struct ffc_xfer *x, const char *s,'//NL
+        text = text// &
+            '                          long long n) {'//NL
+        text = text// &
+            '    struct ffc_fmt_src f;'//NL
+        text = text// &
+            '    f.s = s;'//NL
+        text = text// &
+            '    f.n = n;'//NL
+        text = text// &
+            '    f.i = 0;'//NL
+        text = text// &
+            '    x->nnodes = 0;'//NL
+        text = text// &
+            '    x->pool_len = 0;'//NL
+        text = text// &
+            '    x->rev = 0;'//NL
+        text = text// &
+            '    if (ffc_fmt_peek(&f) != ''('') {'//NL
+        text = text// &
+            '        ffc_fmt_bad("Missing initial left parenthesis");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    f.i++;'//NL
+        text = text// &
+            '    ffc_fmt_parse_list(x, &f, 0);'//NL
+        text = text// &
+            '    ffc_fmt_add(x, FFC_FK_END, 0, 0, 0, 0);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_rec_reserve(struct ffc_xfer *x, long long n) {'//NL
+        text = text// &
+            '    if (n <= x->rcap) {'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    while (x->rcap < n) {'//NL
+        text = text// &
+            '        x->rcap = x->rcap ? 2 * x->rcap : 256;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    x->rec = realloc(x->rec, (size_t)x->rcap);'//NL
+        text = text// &
+            '    if (x->rec == NULL) {'//NL
+        text = text// &
+            '        ffc_fmt_fatal("out of memory");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_rec_put(struct ffc_xfer *x, const char *s,'//NL
+        text = text// &
+            '                        long long n) {'//NL
+        text = text// &
+            '    long long end = x->rpos + n;'//NL
+        text = text// &
+            '    if (x->ibuf != NULL && end > x->ilen) {'//NL
+        text = text// &
+            '        ffc_fmt_fatal("End of record");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_rec_reserve(x, end);'//NL
+        text = text// &
+            '    if (x->rpos > x->rlen) {'//NL
+        text = text// &
+            '        memset(x->rec + x->rlen, '' '','//NL
+        text = text// &
+            '               (size_t)(x->rpos - x->rlen));'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    memcpy(x->rec + x->rpos, s, (size_t)n);'//NL
+        text = text// &
+            '    x->rpos = end;'//NL
+        text = text// &
+            '    if (end > x->rlen) {'//NL
+        text = text// &
+            '        x->rlen = end;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_rec_fill(struct ffc_xfer *x, char c,'//NL
+        text = text// &
+            '                         long long n) {'//NL
+        text = text// &
+            '    char buf[64];'//NL
+        text = text// &
+            '    memset(buf, c, sizeof buf);'//NL
+        text = text// &
+            '    while (n > 0) {'//NL
+        text = text// &
+            '        long long k = n < 64 ? n : 64;'//NL
+        text = text// &
+            '        ffc_rec_put(x, buf, k);'//NL
+        text = text// &
+            '        n -= k;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Ends the current record. newline is 0 only for the record a'//NL
+        text = text// &
+            ' * nonadvancing WRITE leaves open. */'//NL
+        text = text// &
+            'static void ffc_rec_emit(struct ffc_xfer *x, int newline) {'//NL
+        text = text// &
+            '    if (x->ibuf != NULL) {'//NL
+        text = text// &
+            '        char *dst;'//NL
+        text = text// &
+            '        if (x->irec >= x->nrec) {'//NL
+        text = text// &
+            '            ffc_fmt_fatal("End of file");'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        dst = x->ibuf + x->irec * x->ilen;'//NL
+        text = text// &
+            '        memcpy(dst, x->rec, (size_t)x->rlen);'//NL
+        text = text// &
+            '        memset(dst + x->rlen, '' '', (size_t)(x->ilen - x->rlen));'//NL
+        text = text// &
+            '        x->irec++;'//NL
+        text = text// &
+            '    } else if (x->fp != NULL) {'//NL
+        text = text// &
+            '        if (x->rlen > 0) {'//NL
+        text = text// &
+            '            fwrite(x->rec, 1, (size_t)x->rlen, x->fp);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        if (newline) {'//NL
+        text = text// &
+            '            fputc(''\n'', x->fp);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    x->rlen = 0;'//NL
+        text = text// &
+            '    x->rpos = 0;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Runs control edit descriptors up to the next data edit'//NL
+        text = text// &
+            ' * descriptor. at_end is set when no output item remains, and'//NL
+        text = text// &
+            ' * then a colon or the end of the format also stops. Returns'//NL
+        text = text// &
+            ' * the data node, or NULL at a stop. */'//NL
+        text = text// &
+            'static struct ffc_fnode *ffc_fmt_advance(struct ffc_xfer *x,'//NL
+        text = text// &
+            '                                         int at_end) {'//NL
+        text = text// &
+            '    for (;;) {'//NL
+        text = text// &
+            '        struct ffc_fnode *n = &x->nodes[x->pc];'//NL
+        text = text// &
+            '        switch (n->kind) {'//NL
+        text = text// &
+            '        case FFC_FK_END:'//NL
+        text = text// &
+            '            if (at_end) {'//NL
+        text = text// &
+            '                return NULL;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            if (x->pass_items == 0) {'//NL
+        text = text// &
+            '                ffc_fmt_fatal("Insufficient data descriptors in "'//NL
+        text = text// &
+            '                              "format after reversion");'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            ffc_rec_emit(x, 1);'//NL
+        text = text// &
+            '            x->pc = x->rev;'//NL
+        text = text// &
+            '            x->gdepth = 0;'//NL
+        text = text// &
+            '            x->pass_items = 0;'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        case FFC_FK_GSTART:'//NL
+        text = text// &
+            '            x->gpc[x->gdepth] = x->pc;'//NL
+        text = text// &
+            '            x->gcnt[x->gdepth] = n->rep;'//NL
+        text = text// &
+            '            x->gdepth++;'//NL
+        text = text// &
+            '            x->pc++;'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        case FFC_FK_GEND: {'//NL
+        text = text// &
+            '            int g = x->gdepth - 1;'//NL
+        text = text// &
+            '            if (x->gcnt[g] > 0) {'//NL
+        text = text// &
+            '                x->gcnt[g]--;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            if (x->gcnt[g] != 0) {'//NL
+        text = text// &
+            '                if (at_end && x->gcnt[g] < 0) {'//NL
+        text = text// &
+            '                    return NULL;'//NL
+        text = text// &
+            '                }'//NL
+        text = text// &
+            '                x->pc = x->gpc[g] + 1;'//NL
+        text = text// &
+            '            } else {'//NL
+        text = text// &
+            '                x->gdepth--;'//NL
+        text = text// &
+            '                x->pc++;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            continue;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        case FFC_FK_STR:'//NL
+        text = text// &
+            '            ffc_rec_put(x, x->pool + n->str, n->len);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_X:'//NL
+        text = text// &
+            '        case FFC_FK_TR:'//NL
+        text = text// &
+            '            x->rpos += n->w;'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_TL:'//NL
+        text = text// &
+            '            x->rpos = x->rpos > n->w ? x->rpos - n->w : 0;'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_T:'//NL
+        text = text// &
+            '            x->rpos = n->w - 1;'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_SLASH: {'//NL
+        text = text// &
+            '            int k;'//NL
+        text = text// &
+            '            for (k = 0; k < n->rep; k++) {'//NL
+        text = text// &
+            '                ffc_rec_emit(x, 1);'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        case FFC_FK_COLON:'//NL
+        text = text// &
+            '            if (at_end) {'//NL
+        text = text// &
+            '                return NULL;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_S:'//NL
+        text = text// &
+            '        case FFC_FK_SS:'//NL
+        text = text// &
+            '            x->sign_plus = 0;'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_SP:'//NL
+        text = text// &
+            '            x->sign_plus = 1;'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_P:'//NL
+        text = text// &
+            '            x->scale = n->w;'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_BN:'//NL
+        text = text// &
+            '        case FFC_FK_BZ:'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_DC:'//NL
+        text = text// &
+            '            x->dec_comma = 1;'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case FFC_FK_DP:'//NL
+        text = text// &
+            '            x->dec_comma = 0;'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        default:'//NL
+        text = text// &
+            '            if (at_end) {'//NL
+        text = text// &
+            '                return NULL;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            if (x->rep_left == 0) {'//NL
+        text = text// &
+            '                x->rep_left = n->rep;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            x->rep_left--;'//NL
+        text = text// &
+            '            if (x->rep_left == 0) {'//NL
+        text = text// &
+            '                x->pc++;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            x->pass_items++;'//NL
+        text = text// &
+            '            return n;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        x->pc++;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_xfer_start(struct ffc_xfer *x, const char *fmt,'//NL
+        text = text// &
+            '                           long long fmt_len) {'//NL
+        text = text// &
+            '    ffc_fmt_parse(x, fmt, fmt_len);'//NL
+        text = text// &
+            '    x->pc = 0;'//NL
+        text = text// &
+            '    x->rep_left = 0;'//NL
+        text = text// &
+            '    x->gdepth = 0;'//NL
+        text = text// &
+            '    x->pass_items = 0;'//NL
+        text = text// &
+            '    x->item = 0;'//NL
+        text = text// &
+            '    x->sign_plus = 0;'//NL
+        text = text// &
+            '    x->scale = 0;'//NL
+        text = text// &
+            '    x->dec_comma = 0;'//NL
+        text = text// &
+            '    x->rlen = 0;'//NL
+        text = text// &
+            '    x->rpos = 0;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static struct ffc_xfer *ffc_xfer_push(void) {'//NL
+        text = text// &
+            '    if (ffc_xfer_depth >= FFC_FMT_DEPTH) {'//NL
+        text = text// &
+            '        ffc_fmt_fatal("formatted transfers nested too deeply");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return &ffc_xfers[ffc_xfer_depth++];'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* SIGN= of an OPEN: plus 1 is SIGN=''PLUS'', 0 SUPPRESS or'//NL
+        text = text// &
+            ' * PROCESSOR_DEFINED, which print no optional plus sign. */'//NL
+        text = text// &
+            'void _ffc_unit_set_sign(int unit, int plus) {'//NL
+        text = text// &
+            '    if (ffc_unit_valid(unit)) {'//NL
+        text = text// &
+            '        ffc_units[unit].sign_plus = plus;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Begins a formatted WRITE or PRINT on an external unit. A'//NL
+        text = text// &
+            ' * nonadvancing transfer (advance 0) leaves its last record'//NL
+        text = text// &
+            ' * open. */'//NL
+        text = text// &
+            'void _ffc_fmt_begin(int unit, const char *fmt,'//NL
+        text = text// &
+            '                    long long fmt_len, int advance) {'//NL
+        text = text// &
+            '    struct ffc_xfer *x = ffc_xfer_push();'//NL
+        text = text// &
+            '    x->fp = _ffc_unit_file(unit);'//NL
+        text = text// &
+            '    x->ibuf = NULL;'//NL
+        text = text// &
+            '    x->advance = advance;'//NL
+        text = text// &
+            '    ffc_xfer_start(x, fmt, fmt_len);'//NL
+        text = text// &
+            '    if (ffc_unit_valid(unit)) {'//NL
+        text = text// &
+            '        x->sign_plus = ffc_units[unit].sign_plus;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_unit_last_status = x->fp == NULL ? FFC_IOSTAT_NOUNIT : 0;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Begins a formatted WRITE to an internal file of nrec records'//NL
+        text = text// &
+            ' * of reclen characters each, the elements of a character array'//NL
+        text = text// &
+            ' * or a single character variable (nrec 1). */'//NL
+        text = text// &
+            'void _ffc_fmt_begin_internal(char *buf, long long reclen,'//NL
+        text = text// &
+            '                             long long nrec, const char *fmt,'//NL
+        text = text// &
+            '                             long long fmt_len) {'//NL
+        text = text// &
+            '    struct ffc_xfer *x = ffc_xfer_push();'//NL
+        text = text// &
+            '    x->fp = NULL;'//NL
+        text = text// &
+            '    x->ibuf = buf;'//NL
+        text = text// &
+            '    x->ilen = reclen;'//NL
+        text = text// &
+            '    x->nrec = nrec;'//NL
+        text = text// &
+            '    x->irec = 0;'//NL
+        text = text// &
+            '    x->advance = 1;'//NL
+        text = text// &
+            '    ffc_xfer_start(x, fmt, fmt_len);'//NL
+        text = text// &
+            '    ffc_unit_last_status = 0;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'int _ffc_fmt_end(void) {'//NL
+        text = text// &
+            '    struct ffc_xfer *x = ffc_xfer_top();'//NL
+        text = text// &
+            '    ffc_fmt_advance(x, 1);'//NL
+        text = text// &
+            '    if (x->ibuf != NULL) {'//NL
+        text = text// &
+            '        if (x->rlen > 0 || x->irec == 0) {'//NL
+        text = text// &
+            '            ffc_rec_emit(x, 1);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        /* A nonadvancing record keeps trailing positioning'//NL
+        text = text// &
+            '         * blanks, since later output continues after them. */'//NL
+        text = text// &
+            '        if (!x->advance && x->rpos > x->rlen) {'//NL
+        text = text// &
+            '            ffc_rec_fill(x, '' '', 0);'//NL
+        text = text// &
+            '            ffc_rec_put(x, "", 0);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        ffc_rec_emit(x, x->advance);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_xfer_depth--;'//NL
+        text = text// &
+            '    return ffc_unit_last_status;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_fmt_type_error(struct ffc_xfer *x,'//NL
+        text = text// &
+            '                               const char *want,'//NL
+        text = text// &
+            '                               const char *got) {'//NL
+        text = text// &
+            '    char msg[160];'//NL
+        text = text// &
+            '    snprintf(msg, sizeof msg,'//NL
+        text = text// &
+            '             "Expected %s for item %d in formatted transfer, "'//NL
+        text = text// &
+            '             "got %s", want, x->item, got);'//NL
+        text = text// &
+            '    ffc_fmt_fatal(msg);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Right-justifies text in a field of width w, or fills it with'//NL
+        text = text// &
+            ' * asterisks when the text does not fit. w 0 is the minimal'//NL
+        text = text// &
+            ' * width. */'//NL
+        text = text// &
+            'static void ffc_put_field(struct ffc_xfer *x, const char *s,'//NL
+        text = text// &
+            '                          int n, int w) {'//NL
+        text = text// &
+            '    if (w == 0) {'//NL
+        text = text// &
+            '        ffc_rec_put(x, s, n);'//NL
+        text = text// &
+            '    } else if (n > w) {'//NL
+        text = text// &
+            '        ffc_rec_fill(x, ''*'', w);'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        ffc_rec_fill(x, '' '', w - n);'//NL
+        text = text// &
+            '        ffc_rec_put(x, s, n);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_put_int(struct ffc_xfer *x, struct ffc_fnode *n,'//NL
+        text = text// &
+            '                        long long v, int bits) {'//NL
+        text = text// &
+            '    char digits[80];'//NL
+        text = text// &
+            '    char out[96];'//NL
+        text = text// &
+            '    unsigned long long u;'//NL
+        text = text// &
+            '    int nd = 0;'//NL
+        text = text// &
+            '    int len = 0;'//NL
+        text = text// &
+            '    int k;'//NL
+        text = text// &
+            '    int radix = 10;'//NL
+        text = text// &
+            '    if (n->kind == FFC_FK_B) {'//NL
+        text = text// &
+            '        radix = 2;'//NL
+        text = text// &
+            '    } else if (n->kind == FFC_FK_O) {'//NL
+        text = text// &
+            '        radix = 8;'//NL
+        text = text// &
+            '    } else if (n->kind == FFC_FK_Z) {'//NL
+        text = text// &
+            '        radix = 16;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (radix == 10) {'//NL
+        text = text// &
+            '        u = v < 0 ? 0ULL - (unsigned long long)v'//NL
+        text = text// &
+            '                  : (unsigned long long)v;'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        u = (unsigned long long)v;'//NL
+        text = text// &
+            '        if (bits < 64) {'//NL
+        text = text// &
+            '            u &= (1ULL << bits) - 1ULL;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    while (u != 0) {'//NL
+        text = text// &
+            '        digits[nd++] = "0123456789ABCDEF"[u % radix];'//NL
+        text = text// &
+            '        u /= radix;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (n->d < 0 && nd == 0) {'//NL
+        text = text// &
+            '        digits[nd++] = ''0'';'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    /* Zero under Iw.0 has no digits, and a field of width 0'//NL
+        text = text// &
+            '     * then still holds one blank (13.7.2.2). */'//NL
+        text = text// &
+            '    if (nd == 0 && n->d <= 0 && n->w == 0 &&'//NL
+        text = text// &
+            '        !(radix == 10 && x->sign_plus)) {'//NL
+        text = text// &
+            '        ffc_rec_put(x, " ", 1);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (radix == 10 && v < 0) {'//NL
+        text = text// &
+            '        out[len++] = ''-'';'//NL
+        text = text// &
+            '    } else if (radix == 10 && x->sign_plus) {'//NL
+        text = text// &
+            '        out[len++] = ''+'';'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    for (k = nd; k < n->d && len < 90; k++) {'//NL
+        text = text// &
+            '        out[len++] = ''0'';'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    while (nd > 0) {'//NL
+        text = text// &
+            '        out[len++] = digits[--nd];'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_put_field(x, out, len, n->w);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_put_special(struct ffc_xfer *x, double v, int w) {'//NL
+        text = text// &
+            '    char out[16];'//NL
+        text = text// &
+            '    int len = 0;'//NL
+        text = text// &
+            '    if (ffc_isnan(v)) {'//NL
+        text = text// &
+            '        ffc_put_field(x, "NaN", 3, w);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (ffc_signbit(v)) {'//NL
+        text = text// &
+            '        out[len++] = ''-'';'//NL
+        text = text// &
+            '    } else if (x->sign_plus) {'//NL
+        text = text// &
+            '        out[len++] = ''+'';'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (w == 0 || w - len >= 8) {'//NL
+        text = text// &
+            '        memcpy(out + len, "Infinity", 8);'//NL
+        text = text// &
+            '        len += 8;'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        memcpy(out + len, "Inf", 3);'//NL
+        text = text// &
+            '        len += 3;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_put_field(x, out, len, w);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Builds the sign prefix and returns its length. */'//NL
+        text = text// &
+            'static int ffc_sign(struct ffc_xfer *x, int neg, char *out) {'//NL
+        text = text// &
+            '    if (neg) {'//NL
+        text = text// &
+            '        out[0] = ''-'';'//NL
+        text = text// &
+            '        return 1;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (x->sign_plus) {'//NL
+        text = text// &
+            '        out[0] = ''+'';'//NL
+        text = text// &
+            '        return 1;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return 0;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Puts digits and a decimal point, dropping an optional leading'//NL
+        text = text// &
+            ' * zero when the field is one character short. */'//NL
+        text = text// &
+            'static void ffc_put_number(struct ffc_xfer *x, char *body,'//NL
+        text = text// &
+            '                           int len, int w) {'//NL
+        text = text// &
+            '    int k;'//NL
+        text = text// &
+            '    if (x->dec_comma) {'//NL
+        text = text// &
+            '        for (k = 0; k < len; k++) {'//NL
+        text = text// &
+            '            if (body[k] == ''.'') {'//NL
+        text = text// &
+            '                body[k] = '','';'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (w > 0 && len > w) {'//NL
+        text = text// &
+            '        for (k = 0; k + 1 < len; k++) {'//NL
+        text = text// &
+            '            if (body[k] == ''0'' &&'//NL
+        text = text// &
+            '                (body[k + 1] == ''.'' || body[k + 1] == '','')) {'//NL
+        text = text// &
+            '                memmove(body + k, body + k + 1,'//NL
+        text = text// &
+            '                        (size_t)(len - k - 1));'//NL
+        text = text// &
+            '                len--;'//NL
+        text = text// &
+            '                break;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '            if (body[k] != ''+'' && body[k] != ''-'') {'//NL
+        text = text// &
+            '                break;'//NL
+        text = text// &
+            '            }'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_put_field(x, body, len, w);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_put_f(struct ffc_xfer *x, double v, int w, int d,'//NL
+        text = text// &
+            '                      int scale) {'//NL
+        text = text// &
+            '    char tmp[400];'//NL
+        text = text// &
+            '    char out[420];'//NL
+        text = text// &
+            '    int neg = ffc_signbit(v) != 0;'//NL
+        text = text// &
+            '    int len;'//NL
+        text = text// &
+            '    int k;'//NL
+        text = text// &
+            '    double a = ffc_fabs(v);'//NL
+        text = text// &
+            '    if (scale != 0) {'//NL
+        text = text// &
+            '        a *= ffc_pow10(scale);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    snprintf(tmp, sizeof tmp, "%.*f", d, a);'//NL
+        text = text// &
+            '    len = ffc_sign(x, neg, out);'//NL
+        text = text// &
+            '    for (k = 0; tmp[k] != ''\0'' && len < 410; k++) {'//NL
+        text = text// &
+            '        out[len++] = tmp[k];'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (d == 0) {'//NL
+        text = text// &
+            '        out[len++] = ''.'';'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_put_number(x, out, len, w);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Mantissa digits and decimal exponent of |v| rounded to nd'//NL
+        text = text// &
+            ' * significant digits, so that |v| ~ 0.d1d2... * 10**exp. */'//NL
+        text = text// &
+            'static int ffc_sig_digits(double a, int nd, char *digits) {'//NL
+        text = text// &
+            '    char tmp[64];'//NL
+        text = text// &
+            '    int k;'//NL
+        text = text// &
+            '    int j = 0;'//NL
+        text = text// &
+            '    if (nd < 1) {'//NL
+        text = text// &
+            '        nd = 1;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (nd > 40) {'//NL
+        text = text// &
+            '        nd = 40;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    snprintf(tmp, sizeof tmp, "%.*e", nd - 1, a);'//NL
+        text = text// &
+            '    for (k = 0; tmp[k] != ''e''; k++) {'//NL
+        text = text// &
+            '        if (tmp[k] != ''.'') {'//NL
+        text = text// &
+            '            digits[j++] = tmp[k];'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    digits[j] = ''\0'';'//NL
+        text = text// &
+            '    if (a == 0.0) {'//NL
+        text = text// &
+            '        return 0;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    return atoi(tmp + k + 1) + 1;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_put_exp_field(struct ffc_xfer *x, char *out,'//NL
+        text = text// &
+            '                              int len, int exp, int e,'//NL
+        text = text// &
+            '                              char letter, int w) {'//NL
+        text = text// &
+            '    char ebuf[16];'//NL
+        text = text// &
+            '    int ae = exp < 0 ? -exp : exp;'//NL
+        text = text// &
+            '    int ed = e < 0 ? 2 : e;'//NL
+        text = text// &
+            '    int k;'//NL
+        text = text// &
+            '    int fits = 1;'//NL
+        text = text// &
+            '    snprintf(ebuf, sizeof ebuf, "%d", ae);'//NL
+        text = text// &
+            '    if ((int)strlen(ebuf) > ed) {'//NL
+        text = text// &
+            '        if (e < 0 && ae <= 999) {'//NL
+        text = text// &
+            '            ed = 3;'//NL
+        text = text// &
+            '            letter = 0;'//NL
+        text = text// &
+            '        } else {'//NL
+        text = text// &
+            '            fits = 0;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (!fits) {'//NL
+        text = text// &
+            '        ffc_rec_fill(x, ''*'', w > 0 ? w : len + ed + 2);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (letter) {'//NL
+        text = text// &
+            '        out[len++] = letter;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    out[len++] = exp < 0 ? ''-'' : ''+'';'//NL
+        text = text// &
+            '    for (k = (int)strlen(ebuf); k < ed; k++) {'//NL
+        text = text// &
+            '        out[len++] = ''0'';'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    for (k = 0; ebuf[k] != ''\0''; k++) {'//NL
+        text = text// &
+            '        out[len++] = ebuf[k];'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_put_number(x, out, len, w);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_put_e(struct ffc_xfer *x, double v, int w, int d,'//NL
+        text = text// &
+            '                      int e, char letter, int scale) {'//NL
+        text = text// &
+            '    char digits[64];'//NL
+        text = text// &
+            '    char out[128];'//NL
+        text = text// &
+            '    int neg = ffc_signbit(v) != 0;'//NL
+        text = text// &
+            '    double a = ffc_fabs(v);'//NL
+        text = text// &
+            '    int len;'//NL
+        text = text// &
+            '    int nd;'//NL
+        text = text// &
+            '    int exp;'//NL
+        text = text// &
+            '    int k;'//NL
+        text = text// &
+            '    int j = 0;'//NL
+        text = text// &
+            '    if (scale <= -d || scale >= d + 2) {'//NL
+        text = text// &
+            '        ffc_fmt_fatal("Scale factor out of range in format");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    nd = scale > 0 ? d + 1 : d + scale;'//NL
+        text = text// &
+            '    exp = ffc_sig_digits(a, nd, digits);'//NL
+        text = text// &
+            '    if (a == 0.0) {'//NL
+        text = text// &
+            '        exp = 0;'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        exp -= scale;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    len = ffc_sign(x, neg, out);'//NL
+        text = text// &
+            '    if (scale > 0) {'//NL
+        text = text// &
+            '        for (k = 0; k < scale; k++) {'//NL
+        text = text// &
+            '            out[len++] = digits[j++];'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        out[len++] = ''.'';'//NL
+        text = text// &
+            '        while (digits[j] != ''\0'') {'//NL
+        text = text// &
+            '            out[len++] = digits[j++];'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        out[len++] = ''0'';'//NL
+        text = text// &
+            '        out[len++] = ''.'';'//NL
+        text = text// &
+            '        for (k = 0; k < -scale; k++) {'//NL
+        text = text// &
+            '            out[len++] = ''0'';'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        while (digits[j] != ''\0'' && d + scale > 0) {'//NL
+        text = text// &
+            '            out[len++] = digits[j++];'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_put_exp_field(x, out, len, exp, e, letter, w);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_put_es(struct ffc_xfer *x, double v, int w, int d,'//NL
+        text = text// &
+            '                       int e) {'//NL
+        text = text// &
+            '    char digits[64];'//NL
+        text = text// &
+            '    char out[128];'//NL
+        text = text// &
+            '    int neg = ffc_signbit(v) != 0;'//NL
+        text = text// &
+            '    int len;'//NL
+        text = text// &
+            '    int exp;'//NL
+        text = text// &
+            '    int j = 1;'//NL
+        text = text// &
+            '    exp = ffc_sig_digits(ffc_fabs(v), d + 1, digits) - 1;'//NL
+        text = text// &
+            '    if (v == 0.0) {'//NL
+        text = text// &
+            '        exp = 0;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    len = ffc_sign(x, neg, out);'//NL
+        text = text// &
+            '    out[len++] = digits[0];'//NL
+        text = text// &
+            '    out[len++] = ''.'';'//NL
+        text = text// &
+            '    while (digits[j] != ''\0'') {'//NL
+        text = text// &
+            '        out[len++] = digits[j++];'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_put_exp_field(x, out, len, exp, e, ''E'', w);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_put_en(struct ffc_xfer *x, double v, int w, int d,'//NL
+        text = text// &
+            '                       int e) {'//NL
+        text = text// &
+            '    char digits[64];'//NL
+        text = text// &
+            '    char out[128];'//NL
+        text = text// &
+            '    int neg = ffc_signbit(v) != 0;'//NL
+        text = text// &
+            '    double a = ffc_fabs(v);'//NL
+        text = text// &
+            '    int len;'//NL
+        text = text// &
+            '    int exp;'//NL
+        text = text// &
+            '    int lead;'//NL
+        text = text// &
+            '    int j = 0;'//NL
+        text = text// &
+            '    int k;'//NL
+        text = text// &
+            '    exp = ffc_sig_digits(a, d + 3, digits) - 1;'//NL
+        text = text// &
+            '    if (a == 0.0) {'//NL
+        text = text// &
+            '        exp = 0;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    lead = ((exp % 3) + 3) % 3 + 1;'//NL
+        text = text// &
+            '    if (ffc_sig_digits(a, lead + d, digits) - 1 != exp &&'//NL
+        text = text// &
+            '        a != 0.0) {'//NL
+        text = text// &
+            '        exp++;'//NL
+        text = text// &
+            '        lead = ((exp % 3) + 3) % 3 + 1;'//NL
+        text = text// &
+            '        ffc_sig_digits(a, lead + d, digits);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    len = ffc_sign(x, neg, out);'//NL
+        text = text// &
+            '    for (k = 0; k < lead; k++) {'//NL
+        text = text// &
+            '        out[len++] = digits[j] != ''\0'' ? digits[j++] : ''0'';'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    out[len++] = ''.'';'//NL
+        text = text// &
+            '    while (digits[j] != ''\0'') {'//NL
+        text = text// &
+            '        out[len++] = digits[j++];'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_put_exp_field(x, out, len, exp - lead + 1, e, ''E'', w);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* Gw.d for a real value (13.7.5.2.3): F editing with n trailing'//NL
+        text = text// &
+            ' * blanks when the value rounded to d digits lies in'//NL
+        text = text// &
+            ' * [0.1, 10**d), E editing otherwise. */'//NL
+        text = text// &
+            'static void ffc_put_g(struct ffc_xfer *x, double v, int w, int d,'//NL
+        text = text// &
+            '                      int e) {'//NL
+        text = text// &
+            '    char digits[64];'//NL
+        text = text// &
+            '    int n = e < 0 ? 4 : e + 2;'//NL
+        text = text// &
+            '    int exp;'//NL
+        text = text// &
+            '    int width = w;'//NL
+        text = text// &
+            '    if (d < 0) {'//NL
+        text = text// &
+            '        d = w == 0 ? 9 : 0;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (v == 0.0) {'//NL
+        text = text// &
+            '        exp = 1;'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        exp = ffc_sig_digits(ffc_fabs(v), d, digits);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    if (exp >= 0 && exp <= d) {'//NL
+        text = text// &
+            '        int fw = w == 0 ? 0 : w - n;'//NL
+        text = text// &
+            '        int fd = d - exp;'//NL
+        text = text// &
+            '        if (v == 0.0) {'//NL
+        text = text// &
+            '            fd = d - 1;'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        ffc_put_f(x, v, fw, fd, 0);'//NL
+        text = text// &
+            '        if (w > 0) {'//NL
+        text = text// &
+            '            ffc_rec_fill(x, '' '', n);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    (void)width;'//NL
+        text = text// &
+            '    ffc_put_e(x, v, w, d, e, ''E'', x->scale);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static void ffc_put_real(struct ffc_xfer *x, struct ffc_fnode *n,'//NL
+        text = text// &
+            '                         double v, int kind) {'//NL
+        text = text// &
+            '    int w = n->w;'//NL
+        text = text// &
+            '    if (ffc_isnan(v) || ffc_isinf(v)) {'//NL
+        text = text// &
+            '        ffc_put_special(x, v, w);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    switch (n->kind) {'//NL
+        text = text// &
+            '    case FFC_FK_F:'//NL
+        text = text// &
+            '        ffc_put_f(x, v, w, n->d, x->scale);'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    case FFC_FK_E:'//NL
+        text = text// &
+            '        ffc_put_e(x, v, w, n->d, n->e, ''E'', x->scale);'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    case FFC_FK_D:'//NL
+        text = text// &
+            '        ffc_put_e(x, v, w, n->d, -1, ''D'', x->scale);'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    case FFC_FK_ES:'//NL
+        text = text// &
+            '        ffc_put_es(x, v, w, n->d, n->e);'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    case FFC_FK_EN:'//NL
+        text = text// &
+            '        ffc_put_en(x, v, w, n->d, n->e);'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    case FFC_FK_G:'//NL
+        text = text// &
+            '        if (w == 0) {'//NL
+        text = text// &
+            '            ffc_put_g(x, v, 0, kind == 8 ? 17 : 9, -1);'//NL
+        text = text// &
+            '        } else {'//NL
+        text = text// &
+            '            ffc_put_g(x, v, w, n->d, n->e);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    default:'//NL
+        text = text// &
+            '        ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"'//NL
+        text = text// &
+            '                           : n->kind == FFC_FK_A ? "CHARACTER"'//NL
+        text = text// &
+            '                           : "INTEGER", "REAL");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_fmt_int(long long v, int kind) {'//NL
+        text = text// &
+            '    struct ffc_xfer *x = ffc_xfer_top();'//NL
+        text = text// &
+            '    struct ffc_fnode *n;'//NL
+        text = text// &
+            '    x->item++;'//NL
+        text = text// &
+            '    n = ffc_fmt_advance(x, 0);'//NL
+        text = text// &
+            '    switch (n->kind) {'//NL
+        text = text// &
+            '    case FFC_FK_I:'//NL
+        text = text// &
+            '    case FFC_FK_B:'//NL
+        text = text// &
+            '    case FFC_FK_O:'//NL
+        text = text// &
+            '    case FFC_FK_Z:'//NL
+        text = text// &
+            '        ffc_put_int(x, n, v, 8 * kind);'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    case FFC_FK_G: {'//NL
+        text = text// &
+            '        struct ffc_fnode in = *n;'//NL
+        text = text// &
+            '        in.kind = FFC_FK_I;'//NL
+        text = text// &
+            '        in.d = -1;'//NL
+        text = text// &
+            '        ffc_put_int(x, &in, v, 8 * kind);'//NL
+        text = text// &
+            '        break;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    default:'//NL
+        text = text// &
+            '        ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"'//NL
+        text = text// &
+            '                           : n->kind == FFC_FK_A ? "CHARACTER"'//NL
+        text = text// &
+            '                           : "REAL", "INTEGER");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_fmt_real(double v, int kind) {'//NL
+        text = text// &
+            '    struct ffc_xfer *x = ffc_xfer_top();'//NL
+        text = text// &
+            '    struct ffc_fnode *n;'//NL
+        text = text// &
+            '    x->item++;'//NL
+        text = text// &
+            '    n = ffc_fmt_advance(x, 0);'//NL
+        text = text// &
+            '    if (n->kind == FFC_FK_B || n->kind == FFC_FK_O ||'//NL
+        text = text// &
+            '        n->kind == FFC_FK_Z) {'//NL
+        text = text// &
+            '        long long bits;'//NL
+        text = text// &
+            '        if (kind == 4) {'//NL
+        text = text// &
+            '            float f = (float)v;'//NL
+        text = text// &
+            '            int i;'//NL
+        text = text// &
+            '            memcpy(&i, &f, sizeof i);'//NL
+        text = text// &
+            '            bits = (unsigned int)i;'//NL
+        text = text// &
+            '        } else {'//NL
+        text = text// &
+            '            memcpy(&bits, &v, sizeof bits);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '        ffc_put_int(x, n, bits, 8 * kind);'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    ffc_put_real(x, n, v, kind);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_fmt_complex(double re, double im, int kind) {'//NL
+        text = text// &
+            '    _ffc_fmt_real(re, kind);'//NL
+        text = text// &
+            '    _ffc_fmt_real(im, kind);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_fmt_logical(int v) {'//NL
+        text = text// &
+            '    struct ffc_xfer *x = ffc_xfer_top();'//NL
+        text = text// &
+            '    struct ffc_fnode *n;'//NL
+        text = text// &
+            '    int w;'//NL
+        text = text// &
+            '    x->item++;'//NL
+        text = text// &
+            '    n = ffc_fmt_advance(x, 0);'//NL
+        text = text// &
+            '    if (n->kind != FFC_FK_L && n->kind != FFC_FK_G) {'//NL
+        text = text// &
+            '        ffc_fmt_type_error(x, n->kind == FFC_FK_A ? "CHARACTER"'//NL
+        text = text// &
+            '                           : n->kind == FFC_FK_I ? "INTEGER"'//NL
+        text = text// &
+            '                           : "REAL", "LOGICAL");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    w = n->w <= 0 ? 1 : n->w;'//NL
+        text = text// &
+            '    ffc_rec_fill(x, '' '', w - 1);'//NL
+        text = text// &
+            '    ffc_rec_put(x, v ? "T" : "F", 1);'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_fmt_char(const char *s, long long len) {'//NL
+        text = text// &
+            '    struct ffc_xfer *x = ffc_xfer_top();'//NL
+        text = text// &
+            '    struct ffc_fnode *n;'//NL
+        text = text// &
+            '    long long w;'//NL
+        text = text// &
+            '    x->item++;'//NL
+        text = text// &
+            '    n = ffc_fmt_advance(x, 0);'//NL
+        text = text// &
+            '    if (n->kind != FFC_FK_A && n->kind != FFC_FK_G) {'//NL
+        text = text// &
+            '        ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"'//NL
+        text = text// &
+            '                           : n->kind == FFC_FK_I ? "INTEGER"'//NL
+        text = text// &
+            '                           : "REAL", "CHARACTER");'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    w = n->w <= 0 ? len : n->w;'//NL
+        text = text// &
+            '    if (w > len) {'//NL
+        text = text// &
+            '        ffc_rec_fill(x, '' '', w - len);'//NL
+        text = text// &
+            '        ffc_rec_put(x, s, len);'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        ffc_rec_put(x, s, w);'//NL
+        text = text// &
+            '    }'//NL
         text = text// &
             '}'//NL
     end subroutine ffc_runtime_source_text

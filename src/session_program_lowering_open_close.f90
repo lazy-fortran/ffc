@@ -219,6 +219,16 @@ contains
         if (len_trim(error_msg) > 0) return
         if (.not. emit_i32_call(context%session, '_ffc_unit_open', args, &
                                 status_op, error_msg)) return
+        if (len_trim(signstr) > 0) then
+            block
+                type(lr_operand_desc_t) :: sign_args(2)
+                sign_args(1) = unit_op
+                sign_args(2) = i32_immediate(context%session, &
+                    merge(1_c_int64_t, 0_c_int64_t, trim(signstr) == 'plus'))
+                if (.not. emit_void_call(context%session, '_ffc_unit_set_sign', &
+                                         sign_args, error_msg)) return
+            end block
+        end if
         ! The OPEN's own return value is its IOSTAT=, so a failed connection
         ! reports the runtime's code instead of being lost (#427).
         call store_io_status(context, iostat_var, iomsg_var, status_op, &

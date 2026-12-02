@@ -1131,7 +1131,12 @@ contains
             if (len_trim(error_msg) == 0) &
                 call lower_inquire(arena, node, context, error_msg)
         type is (print_statement_node)
-            call lower_print(arena, node, context, error_msg)
+            if (runtime_formatted_print_applies(arena, node, context)) then
+                call lower_runtime_formatted_print(arena, node_index, node, &
+                                                   context, error_msg)
+            else
+                call lower_print(arena, node, context, error_msg)
+            end if
         type is (read_statement_node)
             if (allocated(node%io_control_list)) then
                 call check_io_spec_types(node%io_control_list, context, error_msg)
@@ -1185,7 +1190,10 @@ contains
                 call check_io_spec_types(node%io_control_list, context, error_msg)
                 if (len_trim(error_msg) > 0) return
             end if
-            if (is_namelist_write(node, context)) then
+            if (runtime_formatted_write_applies(arena, node, context)) then
+                call lower_runtime_formatted_write(arena, node_index, node, &
+                                                   context, error_msg)
+            else if (is_namelist_write(node, context)) then
                 call lower_namelist_write(node, context, error_msg)
             else if (is_internal_write(node, context)) then
                 call lower_internal_write(arena, node, context, error_msg)

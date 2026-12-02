@@ -466,9 +466,14 @@ is byte-exact through the descriptor path either way.
 
 ## Formatted output: field width and zero-padding
 
-Decimal and character fields in stdout `write`/`print` with a FORMAT string
-lower to printf-shaped directives. Their minimum digits and truncation use
-the printf precision field:
+A formatted `print` or `write` whose items are all scalars (to standard
+output, an external unit or a scalar internal file) interprets its format at
+run time (see `docs/RUNTIME_ABI.md`, formatted transfer). The format may be a
+character constant, a `FORMAT` statement label or a character variable, and
+`advance='no'` keeps the record open. Statements with array or implied-do items
+still expand a constant format at compile time. Decimal and character fields on
+that compile-time path lower to printf-shaped directives. Their minimum digits
+and truncation use the printf precision field:
 
 - `Iw.m` -> `%w.md`. `m` is the minimum digit count, zero-padded; `w` right-
   justifies the result. `m` is **not** cosmetic: `I5.3` of `42` is `"  042"`, and
