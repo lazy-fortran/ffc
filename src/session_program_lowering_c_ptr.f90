@@ -111,6 +111,30 @@ contains
         return
     end if
     select type (node => arena%entries(node_index)%node)
+    type is (call_or_subscript_node)
+        block
+            integer :: ext
+            ext = 0
+            if (allocated(node%name)) ext = external_procedure_index(context, &
+                                                                     node%name)
+            if (ext > 0) then
+                if (context%external_procedures(ext)%return_value_kind == &
+                    VALUE_C_PTR .and. context%external_procedures(ext)%is_bind_c) &
+                    then
+                    call lower_c_ptr_result_call(arena, node, ext, context, &
+                                                 value, error_msg)
+                    return
+                end if
+            end if
+            if (allocated(node%name) .and. node%base_expr_index <= 0) then
+                if (contained_function_kind(context, node%name) == VALUE_C_PTR) &
+                    then
+                    call lower_contained_c_ptr_call(arena, node, context, value, &
+                                                    error_msg)
+                    return
+                end if
+            end if
+        end block
     type is (component_access_node)
         block
             type(lr_operand_desc_t) :: address
@@ -127,6 +151,32 @@ contains
         'a c_ptr variable, a c_ptr component, c_loc(x) or c_funloc(x)'
     end procedure lower_c_ptr_expression
 
+    subroutine lower_contained_c_ptr_call(arena, node, context, value, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t), allocatable :: args(:)
+        integer, allocatable :: copyback_indices(:)
+        integer :: no_args(0)
+
+        if (allocated(node%arg_indices)) then
+            call prepare_reference_args(arena, node%arg_indices, context, &
+                                        VALUE_C_PTR, node%name, args, &
+                                        copyback_indices, error_msg)
+        else
+            call prepare_reference_args(arena, no_args, context, VALUE_C_PTR, &
+                                        node%name, args, copyback_indices, &
+                                        error_msg)
+        end if
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_ptr_call(context%session, &
+                                call_emit_name(arena, node%name, context), &
+                                args, value, error_msg)) return
+        call copy_back_reference_args(context, args, copyback_indices, error_msg)
+    end subroutine lower_contained_c_ptr_call
+
     module procedure lower_c_loc
     ! c_loc(x): the address of x. A scalar local is materialised in memory
     ! (alloca + store) to obtain a stable address.
@@ -142,8 +192,25 @@ contains
         error_msg = 'c_loc requires exactly one argument'
         return
     end if
+    select type (arg => arena%entries(arg_indices(1))%node)
+    type is (component_access_node)
+        call lower_derived_component_address(arena, arg, context, value, &
+                                             error_msg, 'c_loc argument')
+        return
+    type is (call_or_subscript_node)
+        if (arg%base_expr_index <= 0 .and. allocated(arg%name)) then
+            if (arg%is_array_access .or. &
+                is_declared_array_element_ref(arg, context)) then
+                call lower_array_element_address_for_kind(arena, arg, context, &
+                    array_access_value_kind(arg, context), value, error_msg, &
+                    'c_loc argument')
+                return
+            end if
+        end if
+    end select
     if (.not. is_identifier(arena, arg_indices(1))) then
-        error_msg = 'c_loc argument must be a scalar variable'
+        error_msg = 'c_loc argument must be a variable, an array element '// &
+            'or a component'
         return
     end if
     call get_identifier_name(arena, arg_indices(1), name, error_msg)
@@ -342,6 +409,9 @@ contains
     ! (emit_*_load) and yields the value the C pointer refers to.
     context%symbols(symbol_index)%value = ptr_value
     context%symbols(symbol_index)%address = ptr_value
+    ! Components of a derived object are addressed from its instance base.
+    if (context%symbols(symbol_index)%is_derived) &
+        context%symbols(symbol_index)%element_address = ptr_value
     context%symbols(symbol_index)%has_address = .true.
     context%symbols(symbol_index)%is_reference = .true.
     context%symbols(symbol_index)%is_pointer = .true.

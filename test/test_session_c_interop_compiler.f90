@@ -707,5 +707,87 @@ subroutine case_test_session_c_interop_compiler()
         'nchars exceeds the size', &
         scratch_path('ffc_session_c_f_strpointer_array_reject_25'))) stop 25
 
+    ! A C function returning a pointer gives a C_PTR that C_F_POINTER binds
+    ! to a BIND(C) derived pointer, and C_LOC takes components, array
+    ! elements and whole arrays (F2018 18.2.3.3, 18.2.3.6).
+    if (.not. expect_output_with_c( &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'type, bind(c) :: pt_t'//new_line('a')// &
+        'integer(c_int) :: id'//new_line('a')// &
+        'real(c_double) :: v'//new_line('a')// &
+        'end type'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'type(c_ptr) function make_pt(id) bind(c)'//new_line('a')// &
+        'import :: c_ptr, c_int'//new_line('a')// &
+        'integer(c_int), value :: id'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'subroutine free_pt(p) bind(c)'//new_line('a')// &
+        'import :: c_ptr'//new_line('a')// &
+        'type(c_ptr), value :: p'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'real(c_double) function first(p) bind(c)'//new_line('a')// &
+        'import :: c_ptr, c_double'//new_line('a')// &
+        'type(c_ptr), value :: p'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'type(c_ptr) :: cp'//new_line('a')// &
+        'type(pt_t), pointer :: q'//new_line('a')// &
+        'type(pt_t), target :: loc'//new_line('a')// &
+        'real(c_double), target :: arr(4)'//new_line('a')// &
+        'cp = make_pt(7)'//new_line('a')// &
+        'call c_f_pointer(cp, q)'//new_line('a')// &
+        'print *, q%id, q%v'//new_line('a')// &
+        'q%v = 9.5d0'//new_line('a')// &
+        'print *, first(c_loc(q%v))'//new_line('a')// &
+        'call free_pt(cp)'//new_line('a')// &
+        'loc%id = 3'//new_line('a')// &
+        'loc%v = 1.25d0'//new_line('a')// &
+        'print *, first(c_loc(loc%v)), c_associated(c_loc(loc))'//new_line('a')// &
+        'arr = [1d0, 2d0, 3d0, 4d0]'//new_line('a')// &
+        'print *, first(c_loc(arr)), first(c_loc(arr(3)))'//new_line('a')// &
+        'end program main', &
+        '#include <stdlib.h>'//new_line('a')// &
+        'typedef struct { int id; double v; } pt_t;'//new_line('a')// &
+        'void *make_pt(int id) { pt_t *p = malloc(sizeof *p); p->id = id; p->v = id * 0.5; return p; }'//new_line('a')// &
+        'void free_pt(void *p) { free(p); }'//new_line('a')// &
+        'double first(double *p) { return *p; }', &
+        '           7   3.5000000000000000     '//new_line('a')// &
+        '   9.5000000000000000     '//new_line('a')// &
+        '   1.2500000000000000      T'//new_line('a')// &
+        '   1.0000000000000000        3.0000000000000000     '//new_line('a'), &
+        'c_ptr_result')) stop 26
+
+    ! Fortran functions may return C_PTR, with or without BIND(C).
+    if (.not. expect_output( &
+        'module m'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'real(c_double), target, save :: store(3) = [1d0, 2d0, 3d0]'//new_line('a')// &
+        'contains'//new_line('a')// &
+        'type(c_ptr) function get_store() bind(c)'//new_line('a')// &
+        'get_store = c_loc(store)'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'function second() result(p)'//new_line('a')// &
+        'type(c_ptr) :: p'//new_line('a')// &
+        'p = c_loc(store(2))'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'end module'//new_line('a')// &
+        'program main'//new_line('a')// &
+        'use m'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'real(c_double), pointer :: v'//new_line('a')// &
+        'type(c_ptr) :: cp'//new_line('a')// &
+        'cp = get_store()'//new_line('a')// &
+        'call c_f_pointer(cp, v)'//new_line('a')// &
+        'print *, v'//new_line('a')// &
+        'call c_f_pointer(second(), v)'//new_line('a')// &
+        'print *, v'//new_line('a')// &
+        'end program main', &
+        '   1.0000000000000000     '//new_line('a')// &
+        '   2.0000000000000000     '//new_line('a'), &
+        scratch_path('ffc_session_c_ptr_function_test'))) stop 27
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

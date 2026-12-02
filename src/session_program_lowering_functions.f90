@@ -1104,6 +1104,11 @@ contains
                 return
             end if
             call extracted_derived_type_name(node%return_type, derived_name)
+            if (same_name(derived_name, 'c_ptr') .or. &
+                same_name(derived_name, 'c_funptr')) then
+                value_kind = VALUE_C_PTR
+                return
+            end if
             if (len_trim(derived_name) > 0) &
                 derived_type_index = find_derived_type(context, derived_name)
             ! The result type is often declared in the body (result(p) with

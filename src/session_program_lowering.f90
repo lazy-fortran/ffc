@@ -2555,6 +2555,15 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_c_ptr_expression
+        module subroutine lower_c_ptr_result_call(arena, node, ext_idx, context, &
+                                                  value, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(call_or_subscript_node), intent(in) :: node
+            integer, intent(in) :: ext_idx
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: value
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_c_ptr_result_call
         module subroutine lower_c_loc(arena, arg_indices, context, value, error_msg)
             type(ast_arena_t), intent(in) :: arena
             integer, allocatable, intent(in) :: arg_indices(:)
