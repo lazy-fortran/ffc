@@ -29,6 +29,7 @@ subroutine case_test_session_generic_interface_compiler()
     if (.not. test_procedure_declaration_specific()) all_passed = .false.
     if (.not. test_procedure_declaration_direct_call()) all_passed = .false.
     if (.not. test_generic_literal_actuals()) all_passed = .false.
+    if (.not. test_generic_and_operator_in_procedures()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: generic interfaces resolve to correct specific procedures'
@@ -316,5 +317,61 @@ contains
         test_generic_literal_actuals = expect_output_matches_gfortran( &
             source, 'generic_literal_actuals')
     end function test_generic_literal_actuals
+
+    logical function test_generic_and_operator_in_procedures()
+        ! Generic names and defined operators are usable inside procedure
+        ! bodies: a module procedure of the defining module and an internal
+        ! procedure of the using program.
+        character(len=*), parameter :: source = &
+            'module gop'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  interface swap'//new_line('a')// &
+            '    module procedure swap_i, swap_r'//new_line('a')// &
+            '  end interface'//new_line('a')// &
+            '  interface operator(.plus.)'//new_line('a')// &
+            '    module procedure plus_i'//new_line('a')// &
+            '  end interface'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine swap_i(a, b)'//new_line('a')// &
+            '    integer, intent(inout) :: a, b'//new_line('a')// &
+            '    integer :: t'//new_line('a')// &
+            '    t = a; a = b; b = t'//new_line('a')// &
+            '  end subroutine swap_i'//new_line('a')// &
+            '  subroutine swap_r(a, b)'//new_line('a')// &
+            '    real, intent(inout) :: a, b'//new_line('a')// &
+            '    real :: t'//new_line('a')// &
+            '    t = a; a = b; b = t'//new_line('a')// &
+            '  end subroutine swap_r'//new_line('a')// &
+            '  integer function plus_i(a, b)'//new_line('a')// &
+            '    integer, intent(in) :: a, b'//new_line('a')// &
+            '    plus_i = a + 2*b'//new_line('a')// &
+            '  end function plus_i'//new_line('a')// &
+            '  subroutine show(x)'//new_line('a')// &
+            '    integer, intent(in) :: x'//new_line('a')// &
+            '    integer :: y, z'//new_line('a')// &
+            '    y = 1; z = 4'//new_line('a')// &
+            '    call swap(y, z)'//new_line('a')// &
+            '    print *, x .plus. y'//new_line('a')// &
+            '  end subroutine show'//new_line('a')// &
+            'end module gop'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use gop'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  call show(10)'//new_line('a')// &
+            '  call run()'//new_line('a')// &
+            'contains'//new_line('a')// &
+            '  subroutine run()'//new_line('a')// &
+            '    integer :: i, j'//new_line('a')// &
+            '    real :: x, y'//new_line('a')// &
+            '    i = 1; j = 2; x = 1.5; y = 2.5'//new_line('a')// &
+            '    call swap(i, j)'//new_line('a')// &
+            '    call swap(x, y)'//new_line('a')// &
+            '    print *, i, j, x, y, i .plus. j'//new_line('a')// &
+            '  end subroutine run'//new_line('a')// &
+            'end program main'
+
+        test_generic_and_operator_in_procedures = &
+            expect_output_matches_gfortran(source, 'generic_operator_in_procedures')
+    end function test_generic_and_operator_in_procedures
 
 end subroutine case_test_session_generic_interface_compiler

@@ -7522,10 +7522,10 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
         end function external_procedure_index
-        module subroutine copy_external_procedures(source, destination)
+        module subroutine copy_callable_tables(source, destination)
             type(lowering_context_t), intent(in) :: source
             type(lowering_context_t), intent(inout) :: destination
-        end subroutine copy_external_procedures
+        end subroutine copy_callable_tables
         module subroutine refresh_operator_kinds(context)
             type(lowering_context_t), intent(inout) :: context
         end subroutine refresh_operator_kinds
