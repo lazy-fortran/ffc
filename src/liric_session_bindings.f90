@@ -72,7 +72,8 @@ module liric_session_bindings
         emit_ret_i32_operand, emit_ret_i64_operand, emit_ret_ptr_operand, &
         emit_ret_void, finish_function, &
         finish_and_emit_object, finish_and_emit_exe, &
-        finish_and_emit_exe_objects, emit_object_no_active_function, &
+        finish_and_emit_exe_objects, emit_exe_objects, &
+        emit_object_no_active_function, &
         emit_i32_call, emit_i64_call, emit_ptr_call, emit_void_call, &
         emit_c_i32_call, emit_c_i64_call, emit_c_f32_call, emit_c_f64_call, &
         emit_c_void_call, emit_c_aggregate_call, &
@@ -752,17 +753,41 @@ contains
         character(len=*), intent(in) :: path
         character(len=*), intent(in) :: objects(:)
         character(len=:), allocatable, intent(out) :: error_msg
+        type(c_ptr) :: out_addr
+        type(lr_error_t) :: error
+        integer(c_int) :: status
+
+        finish_and_emit_exe_objects = .false.
+        if (.not. require_open_session(session, error_msg)) return
+
+        call clear_liric_error(error)
+        out_addr = c_null_ptr
+        status = lr_session_func_end(session%handle, &
+            out_addr, error)
+        if (.not. status_ok(status, error, error_msg)) return
+
+        finish_and_emit_exe_objects = emit_exe_objects(session, path, objects, &
+            error_msg)
+    end function finish_and_emit_exe_objects
+
+    logical function emit_exe_objects(session, path, objects, error_msg)
+        ! Link the session module with the given object files into an
+        ! executable without closing a function. With an empty module this
+        ! links already compiled objects only.
+        type(liric_session_t), intent(inout) :: session
+        character(len=*), intent(in) :: path
+        character(len=*), intent(in) :: objects(:)
+        character(len=:), allocatable, intent(out) :: error_msg
         character(kind=c_char), allocatable, target :: &
             c_path(:)
         character(kind=c_char), allocatable, target :: &
             obj_bufs(:, :)
         type(c_ptr), allocatable :: obj_ptrs(:)
-        type(c_ptr) :: out_addr
         type(lr_error_t) :: error
         integer(c_int) :: status
         integer :: n, i, maxlen, blen
 
-        finish_and_emit_exe_objects = .false.
+        emit_exe_objects = .false.
         if (.not. require_open_session(session, error_msg)) return
 
         n = size(objects)
@@ -781,11 +806,6 @@ contains
         end do
 
         call clear_liric_error(error)
-        out_addr = c_null_ptr
-        status = lr_session_func_end(session%handle, &
-            out_addr, error)
-        if (.not. status_ok(status, error, error_msg)) return
-
         call to_c_chars(path, c_path)
         status = lr_session_emit_exe_objects( &
             session%handle, c_path, obj_ptrs, &
@@ -793,8 +813,8 @@ contains
         if (.not. status_ok(status, error, error_msg)) return
 
         call set_empty(error_msg)
-        finish_and_emit_exe_objects = .true.
-    end function finish_and_emit_exe_objects
+        emit_exe_objects = .true.
+    end function emit_exe_objects
 
     subroutine fill_c_string(buf, text, text_len)
         character(kind=c_char), intent(out) :: buf(:)

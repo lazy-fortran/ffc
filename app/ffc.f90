@@ -7,7 +7,7 @@ program ffc_main
         INPUT_MODE_LAZY, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe, &
-        lower_program_to_liric_object
+        lower_program_to_liric_object, link_objects_to_liric_exe
     use ffc_cli_options, only: cli_options_t, parse_arguments, CLI_PATH_LEN
     use ffc_include_expansion, only: expand_source_includes
     implicit none
@@ -53,6 +53,13 @@ program ffc_main
 
     output_file = opts%output_file
     if (len_trim(output_file) == 0) output_file = default_output_name(opts%emit_object)
+
+    if (len_trim(opts%input_file) == 0) then
+        call link_objects_to_liric_exe(trim(output_file), opts%link_inputs, &
+            error_msg)
+        if (len_trim(error_msg) > 0) call report_failure(error_msg)
+        stop 0, quiet=.true.
+    end if
 
     ! A .fmod sits beside the .o it was emitted with, so a linked object's
     ! directory is also searched when resolving `use`.
@@ -327,6 +334,7 @@ contains
 
     subroutine print_usage()
         print '(A)', 'Usage: ffc <input.f90> [options]'
+        print '(A)', '       ffc <file>.o... -o <program>'
         print '(A)', 'Options:'
         print '(A)', '  -o <file>     Output file'
         print '(A)', '  -c            Emit object file'

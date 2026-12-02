@@ -75,7 +75,8 @@ module session_program_lowering_impl
         emit_ret_i32_operand, emit_ret_i64_operand, emit_ret_ptr_operand, &
         emit_ret_void, &
         finish_function, finish_and_emit_exe, &
-        finish_and_emit_exe_objects, emit_object_no_active_function, &
+        finish_and_emit_exe_objects, emit_exe_objects, &
+        emit_object_no_active_function, &
         finish_and_emit_object, emit_void_call, &
         emit_i32_call, emit_i64_call, emit_ptr_call, &
         emit_c_i32_call, emit_c_i64_call, emit_c_f32_call, emit_c_f64_call, &
@@ -375,6 +376,7 @@ module session_program_lowering_impl
     private
     public :: lower_program_to_liric_exe
     public :: lower_program_to_liric_object
+    public :: link_objects_to_liric_exe
 
     ! Procedures shared with descendant implementation units. GCC 14 gives a
     ! private ancestor procedure local linkage even when a submodule calls it.
@@ -11730,12 +11732,20 @@ module session_program_lowering_impl
         logical module function emit_executable_output(session, &
                                                        output_path, &
                                                        link_objects, &
+                                                       close_main, &
                                                        error_msg) result(ok)
             type(liric_session_t), intent(inout) :: session
             character(len=*), intent(in) :: output_path
             character(len=*), intent(in), optional :: link_objects(:)
+            logical, intent(in) :: close_main
             character(len=:), allocatable, intent(out) :: error_msg
         end function emit_executable_output
+        module subroutine link_objects_to_liric_exe(output_path, link_objects, &
+                                                    error_msg)
+            character(len=*), intent(in) :: output_path
+            character(len=*), intent(in) :: link_objects(:)
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine link_objects_to_liric_exe
         logical module function module_declaration_is_parameter(arena, node_index)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index

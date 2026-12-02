@@ -3,6 +3,8 @@ module ffc_suite_group_00
         case_test_array_descriptor_layout
     use ffc_case_test_character_descriptor_layout, only: &
         case_test_character_descriptor_layout
+    use ffc_case_test_cli_link_objects, only: &
+        case_test_cli_link_objects
     use ffc_case_test_cli_version_help, only: &
         case_test_cli_version_help
     use ffc_case_test_concat_literal_and_deferred, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_00
         case_test_scalar_kind_engine_is_sole_authority
     use ffc_case_test_self_concat_appends_literal, only: &
         case_test_self_concat_appends_literal
-    use ffc_case_test_self_concat_three_times, only: &
-        case_test_self_concat_three_times
     implicit none
     private
     public :: run_group
@@ -77,6 +77,8 @@ contains
             call case_test_array_descriptor_layout()
         case ("test_character_descriptor_layout")
             call case_test_character_descriptor_layout()
+        case ("test_cli_link_objects")
+            call case_test_cli_link_objects()
         case ("test_cli_version_help")
             call case_test_cli_version_help()
         case ("test_concat_literal_and_deferred")
@@ -135,8 +137,6 @@ contains
             call case_test_scalar_kind_engine_is_sole_authority()
         case ("test_self_concat_appends_literal")
             call case_test_self_concat_appends_literal()
-        case ("test_self_concat_three_times")
-            call case_test_self_concat_three_times()
         case default
             matched = .false.
         end select
