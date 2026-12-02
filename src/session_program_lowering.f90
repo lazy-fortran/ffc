@@ -13357,10 +13357,12 @@ contains
             call lower_i64_expression(arena, node%value_index, context, value, &
                 error_msg)
         else if (context%symbols(symbol_index)%value_kind == VALUE_F32) then
-            call lower_f32_expression(arena, node%value_index, context, value, &
+            ! The operand paths convert an integer or other-kind real value
+            ! to the target kind (F2023 10.2.1.3).
+            call lower_f32_operand(arena, node%value_index, context, value, &
                 error_msg)
         else if (context%symbols(symbol_index)%value_kind == VALUE_F64) then
-            call lower_f64_expression(arena, node%value_index, context, value, &
+            call lower_f64_operand(arena, node%value_index, context, value, &
                 error_msg)
         else if (context%symbols(symbol_index)%value_kind == VALUE_LOGICAL) then
             call lower_logical_expression(arena, node%value_index, context, &
@@ -13380,31 +13382,9 @@ contains
             call lower_c8_assignment(arena, node%value_index, symbol_index, &
                 context, error_msg)
             return
-        else if (scalar_real_expr_kind(arena, node%value_index, context) /= &
-                 SCALAR_REAL_NONE) then
-            ! Integer target with a real rhs: assignment converts by
-            ! truncation toward zero (F2018 10.2.1.3), unlike subscript or
-            ! bound positions where a real is rejected.
-            block
-                type(lr_operand_desc_t) :: real_value, wide_value
-                if (scalar_real_expr_kind(arena, node%value_index, context) &
-                    == VALUE_F64) then
-                    call lower_f64_expression(arena, node%value_index, context, &
-                        wide_value, error_msg)
-                else
-                    call lower_f32_expression(arena, node%value_index, context, &
-                        real_value, error_msg)
-                    if (len_trim(error_msg) > 0) return
-                    if (.not. emit_liric_f32_to_f64(context%session, real_value, &
-                        wide_value, error_msg)) return
-                end if
-                if (len_trim(error_msg) > 0) return
-                if (.not. emit_liric_f64_to_i32(context%session, wide_value, &
-                    value, error_msg)) return
-            end block
         else
-            call lower_i32_expression(arena, node%value_index, context, value, &
-                error_msg)
+            call lower_i32_assigned_value(arena, node%value_index, context, &
+                value, error_msg)
         end if
         if (len_trim(error_msg) > 0) return
         context%symbols(symbol_index)%value = value
@@ -13417,6 +13397,31 @@ contains
             symbol_index)
         call set_empty(error_msg)
     end subroutine lower_assignment
+
+    subroutine lower_i32_assigned_value(arena, value_index, context, value, &
+                                        error_msg)
+        ! Value for a default-integer variable. A real value converts by
+        ! truncation toward zero (F2023 10.2.1.3), unlike subscript or bound
+        ! positions where a real is rejected.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: value_index
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: wide_value
+
+        if (scalar_real_expr_kind(arena, value_index, context) == &
+            SCALAR_REAL_NONE) then
+            call lower_i32_expression(arena, value_index, context, value, &
+                                      error_msg)
+            return
+        end if
+        call lower_f64_operand(arena, value_index, context, wide_value, &
+                               error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_liric_f64_to_i32(context%session, wide_value, value, &
+                                        error_msg)) return
+    end subroutine lower_i32_assigned_value
 
     subroutine track_assigned_i32_constant(arena, value_index, context, symbol_index)
         ! Straight-line constant tracking for plain I32 scalars, scoped to unit

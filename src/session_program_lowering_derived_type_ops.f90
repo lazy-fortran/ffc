@@ -5823,9 +5823,9 @@ contains
         case (VALUE_I64)
             call lower_i64_expression(arena, value_index, context, value, error_msg)
         case (VALUE_F64)
-            call lower_f64_expression(arena, value_index, context, value, error_msg)
+            call lower_f64_operand(arena, value_index, context, value, error_msg)
         case (VALUE_F32)
-            call lower_f32_expression(arena, value_index, context, value, error_msg)
+            call lower_f32_operand(arena, value_index, context, value, error_msg)
         case (VALUE_LOGICAL)
             call lower_logical_expression(arena, value_index, context, value, &
                                           error_msg)
@@ -5833,7 +5833,8 @@ contains
             call lower_c_ptr_expression(arena, value_index, context, value, &
                                         error_msg)
         case default
-            call lower_i32_expression(arena, value_index, context, value, error_msg)
+            call lower_i32_assigned_value(arena, value_index, context, value, &
+                                          error_msg)
         end select
     end subroutine lower_component_rhs_value
 

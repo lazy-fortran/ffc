@@ -10,7 +10,8 @@ module ffc_case_test_session_derived_real_component_compiler
 end module ffc_case_test_session_derived_real_component_compiler
 
 subroutine case_test_session_derived_real_component_compiler()
-    use ffc_test_support, only: scratch_path, expect_output
+    use ffc_test_support, only: scratch_path, expect_output, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -23,6 +24,7 @@ subroutine case_test_session_derived_real_component_compiler()
     if (.not. test_real64_components_print()) all_passed = .false.
     if (.not. test_logical_component_print()) all_passed = .false.
     if (.not. test_mixed_components_print()) all_passed = .false.
+    if (.not. test_assignment_converts_kind()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: real and logical derived components lower through direct LIRIC'
@@ -111,5 +113,52 @@ contains
             '   1.50000000    '//new_line('a'), &
             scratch_path('ffc_derived_mixed_component_test'))
     end function test_mixed_components_print
+
+    logical function test_assignment_converts_kind()
+        ! Intrinsic assignment converts the value to the kind of the variable
+        ! (F2023 10.2.1.3), for plain variables and for components alike.
+        character(len=*), parameter :: source = &
+            'program p'//new_line('a')// &
+            '  type :: vec'//new_line('a')// &
+            '    real :: x = 0'//new_line('a')// &
+            '    real(8) :: d = 0'//new_line('a')// &
+            '    integer :: k = 0'//new_line('a')// &
+            '  end type'//new_line('a')// &
+            '  type(vec) :: c'//new_line('a')// &
+            '  integer :: n'//new_line('a')// &
+            '  real :: r'//new_line('a')// &
+            '  n = 7'//new_line('a')// &
+            '  r = 2.5'//new_line('a')// &
+            '  c%x = n'//new_line('a')// &
+            '  c%d = n'//new_line('a')// &
+            '  c%k = r'//new_line('a')// &
+            '  print *, c%x, c%d, c%k'//new_line('a')// &
+            '  c%x = n + 1'//new_line('a')// &
+            '  c%d = r'//new_line('a')// &
+            '  print *, c%x, c%d'//new_line('a')// &
+            '  call conv'//new_line('a')// &
+            'end program'//new_line('a')// &
+            'subroutine conv'//new_line('a')// &
+            '  integer :: n'//new_line('a')// &
+            '  integer(8) :: k8'//new_line('a')// &
+            '  real :: r'//new_line('a')// &
+            '  real(8) :: d'//new_line('a')// &
+            '  n = 7'//new_line('a')// &
+            '  d = -3.5d0'//new_line('a')// &
+            '  k8 = n'//new_line('a')// &
+            '  r = d'//new_line('a')// &
+            '  d = r'//new_line('a')// &
+            '  print *, k8, r, d'//new_line('a')// &
+            '  r = n*2'//new_line('a')// &
+            '  d = n/2'//new_line('a')// &
+            '  print *, r, d'//new_line('a')// &
+            '  n = d'//new_line('a')// &
+            '  r = k8'//new_line('a')// &
+            '  print *, n, r'//new_line('a')// &
+            'end subroutine conv'
+
+        test_assignment_converts_kind = expect_output_matches_gfortran(source, &
+            'assignment_converts_kind')
+    end function test_assignment_converts_kind
 
 end subroutine case_test_session_derived_real_component_compiler
