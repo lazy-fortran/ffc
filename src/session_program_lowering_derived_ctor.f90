@@ -920,13 +920,8 @@ contains
         handled = .false.
         call set_empty(error_msg)
         n_comp = context%derived_types(type_index)%component_count
-        if (n_comp == 1 .and. allocated(context%derived_types(type_index)% &
-                component_names)) then
-            if (same_name(context%derived_types(type_index)%component_names(1), &
-                          '__ffc_placeholder')) then
-                ! Empty derived types use one hidden storage slot so their
-                ! objects still have an address.  The slot is not a Fortran
-                ! component and must not participate in constructor mapping.
+        if (n_comp == 1) then
+            if (is_placeholder_component(context, type_index, 1)) then
                 handled = .true.
                 return
             end if
@@ -946,12 +941,14 @@ contains
                                   comp_value_index)
         if (.not. allocated(comp_value_index)) return
         do c = 1, n_comp
+            if (is_placeholder_component(context, type_index, c)) cycle
             if (comp_value_index(c) <= 0 .and. &
                 .not. context%derived_types(type_index)%component_has_default(c)) &
                 return
         end do
 
         do c = 1, n_comp
+            if (is_placeholder_component(context, type_index, c)) cycle
             if (comp_value_index(c) > 0) then
                 call emit_constructor_component(arena, context, symbol_index, &
                     type_index, c, comp_value_index(c), error_msg)
@@ -1037,6 +1034,18 @@ contains
         supported = .true.
     end function plain_constructor_type_supported
 
+    logical function is_placeholder_component(context, type_index, comp_index)
+        ! Empty derived types use one hidden storage slot so that their
+        ! objects have an address, and extensions inherit it. The slot is not
+        ! a Fortran component and takes no constructor value.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: type_index, comp_index
+
+        is_placeholder_component = same_name( &
+            context%derived_types(type_index)%component_names(comp_index), &
+            '__ffc_placeholder')
+    end function is_placeholder_component
+
     subroutine map_constructor_args(arena, call_index, context, type_index, &
             comp_value_index)
         ! Map constructor actual arguments to component slots. Positional
@@ -1060,8 +1069,9 @@ contains
         type is (call_or_subscript_node)
             if (.not. allocated(cn%arg_indices)) return
             do a = 1, size(cn%arg_indices)
-                call classify_constructor_arg(arena, cn%arg_indices(a), is_kw, &
-                                              kw_name, value_index)
+                is_kw = is_keyword_actual(arena, cn%arg_indices(a), kw_name, &
+                                          value_index)
+                if (.not. is_kw) value_index = cn%arg_indices(a)
                 if (is_kw) then
                     ci = find_derived_component(context, type_index, kw_name)
                     if (ci <= 0) then
@@ -1069,6 +1079,11 @@ contains
                     end if
                 else
                     pos = pos + 1
+                    do while (pos <= n_comp)
+                        if (.not. is_placeholder_component(context, type_index, &
+                                                           pos)) exit
+                        pos = pos + 1
+                    end do
                     ci = pos
                     if (ci > n_comp) then
                         deallocate(comp_value_index); return
@@ -1086,37 +1101,6 @@ contains
             deallocate(comp_value_index)
         end select
     end subroutine map_constructor_args
-
-    subroutine classify_constructor_arg(arena, arg_index, is_kw, kw_name, &
-            value_index)
-        ! A constructor actual argument is either positional (value_index is
-        ! the argument itself) or keyword name=value (a binary '=' whose left
-        ! identifier names the component and whose right operand is the value).
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: arg_index
-        logical, intent(out) :: is_kw
-        character(len=:), allocatable, intent(out) :: kw_name
-        integer, intent(out) :: value_index
-        character(len=:), allocatable :: op, id_err
-        integer :: left_index, right_index, ln, col
-
-        is_kw = .false.
-        call set_empty(kw_name)
-        value_index = arg_index
-        if (.not. is_binary_op(arena, arg_index)) return
-        call get_binary_op_info(arena, arg_index, op, left_index, right_index, &
-                                ln, col, id_err)
-        if (len_trim(id_err) > 0) return
-        if (op /= '=') return
-        if (.not. is_identifier(arena, left_index)) return
-        call get_identifier_name(arena, left_index, kw_name, id_err)
-        if (len_trim(id_err) > 0) then
-            call set_empty(kw_name)
-            return
-        end if
-        is_kw = .true.
-        value_index = right_index
-    end subroutine classify_constructor_arg
 
     logical function is_safe_constructor_value(arena, node_index)
         ! A constructor value the scalar-component path can evaluate directly.

@@ -11,7 +11,7 @@ end module ffc_case_test_session_derived_constructor_compiler
 
 subroutine case_test_session_derived_constructor_compiler()
     use ffc_test_support, only: scratch_path, expect_exit_status, expect_output, &
-        expect_error_contains
+        expect_error_contains, expect_output_matches_gfortran
     implicit none
     save
 
@@ -27,6 +27,7 @@ subroutine case_test_session_derived_constructor_compiler()
     if (.not. test_whole_derived_copy()) all_passed = .false.
     if (.not. test_inherited_component_constructor()) all_passed = .false.
     if (.not. test_nested_constructor()) all_passed = .false.
+    if (.not. test_extension_of_empty_type()) all_passed = .false.
     if (.not. test_interface_constructor_unsupported()) all_passed = .false.
 
     if (.not. all_passed) stop 1
@@ -206,5 +207,31 @@ contains
             source, 'Derived type ''twoint'' is not accessible', &
             scratch_path('ffc_session_ctor_interface'))
     end function test_interface_constructor_unsupported
+
+    logical function test_extension_of_empty_type()
+        ! An extension of a type without components takes constructor values
+        ! for its own components only.
+        character(len=*), parameter :: source = &
+            'module m'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type :: shape'//new_line('a')// &
+            '  end type shape'//new_line('a')// &
+            '  type, extends(shape) :: sq'//new_line('a')// &
+            '    real :: a'//new_line('a')// &
+            '    integer :: n = 2'//new_line('a')// &
+            '  end type sq'//new_line('a')// &
+            'end module m'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  use m'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  type(sq) :: t, u'//new_line('a')// &
+            '  t = sq(3.0)'//new_line('a')// &
+            '  u = sq(n=5, a=1.5)'//new_line('a')// &
+            '  print *, t%a, t%n, u%a, u%n'//new_line('a')// &
+            'end program main'
+
+        test_extension_of_empty_type = expect_output_matches_gfortran(source, &
+            'ctor_extension_of_empty_type')
+    end function test_extension_of_empty_type
 
 end subroutine case_test_session_derived_constructor_compiler
