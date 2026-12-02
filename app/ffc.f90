@@ -341,8 +341,7 @@ contains
         print '(A)', '  -I <dir>      Add module/include search directory'
         print '(A)', '  <file>.o      Link input object (its directory is '// &
             'searched for .fmod)'
-        print '(A)', '  --backend <b> Codegen backend: isel|'// &
-            'copy-patch|llvm'
+        print '(A)', '  --backend <b> Codegen backend: isel|llvm'
         print '(A)', '  --json        Emit diagnostics as JSON'
         print '(A)', '  --version     Print version and exit'
         print '(A)', '  --help, -h    Print this help and exit'

@@ -73,7 +73,7 @@ contains
         session_config = lr_session_config_t()
         if (present(backend)) then
             select case (backend)
-            case (1, 2, 3)
+            case (1, 3)
                 session_config%backend = int(backend, c_int)
             case default
                 error_msg = 'unsupported codegen backend'

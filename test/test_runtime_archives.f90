@@ -5,11 +5,10 @@
 ! standalone runtime/ CMake project and checks the produced artifacts against
 ! their documented contract rather than against the patch:
 !
-!   * one archive per backend, at the documented target-qualified path
-!   * each archive is nonempty and carries the LIRIC archive magic and a
+!   * the isel archive, at the documented target-qualified path
+!   * the archive is nonempty and carries the LIRIC archive magic and a
 !     nonzero format version
-!   * each archive records the backend it was built for, so the artifacts are
-!     genuinely backend-qualified and not copies of one another
+!   * the archive records the backend it was built for
 !   * the packaged runtime IR defines the probe symbol
 !   * a missing tool dependency fails with a named diagnostic
 module ffc_case_test_runtime_archives
@@ -38,9 +37,7 @@ subroutine case_test_runtime_archives()
     call configure_and_build(failures)
     if (failures == 0) then
         call check_archive('isel', 1, failures)
-        call check_archive('copy-patch', 2, failures)
         call check_probe_symbol(failures)
-        call check_backend_qualification(failures)
     end if
     call check_missing_tool_diagnostic(failures)
 
@@ -186,25 +183,12 @@ contains
         integer :: stat
 
         call run('grep -q "_ffc_runtime_probe" '// &
-                 archive_path('copy-patch'), stat)
+                 archive_path('isel'), stat)
         if (stat /= 0) then
             print *, 'FAIL: archive does not carry _ffc_runtime_probe'
             nfail = nfail + 1
         end if
     end subroutine check_probe_symbol
-
-    ! Distinct backends must produce genuinely distinct artifacts.
-    subroutine check_backend_qualification(nfail)
-        integer, intent(inout) :: nfail
-        integer :: stat
-
-        call run('cmp -s '//archive_path('isel')//' '// &
-                 archive_path('copy-patch'), stat)
-        if (stat == 0) then
-            print *, 'FAIL: isel and copy-patch archives are identical'
-            nfail = nfail + 1
-        end if
-    end subroutine check_backend_qualification
 
     ! A missing archive tool must fail configuration with a named dependency
     ! diagnostic, not silently skip the artifact.

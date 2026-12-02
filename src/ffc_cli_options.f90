@@ -17,7 +17,7 @@ module ffc_cli_options
         logical :: show_version = .false.
         logical :: show_help = .false.
         logical :: json_diagnostics = .false.
-        integer :: backend = 2
+        integer :: backend = 1
         integer :: opt_level = 0
     end type cli_options_t
 
@@ -73,13 +73,11 @@ contains
                 select case (trim(argv(i)))
                 case ('isel')
                     opts%backend = 1
-                case ('copy-patch')
-                    opts%backend = 2
                 case ('llvm')
                     opts%backend = 3
                 case default
                     call set_error(opts, 'Unknown --backend value: '// &
-                        trim(argv(i))//' (expected isel|copy-patch|llvm)')
+                        trim(argv(i))//' (expected isel|llvm)')
                     return
                 end select
             case ('-O0')

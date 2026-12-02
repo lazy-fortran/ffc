@@ -29,8 +29,7 @@ subroutine case_test_session_runtime_archive_compiler()
         emit_ret_i32_operand, begin_i32_main, finish_and_emit_exe
     use liric_session_runtime_bindings, only: install_runtime_archive, &
         runtime_archive_name, runtime_archive_path, &
-        LR_SESSION_BACKEND_ISEL, &
-        LR_SESSION_BACKEND_COPY_PATCH
+        LR_SESSION_BACKEND_ISEL
     use, intrinsic :: iso_c_binding, only: c_int
     implicit none
     save
@@ -47,8 +46,6 @@ subroutine case_test_session_runtime_archive_compiler()
     call build_archives(failures)
     if (failures == 0) then
         call check_probe_runs(LR_SESSION_BACKEND_ISEL, 'isel', failures)
-        call check_probe_runs(LR_SESSION_BACKEND_COPY_PATCH, 'copy-patch', &
-                              failures)
         call check_missing_archive(failures)
         call check_backend_mismatch(failures)
     end if
@@ -79,9 +76,8 @@ contains
             print *, 'FAIL: wrong isel archive name'
             nfail = nfail + 1
         end if
-        if (runtime_archive_name(LR_SESSION_BACKEND_COPY_PATCH) /= &
-            'ffc-runtime-v2-copy-patch.lrarch') then
-            print *, 'FAIL: wrong copy-patch archive name'
+        if (len(runtime_archive_name(2_c_int)) /= 0) then
+            print *, 'FAIL: removed copy-patch backend has an archive name'
             nfail = nfail + 1
         end if
         if (len(runtime_archive_name(0_c_int)) /= 0) then
@@ -220,10 +216,13 @@ contains
         character(len=*), parameter :: bad_root = '/tmp/ffc_runtime_376_bad'
         integer :: stat
 
-        ! Put the copy-patch archive where the isel archive belongs.
+        ! Stage an isel archive whose header records the llvm backend (3).
         call run('rm -rf '//bad_root//' && mkdir -p '//bad_root//'/host', stat)
-        call run('cp '//artifact_root//'/host/ffc-runtime-v2-copy-patch.lrarch '// &
-                 bad_root//'/host/ffc-runtime-v2-isel.lrarch', stat)
+        call run('cp '//artifact_root//'/host/ffc-runtime-v2-isel.lrarch '// &
+                 bad_root//'/host/ffc-runtime-v2-isel.lrarch && '// &
+                 'printf "\\003\\000\\000\\000" | dd of='//bad_root// &
+                 '/host/ffc-runtime-v2-isel.lrarch bs=1 seek=12 '// &
+                 'conv=notrunc 2>/dev/null', stat)
         if (stat /= 0) then
             print *, 'FAIL: could not stage mismatched archive'
             nfail = nfail + 1
@@ -244,7 +243,7 @@ contains
             print *, 'FAIL: backend-mismatched archive was accepted'
             nfail = nfail + 1
         else
-            if (index(error_msg, 'copy-patch') == 0 .or. &
+            if (index(error_msg, 'llvm(3)') == 0 .or. &
                 index(error_msg, 'isel') == 0) then
                 print *, 'FAIL: mismatch error does not name both backends: ', &
                     trim(error_msg)
@@ -270,7 +269,7 @@ contains
             return
         end if
         if (install_runtime_archive(session, '   ', &
-                                    LR_SESSION_BACKEND_COPY_PATCH, 'host', &
+                                    LR_SESSION_BACKEND_ISEL, 'host', &
                                     error_msg)) then
             print *, 'FAIL: a blank archive directory was accepted'
             nfail = nfail + 1

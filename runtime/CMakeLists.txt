@@ -4,7 +4,6 @@
 # supported LIRIC backend:
 #
 #   <artifact_dir>/ffc-runtime-v2-isel.lrarch
-#   <artifact_dir>/ffc-runtime-v2-copy-patch.lrarch
 #   <artifact_dir>/ffc-runtime-v2-llvm.lrarch   (only when LLVM is available)
 #
 # This project is deliberately standalone: ffc itself is an fpm project, and
@@ -82,17 +81,15 @@ add_custom_command(
 # LLVM archives can only be produced when the LIRIC build exposes the LLVM
 # backend. Callers that want it opt in explicitly so a LIRIC build without
 # LLVM does not silently skip a requested artifact.
-set(FFC_RUNTIME_BACKENDS isel copy_patch)
+set(FFC_RUNTIME_BACKENDS isel)
 if(FFC_RUNTIME_ENABLE_LLVM)
     list(APPEND FFC_RUNTIME_BACKENDS llvm)
 endif()
 
 set(FFC_RUNTIME_ARCHIVES "")
 foreach(backend IN LISTS FFC_RUNTIME_BACKENDS)
-    # Artifact names use a dash; the tool's backend token uses an underscore.
-    string(REPLACE "_" "-" backend_name "${backend}")
     set(archive
-        "${FFC_RUNTIME_ARTIFACT_DIR}/ffc-runtime-${FFC_RUNTIME_ARTIFACT_VERSION}-${backend_name}.lrarch")
+        "${FFC_RUNTIME_ARTIFACT_DIR}/ffc-runtime-${FFC_RUNTIME_ARTIFACT_VERSION}-${backend}.lrarch")
     if(FFC_RUNTIME_TARGET STREQUAL "host")
         set(target_args "")
     else()
@@ -106,7 +103,7 @@ foreach(backend IN LISTS FFC_RUNTIME_BACKENDS)
                 ${target_args}
                 --output "${archive}"
         DEPENDS "${FFC_RUNTIME_BC}"
-        COMMENT "Packaging ffc runtime archive for backend ${backend_name}"
+        COMMENT "Packaging ffc runtime archive for backend ${backend}"
         VERBATIM)
     list(APPEND FFC_RUNTIME_ARCHIVES "${archive}")
 endforeach()
