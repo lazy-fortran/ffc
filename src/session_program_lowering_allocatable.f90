@@ -1837,6 +1837,33 @@ contains
             context%symbols(symbol_index)%value_kind, 4, extents_i64, error_msg)
     end subroutine lower_allocate_i32_4d
 
+    module subroutine lower_allocate_i32_extents(extents, symbol_index, context, &
+                                                 error_msg)
+        type(lr_operand_desc_t), intent(in) :: extents(:)
+        integer, intent(in) :: symbol_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        select case (size(extents))
+        case (1)
+            call lower_allocate_i32_1d_operand(extents(1), symbol_index, context, &
+                                               error_msg)
+        case (2)
+            call lower_allocate_i32_2d_operands(extents(1), extents(2), &
+                                                symbol_index, context, error_msg)
+        case (3)
+            call lower_allocate_i32_3d_operands(extents(1), extents(2), &
+                                                extents(3), symbol_index, context, &
+                                                error_msg)
+        case (4)
+            call lower_allocate_i32_4d_operands(extents(1), extents(2), &
+                                                extents(3), extents(4), &
+                                                symbol_index, context, error_msg)
+        case default
+            error_msg = 'runtime allocation supports ranks 1 to 4'
+        end select
+    end subroutine lower_allocate_i32_extents
+
     subroutine lower_allocate_i32_1d_operand(n_i32, symbol_index, context, &
                                             error_msg, lower_i64)
         type(lr_operand_desc_t), intent(in) :: n_i32
@@ -2921,7 +2948,8 @@ contains
             ! Use a counted loop here so assignment remains valid for both a
             ! zero-sized allocation and an extent that was not foldable when
             ! ALLOCATE was lowered.
-            call alloc_runtime_extent_i32(context, symbol_index, extent, error_msg)
+            call alloc_runtime_element_count_i32(context, symbol_index, extent, &
+                                                 error_msg)
             if (len_trim(error_msg) > 0) return
             entry_idx = i32_immediate(context%session, 0_c_int64_t)
             entry_block = context%current_block_id

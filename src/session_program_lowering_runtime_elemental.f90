@@ -1,0 +1,487 @@
+submodule (session_program_lowering_impl) runtime_elemental
+    !! Whole-array assignment `a = expr` over arrays whose extents are known
+    !! only at run time (allocatables sized from runtime values, automatic
+    !! arrays, descriptor-bound dummies). One LIRIC loop walks the linear
+    !! element index. Inside the body every whole-array operand is rebound to
+    !! its current element as a by-value scalar, so the ordinary scalar
+    !! expression lowering supplies type promotion, intrinsics and operators
+    !! with exactly the elemental semantics of F2018 10.1.4 and 10.2.1.3.
+    implicit none
+
+    integer, parameter :: MAX_ELEMENTAL_OPERANDS = 16
+
+contains
+
+    module subroutine try_lower_runtime_elemental_assignment(arena, node, &
+            target_sym, context, handled, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(assignment_node), intent(in) :: node
+        integer, intent(in) :: target_sym
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: operands(MAX_ELEMENTAL_OPERANDS)
+        integer :: element_bases(MAX_ELEMENTAL_OPERANDS)
+        integer :: n_operands, n_bases, rank, k, d
+        logical :: ok, any_runtime, target_is_operand
+        type(lr_operand_desc_t) :: extents(ARRAY_EXPR_MAX_RANK), total, partial
+
+        handled = .false.
+        call set_empty(error_msg)
+        if (.not. node_exists(arena, node%value_index)) return
+        if (.not. elemental_storage_ok(context, target_sym)) return
+        rank = context%symbols(target_sym)%array_rank
+        if (context%symbols(target_sym)%is_allocatable .and. rank > 4) return
+        ! A bare variable keeps the copy paths, which carry its bounds over.
+        if (context%symbols(target_sym)%is_allocatable .and. &
+            is_identifier(arena, node%value_index)) return
+
+        n_operands = 0
+        n_bases = 0
+        ok = .true.
+        call collect_elemental_operands(arena, node%value_index, context, &
+            operands, n_operands, element_bases, n_bases, ok)
+        if (.not. ok .or. n_operands == 0) return
+        any_runtime = is_runtime_shaped(context, target_sym)
+        target_is_operand = .false.
+        do k = 1, n_operands
+            if (.not. elemental_storage_ok(context, operands(k))) return
+            if (context%symbols(operands(k))%array_rank /= rank) return
+            if (is_runtime_shaped(context, operands(k))) any_runtime = .true.
+            if (operands(k) == target_sym) target_is_operand = .true.
+        end do
+        if (.not. any_runtime) return
+        ! An element reference into the destination would observe partially
+        ! assigned values, and one into a rebound operand would see the
+        ! scalar element view instead of the array.
+        do k = 1, n_bases
+            if (element_bases(k) == target_sym) return
+            if (any(operands(1:n_operands) == element_bases(k))) return
+        end do
+
+        handled = .true.
+        do d = 1, rank
+            call symbol_extent_i32(context, operands(1), d, extents(d), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        if (context%symbols(target_sym)%is_allocatable .and. &
+            .not. target_is_operand) then
+            call reallocate_to_extents(context, target_sym, rank, extents, &
+                                       error_msg)
+            if (len_trim(error_msg) > 0) return
+        end if
+        total = extents(1)
+        do d = 2, rank
+            partial = total
+            if (.not. emit_i32_binary(context%session, LR_OP_MUL, partial, &
+                    extents(d), total, error_msg)) return
+        end do
+        call emit_elemental_loop(arena, node%value_index, target_sym, &
+            operands(1:n_operands), total, context, error_msg)
+    end subroutine try_lower_runtime_elemental_assignment
+
+    logical function elemental_storage_ok(context, sym) result(ok)
+        !! Element storage this path can address by a zero-based linear index.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: sym
+        integer :: vk
+
+        ok = .false.
+        if (sym <= 0) return
+        associate (s => context%symbols(sym))
+            if (.not. is_elementwise_array_operand(context, sym)) return
+            if (s%array_rank < 1) return
+            if (s%is_assumed_rank .or. s%is_derived .or. s%is_pointer) return
+            if (s%has_runtime_element_slots) return
+            if (s%array_rank > ARRAY_EXPR_MAX_RANK) return
+            vk = s%value_kind
+            select case (vk)
+            case (VALUE_I32, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
+                ok = .true.
+            case (VALUE_I64)
+                ! The constant-shape element path stores four-byte slots.
+                ok = s%is_allocatable .or. is_runtime_shaped(context, sym)
+            end select
+            if (vk == VALUE_LOGICAL .and. s%logical_kind_bytes /= 0 .and. &
+                s%logical_kind_bytes /= 4) ok = .false.
+            if (.not. s%is_allocatable .and. .not. is_runtime_shaped(context, sym) &
+                .and. s%array_size <= 0) ok = .false.
+        end associate
+    end function elemental_storage_ok
+
+    logical function is_runtime_shaped(context, sym) result(runtime)
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: sym
+
+        associate (s => context%symbols(sym))
+            runtime = s%is_runtime_array .or. s%has_runtime_descriptor .or. &
+                      any(s%has_runtime_dim_size) .or. &
+                      (s%is_allocatable .and. s%allocatable_static_size <= 0)
+        end associate
+    end function is_runtime_shaped
+
+    recursive subroutine collect_elemental_operands(arena, node_index, context, &
+            operands, n_operands, element_bases, n_bases, ok)
+        !! Record every whole-array variable of an elemental expression. Any
+        !! construct whose value is not a function of the current element
+        !! alone (sections, constructors, transformational or user calls)
+        !! leaves the statement to the other assignment paths.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(inout) :: operands(:), n_operands
+        integer, intent(inout) :: element_bases(:), n_bases
+        logical, intent(inout) :: ok
+        integer :: sym, i, kw_value
+        character(len=:), allocatable :: kw_name
+
+        if (.not. ok) return
+        if (node_index <= 0) return
+        if (.not. node_exists(arena, node_index)) then
+            ok = .false.
+            return
+        end if
+        select type (n => arena%entries(node_index)%node)
+        type is (literal_node)
+            return
+        type is (identifier_node)
+            sym = resolve_symbol_at_node(context, node_index, n%name)
+            if (sym <= 0) then
+                ok = .false.
+                return
+            end if
+            if (.not. is_elementwise_array_operand(context, sym)) then
+                if (context%symbols(sym)%is_derived .or. &
+                    context%symbols(sym)%value_kind == VALUE_CHARACTER) &
+                    ok = .false.
+                return
+            end if
+            if (any(operands(1:n_operands) == sym)) return
+            if (n_operands >= size(operands)) then
+                ok = .false.
+                return
+            end if
+            n_operands = n_operands + 1
+            operands(n_operands) = sym
+        type is (binary_op_node)
+            call collect_elemental_operands(arena, n%left_index, context, &
+                operands, n_operands, element_bases, n_bases, ok)
+            call collect_elemental_operands(arena, n%right_index, context, &
+                operands, n_operands, element_bases, n_bases, ok)
+        type is (call_or_subscript_node)
+            if (n%base_expr_index > 0 .or. .not. allocated(n%name)) then
+                ok = .false.
+                return
+            end if
+            sym = find_symbol_compat(context, n%name)
+            if (sym > 0) then
+                if (is_elementwise_array_operand(context, sym)) then
+                    call collect_element_reference(arena, n, sym, context, &
+                        element_bases, n_bases, ok)
+                    return
+                end if
+            end if
+            if (n%is_array_access .or. .not. is_elemental_intrinsic_name(n%name)) then
+                ok = .false.
+                return
+            end if
+            if (is_contained_logical_function(context, n%name) .or. &
+                external_procedure_index(context, n%name) > 0) then
+                ok = .false.
+                return
+            end if
+            if (.not. allocated(n%arg_indices)) return
+            do i = 1, size(n%arg_indices)
+                call reshape_keyword_arg(arena, n%arg_indices(i), kw_name, &
+                                         kw_value)
+                ! KIND= must stay a constant scalar.
+                if (kw_name == 'kind') cycle
+                call collect_elemental_operands(arena, kw_value, context, &
+                    operands, n_operands, element_bases, n_bases, ok)
+            end do
+        class default
+            ok = .false.
+        end select
+    end subroutine collect_elemental_operands
+
+    subroutine collect_element_reference(arena, n, sym, context, element_bases, &
+                                         n_bases, ok)
+        !! a(i, j) with scalar subscripts is one value for every element.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: n
+        integer, intent(in) :: sym
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(inout) :: element_bases(:), n_bases
+        logical, intent(inout) :: ok
+        integer :: scalar_operands(MAX_ELEMENTAL_OPERANDS), n_scalar, i
+
+        if (.not. allocated(n%arg_indices)) then
+            ok = .false.
+            return
+        end if
+        if (size(n%arg_indices) /= context%symbols(sym)%array_rank) then
+            ok = .false.
+            return
+        end if
+        n_scalar = 0
+        do i = 1, size(n%arg_indices)
+            call collect_elemental_operands(arena, n%arg_indices(i), context, &
+                scalar_operands, n_scalar, element_bases, n_bases, ok)
+            if (.not. ok) return
+            if (n_scalar > 0) then
+                ok = .false.
+                return
+            end if
+        end do
+        if (n_bases >= size(element_bases)) then
+            ok = .false.
+            return
+        end if
+        n_bases = n_bases + 1
+        element_bases(n_bases) = sym
+    end subroutine collect_element_reference
+
+    logical function is_elemental_intrinsic_name(name) result(elemental)
+        character(len=*), intent(in) :: name
+
+        select case (lowercase_text(trim(name)))
+        case ('abs', 'iabs', 'dabs', 'sqrt', 'dsqrt', 'exp', 'dexp', 'log', &
+                'dlog', 'alog', 'log10', 'dlog10', 'alog10', 'sin', 'dsin', 'cos', &
+                'dcos', 'tan', 'dtan', 'asin', 'dasin', 'acos', 'dacos', 'atan', &
+                'datan', 'atan2', 'datan2', 'sinh', 'dsinh', 'cosh', 'dcosh', &
+                'tanh', 'dtanh', 'real', 'float', 'sngl', 'dble', 'int', 'ifix', &
+                'idint', 'nint', 'idnint', 'anint', 'dnint', 'aint', 'dint', &
+                'floor', 'ceiling', 'mod', 'amod', 'dmod', 'modulo', 'min', 'max', &
+                'min0', 'max0', 'amin1', 'amax1', 'dmin1', 'dmax1', 'sign', &
+                'isign', 'dsign', 'dim', 'idim', 'ddim', 'merge', 'iand', 'ior', &
+                'ieor', 'not', 'ishft', 'ibset', 'ibclr', 'btest', 'ibits')
+            elemental = .true.
+        case default
+            elemental = .false.
+        end select
+    end function is_elemental_intrinsic_name
+
+    subroutine symbol_extent_i32(context, sym, dim, extent, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym, dim
+        type(lr_operand_desc_t), intent(out) :: extent
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: n
+
+        call set_empty(error_msg)
+        associate (s => context%symbols(sym))
+            if (s%is_allocatable) then
+                call allocatable_descriptor_extent_i32(context, sym, dim, extent, &
+                                                       error_msg)
+                return
+            end if
+            if (s%has_runtime_descriptor .or. s%has_runtime_dim_size(dim)) then
+                call read_runtime_dim_extent(context, sym, dim, extent, error_msg)
+                return
+            end if
+            n = s%array_dim_sizes(dim)
+            if (s%array_rank == 1) n = s%array_size
+        end associate
+        extent = i32_immediate(context%session, int(n, c_int64_t))
+    end subroutine symbol_extent_i32
+
+    subroutine reallocate_to_extents(context, sym, rank, extents, error_msg)
+        !! F2018 10.2.1.3: an unallocated destination, or one whose shape
+        !! differs, is (re)allocated to the shape of the expression. A
+        !! conforming one keeps its storage, so pointers to it stay valid.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym, rank
+        type(lr_operand_desc_t), intent(in) :: extents(:)
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: descriptor, data_ptr, current, differs
+        integer(c_int32_t) :: realloc_block, next_block, done_block
+        integer :: d
+
+        descriptor = context%symbols(sym)%allocatable_descriptor_address
+        realloc_block = create_liric_block(context%session)
+        done_block = create_liric_block(context%session)
+        if (.not. emit_ptr_load(context%session, descriptor, data_ptr, error_msg)) &
+            return
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_EQ, data_ptr, &
+                null_ptr_operand(context), differs, error_msg)) return
+        do d = 1, rank
+            next_block = create_liric_block(context%session)
+            if (.not. emit_liric_condbr(context%session, differs, realloc_block, &
+                    next_block, error_msg)) return
+            call enter_block(context, next_block, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call allocatable_descriptor_extent_i32(context, sym, d, current, &
+                                                   error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, current, &
+                    extents(d), differs, error_msg)) return
+        end do
+        if (.not. emit_liric_condbr(context%session, differs, realloc_block, &
+                done_block, error_msg)) return
+
+        call enter_block(context, realloc_block, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_ptr_load(context%session, descriptor, data_ptr, error_msg)) &
+            return
+        if (.not. emit_free(context%session, data_ptr, error_msg)) return
+        call lower_allocate_i32_extents(extents(1:rank), sym, context, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_liric_br(context%session, done_block, error_msg)) return
+        call enter_block(context, done_block, error_msg)
+        if (len_trim(error_msg) > 0) return
+        context%symbols(sym)%allocatable_static_size = 0
+    end subroutine reallocate_to_extents
+
+    subroutine emit_elemental_loop(arena, expr_index, target_sym, operands, total, &
+                                   context, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index, target_sym
+        integer, intent(in) :: operands(:)
+        type(lr_operand_desc_t), intent(in) :: total
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: entry_idx, idx, backedge_idx, next_idx, condition
+        type(lr_operand_desc_t) :: elements(size(operands)), value
+        type(symbol_t) :: saved(size(operands))
+        integer(c_int32_t) :: entry_block, header_block, body_block, latch_block, &
+                              exit_block, idx_vreg
+        integer :: k
+
+        entry_idx = i32_immediate(context%session, 0_c_int64_t)
+        entry_block = context%current_block_id
+        header_block = create_liric_block(context%session)
+        body_block = create_liric_block(context%session)
+        latch_block = create_liric_block(context%session)
+        exit_block = create_liric_block(context%session)
+        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
+
+        call enter_block(context, header_block, error_msg)
+        if (len_trim(error_msg) > 0) return
+        idx_vreg = reserve_i32_vreg(context%session)
+        if (idx_vreg == 0_c_int32_t) idx_vreg = reserve_i32_vreg(context%session)
+        if (idx_vreg <= 0_c_int32_t) then
+            error_msg = 'LIRIC could not reserve a positive backedge vreg'
+            return
+        end if
+        backedge_idx = i32_vreg(context%session, idx_vreg)
+        if (.not. emit_liric_i32_phi(context%session, entry_idx, entry_block, &
+                backedge_idx, latch_block, idx, error_msg)) return
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, idx, total, &
+                condition, error_msg)) return
+        if (.not. emit_liric_condbr(context%session, condition, body_block, &
+                exit_block, error_msg)) return
+
+        call enter_block(context, body_block, error_msg)
+        if (len_trim(error_msg) > 0) return
+        do k = 1, size(operands)
+            call load_array_element_at_operand(context, operands(k), idx, &
+                                               elements(k), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        do k = 1, size(operands)
+            saved(k) = context%symbols(operands(k))
+            call bind_element_value(context%symbols(operands(k)), saved(k), &
+                                    elements(k))
+        end do
+        call lower_element_value(arena, expr_index, &
+            saved_kind(context, target_sym, operands, saved), context, value, &
+            error_msg)
+        do k = size(operands), 1, -1
+            context%symbols(operands(k)) = saved(k)
+        end do
+        if (len_trim(error_msg) > 0) return
+        call store_array_element_at_operand(context, target_sym, idx, value, &
+                                            error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_liric_br(context%session, latch_block, error_msg)) return
+
+        call enter_block(context, latch_block, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, idx, &
+                i32_immediate(context%session, 1_c_int64_t), idx_vreg, next_idx, &
+                error_msg)) return
+        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
+        call enter_block(context, exit_block, error_msg)
+    end subroutine emit_elemental_loop
+
+    integer function saved_kind(context, target_sym, operands, saved) result(vk)
+        !! The target may itself be a rebound operand, so read its kind from
+        !! the saved declaration.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: target_sym
+        integer, intent(in) :: operands(:)
+        type(symbol_t), intent(in) :: saved(:)
+        integer :: k
+
+        vk = context%symbols(target_sym)%value_kind
+        do k = 1, size(operands)
+            if (operands(k) == target_sym) vk = saved(k)%value_kind
+        end do
+    end function saved_kind
+
+    subroutine bind_element_value(sym, declared, element)
+        type(symbol_t), intent(inout) :: sym
+        type(symbol_t), intent(in) :: declared
+        type(lr_operand_desc_t), intent(in) :: element
+
+        sym = symbol_t()
+        sym%name = declared%name
+        sym%value_kind = declared%value_kind
+        sym%logical_kind_bytes = declared%logical_kind_bytes
+        sym%value = element
+        sym%is_parameter = .true.
+        sym%is_statement_function_argument = .true.
+    end subroutine bind_element_value
+
+    subroutine lower_element_value(arena, expr_index, vk, context, value, error_msg)
+        !! Intrinsic assignment conversion (F2018 10.2.1.3, table 10.8): an
+        !! integer destination truncates a real value toward zero.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index, vk
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: real_value, wide_value
+        integer :: real_kind
+
+        real_kind = SCALAR_REAL_NONE
+        if (vk == VALUE_I32 .or. vk == VALUE_I64) &
+            real_kind = scalar_real_expr_kind(arena, expr_index, context)
+        if (real_kind == SCALAR_REAL_NONE) then
+            call lower_expression_by_kind(arena, expr_index, context, vk, value, &
+                                          error_msg)
+            return
+        end if
+        if (real_kind == VALUE_F64) then
+            call lower_f64_expression(arena, expr_index, context, wide_value, &
+                                      error_msg)
+            if (len_trim(error_msg) > 0) return
+        else
+            call lower_f32_expression(arena, expr_index, context, real_value, &
+                                      error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_liric_f32_to_f64(context%session, real_value, &
+                    wide_value, error_msg)) return
+        end if
+        if (vk == VALUE_I64) then
+            if (.not. emit_liric_f64_to_i64(context%session, wide_value, value, &
+                    error_msg)) return
+        else
+            if (.not. emit_liric_f64_to_i32(context%session, wide_value, value, &
+                    error_msg)) return
+        end if
+        call set_empty(error_msg)
+    end subroutine lower_element_value
+
+    subroutine enter_block(context, block_id, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        integer(c_int32_t), intent(in) :: block_id
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        if (.not. set_liric_block(context%session, block_id, error_msg)) return
+        context%current_block_id = block_id
+        context%current_block_terminated = .false.
+        call set_empty(error_msg)
+    end subroutine enter_block
+
+end submodule runtime_elemental
