@@ -3491,6 +3491,12 @@ contains
                 error_msg = 'shape requires exactly one array argument'
                 return
             end if
+            select type (section => arena%entries(rhs%arg_indices(1))%node)
+            type is (array_slice_node)
+                call lower_shape_of_section(arena, section, symbol_index, &
+                                            context, error_msg)
+                return
+            end select
             call get_identifier_name(arena, rhs%arg_indices(1), source_name, &
                                      error_msg)
             if (len_trim(error_msg) > 0) return
@@ -3548,6 +3554,31 @@ contains
         end do
         call set_empty(error_msg)
     end subroutine lower_shape_intrinsic_assignment
+
+    subroutine lower_shape_of_section(arena, section, symbol_index, context, &
+                                      error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(array_slice_node), intent(in) :: section
+        integer, intent(in) :: symbol_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(array_section_info_t) :: info
+        integer :: i
+
+        call describe_array_section(arena, section, context, info, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (context%symbols(symbol_index)%array_rank /= 1 .or. &
+            context%symbols(symbol_index)%array_size /= info%result_rank) then
+            error_msg = 'shape result length does not match the target array size'
+            return
+        end if
+        do i = 1, info%result_rank
+            call store_array_linear_element(context, symbol_index, &
+                int(i - 1, c_int64_t), i32_immediate(context%session, &
+                info%section_extents(info%kept_dims(i))), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+    end subroutine lower_shape_of_section
 
     subroutine lower_shape_intrinsic_element(arena, node, target_symbol_index, &
                                              linear_index, context, value, &

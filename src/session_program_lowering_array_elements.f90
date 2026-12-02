@@ -1517,6 +1517,9 @@ contains
                                                     handled, error_msg)
         if (handled .or. len_trim(error_msg) > 0) return
         if (.not. is_identifier(arena, expr_index)) then
+            call emit_array_intrinsic_print_items(arena, expr_index, context, &
+                                                  handled, error_msg)
+            if (handled .or. len_trim(error_msg) > 0) return
             call emit_whole_array_expr_print_items(arena, expr_index, context, &
                                                    handled, error_msg)
             return
@@ -1670,6 +1673,127 @@ contains
                                                  value, error_msg)) return
         end if
     end subroutine emit_typed_array_print_value
+
+    subroutine emit_array_intrinsic_print_items(arena, expr_index, context, &
+                                                handled, error_msg)
+        !! An array-valued transformational intrinsic in a print list has no
+        !! elementwise form, so it is assigned to a temporary of its result
+        !! shape through the ordinary array assignment and the temporary is
+        !! printed. Calls whose result shape is not known at compile time are
+        !! declined.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(assignment_node) :: assignment
+        type(lr_operand_desc_t) :: value
+        integer :: vk, rank, temp_sym, n
+        integer :: dims(ARRAY_MAX_RANK)
+        integer(c_int64_t) :: k
+
+        handled = .false.
+        call set_empty(error_msg)
+        call array_intrinsic_result_shape(arena, expr_index, context, vk, rank, &
+                                          dims)
+        if (rank <= 0) return
+        n = product(dims(1:rank))
+        if (n <= 0) return
+        call create_array_expression_temp(context, vk, n, 0, temp_sym, error_msg)
+        if (len_trim(error_msg) > 0) return
+        context%symbols(temp_sym)%array_rank = rank
+        context%symbols(temp_sym)%array_dim_sizes(1:rank) = dims(1:rank)
+        context%symbols(temp_sym)%array_dim_lowers(1:rank) = 1
+        assignment%target_index = 0
+        assignment%value_index = expr_index
+        assignment%line = get_node_line(arena, expr_index)
+        assignment%column = get_node_column(arena, expr_index)
+        call lower_array_whole_assignment(arena, assignment, temp_sym, context, &
+                                          error_msg)
+        if (len_trim(error_msg) > 0) return
+        handled = .true.
+        do k = 0_c_int64_t, int(n, c_int64_t) - 1_c_int64_t
+            if (.not. emit_liric_print_space(context%session, error_msg)) return
+            call load_array_linear_element(context, temp_sym, k, value, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call emit_typed_array_print_value(context, vk, value, error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        call set_empty(error_msg)
+    end subroutine emit_array_intrinsic_print_items
+
+    subroutine array_intrinsic_result_shape(arena, expr_index, context, vk, &
+                                            rank, dims)
+        !! Result kind and shape of shape, lbound, ubound (without DIM),
+        !! transpose, cshift and eoshift applied to a fixed-shape array.
+        !! rank = 0 when the call is not one of these forms.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(out) :: vk, rank
+        integer, intent(out) :: dims(ARRAY_MAX_RANK)
+        character(len=:), allocatable :: name, err
+        integer :: sym, nargs, source_rank
+        type(array_section_info_t) :: info
+
+        vk = 0
+        rank = 0
+        dims = 0
+        if (.not. node_exists(arena, expr_index)) return
+        select type (call_node => arena%entries(expr_index)%node)
+        type is (call_or_subscript_node)
+            if (.not. allocated(call_node%name)) return
+            if (.not. allocated(call_node%arg_indices)) return
+            nargs = size(call_node%arg_indices)
+            if (nargs /= 1) then
+                if (.not. same_name(call_node%name, 'cshift') .and. &
+                    .not. same_name(call_node%name, 'eoshift')) return
+            end if
+            if (same_name(call_node%name, 'shape') .or. &
+                same_name(call_node%name, 'lbound') .or. &
+                same_name(call_node%name, 'ubound')) then
+                select type (section => arena%entries(call_node%arg_indices(1))%node)
+                type is (array_slice_node)
+                    call describe_array_section(arena, section, context, info, err)
+                    if (len_trim(err) > 0) return
+                    if (info%result_rank < 1) return
+                    vk = VALUE_I32
+                    rank = 1
+                    dims(1) = info%result_rank
+                    return
+                end select
+            end if
+            if (.not. is_identifier(arena, call_node%arg_indices(1))) return
+            call identifier_name(arena, call_node%arg_indices(1), name, err)
+            if (len_trim(err) > 0) return
+            sym = find_symbol_compat(context, name)
+            if (sym <= 0) return
+            if (.not. context%symbols(sym)%is_array) return
+            if (context%symbols(sym)%is_runtime_array) return
+            if (context%symbols(sym)%is_allocatable) return
+            source_rank = context%symbols(sym)%array_rank
+            if (source_rank < 1 .or. source_rank > ARRAY_MAX_RANK) return
+            if (context%symbols(sym)%array_size <= 0) return
+            if (same_name(call_node%name, 'shape') .or. &
+                same_name(call_node%name, 'lbound') .or. &
+                same_name(call_node%name, 'ubound')) then
+                vk = VALUE_I32
+                rank = 1
+                dims(1) = source_rank
+            else if (same_name(call_node%name, 'transpose')) then
+                if (source_rank /= 2) return
+                vk = context%symbols(sym)%value_kind
+                rank = 2
+                dims(1) = context%symbols(sym)%array_dim_sizes(2)
+                dims(2) = context%symbols(sym)%array_dim_sizes(1)
+            else if (same_name(call_node%name, 'cshift') .or. &
+                     same_name(call_node%name, 'eoshift')) then
+                vk = context%symbols(sym)%value_kind
+                rank = source_rank
+                dims(1:rank) = context%symbols(sym)%array_dim_sizes(1:rank)
+            end if
+        end select
+    end subroutine array_intrinsic_result_shape
 
     subroutine emit_whole_array_expr_print_items(arena, expr_index, context, &
                                                  handled, error_msg)
@@ -5213,15 +5337,18 @@ contains
         type(lowering_context_t), intent(inout) :: context
         logical, intent(out) :: handled
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: rank, extents(7), i
+        integer :: rank, extents(7), lowers(7), i
         logical :: ok, is_upper
 
         handled = .false.
         call set_empty(error_msg)
         if (.not. allocated(rhs%name)) return
         is_upper = same_name(rhs%name, 'ubound')
-        call bound_intrinsic_shape(arena, rhs, context, rank, extents, ok, &
-                                   error_msg)
+        call lower_allocatable_bounds_assignment(arena, rhs, is_upper, &
+            symbol_index, context, handled, error_msg)
+        if (handled .or. len_trim(error_msg) > 0) return
+        call bound_intrinsic_shape(arena, rhs, context, rank, extents, lowers, &
+                                   ok, error_msg)
         if (len_trim(error_msg) > 0 .or. .not. ok) return
         if (rank <= 0 .or. rank > 7) return
         if (context%symbols(symbol_index)%array_rank /= 1 .or. &
@@ -5231,12 +5358,14 @@ contains
             if (is_upper) then
                 call store_array_linear_element(context, symbol_index, &
                     int(i - 1, c_int64_t), &
-                    i32_immediate(context%session, int(extents(i), c_int64_t)), &
+                    i32_immediate(context%session, &
+                                  int(lowers(i) + extents(i) - 1, c_int64_t)), &
                     error_msg)
             else
                 call store_array_linear_element(context, symbol_index, &
                     int(i - 1, c_int64_t), &
-                    i32_immediate(context%session, 1_c_int64_t), error_msg)
+                    i32_immediate(context%session, int(lowers(i), c_int64_t)), &
+                    error_msg)
             end if
             if (len_trim(error_msg) > 0) return
         end do
@@ -5244,12 +5373,62 @@ contains
         call set_empty(error_msg)
     end subroutine lower_bound_intrinsic_assignment
 
+    subroutine lower_allocatable_bounds_assignment(arena, rhs, is_upper, &
+            symbol_index, context, handled, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: rhs
+        logical, intent(in) :: is_upper
+        integer, intent(in) :: symbol_index
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: name
+        type(lr_operand_desc_t) :: bound64, bound32
+        integer :: source, rank, i
+
+        handled = .false.
+        call set_empty(error_msg)
+        if (.not. allocated(rhs%arg_indices)) return
+        if (size(rhs%arg_indices) /= 1) return
+        if (.not. is_identifier(arena, rhs%arg_indices(1))) return
+        call get_identifier_name(arena, rhs%arg_indices(1), name, error_msg)
+        if (len_trim(error_msg) > 0) return
+        source = find_symbol_compat(context, name)
+        if (source <= 0) return
+        if (.not. context%symbols(source)%is_allocatable) return
+        rank = context%symbols(source)%array_rank
+        if (rank < 1) return
+        if (context%symbols(symbol_index)%array_rank /= 1 .or. &
+            context%symbols(symbol_index)%array_size /= rank .or. &
+            context%symbols(symbol_index)%value_kind /= VALUE_I32) return
+        do i = 1, rank
+            if (is_upper) then
+                call emit_alloc_desc_load_upper(context, &
+                    context%symbols(source)%allocatable_descriptor_address, i, &
+                    bound64, error_msg)
+            else
+                call emit_alloc_desc_load_lower(context, &
+                    context%symbols(source)%allocatable_descriptor_address, i, &
+                    bound64, error_msg)
+            end if
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_liric_i64_to_i32(context%session, bound64, bound32, &
+                                           error_msg)) return
+            call store_array_linear_element(context, symbol_index, &
+                int(i - 1, c_int64_t), bound32, error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        handled = .true.
+    end subroutine lower_allocatable_bounds_assignment
+
     recursive subroutine bound_intrinsic_shape(arena, rhs, context, rank, &
-            extents, ok, error_msg)
+            extents, lowers, ok, error_msg)
+        !! A whole named array keeps its declared lower bounds. Every other
+        !! array expression has lower bounds 1 (F2018 16.9.109).
         type(ast_arena_t), intent(in) :: arena
         type(call_or_subscript_node), intent(in) :: rhs
         type(lowering_context_t), intent(in) :: context
-        integer, intent(out) :: rank, extents(7)
+        integer, intent(out) :: rank, extents(7), lowers(7)
         logical, intent(out) :: ok
         character(len=:), allocatable, intent(out) :: error_msg
         integer :: source_index, source_rank, source_arg, i
@@ -5259,6 +5438,7 @@ contains
 
         rank = 0
         extents = 0
+        lowers = 1
         ok = .false.
         call set_empty(error_msg)
         if (.not. allocated(rhs%arg_indices)) return
@@ -5272,9 +5452,12 @@ contains
             source_rank = context%symbols(source_index)%array_rank
             if (.not. context%symbols(source_index)%is_array .or. &
                 source_rank < 1 .or. source_rank > 7) return
+            ! Their bounds live in the descriptor, not in the declaration.
+            if (context%symbols(source_index)%is_allocatable) return
             rank = source_rank
             do i = 1, rank
                 extents(i) = context%symbols(source_index)%array_dim_sizes(i)
+                lowers(i) = context%symbols(source_index)%array_dim_lowers(i)
             end do
             ok = .true.
             return
