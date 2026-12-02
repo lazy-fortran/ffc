@@ -1580,6 +1580,9 @@ contains
         if (vk /= VALUE_I32 .and. vk /= VALUE_F32 .and. vk /= VALUE_F64 .and. &
             vk /= VALUE_LOGICAL .and. vk /= VALUE_I64 .and. vk /= VALUE_I8 .and. &
             vk /= VALUE_I16) return
+        ! A scalar allocatable prints as a scalar value.
+        if (.not. context%symbols(sym)%is_array .and. &
+            context%symbols(sym)%array_rank == 0) return
         if (context%symbols(sym)%is_allocatable) then
             call emit_allocatable_print_items(context, sym, vk, handled, error_msg)
             return
