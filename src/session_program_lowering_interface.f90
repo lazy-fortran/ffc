@@ -802,18 +802,18 @@ contains
                   arg_intents(size(param_indices)), arg_ranks(size(param_indices)), &
                   arg_extents(size(param_indices)))
         do i = 1, size(param_indices)
-            value_kind = param_at_value_kind(arena, param_indices, body_indices, i, &
-                                             context)
-            rank = 0
-            extent = 0
-            if (value_kind == 0) then
-                call param_at_array_shape(arena, context, param_indices, &
-                                          body_indices, i, value_kind, rank, extent)
-                if (value_kind == 0) then
-                    call bind_c_interface_array_shape(arena, context, param_indices, &
-                                                      body_indices, i, value_kind, &
-                                                      rank, extent)
-                end if
+            ! The array shape is resolved first because the scalar query also
+            ! answers with the element kind for an assumed-size dummy x(*).
+            call param_at_array_shape(arena, context, param_indices, &
+                                      body_indices, i, value_kind, rank, extent)
+            if (rank == 0) then
+                call bind_c_interface_array_shape(arena, context, param_indices, &
+                                                  body_indices, i, value_kind, &
+                                                  rank, extent)
+            end if
+            if (rank == 0) then
+                value_kind = param_at_value_kind(arena, param_indices, &
+                                                 body_indices, i, context)
             end if
             if (value_kind == 0 .and. param_at_is_character(arena, param_indices, &
                                                              body_indices, i)) then

@@ -215,5 +215,52 @@ subroutine case_test_session_c_interop_compiler()
         '          15000000000'//new_line('a'), &
         '/tmp/ffc_session_bindc_value_dummy_test')) stop 9
 
+    ! An assumed-size dummy x(*) of a BIND(C) interface takes the array's
+    ! base address, like an explicit-shape dummy.
+    if (.not. expect_output( &
+        'function impl_sum(x, n) bind(c, name="impl_sum") result(s)'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'integer(c_int), value :: n'//new_line('a')// &
+        'real(c_double), intent(in) :: x(n)'//new_line('a')// &
+        'real(c_double) :: s'//new_line('a')// &
+        's = sum(x)'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'subroutine impl_fill(x, n) bind(c, name="impl_fill")'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'integer(c_int), value :: n'//new_line('a')// &
+        'integer(c_int) :: x(n)'//new_line('a')// &
+        'integer :: i'//new_line('a')// &
+        'do i = 1, n'//new_line('a')// &
+        'x(i) = (i-1)*(i-1)'//new_line('a')// &
+        'end do'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'function sum_arr(x, n) bind(c, name="impl_sum") result(s)'//new_line('a')// &
+        'import :: c_double, c_int'//new_line('a')// &
+        'real(c_double), intent(in) :: x(*)'//new_line('a')// &
+        'integer(c_int), value :: n'//new_line('a')// &
+        'real(c_double) :: s'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'subroutine fill_arr(x, n) bind(c, name="impl_fill")'//new_line('a')// &
+        'import :: c_int'//new_line('a')// &
+        'integer(c_int) :: x(*)'//new_line('a')// &
+        'integer(c_int), value :: n'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'real(c_double) :: v(4)'//new_line('a')// &
+        'integer(c_int) :: w(5)'//new_line('a')// &
+        'v = [1d0, 2d0, 3d0, 4d0]'//new_line('a')// &
+        'print *, sum_arr(v, 4_c_int)'//new_line('a')// &
+        'call fill_arr(w, 5_c_int)'//new_line('a')// &
+        'print *, w'//new_line('a')// &
+        'end program', &
+        '   10.000000000000000     '//new_line('a')// &
+        '           0           1           4           9          16'// &
+        new_line('a'), &
+        '/tmp/ffc_session_bindc_assumed_size_test')) stop 10
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler
