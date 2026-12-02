@@ -1921,6 +1921,12 @@ contains
             end if
         else if (target_sym <= 0) then
             return
+        else
+            vk = elementwise_natural_kind(arena, expr_index, context)
+            if (is_convertible_element_kind(vk) .and. &
+                is_convertible_element_kind(context%symbols(target_sym)%value_kind) &
+                .and. vk /= context%symbols(target_sym)%value_kind) &
+                target_sym = kind_proxy_symbol(context, target_sym, vk)
         end if
 
         vk = context%symbols(target_sym)%value_kind
@@ -2030,6 +2036,12 @@ contains
                     end do
                 end block
             end select
+            return
+        end if
+
+        if (conversion_intrinsic_argument(arena, expr_index) > 0) then
+            sym = whole_array_expr_shape_symbol(arena, &
+                conversion_intrinsic_argument(arena, expr_index), context)
             return
         end if
 
@@ -2754,6 +2766,257 @@ contains
         call set_empty(error_msg)
     end subroutine emit_array_expression_assignment
 
+    recursive subroutine lower_elementwise_in_own_kind(arena, node_index, &
+            target_symbol_index, linear_index, context, value, handled, error_msg)
+        !! Each operation is evaluated in its own type and the result is then
+        !! converted (F2018 10.1.5.2.1, 10.2.1.3), so `x = a / 2` with integer
+        !! `a` divides in integer arithmetic and `x = a` converts each value
+        !! instead of reinterpreting its bits. The conversion intrinsics
+        !! REAL, FLOAT, DBLE and INT are applied here as well.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        integer, intent(in) :: target_symbol_index
+        integer, intent(in) :: linear_index
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: raw
+        integer :: target_kind, own_kind, arg_index, arg_kind
+
+        handled = .false.
+        call set_empty(error_msg)
+        target_kind = context%symbols(target_symbol_index)%value_kind
+        if (.not. is_convertible_element_kind(target_kind)) return
+        own_kind = elementwise_natural_kind(arena, node_index, context)
+        if (is_convertible_element_kind(own_kind) .and. &
+            own_kind /= target_kind) then
+            handled = .true.
+            call lower_array_elementwise_value(arena, node_index, &
+                kind_proxy_symbol(context, target_symbol_index, own_kind), &
+                linear_index, context, raw, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call convert_element_kind(context, raw, own_kind, target_kind, &
+                                      value, error_msg)
+            return
+        end if
+
+        arg_index = conversion_intrinsic_argument(arena, node_index)
+        if (arg_index <= 0) return
+        arg_kind = elementwise_natural_kind(arena, arg_index, context)
+        if (.not. is_convertible_element_kind(arg_kind)) arg_kind = target_kind
+        handled = .true.
+        if (arg_kind == target_kind) then
+            call lower_array_elementwise_value(arena, arg_index, &
+                target_symbol_index, linear_index, context, value, error_msg)
+            return
+        end if
+        call lower_array_elementwise_value(arena, arg_index, &
+            kind_proxy_symbol(context, target_symbol_index, arg_kind), &
+            linear_index, context, raw, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call convert_element_kind(context, raw, arg_kind, target_kind, value, &
+                                  error_msg)
+    end subroutine lower_elementwise_in_own_kind
+
+    logical function is_convertible_element_kind(kind) result(ok)
+        integer, intent(in) :: kind
+
+        ok = kind == VALUE_I32 .or. kind == VALUE_F32 .or. kind == VALUE_F64
+    end function is_convertible_element_kind
+
+    integer function conversion_intrinsic_argument(arena, node_index) &
+            result(arg_index)
+        !! The value argument of REAL, FLOAT, DBLE or INT, or 0.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+
+        arg_index = 0
+        select type (call_node => arena%entries(node_index)%node)
+        type is (call_or_subscript_node)
+            if (.not. allocated(call_node%name)) return
+            if (call_node%is_array_access) return
+            if (.not. allocated(call_node%arg_indices)) return
+            if (size(call_node%arg_indices) < 1 .or. &
+                size(call_node%arg_indices) > 2) return
+            select case (lowercase_text(trim(call_node%name)))
+            case ('real', 'float', 'dble', 'int')
+                arg_index = call_node%arg_indices(1)
+            end select
+        end select
+    end function conversion_intrinsic_argument
+
+    recursive integer function elementwise_natural_kind(arena, node_index, &
+                                                        context) result(kind)
+        !! Element type of an elementwise expression, or 0 when it is not
+        !! known here.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: name, op, err
+        integer :: sym, left, right, line, column
+        integer(c_int64_t) :: kind_value
+
+        kind = 0
+        if (.not. node_exists(arena, node_index)) return
+        if (is_identifier(arena, node_index)) then
+            call get_identifier_name(arena, node_index, name, err)
+            if (len_trim(err) > 0) return
+            sym = find_symbol_compat(context, name)
+            if (sym > 0) kind = context%symbols(sym)%value_kind
+            return
+        end if
+        if (is_literal(arena, node_index)) then
+            call get_literal_info(arena, node_index, name, op, err)
+            if (len_trim(err) > 0) return
+            if (is_real_literal(arena, node_index)) then
+                kind = scalar_real_expr_kind(arena, node_index, context)
+            else if (is_integer_literal_text(trim(name))) then
+                kind = VALUE_I32
+            end if
+            return
+        end if
+        select type (node => arena%entries(node_index)%node)
+        type is (array_slice_node)
+            if (.not. node%is_character_substring) &
+                kind = elementwise_natural_kind(arena, node%array_index, context)
+            return
+        type is (call_or_subscript_node)
+            if (.not. allocated(node%name)) return
+            if (node%is_array_access) then
+                sym = find_symbol_compat(context, node%name)
+                if (sym > 0) kind = context%symbols(sym)%value_kind
+                return
+            end if
+            if (.not. allocated(node%arg_indices)) return
+            if (size(node%arg_indices) < 1) return
+            select case (lowercase_text(trim(node%name)))
+            case ('real', 'float')
+                kind = VALUE_F32
+                if (size(node%arg_indices) == 2) then
+                    call eval_i32_constant(arena, &
+                        keyword_argument_value(arena, node%arg_indices(2)), &
+                        context, kind_value, err)
+                    if (len_trim(err) > 0) then
+                        kind = 0
+                    else if (kind_value == 8_c_int64_t) then
+                        kind = VALUE_F64
+                    else if (kind_value /= 4_c_int64_t) then
+                        kind = 0
+                    end if
+                end if
+            case ('dble')
+                kind = VALUE_F64
+            case ('int')
+                if (size(node%arg_indices) == 1) kind = VALUE_I32
+            case ('abs', 'sqrt', 'exp', 'log', 'log10', 'sin', 'cos', 'tan', &
+                    'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh')
+                if (size(node%arg_indices) == 1) kind = &
+                    elementwise_natural_kind(arena, node%arg_indices(1), context)
+            end select
+            return
+        end select
+        if (.not. is_binary_op(arena, node_index)) return
+        call get_binary_op_info(arena, node_index, op, left, right, line, &
+                                column, err)
+        if (len_trim(err) > 0) return
+        select case (trim(adjustl(lowercase_text(op))))
+        case ('+', '-', '*', '/', '**')
+            if (left <= 0) then
+                kind = elementwise_natural_kind(arena, right, context)
+                return
+            end if
+            kind = promoted_numeric_kind( &
+                elementwise_natural_kind(arena, left, context), &
+                elementwise_natural_kind(arena, right, context))
+        end select
+    end function elementwise_natural_kind
+
+    integer function keyword_argument_value(arena, arg_index) result(value_index)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: arg_index
+
+        value_index = arg_index
+        select type (arg => arena%entries(arg_index)%node)
+        type is (assignment_node)
+            if (arg%is_keyword_argument) value_index = arg%value_index
+        end select
+    end function keyword_argument_value
+
+    integer function promoted_numeric_kind(left, right) result(kind)
+        integer, intent(in) :: left, right
+
+        kind = 0
+        if (.not. is_convertible_element_kind(left)) return
+        if (.not. is_convertible_element_kind(right)) return
+        if (left == VALUE_F64 .or. right == VALUE_F64) then
+            kind = VALUE_F64
+        else if (left == VALUE_F32 .or. right == VALUE_F32) then
+            kind = VALUE_F32
+        else
+            kind = VALUE_I32
+        end if
+    end function promoted_numeric_kind
+
+    integer function kind_proxy_symbol(context, target_symbol_index, kind) &
+            result(proxy)
+        !! The target's shape with another element type, for evaluating a
+        !! subexpression in its own type. It owns no storage.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: target_symbol_index
+        integer, intent(in) :: kind
+        character(len=64) :: proxy_name
+        integer :: i
+
+        write (proxy_name, '("__ffc.kind.proxy.",I0,".",I0)') &
+            target_symbol_index, kind
+        proxy = 0
+        do i = context%symbol_count, max(1, context%symbol_count - 255), -1
+            if (context%symbols(i)%name == trim(proxy_name)) then
+                proxy = i
+                exit
+            end if
+        end do
+        if (proxy == 0) then
+            call grow_symbols(context)
+            proxy = context%symbol_count + 1
+            context%symbol_count = proxy
+        end if
+        context%symbols(proxy) = context%symbols(target_symbol_index)
+        context%symbols(proxy)%name = trim(proxy_name)
+        context%symbols(proxy)%value_kind = kind
+    end function kind_proxy_symbol
+
+    subroutine convert_element_kind(context, value, from_kind, to_kind, &
+                                    converted, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(in) :: value
+        integer, intent(in) :: from_kind, to_kind
+        type(lr_operand_desc_t), intent(out) :: converted
+        character(len=:), allocatable, intent(out) :: error_msg
+        logical :: ok
+
+        call set_empty(error_msg)
+        converted = value
+        ok = .true.
+        select case (from_kind * 100 + to_kind)
+        case (VALUE_I32 * 100 + VALUE_F32)
+            ok = emit_liric_i32_to_f32(context%session, value, converted, error_msg)
+        case (VALUE_I32 * 100 + VALUE_F64)
+            ok = emit_liric_i32_to_f64(context%session, value, converted, error_msg)
+        case (VALUE_F32 * 100 + VALUE_I32)
+            ok = emit_liric_f32_to_i32(context%session, value, converted, error_msg)
+        case (VALUE_F64 * 100 + VALUE_I32)
+            ok = emit_liric_f64_to_i32(context%session, value, converted, error_msg)
+        case (VALUE_F32 * 100 + VALUE_F64)
+            ok = emit_liric_f32_to_f64(context%session, value, converted, error_msg)
+        case (VALUE_F64 * 100 + VALUE_F32)
+            ok = emit_liric_f64_to_f32(context%session, value, converted, error_msg)
+        end select
+        if (.not. ok .and. len_trim(error_msg) == 0) &
+            error_msg = 'array element kind conversion failed'
+    end subroutine convert_element_kind
+
     recursive subroutine lower_array_elementwise_value(arena, node_index, &
                                                        target_symbol_index, &
                                                        linear_index, context, &
@@ -2780,6 +3043,14 @@ contains
             error_msg = 'whole-array expression index does not reference an AST node'
             return
         end if
+
+        block
+            logical :: handled
+            call lower_elementwise_in_own_kind(arena, node_index, &
+                target_symbol_index, linear_index, context, value, handled, &
+                error_msg)
+            if (handled .or. len_trim(error_msg) > 0) return
+        end block
 
         select type (slice_node => arena%entries(node_index)%node)
         type is (array_slice_node)

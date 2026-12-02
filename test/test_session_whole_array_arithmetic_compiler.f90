@@ -16,6 +16,7 @@ subroutine case_test_session_whole_array_arithmetic_compiler()
 
     print *, '=== direct session whole-array arithmetic compiler test ==='
     if (.not. test_rank2_whole_array_arithmetic()) stop 1
+    if (.not. test_mixed_kind_whole_array_expressions()) stop 1
     print *, 'PASS: whole-array copy and elemental arithmetic lower through direct LIRIC'
 
 contains
@@ -45,5 +46,45 @@ contains
             source, '         126'//new_line('a'), &
             '/tmp/ffc_session_whole_array_arithmetic_test')
     end function test_rank2_whole_array_arithmetic
+
+    logical function test_mixed_kind_whole_array_expressions()
+        ! Each operation runs in its own type and the result is converted:
+        ! integer division stays integer, real-to-integer truncates, and an
+        ! integer array assigned to a real array keeps its values.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: a(2,2) = reshape([1,-2,3,4], [2,2])'//new_line('a')// &
+            '  real :: x(2,2), y(3) = [1.6, -2.5, 3.4]'//new_line('a')// &
+            '  double precision :: d(3)'//new_line('a')// &
+            '  integer :: k(3)'//new_line('a')// &
+            '  x = a'//new_line('a')// &
+            '  print *, x'//new_line('a')// &
+            '  x = a / 2'//new_line('a')// &
+            '  print *, x'//new_line('a')// &
+            '  x = real(a) / 2 + 0.25'//new_line('a')// &
+            '  print *, x'//new_line('a')// &
+            '  k = y * 2'//new_line('a')// &
+            '  print *, k'//new_line('a')// &
+            '  k = int(y)'//new_line('a')// &
+            '  print *, k'//new_line('a')// &
+            '  d = dble(k) / 4'//new_line('a')// &
+            '  print *, d'//new_line('a')// &
+            '  print *, a / 2.0, real(k)'//new_line('a')// &
+            'end program main'
+        test_mixed_kind_whole_array_expressions = expect_output(source, &
+            '   1.00000000      -2.00000000       3.00000000       4.00000000    '// &
+            new_line('a')// &
+            '   0.00000000      -1.00000000       1.00000000       2.00000000    '// &
+            new_line('a')// &
+            '  0.750000000     -0.750000000       1.75000000       2.25000000    '// &
+            new_line('a')// &
+            '           3          -5           6'//new_line('a')// &
+            '           1          -2           3'//new_line('a')// &
+            '  0.25000000000000000      -0.50000000000000000       '// &
+            '0.75000000000000000     '//new_line('a')// &
+            '  0.500000000      -1.00000000       1.50000000       2.00000000'// &
+            '       1.00000000      -2.00000000       3.00000000    '//new_line('a'), &
+            '/tmp/ffc_session_whole_array_mixed_kind_test')
+    end function test_mixed_kind_whole_array_expressions
 
 end subroutine case_test_session_whole_array_arithmetic_compiler
