@@ -2709,6 +2709,14 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_storage_size_intrinsic
+        module subroutine lower_c_sizeof_intrinsic(arena, node, context, &
+                                                   value, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(call_or_subscript_node), intent(in) :: node
+            type(lowering_context_t), intent(in) :: context
+            type(lr_operand_desc_t), intent(out) :: value
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_c_sizeof_intrinsic
         module subroutine lower_kind_intrinsic(arena, node, context, value, &
                                                error_msg)
             type(ast_arena_t), intent(in) :: arena
