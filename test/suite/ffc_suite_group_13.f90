@@ -1,4 +1,6 @@
 module ffc_suite_group_13
+    use ffc_case_test_session_reshape_rank4_compiler, only: &
+        case_test_session_reshape_rank4_compiler
     use ffc_case_test_session_runtime_allocation_helpers_compiler, only: &
         case_test_session_runtime_allocation_helpers_compiler
     use ffc_case_test_session_runtime_any_all_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_13
         case_test_session_scope_binding_negative_control_compiler
     use ffc_case_test_session_scope_resolution_compiler, only: &
         case_test_session_scope_resolution_compiler
-    use ffc_case_test_session_scratch_unit_compiler, only: &
-        case_test_session_scratch_unit_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_reshape_rank4_compiler")
+            call case_test_session_reshape_rank4_compiler()
         case ("test_session_runtime_allocation_helpers_compiler")
             call case_test_session_runtime_allocation_helpers_compiler()
         case ("test_session_runtime_any_all_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_scope_binding_negative_control_compiler()
         case ("test_session_scope_resolution_compiler")
             call case_test_session_scope_resolution_compiler()
-        case ("test_session_scratch_unit_compiler")
-            call case_test_session_scratch_unit_compiler()
         case default
             matched = .false.
         end select
