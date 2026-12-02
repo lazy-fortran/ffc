@@ -96,6 +96,8 @@ contains
         context%function_value_kinds = VALUE_I32
         context%arena => arena
         if (present(lazy_mode)) context%lazy_mode = lazy_mode
+        call expand_subroutine_entries(context, error_msg)
+        if (len_trim(error_msg) > 0) return
         ! A module-only unit compiled to an object is linked beside the main and
         ! sibling module objects. Tag its per-unit .ffc content globals with a
         ! prefix derived from the output path so their counter-numbered names do
