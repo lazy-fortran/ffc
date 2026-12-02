@@ -14,6 +14,7 @@ module ffc_test_support
     public :: expect_exit_status
     public :: expect_output
     public :: expect_output_matches_gfortran
+    public :: expect_output_with_c
     public :: expect_error_contains
     public :: expect_cli_error_contains
     public :: expect_cli_error_on_stderr
@@ -377,6 +378,56 @@ contains
         call execute_command_line('rm -f '//exe_path//' '//stdout_path)
         ok = .true.
     end function expect_output
+
+    logical function expect_output_with_c(source, c_source, expected, stem) &
+            result(ok)
+        ! Links the Fortran program with a C translation unit compiled by the
+        ! system C compiler, so interoperability is checked against C's own
+        ! calling convention and struct layout.
+        character(len=*), intent(in) :: source
+        character(len=*), intent(in) :: c_source
+        character(len=*), intent(in) :: expected
+        character(len=*), intent(in) :: stem
+        character(len=:), allocatable :: base, error_msg, actual
+        integer :: exit_stat, cmd_stat
+
+        ok = .false.
+        base = scratch_path('ffc_c_'//trim(stem))
+        if (.not. write_source_file(base//'.c', c_source)) return
+        call execute_command_line('cc -c '//base//'.c -o '//base//'.o', &
+            exitstat=exit_stat, cmdstat=cmd_stat)
+        if (cmd_stat /= 0 .or. exit_stat /= 0) then
+            print *, 'FAIL[', trim(stem), ']: C compiler rejected source'
+            return
+        end if
+        call compile_to_exe(source, base//'.exe', error_msg, &
+                            link_objects=[base//'.o'])
+        if (len_trim(error_msg) > 0) then
+            print *, 'FAIL[', trim(stem), ']: ', trim(error_msg)
+            return
+        end if
+        call execute_command_line(base//'.exe > '//base//'.out', &
+            exitstat=exit_stat, cmdstat=cmd_stat)
+        if (cmd_stat /= 0 .or. exit_stat /= 0) then
+            print *, 'FAIL[', trim(stem), ']: executable exited with status ', &
+                exit_stat
+            return
+        end if
+        call read_file(base//'.out', actual)
+        if (.not. allocated(actual)) then
+            print *, 'FAIL[', trim(stem), ']: could not read output'
+            return
+        end if
+        if (actual /= expected) then
+            print *, 'FAIL[', trim(stem), ']: output mismatch'
+            print *, '  expected: ', expected
+            print *, '  actual:   ', actual
+            return
+        end if
+        call execute_command_line('rm -f '//base//'.c '//base//'.o '// &
+            base//'.exe '//base//'.out')
+        ok = .true.
+    end function expect_output_with_c
 
     logical function expect_output_matches_gfortran(source, stem) result(ok)
         ! Compile and run one source through both independent frontends.  The
@@ -910,11 +961,13 @@ contains
         close (unit)
     end function read_text_file
 
-    subroutine compile_to_exe(source, exe_path, error_msg, input_mode)
+    subroutine compile_to_exe(source, exe_path, error_msg, input_mode, &
+                              link_objects)
         character(len=*), intent(in) :: source
         character(len=*), intent(in) :: exe_path
         character(len=:), allocatable, intent(out) :: error_msg
         integer, intent(in), optional :: input_mode
+        character(len=*), intent(in), optional :: link_objects(:)
         type(compiler_frontend_options_t) :: options
         type(compiler_frontend_result_t) :: frontend_result
 
@@ -933,7 +986,7 @@ contains
         call execute_command_line('rm -f '//exe_path)
         call lower_program_to_liric_exe(frontend_result%arena, &
             frontend_result%root_index, exe_path, &
-            error_msg)
+            error_msg, link_objects=link_objects)
     end subroutine compile_to_exe
 
     subroutine read_file(path, contents)

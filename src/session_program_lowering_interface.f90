@@ -1403,6 +1403,13 @@ contains
                     error_msg = 'BIND(C) array actual is not contiguous'
                 end if
                 if (len_trim(error_msg) > 0) return
+            else if (actual_is_derived(arena, actual, context) .and. &
+                     .not. actual_is_whole_array(arena, actual, context)) then
+                ! An interoperable derived dummy is a C struct pointer: pass
+                ! the actual's own storage so the callee's writes persist.
+                call derived_actual_address(arena, actual, context, args(p), &
+                                            error_msg)
+                if (len_trim(error_msg) > 0) return
             else
                 call prepare_reference_arg(arena, actual, context, value_kind, &
                                            args(p), copyback_indices(p), error_msg)

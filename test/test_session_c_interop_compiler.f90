@@ -11,7 +11,7 @@ end module ffc_case_test_session_c_interop_compiler
 
 subroutine case_test_session_c_interop_compiler()
     use ffc_test_support, only: expect_error_contains, expect_exit_status, &
-                                expect_output
+                                expect_output, expect_output_with_c
     implicit none
     save
 
@@ -278,6 +278,46 @@ subroutine case_test_session_c_interop_compiler()
         ' F T F'//new_line('a')// &
         ' T'//new_line('a'), &
         '/tmp/ffc_session_c_associated_print_test')) stop 11
+
+    ! A BIND(C) derived type has the layout of the C struct, with every
+    ! component at its natural alignment, and a non-VALUE dummy of that type
+    ! is a pointer to the caller's storage (F2018 18.3.4, 18.3.6).
+    if (.not. expect_output_with_c( &
+        'program main'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'type, bind(c) :: rec_t'//new_line('a')// &
+        'integer(c_int) :: i'//new_line('a')// &
+        'real(c_double) :: d'//new_line('a')// &
+        'character(kind=c_char) :: c'//new_line('a')// &
+        'real(c_float) :: f(3)'//new_line('a')// &
+        'end type'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'real(c_double) function rec_sum(q) bind(c)'//new_line('a')// &
+        'import :: rec_t, c_double'//new_line('a')// &
+        'type(rec_t) :: q'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'subroutine rec_set(q) bind(c)'//new_line('a')// &
+        'import :: rec_t'//new_line('a')// &
+        'type(rec_t) :: q'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'type(rec_t) :: a'//new_line('a')// &
+        'a%i = 3'//new_line('a')// &
+        'a%d = 1.25d0'//new_line('a')// &
+        'a%c = ''x'''//new_line('a')// &
+        'a%f = [0.5, 0.25, 2.0]'//new_line('a')// &
+        'print *, rec_sum(a)'//new_line('a')// &
+        'call rec_set(a)'//new_line('a')// &
+        'print *, a%i, a%d, a%c, a%f(1), a%f(3)'//new_line('a')// &
+        'end program main', &
+        'typedef struct { int i; double d; char c; float f[3]; } rec_t;'//new_line('a')// &
+        'double rec_sum(rec_t *q) { return q->i + q->d + (q->c == ''x'') + q->f[0] + q->f[1] + q->f[2]; }'//new_line('a')// &
+        'void rec_set(rec_t *q) { q->i = 7; q->d = 2.5; q->c = ''y''; q->f[0] = 1; q->f[2] = 3; }', &
+        '   8.0000000000000000     '//new_line('a')// &
+        '           7   2.5000000000000000      y   1.00000000       '// &
+        '3.00000000    '//new_line('a'), &
+        'bindc_struct')) stop 12
 
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

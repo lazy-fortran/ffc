@@ -1602,7 +1602,6 @@ contains
             context%derived_types(type_index)%component_count))
         allocate (dtype%bindings( &
             context%derived_types(type_index)%binding_count))
-        offset = 0_c_int64_t
         max_integer = int(huge(0), c_int64_t)
         do k = 1, context%derived_types(type_index)%component_count
             associate (comp => dtype%components(k))
@@ -1628,6 +1627,8 @@ contains
                         'the .fmod integer range'
                     return
                 end if
+                offset = int(component_start_slot(context, type_index, k), &
+                             c_int64_t)
                 if (offset > max_integer - slot_product) then
                     error_msg = 'derived type component slot offset exceeds '// &
                         'the .fmod integer range'
@@ -1646,7 +1647,6 @@ contains
                                   component_is_pointer(k)
                 comp%is_alloc_array = context%derived_types(type_index)% &
                                       component_is_alloc_array(k)
-                offset = offset + slot_product
             end associate
         end do
         do b = 1, context%derived_types(type_index)%binding_count

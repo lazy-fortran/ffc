@@ -6733,6 +6733,17 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function actual_is_definite_scalar
+        module subroutine derived_actual_address(arena, &
+                                                 node_index, &
+                                                 context, &
+                                                 address, &
+                                                 error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: address
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine derived_actual_address
         module subroutine whole_array_actual_address(arena, &
                                                      node_index, &
                                                      context, &
@@ -9541,11 +9552,14 @@ module session_program_lowering_impl
             integer, intent(in) :: type_index
             integer, intent(in) :: comp_index
         end function component_kind
-        integer module function total_component_slots(context, type_index)
+        recursive integer module function total_component_slots(context, &
+                                                                type_index)
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: type_index
         end function total_component_slots
-        integer module function component_start_slot(context, type_index, comp_index)
+        recursive integer module function component_start_slot(context, &
+                                                               type_index, &
+                                                               comp_index)
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: type_index
             integer, intent(in) :: comp_index
