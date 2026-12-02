@@ -248,6 +248,7 @@ contains
 
     module procedure lower_procedure_body
     integer :: i, first_exec
+    logical :: labeled
 
     terminated = .false.
     value = i32_immediate(context%session, 0_c_int64_t)
@@ -255,35 +256,122 @@ contains
     ! A procedure context may start as a copy of its host's context.
     context%in_labeled_body = .false.
     context%label_count = 0
+    labeled = body_has_statement_labels(arena, body_indices)
 
-    if (.not. body_has_statement_labels(arena, body_indices)) then
-        call lower_statement_list(arena, body_indices, context, value, &
-            terminated, error_msg)
-    else
-        first_exec = size(body_indices) + 1
-        do i = 1, size(body_indices)
-            if (is_internal_procedure_entry(arena, body_indices(i))) cycle
-            if (is_executable_body_node(arena, body_indices(i))) then
-                first_exec = i
-                exit
-            end if
-            call lower_statement(arena, body_indices(i), context, value, &
-                error_msg)
-            if (len_trim(error_msg) > 0) exit
-        end do
+    first_exec = size(body_indices) + 1
+    do i = 1, size(body_indices)
+        if (is_internal_procedure_entry(arena, body_indices(i))) cycle
+        if (is_executable_body_node(arena, body_indices(i))) then
+            first_exec = i
+            exit
+        end if
+        call lower_statement(arena, body_indices(i), context, value, &
+            error_msg)
+        if (len_trim(error_msg) > 0) exit
+    end do
+    if (len_trim(error_msg) == 0) &
+        call seed_implicit_locals(arena, context, error_msg)
+    if (labeled) then
         if (len_trim(error_msg) == 0) &
             call promote_scalars_to_memory(context, error_msg)
         if (len_trim(error_msg) == 0) &
             call build_label_table(arena, body_indices(first_exec:), &
             context, error_msg)
-        if (len_trim(error_msg) == 0) &
-            call lower_statement_list(arena, body_indices(first_exec:), &
-            context, value, terminated, error_msg)
     end if
+    if (len_trim(error_msg) == 0) &
+        call lower_statement_list(arena, body_indices(first_exec:), &
+        context, value, terminated, error_msg)
 
     context%in_labeled_body = .false.
     context%label_count = 0
     end procedure lower_procedure_body
+
+    ! A local of an external or module procedure without a type declaration
+    ! is typed implicitly. FortFront types its references, so each one gets
+    ! a symbol of that type before the executable part is lowered.
+    subroutine seed_implicit_locals(arena, context, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: id_name, err
+        integer :: i, host
+
+        call set_empty(error_msg)
+        if (context%lazy_mode) return
+        if (context%current_proc_node_index <= 0) return
+        host = enclosing_unit(arena, context%current_proc_node_index)
+        if (host > 0) then
+            select type (node => arena%entries(host)%node)
+            type is (module_node)
+                host = 0
+            end select
+        end if
+        do i = 1, arena%size
+            if (.not. node_exists(arena, i)) cycle
+            if (.not. is_identifier(arena, i)) cycle
+            if (enclosing_unit(arena, i) /= context%current_proc_node_index) cycle
+            call get_identifier_name(arena, i, id_name, err)
+            if (len_trim(err) > 0 .or. len_trim(id_name) == 0) cycle
+            if (find_symbol_compat(context, id_name) > 0) cycle
+            if (external_procedure_index(context, id_name) > 0) cycle
+            ! A name the host also uses is host-associated (F2023 19.5.1.4).
+            if (host > 0) then
+                if (unit_references(arena, host, id_name)) cycle
+            end if
+            call try_seed_inferred_symbol(arena, i, id_name, context, error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+    end subroutine seed_implicit_locals
+
+    logical function unit_references(arena, unit, name) result(found)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: unit
+        character(len=*), intent(in) :: name
+        integer :: i
+
+        found = .false.
+        do i = 1, arena%size
+            if (.not. node_exists(arena, i)) cycle
+            select type (node => arena%entries(i)%node)
+            type is (declaration_node)
+                if (.not. allocated(node%var_name)) cycle
+                if (.not. same_name(node%var_name, name)) cycle
+                found = enclosing_unit(arena, i) == unit
+            type is (identifier_node)
+                if (.not. allocated(node%name)) cycle
+                if (.not. same_name(node%name, name)) cycle
+                found = enclosing_unit(arena, i) == unit
+            end select
+            if (found) return
+        end do
+    end function unit_references
+
+    ! Innermost program unit or procedure above node_index, or 0.
+    integer function enclosing_unit(arena, node_index) result(unit)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        integer :: idx, steps
+
+        unit = 0
+        idx = arena%entries(node_index)%parent_index
+        steps = 0
+        do while (idx > 0 .and. steps < arena%size)
+            steps = steps + 1
+            if (.not. node_exists(arena, idx)) return
+            select type (node => arena%entries(idx)%node)
+            type is (program_node)
+                unit = idx
+            type is (function_def_node)
+                unit = idx
+            type is (subroutine_def_node)
+                unit = idx
+            type is (module_node)
+                unit = idx
+            end select
+            if (unit > 0) return
+            idx = arena%entries(idx)%parent_index
+        end do
+    end function enclosing_unit
 
     module procedure lower_goto
     character(len=:), allocatable :: label

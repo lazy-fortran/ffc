@@ -17,15 +17,15 @@ subroutine case_test_session_inferred_logical_compiler()
 
     print *, '=== direct session inferred logical compiler test ==='
 
-    ! Variable with no explicit declaration, assigned a logical literal.
-    ! FortFront infers logical type; ffc seeds the symbol from inferred_type.
+    ! Lazy Fortran types an undeclared variable from its first assignment.
+    ! Standard Fortran types it by its first letter instead.
     if (.not. expect_exit_status( &
         'program main'//new_line('a')// &
         'flag = .true.'//new_line('a')// &
         'if (flag) stop 1'//new_line('a')// &
         'stop 0'//new_line('a')// &
         'end program main', 1, &
-        scratch_path('ffc_session_inferred_logical'))) stop 1
+        scratch_path('ffc_session_inferred_logical'), INPUT_MODE_LAZY)) stop 1
 
     ! Lazy Fortran accepts bare true/false literals. They must enter the same
     ! typed logical lowering path as their standard .true./.false. spellings.
