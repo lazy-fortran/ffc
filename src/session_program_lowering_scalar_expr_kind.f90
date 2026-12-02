@@ -280,11 +280,11 @@ contains
 
         ! abs() of a complex yields a real magnitude of the component kind.
         if (same_name(node%name, 'abs')) then
-            if (is_complex_valued(arena, node%arg_indices(1), context, VALUE_C8)) then
+            if (complex_value_kind(arena, node%arg_indices(1), context) == VALUE_C8) then
                 vk = VALUE_F64
                 return
             end if
-            if (is_complex_valued(arena, node%arg_indices(1), context, VALUE_C4)) then
+            if (complex_value_kind(arena, node%arg_indices(1), context) == VALUE_C4) then
                 vk = VALUE_F32
                 return
             end if

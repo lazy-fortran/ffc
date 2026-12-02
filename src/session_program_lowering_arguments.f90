@@ -1021,7 +1021,7 @@ contains
             end if
         end if
         if ((dummy_kind == VALUE_C4 .or. dummy_kind == VALUE_C8) .and. &
-            is_complex_valued(arena, node_index, context, dummy_kind)) then
+            is_complex_valued(arena, node_index, context)) then
             value_kind = dummy_kind
             return
         end if
@@ -2428,9 +2428,9 @@ contains
 
         value_kind = expression_value_kind(arena, node_index, context, default_kind)
         if (value_kind /= VALUE_C4 .and. value_kind /= VALUE_C8) then
-            if (is_complex_valued(arena, node_index, context, VALUE_C8)) then
+            if (complex_value_kind(arena, node_index, context) == VALUE_C8) then
                 value_kind = VALUE_C8
-            else if (is_complex_valued(arena, node_index, context, VALUE_C4)) then
+            else if (complex_value_kind(arena, node_index, context) == VALUE_C4) then
                 value_kind = VALUE_C4
             end if
         end if

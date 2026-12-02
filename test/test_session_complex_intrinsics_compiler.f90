@@ -127,6 +127,21 @@ subroutine case_test_session_complex_intrinsics_compiler()
         'end program main', &
         'complex_dp_extract')) all_passed = .false.
 
+    ! Printed complex expressions keep the kind of 10.1.9.3: complex(4)
+    ! with integer stays complex(4), with real(8) it becomes complex(8).
+    if (.not. matches_gfortran( &
+        'program main'//new_line('a')// &
+        '  complex :: z'//new_line('a')// &
+        '  real(8) :: d'//new_line('a')// &
+        '  z = (3.0, 4.0)'//new_line('a')// &
+        '  d = 0.5d0'//new_line('a')// &
+        '  print *, z*2'//new_line('a')// &
+        '  print *, abs(z)'//new_line('a')// &
+        '  print *, -z, conjg(z)*2'//new_line('a')// &
+        '  print *, z*d'//new_line('a')// &
+        'end program main', &
+        'complex_print_kind')) all_passed = .false.
+
     if (.not. all_passed) stop 1
     print *, 'PASS: scalar complex intrinsics match gfortran'
 

@@ -53,19 +53,18 @@ contains
         call set_empty(error_msg)
     end subroutine lower_c8_assignment
 
-    ! True when node_index evaluates to a genuinely complex value of want_kind:
+    ! True when node_index evaluates to a genuinely complex value:
     ! a cmplx() call, a (re,im) literal, an identifier already declared with
     ! that complex kind, or a plus/minus/multiply/divide combination where either
     ! side is. Any
     ! other expression (real identifier, real/int literal, real function call,
     ! ** etc.) is real and must be promoted with a zero imaginary part instead
     ! of being decomposed as complex.
-    recursive module function is_complex_valued(arena, node_index, context, want_kind) &
+    recursive module function is_complex_valued(arena, node_index, context) &
         result(is_c)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         type(lowering_context_t), intent(in) :: context
-        integer, intent(in) :: want_kind
         logical :: is_c
         character(len=:), allocatable :: op, name, err
         integer :: li, ri, ln, cl, sym
@@ -76,14 +75,14 @@ contains
             return
         end if
         if (conjg_call_arg(arena, node_index, li)) then
-            is_c = is_complex_valued(arena, li, context, want_kind)
+            is_c = is_complex_valued(arena, li, context)
             return
         end if
         if (is_binary_op(arena, node_index)) then
             call get_binary_op_info(arena, node_index, op, li, ri, ln, cl, err)
             if (len_trim(err) > 0) return
-            is_c = is_complex_valued(arena, li, context, want_kind) .or. &
-                   is_complex_valued(arena, ri, context, want_kind)
+            is_c = is_complex_valued(arena, li, context) .or. &
+                   is_complex_valued(arena, ri, context)
             return
         end if
         select type (node => arena%entries(node_index)%node)
@@ -116,6 +115,54 @@ contains
         end select
     end function is_complex_valued
 
+    ! VALUE_C4 or VALUE_C8 for a complex expression, 0 otherwise.  The
+    ! frontend's resolved type carries the kind promotion rules of the
+    ! standard (10.1.9.3), which is_complex_valued does not distinguish.
+    recursive module function complex_value_kind(arena, node_index, context) &
+            result(vk)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        integer :: vk
+        type(resolved_type_query_t) :: query
+        character(len=:), allocatable :: op, name, err
+        integer :: li, ri, ln, cl, sym
+
+        vk = 0
+        if (.not. node_exists(arena, node_index)) return
+        query = query_resolved_type(arena, node_index)
+        if (query%found .and. query%type_kind == TCOMPLEX .and. &
+            query%kind_value > 0) then
+            vk = VALUE_C4
+            if (query%kind_value == 8) vk = VALUE_C8
+            return
+        end if
+        if (.not. is_complex_valued(arena, node_index, context)) return
+        vk = VALUE_C4
+        if (is_binary_op(arena, node_index)) then
+            call get_binary_op_info(arena, node_index, op, li, ri, ln, cl, err)
+            if (len_trim(err) > 0) return
+            if (complex_value_kind(arena, li, context) == VALUE_C8 .or. &
+                complex_value_kind(arena, ri, context) == VALUE_C8 .or. &
+                scalar_real_expr_kind(arena, li, context) == VALUE_F64 .or. &
+                scalar_real_expr_kind(arena, ri, context) == VALUE_F64) &
+                vk = VALUE_C8
+            return
+        end if
+        name = ''
+        select type (node => arena%entries(node_index)%node)
+        type is (call_or_subscript_node)
+            if (allocated(node%name)) name = node%name
+        class default
+            if (is_identifier(arena, node_index)) &
+                call get_identifier_name(arena, node_index, name, err)
+        end select
+        if (len(name) == 0) return
+        sym = find_symbol_compat(context, name)
+        if (sym <= 0) return
+        if (context%symbols(sym)%value_kind == VALUE_C8) vk = VALUE_C8
+    end function complex_value_kind
+
     ! Evaluate an operand of a complex(4) binary combination: route through
     ! eval_c4_rhs when it is genuinely complex, otherwise widen the real value
     ! with a zero imaginary part.
@@ -128,7 +175,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
 
         call set_empty(error_msg)
-        if (is_complex_valued(arena, node_index, context, VALUE_C4)) then
+        if (is_complex_valued(arena, node_index, context)) then
             call eval_c4_rhs(arena, node_index, context, re_val, im_val, error_msg)
             return
         end if
@@ -146,7 +193,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
 
         call set_empty(error_msg)
-        if (is_complex_valued(arena, node_index, context, VALUE_C8)) then
+        if (is_complex_valued(arena, node_index, context)) then
             call eval_c8_rhs(arena, node_index, context, re_val, im_val, error_msg)
             return
         end if
@@ -237,21 +284,9 @@ contains
         call set_empty(error_msg)
         if (cmplx_call_args(arena, rhs_index, li, ri)) then
             ! cmplx(z [, kind]) with a single complex argument is a kind
-            ! conversion: take both components from the complex operand,
-            ! demoting a complex(8) source to the f32 components.
-            if (ri <= 0 .and. &
-                is_complex_valued(arena, li, context, VALUE_C4)) then
+            ! conversion, which eval_c4_rhs performs on its operand.
+            if (ri <= 0 .and. is_complex_valued(arena, li, context)) then
                 call eval_c4_rhs(arena, li, context, re_val, im_val, error_msg)
-                return
-            end if
-            if (ri <= 0 .and. &
-                is_complex_valued(arena, li, context, VALUE_C8)) then
-                call eval_c8_rhs(arena, li, context, lre, lim, error_msg)
-                if (len_trim(error_msg) > 0) return
-                if (.not. emit_liric_f64_to_f32(context%session, lre, re_val, &
-                                                error_msg)) return
-                if (.not. emit_liric_f64_to_f32(context%session, lim, im_val, &
-                                                error_msg)) return
                 return
             end if
             call lower_real_component_f32(arena, li, context, re_val, error_msg)
@@ -372,21 +407,10 @@ contains
 
         call set_empty(error_msg)
         if (cmplx_call_args(arena, rhs_index, li, ri)) then
-            ! cmplx(z [, kind]) / dcmplx(z): single complex argument is a kind
-            ! conversion; promote a complex(4) source to the f64 components.
-            if (ri <= 0 .and. &
-                is_complex_valued(arena, li, context, VALUE_C8)) then
+            ! cmplx(z [, kind]) / dcmplx(z) with a single complex argument is
+            ! a kind conversion, which eval_c8_rhs performs on its operand.
+            if (ri <= 0 .and. is_complex_valued(arena, li, context)) then
                 call eval_c8_rhs(arena, li, context, re_val, im_val, error_msg)
-                return
-            end if
-            if (ri <= 0 .and. &
-                is_complex_valued(arena, li, context, VALUE_C4)) then
-                call eval_c4_rhs(arena, li, context, lre, lim, error_msg)
-                if (len_trim(error_msg) > 0) return
-                if (.not. emit_liric_f32_to_f64(context%session, lre, re_val, &
-                                                error_msg)) return
-                if (.not. emit_liric_f32_to_f64(context%session, lim, im_val, &
-                                                error_msg)) return
                 return
             end if
             call lower_real_component_f64(arena, li, context, re_val, error_msg)

@@ -24,7 +24,7 @@ contains
             end if
             return
         end if
-        is_f64 = is_complex_valued(arena, node%arg_indices(1), context, VALUE_C8)
+        is_f64 = complex_value_kind(arena, node%arg_indices(1), context) == VALUE_C8
     end procedure real_intrinsic_is_f64
 
     module procedure real_conversion_intrinsic

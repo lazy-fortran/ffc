@@ -744,11 +744,11 @@ contains
             if (allocated(node%name) .and. allocated(node%arg_indices) .and. &
                 size(node%arg_indices) == 1 .and. .not. node%is_array_access) then
                 if (same_name(node%name, 'abs')) then
-                    if (is_complex_valued(arena, node%arg_indices(1), context, &
-                            VALUE_C4)) then
+                    if (complex_value_kind(arena, node%arg_indices(1), &
+                            context) == VALUE_C4) then
                         complex_vk = VALUE_C4
-                    else if (is_complex_valued(arena, node%arg_indices(1), context, &
-                            VALUE_C8)) then
+                    else if (complex_value_kind(arena, node%arg_indices(1), &
+                            context) == VALUE_C8) then
                         complex_vk = VALUE_C8
                     else
                         call lower_mask_expression_element(arena, node%arg_indices(1), &
@@ -777,8 +777,8 @@ contains
                     end if
                     return
                 else if (same_name(node%name, 'aimag')) then
-                    if (is_complex_valued(arena, node%arg_indices(1), context, &
-                            VALUE_C4)) then
+                    if (complex_value_kind(arena, node%arg_indices(1), &
+                            context) == VALUE_C4) then
                         complex_vk = VALUE_C4
                     else
                         complex_vk = VALUE_C8

@@ -657,7 +657,7 @@ contains
 
         if (.not. require_intrinsic_arg_count(node, 1, 1, error_msg)) return
 
-        if (is_complex_valued(arena, node%arg_indices(1), context, VALUE_C4)) then
+        if (is_complex_valued(arena, node%arg_indices(1), context)) then
             call eval_c4_rhs(arena, node%arg_indices(1), context, re_val, &
                              im_val, error_msg)
             if (len_trim(error_msg) > 0) return
@@ -1153,7 +1153,7 @@ contains
 
         if (.not. require_intrinsic_arg_count(node, 1, 1, error_msg)) return
 
-        if (is_complex_valued(arena, node%arg_indices(1), context, VALUE_C8)) then
+        if (is_complex_valued(arena, node%arg_indices(1), context)) then
             call eval_c8_rhs(arena, node%arg_indices(1), context, re_val, &
                              im_val, error_msg)
             if (len_trim(error_msg) > 0) return
