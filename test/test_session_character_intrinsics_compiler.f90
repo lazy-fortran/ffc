@@ -38,6 +38,7 @@ subroutine case_test_session_character_intrinsics_compiler()
     if (.not. test_verify_first_non_set_char()) all_passed = .false.
     if (.not. test_verify_all_in_set_returns_zero()) all_passed = .false.
     if (.not. test_repeat_builds_string()) all_passed = .false.
+    if (.not. test_lexical_compare_and_new_line()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: len/len_trim lower through direct LIRIC session'
@@ -252,5 +253,32 @@ contains
         test_repeat_builds_string = expect_output( &
             source, ' ababab'//new_line('a'), scratch_path('ffc_session_repeat_test'))
     end function test_repeat_builds_string
+
+    logical function test_lexical_compare_and_new_line()
+        ! LGE, LGT, LLE and LLT with blank padding, and NEW_LINE inside
+        ! character expressions. Expected output is gfortran's.
+        character(len=*), parameter :: source = &
+            'program l2'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  character(len=10) :: s'//new_line('a')// &
+            '  character(len=:), allocatable :: t'//new_line('a')// &
+            "  s = 'a' // new_line('a') // 'b'"//new_line('a')// &
+            "  print '(a)', trim(s)"//new_line('a')// &
+            "  t = 'x' // new_line('x')"//new_line('a')// &
+            '  print *, len(t), iachar(t(2:2))'//new_line('a')// &
+            "  if (llt('apple', 'banana')) print *, 'llt ok'"//new_line('a')// &
+            "  if (.not. lgt('a', 'a ')) print *, 'lgt blank padding ok'"// &
+            new_line('a')// &
+            "  print *, lle('abc', 'abc'), lge('', 'a')"//new_line('a')// &
+            'end program'
+
+        test_lexical_compare_and_new_line = expect_output(source, &
+            'a'//new_line('a')//'b'//new_line('a')// &
+            '           2          10'//new_line('a')// &
+            ' llt ok'//new_line('a')// &
+            ' lgt blank padding ok'//new_line('a')// &
+            ' T F'//new_line('a'), &
+            scratch_path('ffc_char_lexical_compare_test'))
+    end function test_lexical_compare_and_new_line
 
 end subroutine case_test_session_character_intrinsics_compiler
