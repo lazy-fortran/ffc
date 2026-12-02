@@ -40,7 +40,8 @@ contains
             return
         end if
         if (trim(adjustl(lowercase_text(op))) == '.not.' .or. &
-            trim(adjustl(lowercase_text(op))) == 'not') then
+            trim(adjustl(lowercase_text(op))) == 'not' .or. &
+            (is_logical_connective(op) .and. .not. is_equivalence_operator(op))) then
             call try_bare_mask_reduction(arena, node, context, accumulate, &
                                          handled, value, error_msg)
             return
@@ -297,8 +298,18 @@ contains
                     side%scalar_idx = idx
                     side%sym = left_side%sym
                     if (side%sym <= 0) side%sym = right_side%sym
-                    side%vk = merge(VALUE_F64, VALUE_F32, &
-                        left_side%vk == VALUE_F64 .or. right_side%vk == VALUE_F64)
+                    if (left_side%vk == VALUE_F64 .or. &
+                        right_side%vk == VALUE_F64) then
+                        side%vk = VALUE_F64
+                    else if (left_side%vk == VALUE_F32 .or. &
+                             right_side%vk == VALUE_F32) then
+                        side%vk = VALUE_F32
+                    else if (left_side%vk == VALUE_I32 .and. &
+                             right_side%vk == VALUE_I32) then
+                        side%vk = VALUE_I32
+                    else
+                        return
+                    end if
                     side%extent = max(left_side%extent, right_side%extent)
                     ok = side%extent > 0
                     return
@@ -514,6 +525,8 @@ contains
         side%mode = 0
         side%scalar_idx = idx
         side%extent = -1
+        s = scalar_real_expr_kind(arena, idx, context)
+        if (s == VALUE_F32 .or. s == VALUE_F64) side%vk = s
         ok = .true.
     end subroutine classify_mask_side
 
@@ -568,7 +581,7 @@ contains
         integer, intent(in) :: vk
 
         match = .false.
-        if (side%mode == 1 .or. side%mode == 2) match = side%vk == vk
+        if (side%mode <= 2) match = side%vk == vk
     end function mask_side_is
 
     logical function mask_side_is_mode4(side, vk) result(match)
@@ -594,7 +607,7 @@ contains
     ! Element i of one operand, coerced to compare_vk. is_equiv marks a logical
     ! equivalence comparison, whose scalar operands are logical (0/1) rather
     ! than numeric.
-    subroutine mask_side_element(arena, context, side, i, compare_vk, is_equiv, &
+    recursive subroutine mask_side_element(arena, context, side, i, compare_vk, is_equiv, &
                                  value, error_msg)
         type(ast_arena_t), intent(in) :: arena
         type(lowering_context_t), intent(inout) :: context
@@ -663,7 +676,8 @@ contains
             call mask_scalar_element(arena, expr_idx, context, compare_vk, &
                                      is_equiv, value, error_msg)
         case (4)
-            if (side%vk == VALUE_LOGICAL .and. side%sym > 0) then
+            if (side%vk == VALUE_LOGICAL .and. side%sym > 0 .and. &
+                .not. is_binary_op(arena, side%scalar_idx)) then
                 call lower_array_elementwise_value(arena, side%scalar_idx, &
                     side%sym, i, context, value, error_msg)
             else
@@ -675,6 +689,62 @@ contains
                                      compare_vk, is_equiv, value, error_msg)
         end select
     end subroutine mask_side_element
+
+    ! Element linear_index of an array comparison inside a logical mask, as a
+    ! normalized i32 logical.  The operands compare at the kind of 10.1.5.5.
+    recursive subroutine mask_compare_element(arena, context, op, left_idx, &
+                                              right_idx, linear_index, value, &
+                                              error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        type(lowering_context_t), intent(inout) :: context
+        character(len=*), intent(in) :: op
+        integer, intent(in) :: left_idx, right_idx, linear_index
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(reduction_operand_t) :: left, right
+        type(lr_operand_desc_t) :: lhs, rhs, cond
+        integer :: compare_vk
+        integer(c_int) :: predicate
+        logical :: lok, rok
+
+        call classify_mask_side(arena, context, left_idx, left, lok)
+        call classify_mask_side(arena, context, right_idx, right, rok)
+        if (.not. lok .or. .not. rok) then
+            error_msg = 'array comparison in a logical mask is not supported'
+            return
+        end if
+        call mask_reduction_compare_vk(left, right, .false., compare_vk, lok)
+        if (.not. lok) then
+            error_msg = 'array comparison operand kind is not supported'
+            return
+        end if
+        if (compare_vk == VALUE_F32 .or. compare_vk == VALUE_F64) then
+            call real_compare_predicate(op, predicate, error_msg)
+        else
+            call integer_compare_predicate(op, predicate, error_msg)
+        end if
+        if (len_trim(error_msg) > 0) return
+        call mask_side_element(arena, context, left, linear_index, compare_vk, &
+                               .false., lhs, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call mask_side_element(arena, context, right, linear_index, compare_vk, &
+                               .false., rhs, error_msg)
+        if (len_trim(error_msg) > 0) return
+        select case (compare_vk)
+        case (VALUE_F32)
+            if (.not. emit_liric_f32_fcmp(context%session, predicate, lhs, rhs, &
+                    cond, error_msg)) return
+        case (VALUE_F64)
+            if (.not. emit_liric_f64_fcmp(context%session, predicate, lhs, rhs, &
+                    cond, error_msg)) return
+        case default
+            if (.not. emit_liric_i32_icmp(context%session, predicate, lhs, rhs, &
+                    cond, error_msg)) return
+        end select
+        call select_value(context, cond, i32_immediate(context%session, &
+                          1_c_int64_t), i32_immediate(context%session, &
+                          0_c_int64_t), value, error_msg)
+    end subroutine mask_compare_element
 
     recursive subroutine lower_mask_expression_element(arena, idx, compare_vk, &
                                                        linear_index, context, &
@@ -703,7 +773,16 @@ contains
                 (context%symbols(sym)%is_allocatable .and. &
                  context%symbols(sym)%array_rank >= 1))) then
                 call load_array_linear_element(context, sym, &
-                    int(linear_index, c_int64_t), value, error_msg)
+                    int(linear_index, c_int64_t), operand, error_msg)
+                if (len_trim(error_msg) > 0) return
+                source_vk = context%symbols(sym)%value_kind
+                if (source_vk == VALUE_I32 .and. (compare_vk == VALUE_F32 .or. &
+                                                  compare_vk == VALUE_F64)) then
+                    call coerce_reduction_operand(context, operand, source_vk, &
+                                                  compare_vk, value, error_msg)
+                else
+                    value = operand
+                end if
                 return
             end if
             if (compare_vk == VALUE_LOGICAL) then
@@ -865,6 +944,11 @@ contains
                 return
             end if
             logical_op = trim(adjustl(lowercase_text(op)))
+            if (is_relational_operator(logical_op)) then
+                call mask_compare_element(arena, context, logical_op, left, &
+                                          right, linear_index, value, error_msg)
+                return
+            end if
             if (is_logical_connective(logical_op)) then
                 ! Fold a constructor-only connective before emitting a nested
                 ! logical instruction.  The result is then a regular i32
@@ -985,6 +1069,25 @@ contains
                     if (.not. emit_liric_f64_call(context%session, 'pow', &
                             call_args, value, error_msg)) return
                 end if
+                return
+            end if
+            if (compare_vk == VALUE_I32) then
+                select case (trim(op))
+                case ('+')
+                    opcode = LR_OP_ADD
+                case ('-')
+                    opcode = LR_OP_SUB
+                case ('*')
+                    opcode = LR_OP_MUL
+                case ('/')
+                    opcode = LR_OP_SDIV
+                case default
+                    error_msg = 'integer array mask operator is not supported: '// &
+                                trim(op)
+                    return
+                end select
+                if (.not. emit_i32_binary(context%session, opcode, lhs, rhs, &
+                        value, error_msg)) return
                 return
             end if
             call real_opcode(op, line, column, opcode, error_msg)
