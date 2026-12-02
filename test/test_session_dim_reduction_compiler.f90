@@ -28,6 +28,7 @@ subroutine case_test_session_dim_reduction_compiler()
     if (.not. test_sum_product_dim()) all_passed = .false.
     if (.not. test_mask_dim()) all_passed = .false.
     if (.not. test_reshape_shape_of()) all_passed = .false.
+    if (.not. test_print_dim_reductions()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: dim-wise reductions and shape(X) reshape lower correctly'
@@ -96,5 +97,25 @@ contains
             '           1           2           5           6'//new_line('a'), &
             '/tmp/ffc_dim_reduce_reshape_shape')
     end function test_reshape_shape_of
+
+
+    logical function test_print_dim_reductions()
+        ! Reductions with DIM as print items print the whole rank-1 result.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  integer :: a(2,3), i'//new_line('a')// &
+            '  a = reshape([(i, i=1,6)], [2,3])'//new_line('a')// &
+            '  print *, sum(a, 2), sum(a, dim=1)'//new_line('a')// &
+            '  print *, maxval(a, dim=2), minval(a, 1), product(a, 1)'//new_line('a')// &
+            '  print *, any(a > 4, dim=1), count(a > 2, dim=1)'//new_line('a')// &
+            'end program main'
+        test_print_dim_reductions = expect_output(source, &
+            '           9          12           3           7          11'// &
+            new_line('a')// &
+            '           5           6           1           3           5'// &
+            '           2          12          30'//new_line('a')// &
+            ' F F T           0           2           2'//new_line('a'), &
+            '/tmp/ffc_session_print_dim_reductions_test')
+    end function test_print_dim_reductions
 
 end subroutine case_test_session_dim_reduction_compiler

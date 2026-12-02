@@ -1722,6 +1722,57 @@ contains
         call set_empty(error_msg)
     end subroutine emit_array_intrinsic_print_items
 
+    subroutine dim_reduction_result_shape(arena, call_node, context, vk, rank, &
+                                          dims)
+        !! Result of a reduction with a constant DIM over a rank-2 array or
+        !! a comparison of rank-2 arrays: the extent of the kept dimension.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: call_node
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(out) :: vk, rank
+        integer, intent(out) :: dims(ARRAY_MAX_RANK)
+        character(len=:), allocatable :: op, err
+        integer :: source_arg, dim_arg, src_sym, lsym, lscalar, rsym, rscalar
+        integer :: compare_vk
+        integer(c_int64_t) :: dim_value
+        logical :: ok
+
+        vk = 0
+        rank = 0
+        dims = 0
+        select case (lowercase_text(trim(call_node%name)))
+        case ('sum', 'product', 'maxval', 'minval', 'norm2', 'count', 'any', &
+                'all', 'maxloc', 'minloc')
+        case default
+            return
+        end select
+        call split_reduction_args(arena, call_node, source_arg, dim_arg)
+        if (source_arg <= 0 .or. dim_arg <= 0) return
+        call eval_i32_constant(arena, dim_arg, context, dim_value, err)
+        if (len_trim(err) > 0) return
+        if (dim_value /= 1_c_int64_t .and. dim_value /= 2_c_int64_t) return
+        call dim_reduction_array_symbol(arena, source_arg, context, src_sym)
+        if (src_sym <= 0) then
+            call dim_reduction_comparison(arena, source_arg, context, op, lsym, &
+                lscalar, rsym, rscalar, src_sym, compare_vk, ok)
+            if (.not. ok) return
+        end if
+        if (context%symbols(src_sym)%array_rank /= 2) return
+        if (context%symbols(src_sym)%is_allocatable) return
+        if (context%symbols(src_sym)%is_runtime_array) return
+        dims(1) = context%symbols(src_sym)%array_dim_sizes(3 - int(dim_value))
+        if (dims(1) <= 0) return
+        select case (lowercase_text(trim(call_node%name)))
+        case ('count', 'maxloc', 'minloc')
+            vk = VALUE_I32
+        case ('any', 'all')
+            vk = VALUE_LOGICAL
+        case default
+            vk = context%symbols(src_sym)%value_kind
+        end select
+        rank = 1
+    end subroutine dim_reduction_result_shape
+
     subroutine array_intrinsic_result_shape(arena, expr_index, context, vk, &
                                             rank, dims)
         !! Result kind and shape of shape, lbound, ubound (without DIM),
@@ -1745,6 +1796,9 @@ contains
             if (.not. allocated(call_node%name)) return
             if (.not. allocated(call_node%arg_indices)) return
             nargs = size(call_node%arg_indices)
+            call dim_reduction_result_shape(arena, call_node, context, vk, rank, &
+                                            dims)
+            if (rank > 0) return
             if (nargs /= 1) then
                 if (.not. same_name(call_node%name, 'cshift') .and. &
                     .not. same_name(call_node%name, 'eoshift')) return
