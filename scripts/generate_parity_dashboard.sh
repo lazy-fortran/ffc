@@ -18,6 +18,7 @@ SNAPSHOT=""
 FROM_SNAPSHOT=""
 EPOCH_LOCK=""
 CHECK_ONLY=0
+ALLOW_STALE=0
 
 fail() {
     printf 'ERROR: %s\n' "$*" >&2
@@ -76,11 +77,16 @@ while [ "$#" -gt 0 ]; do
             CHECK_ONLY=1
             shift
             ;;
+        --allow-stale)
+            ALLOW_STALE=1
+            shift
+            ;;
         -h|--help)
             printf '%s\n' \
                 'usage: generate_parity_dashboard.sh [--report SUITE=PATH]...' \
                 '       [--manifest-dir PATH] [--output PATH] [--snapshot PATH]' \
-                '       [--from-snapshot PATH] [--epoch-lock PATH] [--check]'
+                '       [--from-snapshot PATH [--allow-stale]] [--epoch-lock PATH]' \
+                '       [--check]'
             exit 0
             ;;
         *) fail "unknown argument: $1" ;;
@@ -88,6 +94,8 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ -d "$MANIFEST_DIR" ] || fail "manifest directory not found: $MANIFEST_DIR"
+[ "$ALLOW_STALE" -eq 0 ] || [ -n "$FROM_SNAPSHOT" ] || \
+    fail "--allow-stale requires --from-snapshot"
 
 
 # Sibling corpora live next to the primary checkout, not next to a worktree
@@ -115,12 +123,15 @@ EXPECTED_LFORTRAN_FILES=${FFC_DASHBOARD_LFORTRAN_FILES:-$(suite_files_sha256 lfo
 EXPECTED_GFORTRAN_DG_FILES=${FFC_DASHBOARD_GFORTRAN_DG_FILES:-$(suite_files_sha256 gfortran-dg 2>/dev/null || printf '%064d\n' 0)}
 EXPECTED_MANIFEST_SHA256=$(parity_manifest_sha256 "$MANIFEST_DIR")
 EXPECTED_SCOPE_COUNT=$(parity_scope_count "$MANIFEST_DIR")
+[ "$ALLOW_STALE" -eq 0 ] || EXPECTED_SCOPE_COUNT=""
 
 
 if [ -n "$FROM_SNAPSHOT" ]; then
     [ "${#REPORTS[@]}" -eq 0 ] || fail "--from-snapshot cannot be combined with --report"
     [ -s "$FROM_SNAPSHOT" ] || fail "missing snapshot: $FROM_SNAPSHOT"
-    validate_snapshot_freshness "$FROM_SNAPSHOT"
+    # Without a corpus run the snapshot cannot follow the manifests and
+    # sibling revisions, but the dashboard must still render from it.
+    [ "$ALLOW_STALE" -eq 1 ] || validate_snapshot_freshness "$FROM_SNAPSHOT"
     GENERATED=$(mktemp "${TMPDIR:-/var/tmp}/ffc_parity_status_XXXXXX.md")
     trap 'rm -f "$GENERATED"' EXIT
     render_snapshot "$FROM_SNAPSHOT" "$GENERATED"
