@@ -3187,6 +3187,36 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             logical :: result_value
         end function unit_is_unformatted
+        logical module function runtime_formatted_print_applies(arena, node, &
+                                                                context) &
+                result(applies)
+            type(ast_arena_t), intent(in) :: arena
+            type(print_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(in) :: context
+        end function runtime_formatted_print_applies
+        module subroutine lower_runtime_formatted_print(arena, node_index, node, &
+                                                        context, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(print_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_runtime_formatted_print
+        logical module function runtime_formatted_write_applies(arena, node, &
+                                                                context) &
+                result(applies)
+            type(ast_arena_t), intent(in) :: arena
+            type(write_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(in) :: context
+        end function runtime_formatted_write_applies
+        module subroutine lower_runtime_formatted_write(arena, node_index, node, &
+                                                        context, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(write_statement_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_runtime_formatted_write
         module subroutine lower_write_file(arena, node, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(write_statement_node), intent(in) :: node

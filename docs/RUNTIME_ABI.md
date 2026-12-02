@@ -912,6 +912,28 @@ the declared kind, and each function writes exactly one value with `fwrite`.
 
 The functions return 0 on success and update the runtime I/O status on failure.
 
+### Formatted transfer
+
+Formatted `PRINT` and `WRITE` statements interpret their format at run time
+(F2018 13), so a character constant, a `FORMAT` statement and a character
+variable format behave alike. A statement emits one begin call, one call per
+output item in list order and one end call. Transfers nest, so an output item
+may call a function that performs its own internal `WRITE`. A malformed run-time
+format or an item whose type does not match its edit descriptor writes a
+`Fortran runtime error:` line to stderr and exits with status 2.
+
+| Symbol | Signature | Contract |
+|---|---|---|
+| `_ffc_fmt_begin` | `void _ffc_fmt_begin(int unit, const char *fmt, long long fmt_len, int advance)` | Starts output to an external unit. `advance` 0 leaves the last record open (`ADVANCE='NO'`). The unit's `SIGN=` mode applies. |
+| `_ffc_fmt_begin_internal` | `void _ffc_fmt_begin_internal(char *buf, long long reclen, long long nrec, const char *fmt, long long fmt_len)` | Starts output to an internal file of `nrec` records of `reclen` characters. Each written record is blank padded. |
+| `_ffc_fmt_int` | `void _ffc_fmt_int(long long v, int kind)` | Integer item of `kind` bytes. B, O and Z editing use the storage bit pattern of that kind. |
+| `_ffc_fmt_real` | `void _ffc_fmt_real(double v, int kind)` | Real item of `kind` 4 or 8. |
+| `_ffc_fmt_complex` | `void _ffc_fmt_complex(double re, double im, int kind)` | Complex item, edited as two reals. |
+| `_ffc_fmt_logical` | `void _ffc_fmt_logical(int v)` | Logical item, true when nonzero. |
+| `_ffc_fmt_char` | `void _ffc_fmt_char(const char *s, long long len)` | Character item. |
+| `_ffc_fmt_end` | `int _ffc_fmt_end(void)` | Runs the remaining control edit descriptors up to the next data edit descriptor, colon or end of format, ends the record and returns the I/O status. |
+| `_ffc_unit_set_sign` | `void _ffc_unit_set_sign(int unit, int plus)` | Records `SIGN='PLUS'` (1) or `SUPPRESS`/`PROCESSOR_DEFINED` (0) from `OPEN`. |
+
 ### Preconnected units
 
 Unit 5 is standard input, unit 6 standard output, and unit 0 standard error.

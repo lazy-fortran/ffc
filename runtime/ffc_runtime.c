@@ -82,6 +82,7 @@ int _ffc_runtime_probe(void) {
 struct ffc_unit {
     FILE *fp;
     int connected;
+    int sign_plus;
     char path[FFC_PATH_MAX];
 };
 
@@ -230,6 +231,7 @@ int _ffc_unit_open(int unit, const char *path,
     }
     ffc_units[unit].fp = fp;
     ffc_units[unit].connected = 1;
+    ffc_units[unit].sign_plus = 0;
     if (n > 0) {
         memcpy(ffc_units[unit].path, name, (size_t)n + 1);
     } else {
@@ -356,6 +358,7 @@ int _ffc_unit_close_status(int unit, const char *status) {
         fclose(ffc_units[unit].fp);
         ffc_units[unit].fp = NULL;
         ffc_units[unit].connected = 0;
+        ffc_units[unit].sign_plus = 0;
         remove_status = 0;
         if (ffc_streq(status, "delete") &&
             ffc_units[unit].path[0] != '\0') {
@@ -1038,4 +1041,1180 @@ int _ffc_ipow_i32(int base, int e) {
         e >>= 1;
     }
     return (int)result;
+}
+
+/* ---- Formatted output transfer ----------------------------- */
+
+/* Formatted WRITE and PRINT interpret their format at run time
+ * (F2018 13), so a format held in a character variable, a
+ * FORMAT statement, array items of run-time size and format
+ * reversion all share one implementation. A statement runs as
+ * _ffc_fmt_begin*, one call per output item, _ffc_fmt_end.
+ * Transfers nest because an output item may call a function
+ * that performs its own internal WRITE. */
+
+/* The runtime links without libm, so these stand in for the
+ * <math.h> classification and magnitude helpers. */
+static int ffc_signbit(double v) {
+    unsigned long long bits;
+    memcpy(&bits, &v, sizeof bits);
+    return (int)(bits >> 63);
+}
+
+static int ffc_isnan(double v) {
+    return v != v;
+}
+
+static int ffc_isinf(double v) {
+    return v == v && v - v != v - v;
+}
+
+static double ffc_fabs(double v) {
+    return ffc_signbit(v) ? -v : v;
+}
+
+static double ffc_pow10(int k) {
+    double r = 1.0;
+    while (k > 0) {
+        r *= 10.0;
+        k--;
+    }
+    while (k < 0) {
+        r /= 10.0;
+        k++;
+    }
+    return r;
+}
+
+enum {
+    FFC_FK_END, FFC_FK_GSTART, FFC_FK_GEND, FFC_FK_I,
+    FFC_FK_B, FFC_FK_O, FFC_FK_Z, FFC_FK_F, FFC_FK_E,
+    FFC_FK_EN, FFC_FK_ES, FFC_FK_D, FFC_FK_G, FFC_FK_L,
+    FFC_FK_A, FFC_FK_STR, FFC_FK_X, FFC_FK_T, FFC_FK_TL,
+    FFC_FK_TR, FFC_FK_SLASH, FFC_FK_COLON, FFC_FK_S,
+    FFC_FK_SP, FFC_FK_SS, FFC_FK_P, FFC_FK_BN, FFC_FK_BZ,
+    FFC_FK_DC, FFC_FK_DP
+};
+
+struct ffc_fnode {
+    int kind;
+    int rep;
+    int w;
+    int d;
+    int e;
+    int str;
+    int len;
+};
+
+#define FFC_FMT_DEPTH 16
+#define FFC_GROUP_DEPTH 64
+
+struct ffc_xfer {
+    FILE *fp;
+    char *ibuf;
+    long long ilen;
+    long long nrec;
+    long long irec;
+    struct ffc_fnode *nodes;
+    int nnodes;
+    int cap;
+    char *pool;
+    int pool_len;
+    int pool_cap;
+    int pc;
+    int rep_left;
+    int gpc[FFC_GROUP_DEPTH];
+    int gcnt[FFC_GROUP_DEPTH];
+    int gdepth;
+    int rev;
+    int pass_items;
+    int item;
+    int sign_plus;
+    int scale;
+    int dec_comma;
+    int advance;
+    char *rec;
+    long long rlen;
+    long long rcap;
+    long long rpos;
+};
+
+static struct ffc_xfer ffc_xfers[FFC_FMT_DEPTH];
+static int ffc_xfer_depth = 0;
+
+static void ffc_fmt_fatal(const char *what) {
+    fflush(stdout);
+    fputs("Fortran runtime error: ", stderr);
+    fputs(what, stderr);
+    fputc('\n', stderr);
+    exit(2);
+}
+
+static struct ffc_xfer *ffc_xfer_top(void) {
+    if (ffc_xfer_depth <= 0) {
+        ffc_fmt_fatal("formatted transfer item outside I/O");
+    }
+    return &ffc_xfers[ffc_xfer_depth - 1];
+}
+
+static void ffc_fmt_add(struct ffc_xfer *x, int kind, int rep,
+                        int w, int d, int e) {
+    struct ffc_fnode *n;
+    if (x->nnodes == x->cap) {
+        x->cap = x->cap ? 2 * x->cap : 32;
+        x->nodes = realloc(x->nodes,
+                           (size_t)x->cap * sizeof(*x->nodes));
+        if (x->nodes == NULL) {
+            ffc_fmt_fatal("out of memory");
+        }
+    }
+    n = &x->nodes[x->nnodes++];
+    n->kind = kind;
+    n->rep = rep;
+    n->w = w;
+    n->d = d;
+    n->e = e;
+    n->str = 0;
+    n->len = 0;
+}
+
+static void ffc_fmt_pool(struct ffc_xfer *x, char c) {
+    if (x->pool_len == x->pool_cap) {
+        x->pool_cap = x->pool_cap ? 2 * x->pool_cap : 64;
+        x->pool = realloc(x->pool, (size_t)x->pool_cap);
+        if (x->pool == NULL) {
+            ffc_fmt_fatal("out of memory");
+        }
+    }
+    x->pool[x->pool_len++] = c;
+}
+
+struct ffc_fmt_src {
+    const char *s;
+    long long n;
+    long long i;
+};
+
+static int ffc_fmt_peek(struct ffc_fmt_src *f) {
+    while (f->i < f->n && f->s[f->i] == ' ') {
+        f->i++;
+    }
+    if (f->i >= f->n) {
+        return -1;
+    }
+    return toupper((unsigned char)f->s[f->i]);
+}
+
+static int ffc_fmt_int(struct ffc_fmt_src *f) {
+    int v = -1;
+    while (ffc_fmt_peek(f) >= '0' && ffc_fmt_peek(f) <= '9') {
+        if (v < 0) {
+            v = 0;
+        }
+        v = 10 * v + (f->s[f->i] - '0');
+        f->i++;
+    }
+    return v;
+}
+
+static void ffc_fmt_bad(const char *why) {
+    char msg[128];
+    snprintf(msg, sizeof msg, "%s in format", why);
+    ffc_fmt_fatal(msg);
+}
+
+/* w, w.d and w.dEe of a data edit descriptor. need_w and
+ * need_d say which parts the descriptor requires. */
+static void ffc_fmt_wde(struct ffc_xfer *x,
+                        struct ffc_fmt_src *f, int kind,
+                        int rep, int need_w, int need_d,
+                        int allow_e) {
+    int w = ffc_fmt_int(f);
+    int d = -1;
+    int e = -1;
+    if (w < 0 && need_w) {
+        ffc_fmt_bad("Nonnegative width required");
+    }
+    if (ffc_fmt_peek(f) == '.') {
+        f->i++;
+        d = ffc_fmt_int(f);
+        if (d < 0) {
+            ffc_fmt_bad("Nonnegative digit count required");
+        }
+        if (allow_e && ffc_fmt_peek(f) == 'E') {
+            f->i++;
+            e = ffc_fmt_int(f);
+            if (e <= 0) {
+                ffc_fmt_bad("Positive exponent width required");
+            }
+        }
+    } else if (need_d && w != 0) {
+        ffc_fmt_bad("Period required");
+    }
+    ffc_fmt_add(x, kind, rep, w, d, e);
+}
+
+static void ffc_fmt_parse_list(struct ffc_xfer *x,
+                               struct ffc_fmt_src *f,
+                               int depth) {
+    for (;;) {
+        int c = ffc_fmt_peek(f);
+        int rep = -1;
+        int neg = 0;
+        if (c == ',') {
+            f->i++;
+            continue;
+        }
+        if (c < 0) {
+            ffc_fmt_bad("Missing closing parenthesis");
+        }
+        if (c == ')') {
+            f->i++;
+            return;
+        }
+        if (c == '-' || c == '+') {
+            neg = c == '-';
+            f->i++;
+            rep = ffc_fmt_int(f);
+            if (rep < 0 || ffc_fmt_peek(f) != 'P') {
+                ffc_fmt_bad("Expected P edit descriptor");
+            }
+        } else if (c == '*') {
+            f->i++;
+            if (ffc_fmt_peek(f) != '(') {
+                ffc_fmt_bad("Expected '(' after '*'");
+            }
+            rep = -2;
+        } else {
+            rep = ffc_fmt_int(f);
+        }
+        c = ffc_fmt_peek(f);
+        if (c < 0) {
+            ffc_fmt_bad("Missing closing parenthesis");
+        }
+        f->i++;
+        if (c == '(') {
+            int start = x->nnodes;
+            if (depth + 1 >= FFC_GROUP_DEPTH) {
+                ffc_fmt_bad("Format nested too deeply");
+            }
+            /* An unlimited group counts down from -1, so it
+             * never reaches zero. */
+            ffc_fmt_add(x, FFC_FK_GSTART,
+                        rep == -2 ? -1 : rep < 0 ? 1 : rep,
+                        0, 0, 0);
+            ffc_fmt_parse_list(x, f, depth + 1);
+            ffc_fmt_add(x, FFC_FK_GEND, 0, 0, 0, 0);
+            if (depth == 0) {
+                x->rev = start;
+            }
+            continue;
+        }
+        if (c == '\'' || c == '"') {
+            int q = c;
+            int start = x->pool_len;
+            for (;;) {
+                if (f->i >= f->n) {
+                    ffc_fmt_bad("Unterminated string");
+                }
+                if (f->s[f->i] == q) {
+                    if (f->i + 1 < f->n && f->s[f->i + 1] == q) {
+                        ffc_fmt_pool(x, (char)q);
+                        f->i += 2;
+                        continue;
+                    }
+                    f->i++;
+                    break;
+                }
+                ffc_fmt_pool(x, f->s[f->i++]);
+            }
+            ffc_fmt_add(x, FFC_FK_STR, 1, 0, 0, 0);
+            x->nodes[x->nnodes - 1].str = start;
+            x->nodes[x->nnodes - 1].len = x->pool_len - start;
+            continue;
+        }
+        switch (c) {
+        case 'H': {
+            int start = x->pool_len;
+            int k;
+            if (rep <= 0) {
+                ffc_fmt_bad("Positive count required before H");
+            }
+            for (k = 0; k < rep; k++) {
+                if (f->i >= f->n) {
+                    ffc_fmt_bad("H edit descriptor too long");
+                }
+                ffc_fmt_pool(x, f->s[f->i++]);
+            }
+            ffc_fmt_add(x, FFC_FK_STR, 1, 0, 0, 0);
+            x->nodes[x->nnodes - 1].str = start;
+            x->nodes[x->nnodes - 1].len = rep;
+            continue;
+        }
+        case 'P':
+            if (rep < 0) {
+                ffc_fmt_bad("Scale factor required before P");
+            }
+            ffc_fmt_add(x, FFC_FK_P, 1, neg ? -rep : rep, 0, 0);
+            continue;
+        case 'X':
+            ffc_fmt_add(x, FFC_FK_X, 1, rep < 0 ? 1 : rep, 0, 0);
+            continue;
+        case '/':
+            ffc_fmt_add(x, FFC_FK_SLASH, rep < 0 ? 1 : rep,
+                        0, 0, 0);
+            continue;
+        case ':':
+            ffc_fmt_add(x, FFC_FK_COLON, 1, 0, 0, 0);
+            continue;
+        }
+        if (rep == 0) {
+            ffc_fmt_bad("Zero repeat count");
+        }
+        if (rep < 0) {
+            rep = 1;
+        }
+        switch (c) {
+        case 'I':
+            ffc_fmt_wde(x, f, FFC_FK_I, rep, 1, 0, 0);
+            break;
+        case 'O':
+            ffc_fmt_wde(x, f, FFC_FK_O, rep, 1, 0, 0);
+            break;
+        case 'Z':
+            ffc_fmt_wde(x, f, FFC_FK_Z, rep, 1, 0, 0);
+            break;
+        case 'B':
+            c = ffc_fmt_peek(f);
+            if (c == 'N' || c == 'Z') {
+                f->i++;
+                ffc_fmt_add(x, c == 'N' ? FFC_FK_BN : FFC_FK_BZ,
+                            1, 0, 0, 0);
+            } else {
+                ffc_fmt_wde(x, f, FFC_FK_B, rep, 1, 0, 0);
+            }
+            break;
+        case 'F':
+            ffc_fmt_wde(x, f, FFC_FK_F, rep, 1, 1, 0);
+            break;
+        case 'E':
+            c = ffc_fmt_peek(f);
+            if (c == 'N' || c == 'S') {
+                f->i++;
+                ffc_fmt_wde(x, f,
+                            c == 'N' ? FFC_FK_EN : FFC_FK_ES,
+                            rep, 1, 1, 1);
+            } else if (c == 'X') {
+                ffc_fmt_bad("EX edit descriptor not supported");
+            } else {
+                ffc_fmt_wde(x, f, FFC_FK_E, rep, 1, 1, 1);
+            }
+            break;
+        case 'D':
+            c = ffc_fmt_peek(f);
+            if (c == 'C' || c == 'P') {
+                f->i++;
+                ffc_fmt_add(x, c == 'C' ? FFC_FK_DC : FFC_FK_DP,
+                            1, 0, 0, 0);
+            } else if (c == 'T') {
+                ffc_fmt_bad("DT edit descriptor not supported");
+            } else {
+                ffc_fmt_wde(x, f, FFC_FK_D, rep, 1, 1, 0);
+            }
+            break;
+        case 'G':
+            ffc_fmt_wde(x, f, FFC_FK_G, rep, 1, 0, 1);
+            break;
+        case 'L':
+            ffc_fmt_wde(x, f, FFC_FK_L, rep, 0, 0, 0);
+            break;
+        case 'A':
+            ffc_fmt_wde(x, f, FFC_FK_A, rep, 0, 0, 0);
+            break;
+        case 'T': {
+            int k;
+            c = ffc_fmt_peek(f);
+            k = FFC_FK_T;
+            if (c == 'L' || c == 'R') {
+                f->i++;
+                k = c == 'L' ? FFC_FK_TL : FFC_FK_TR;
+            }
+            ffc_fmt_add(x, k, 1, ffc_fmt_int(f), 0, 0);
+            if (x->nodes[x->nnodes - 1].w < 0 ||
+                (k == FFC_FK_T &&
+                 x->nodes[x->nnodes - 1].w == 0)) {
+                ffc_fmt_bad("Positive width required with T");
+            }
+            break;
+        }
+        case 'S':
+            c = ffc_fmt_peek(f);
+            if (c == 'P') {
+                f->i++;
+                ffc_fmt_add(x, FFC_FK_SP, 1, 0, 0, 0);
+            } else if (c == 'S') {
+                f->i++;
+                ffc_fmt_add(x, FFC_FK_SS, 1, 0, 0, 0);
+            } else {
+                ffc_fmt_add(x, FFC_FK_S, 1, 0, 0, 0);
+            }
+            break;
+        case 'R':
+            ffc_fmt_bad("Rounding edit descriptor not supported");
+            break;
+        default:
+            ffc_fmt_bad("Unexpected element");
+        }
+    }
+}
+
+static void ffc_fmt_parse(struct ffc_xfer *x, const char *s,
+                          long long n) {
+    struct ffc_fmt_src f;
+    f.s = s;
+    f.n = n;
+    f.i = 0;
+    x->nnodes = 0;
+    x->pool_len = 0;
+    x->rev = 0;
+    if (ffc_fmt_peek(&f) != '(') {
+        ffc_fmt_bad("Missing initial left parenthesis");
+    }
+    f.i++;
+    ffc_fmt_parse_list(x, &f, 0);
+    ffc_fmt_add(x, FFC_FK_END, 0, 0, 0, 0);
+}
+
+static void ffc_rec_reserve(struct ffc_xfer *x, long long n) {
+    if (n <= x->rcap) {
+        return;
+    }
+    while (x->rcap < n) {
+        x->rcap = x->rcap ? 2 * x->rcap : 256;
+    }
+    x->rec = realloc(x->rec, (size_t)x->rcap);
+    if (x->rec == NULL) {
+        ffc_fmt_fatal("out of memory");
+    }
+}
+
+static void ffc_rec_put(struct ffc_xfer *x, const char *s,
+                        long long n) {
+    long long end = x->rpos + n;
+    if (x->ibuf != NULL && end > x->ilen) {
+        ffc_fmt_fatal("End of record");
+    }
+    ffc_rec_reserve(x, end);
+    if (x->rpos > x->rlen) {
+        memset(x->rec + x->rlen, ' ',
+               (size_t)(x->rpos - x->rlen));
+    }
+    memcpy(x->rec + x->rpos, s, (size_t)n);
+    x->rpos = end;
+    if (end > x->rlen) {
+        x->rlen = end;
+    }
+}
+
+static void ffc_rec_fill(struct ffc_xfer *x, char c,
+                         long long n) {
+    char buf[64];
+    memset(buf, c, sizeof buf);
+    while (n > 0) {
+        long long k = n < 64 ? n : 64;
+        ffc_rec_put(x, buf, k);
+        n -= k;
+    }
+}
+
+/* Ends the current record. newline is 0 only for the record a
+ * nonadvancing WRITE leaves open. */
+static void ffc_rec_emit(struct ffc_xfer *x, int newline) {
+    if (x->ibuf != NULL) {
+        char *dst;
+        if (x->irec >= x->nrec) {
+            ffc_fmt_fatal("End of file");
+        }
+        dst = x->ibuf + x->irec * x->ilen;
+        memcpy(dst, x->rec, (size_t)x->rlen);
+        memset(dst + x->rlen, ' ', (size_t)(x->ilen - x->rlen));
+        x->irec++;
+    } else if (x->fp != NULL) {
+        if (x->rlen > 0) {
+            fwrite(x->rec, 1, (size_t)x->rlen, x->fp);
+        }
+        if (newline) {
+            fputc('\n', x->fp);
+        }
+    }
+    x->rlen = 0;
+    x->rpos = 0;
+}
+
+/* Runs control edit descriptors up to the next data edit
+ * descriptor. at_end is set when no output item remains, and
+ * then a colon or the end of the format also stops. Returns
+ * the data node, or NULL at a stop. */
+static struct ffc_fnode *ffc_fmt_advance(struct ffc_xfer *x,
+                                         int at_end) {
+    for (;;) {
+        struct ffc_fnode *n = &x->nodes[x->pc];
+        switch (n->kind) {
+        case FFC_FK_END:
+            if (at_end) {
+                return NULL;
+            }
+            if (x->pass_items == 0) {
+                ffc_fmt_fatal("Insufficient data descriptors in "
+                              "format after reversion");
+            }
+            ffc_rec_emit(x, 1);
+            x->pc = x->rev;
+            x->gdepth = 0;
+            x->pass_items = 0;
+            continue;
+        case FFC_FK_GSTART:
+            x->gpc[x->gdepth] = x->pc;
+            x->gcnt[x->gdepth] = n->rep;
+            x->gdepth++;
+            x->pc++;
+            continue;
+        case FFC_FK_GEND: {
+            int g = x->gdepth - 1;
+            if (x->gcnt[g] > 0) {
+                x->gcnt[g]--;
+            }
+            if (x->gcnt[g] != 0) {
+                if (at_end && x->gcnt[g] < 0) {
+                    return NULL;
+                }
+                x->pc = x->gpc[g] + 1;
+            } else {
+                x->gdepth--;
+                x->pc++;
+            }
+            continue;
+        }
+        case FFC_FK_STR:
+            ffc_rec_put(x, x->pool + n->str, n->len);
+            break;
+        case FFC_FK_X:
+        case FFC_FK_TR:
+            x->rpos += n->w;
+            break;
+        case FFC_FK_TL:
+            x->rpos = x->rpos > n->w ? x->rpos - n->w : 0;
+            break;
+        case FFC_FK_T:
+            x->rpos = n->w - 1;
+            break;
+        case FFC_FK_SLASH: {
+            int k;
+            for (k = 0; k < n->rep; k++) {
+                ffc_rec_emit(x, 1);
+            }
+            break;
+        }
+        case FFC_FK_COLON:
+            if (at_end) {
+                return NULL;
+            }
+            break;
+        case FFC_FK_S:
+        case FFC_FK_SS:
+            x->sign_plus = 0;
+            break;
+        case FFC_FK_SP:
+            x->sign_plus = 1;
+            break;
+        case FFC_FK_P:
+            x->scale = n->w;
+            break;
+        case FFC_FK_BN:
+        case FFC_FK_BZ:
+            break;
+        case FFC_FK_DC:
+            x->dec_comma = 1;
+            break;
+        case FFC_FK_DP:
+            x->dec_comma = 0;
+            break;
+        default:
+            if (at_end) {
+                return NULL;
+            }
+            if (x->rep_left == 0) {
+                x->rep_left = n->rep;
+            }
+            x->rep_left--;
+            if (x->rep_left == 0) {
+                x->pc++;
+            }
+            x->pass_items++;
+            return n;
+        }
+        x->pc++;
+    }
+}
+
+static void ffc_xfer_start(struct ffc_xfer *x, const char *fmt,
+                           long long fmt_len) {
+    ffc_fmt_parse(x, fmt, fmt_len);
+    x->pc = 0;
+    x->rep_left = 0;
+    x->gdepth = 0;
+    x->pass_items = 0;
+    x->item = 0;
+    x->sign_plus = 0;
+    x->scale = 0;
+    x->dec_comma = 0;
+    x->rlen = 0;
+    x->rpos = 0;
+}
+
+static struct ffc_xfer *ffc_xfer_push(void) {
+    if (ffc_xfer_depth >= FFC_FMT_DEPTH) {
+        ffc_fmt_fatal("formatted transfers nested too deeply");
+    }
+    return &ffc_xfers[ffc_xfer_depth++];
+}
+
+/* SIGN= of an OPEN: plus 1 is SIGN='PLUS', 0 SUPPRESS or
+ * PROCESSOR_DEFINED, which print no optional plus sign. */
+void _ffc_unit_set_sign(int unit, int plus) {
+    if (ffc_unit_valid(unit)) {
+        ffc_units[unit].sign_plus = plus;
+    }
+}
+
+/* Begins a formatted WRITE or PRINT on an external unit. A
+ * nonadvancing transfer (advance 0) leaves its last record
+ * open. */
+void _ffc_fmt_begin(int unit, const char *fmt,
+                    long long fmt_len, int advance) {
+    struct ffc_xfer *x = ffc_xfer_push();
+    x->fp = _ffc_unit_file(unit);
+    x->ibuf = NULL;
+    x->advance = advance;
+    ffc_xfer_start(x, fmt, fmt_len);
+    if (ffc_unit_valid(unit)) {
+        x->sign_plus = ffc_units[unit].sign_plus;
+    }
+    ffc_unit_last_status = x->fp == NULL ? FFC_IOSTAT_NOUNIT : 0;
+}
+
+/* Begins a formatted WRITE to an internal file of nrec records
+ * of reclen characters each, the elements of a character array
+ * or a single character variable (nrec 1). */
+void _ffc_fmt_begin_internal(char *buf, long long reclen,
+                             long long nrec, const char *fmt,
+                             long long fmt_len) {
+    struct ffc_xfer *x = ffc_xfer_push();
+    x->fp = NULL;
+    x->ibuf = buf;
+    x->ilen = reclen;
+    x->nrec = nrec;
+    x->irec = 0;
+    x->advance = 1;
+    ffc_xfer_start(x, fmt, fmt_len);
+    ffc_unit_last_status = 0;
+}
+
+int _ffc_fmt_end(void) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    ffc_fmt_advance(x, 1);
+    if (x->ibuf != NULL) {
+        if (x->rlen > 0 || x->irec == 0) {
+            ffc_rec_emit(x, 1);
+        }
+    } else {
+        /* A nonadvancing record keeps trailing positioning
+         * blanks, since later output continues after them. */
+        if (!x->advance && x->rpos > x->rlen) {
+            ffc_rec_fill(x, ' ', 0);
+            ffc_rec_put(x, "", 0);
+        }
+        ffc_rec_emit(x, x->advance);
+    }
+    ffc_xfer_depth--;
+    return ffc_unit_last_status;
+}
+
+static void ffc_fmt_type_error(struct ffc_xfer *x,
+                               const char *want,
+                               const char *got) {
+    char msg[160];
+    snprintf(msg, sizeof msg,
+             "Expected %s for item %d in formatted transfer, "
+             "got %s", want, x->item, got);
+    ffc_fmt_fatal(msg);
+}
+
+/* Right-justifies text in a field of width w, or fills it with
+ * asterisks when the text does not fit. w 0 is the minimal
+ * width. */
+static void ffc_put_field(struct ffc_xfer *x, const char *s,
+                          int n, int w) {
+    if (w == 0) {
+        ffc_rec_put(x, s, n);
+    } else if (n > w) {
+        ffc_rec_fill(x, '*', w);
+    } else {
+        ffc_rec_fill(x, ' ', w - n);
+        ffc_rec_put(x, s, n);
+    }
+}
+
+static void ffc_put_int(struct ffc_xfer *x, struct ffc_fnode *n,
+                        long long v, int bits) {
+    char digits[80];
+    char out[96];
+    unsigned long long u;
+    int nd = 0;
+    int len = 0;
+    int k;
+    int radix = 10;
+    if (n->kind == FFC_FK_B) {
+        radix = 2;
+    } else if (n->kind == FFC_FK_O) {
+        radix = 8;
+    } else if (n->kind == FFC_FK_Z) {
+        radix = 16;
+    }
+    if (radix == 10) {
+        u = v < 0 ? 0ULL - (unsigned long long)v
+                  : (unsigned long long)v;
+    } else {
+        u = (unsigned long long)v;
+        if (bits < 64) {
+            u &= (1ULL << bits) - 1ULL;
+        }
+    }
+    while (u != 0) {
+        digits[nd++] = "0123456789ABCDEF"[u % radix];
+        u /= radix;
+    }
+    if (n->d < 0 && nd == 0) {
+        digits[nd++] = '0';
+    }
+    /* Zero under Iw.0 has no digits, and a field of width 0
+     * then still holds one blank (13.7.2.2). */
+    if (nd == 0 && n->d <= 0 && n->w == 0 &&
+        !(radix == 10 && x->sign_plus)) {
+        ffc_rec_put(x, " ", 1);
+        return;
+    }
+    if (radix == 10 && v < 0) {
+        out[len++] = '-';
+    } else if (radix == 10 && x->sign_plus) {
+        out[len++] = '+';
+    }
+    for (k = nd; k < n->d && len < 90; k++) {
+        out[len++] = '0';
+    }
+    while (nd > 0) {
+        out[len++] = digits[--nd];
+    }
+    ffc_put_field(x, out, len, n->w);
+}
+
+static void ffc_put_special(struct ffc_xfer *x, double v, int w) {
+    char out[16];
+    int len = 0;
+    if (ffc_isnan(v)) {
+        ffc_put_field(x, "NaN", 3, w);
+        return;
+    }
+    if (ffc_signbit(v)) {
+        out[len++] = '-';
+    } else if (x->sign_plus) {
+        out[len++] = '+';
+    }
+    if (w == 0 || w - len >= 8) {
+        memcpy(out + len, "Infinity", 8);
+        len += 8;
+    } else {
+        memcpy(out + len, "Inf", 3);
+        len += 3;
+    }
+    ffc_put_field(x, out, len, w);
+}
+
+/* Builds the sign prefix and returns its length. */
+static int ffc_sign(struct ffc_xfer *x, int neg, char *out) {
+    if (neg) {
+        out[0] = '-';
+        return 1;
+    }
+    if (x->sign_plus) {
+        out[0] = '+';
+        return 1;
+    }
+    return 0;
+}
+
+/* Puts digits and a decimal point, dropping an optional leading
+ * zero when the field is one character short. */
+static void ffc_put_number(struct ffc_xfer *x, char *body,
+                           int len, int w) {
+    int k;
+    if (x->dec_comma) {
+        for (k = 0; k < len; k++) {
+            if (body[k] == '.') {
+                body[k] = ',';
+            }
+        }
+    }
+    if (w > 0 && len > w) {
+        for (k = 0; k + 1 < len; k++) {
+            if (body[k] == '0' &&
+                (body[k + 1] == '.' || body[k + 1] == ',')) {
+                memmove(body + k, body + k + 1,
+                        (size_t)(len - k - 1));
+                len--;
+                break;
+            }
+            if (body[k] != '+' && body[k] != '-') {
+                break;
+            }
+        }
+    }
+    ffc_put_field(x, body, len, w);
+}
+
+static void ffc_put_f(struct ffc_xfer *x, double v, int w, int d,
+                      int scale) {
+    char tmp[400];
+    char out[420];
+    int neg = ffc_signbit(v) != 0;
+    int len;
+    int k;
+    double a = ffc_fabs(v);
+    if (scale != 0) {
+        a *= ffc_pow10(scale);
+    }
+    snprintf(tmp, sizeof tmp, "%.*f", d, a);
+    len = ffc_sign(x, neg, out);
+    for (k = 0; tmp[k] != '\0' && len < 410; k++) {
+        out[len++] = tmp[k];
+    }
+    if (d == 0) {
+        out[len++] = '.';
+    }
+    ffc_put_number(x, out, len, w);
+}
+
+/* Mantissa digits and decimal exponent of |v| rounded to nd
+ * significant digits, so that |v| ~ 0.d1d2... * 10**exp. */
+static int ffc_sig_digits(double a, int nd, char *digits) {
+    char tmp[64];
+    int k;
+    int j = 0;
+    if (nd < 1) {
+        nd = 1;
+    }
+    if (nd > 40) {
+        nd = 40;
+    }
+    snprintf(tmp, sizeof tmp, "%.*e", nd - 1, a);
+    for (k = 0; tmp[k] != 'e'; k++) {
+        if (tmp[k] != '.') {
+            digits[j++] = tmp[k];
+        }
+    }
+    digits[j] = '\0';
+    if (a == 0.0) {
+        return 0;
+    }
+    return atoi(tmp + k + 1) + 1;
+}
+
+static void ffc_put_exp_field(struct ffc_xfer *x, char *out,
+                              int len, int exp, int e,
+                              char letter, int w) {
+    char ebuf[16];
+    int ae = exp < 0 ? -exp : exp;
+    int ed = e < 0 ? 2 : e;
+    int k;
+    int fits = 1;
+    snprintf(ebuf, sizeof ebuf, "%d", ae);
+    if ((int)strlen(ebuf) > ed) {
+        if (e < 0 && ae <= 999) {
+            ed = 3;
+            letter = 0;
+        } else {
+            fits = 0;
+        }
+    }
+    if (!fits) {
+        ffc_rec_fill(x, '*', w > 0 ? w : len + ed + 2);
+        return;
+    }
+    if (letter) {
+        out[len++] = letter;
+    }
+    out[len++] = exp < 0 ? '-' : '+';
+    for (k = (int)strlen(ebuf); k < ed; k++) {
+        out[len++] = '0';
+    }
+    for (k = 0; ebuf[k] != '\0'; k++) {
+        out[len++] = ebuf[k];
+    }
+    ffc_put_number(x, out, len, w);
+}
+
+static void ffc_put_e(struct ffc_xfer *x, double v, int w, int d,
+                      int e, char letter, int scale) {
+    char digits[64];
+    char out[128];
+    int neg = ffc_signbit(v) != 0;
+    double a = ffc_fabs(v);
+    int len;
+    int nd;
+    int exp;
+    int k;
+    int j = 0;
+    if (scale <= -d || scale >= d + 2) {
+        ffc_fmt_fatal("Scale factor out of range in format");
+    }
+    nd = scale > 0 ? d + 1 : d + scale;
+    exp = ffc_sig_digits(a, nd, digits);
+    if (a == 0.0) {
+        exp = 0;
+    } else {
+        exp -= scale;
+    }
+    len = ffc_sign(x, neg, out);
+    if (scale > 0) {
+        for (k = 0; k < scale; k++) {
+            out[len++] = digits[j++];
+        }
+        out[len++] = '.';
+        while (digits[j] != '\0') {
+            out[len++] = digits[j++];
+        }
+    } else {
+        out[len++] = '0';
+        out[len++] = '.';
+        for (k = 0; k < -scale; k++) {
+            out[len++] = '0';
+        }
+        while (digits[j] != '\0' && d + scale > 0) {
+            out[len++] = digits[j++];
+        }
+    }
+    ffc_put_exp_field(x, out, len, exp, e, letter, w);
+}
+
+static void ffc_put_es(struct ffc_xfer *x, double v, int w, int d,
+                       int e) {
+    char digits[64];
+    char out[128];
+    int neg = ffc_signbit(v) != 0;
+    int len;
+    int exp;
+    int j = 1;
+    exp = ffc_sig_digits(ffc_fabs(v), d + 1, digits) - 1;
+    if (v == 0.0) {
+        exp = 0;
+    }
+    len = ffc_sign(x, neg, out);
+    out[len++] = digits[0];
+    out[len++] = '.';
+    while (digits[j] != '\0') {
+        out[len++] = digits[j++];
+    }
+    ffc_put_exp_field(x, out, len, exp, e, 'E', w);
+}
+
+static void ffc_put_en(struct ffc_xfer *x, double v, int w, int d,
+                       int e) {
+    char digits[64];
+    char out[128];
+    int neg = ffc_signbit(v) != 0;
+    double a = ffc_fabs(v);
+    int len;
+    int exp;
+    int lead;
+    int j = 0;
+    int k;
+    exp = ffc_sig_digits(a, d + 3, digits) - 1;
+    if (a == 0.0) {
+        exp = 0;
+    }
+    lead = ((exp % 3) + 3) % 3 + 1;
+    if (ffc_sig_digits(a, lead + d, digits) - 1 != exp &&
+        a != 0.0) {
+        exp++;
+        lead = ((exp % 3) + 3) % 3 + 1;
+        ffc_sig_digits(a, lead + d, digits);
+    }
+    len = ffc_sign(x, neg, out);
+    for (k = 0; k < lead; k++) {
+        out[len++] = digits[j] != '\0' ? digits[j++] : '0';
+    }
+    out[len++] = '.';
+    while (digits[j] != '\0') {
+        out[len++] = digits[j++];
+    }
+    ffc_put_exp_field(x, out, len, exp - lead + 1, e, 'E', w);
+}
+
+/* Gw.d for a real value (13.7.5.2.3): F editing with n trailing
+ * blanks when the value rounded to d digits lies in
+ * [0.1, 10**d), E editing otherwise. */
+static void ffc_put_g(struct ffc_xfer *x, double v, int w, int d,
+                      int e) {
+    char digits[64];
+    int n = e < 0 ? 4 : e + 2;
+    int exp;
+    int width = w;
+    if (d < 0) {
+        d = w == 0 ? 9 : 0;
+    }
+    if (v == 0.0) {
+        exp = 1;
+    } else {
+        exp = ffc_sig_digits(ffc_fabs(v), d, digits);
+    }
+    if (exp >= 0 && exp <= d) {
+        int fw = w == 0 ? 0 : w - n;
+        int fd = d - exp;
+        if (v == 0.0) {
+            fd = d - 1;
+        }
+        ffc_put_f(x, v, fw, fd, 0);
+        if (w > 0) {
+            ffc_rec_fill(x, ' ', n);
+        }
+        return;
+    }
+    (void)width;
+    ffc_put_e(x, v, w, d, e, 'E', x->scale);
+}
+
+static void ffc_put_real(struct ffc_xfer *x, struct ffc_fnode *n,
+                         double v, int kind) {
+    int w = n->w;
+    if (ffc_isnan(v) || ffc_isinf(v)) {
+        ffc_put_special(x, v, w);
+        return;
+    }
+    switch (n->kind) {
+    case FFC_FK_F:
+        ffc_put_f(x, v, w, n->d, x->scale);
+        break;
+    case FFC_FK_E:
+        ffc_put_e(x, v, w, n->d, n->e, 'E', x->scale);
+        break;
+    case FFC_FK_D:
+        ffc_put_e(x, v, w, n->d, -1, 'D', x->scale);
+        break;
+    case FFC_FK_ES:
+        ffc_put_es(x, v, w, n->d, n->e);
+        break;
+    case FFC_FK_EN:
+        ffc_put_en(x, v, w, n->d, n->e);
+        break;
+    case FFC_FK_G:
+        if (w == 0) {
+            ffc_put_g(x, v, 0, kind == 8 ? 17 : 9, -1);
+        } else {
+            ffc_put_g(x, v, w, n->d, n->e);
+        }
+        break;
+    default:
+        ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"
+                           : n->kind == FFC_FK_A ? "CHARACTER"
+                           : "INTEGER", "REAL");
+    }
+}
+
+void _ffc_fmt_int(long long v, int kind) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    struct ffc_fnode *n;
+    x->item++;
+    n = ffc_fmt_advance(x, 0);
+    switch (n->kind) {
+    case FFC_FK_I:
+    case FFC_FK_B:
+    case FFC_FK_O:
+    case FFC_FK_Z:
+        ffc_put_int(x, n, v, 8 * kind);
+        break;
+    case FFC_FK_G: {
+        struct ffc_fnode in = *n;
+        in.kind = FFC_FK_I;
+        in.d = -1;
+        ffc_put_int(x, &in, v, 8 * kind);
+        break;
+    }
+    default:
+        ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"
+                           : n->kind == FFC_FK_A ? "CHARACTER"
+                           : "REAL", "INTEGER");
+    }
+}
+
+void _ffc_fmt_real(double v, int kind) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    struct ffc_fnode *n;
+    x->item++;
+    n = ffc_fmt_advance(x, 0);
+    if (n->kind == FFC_FK_B || n->kind == FFC_FK_O ||
+        n->kind == FFC_FK_Z) {
+        long long bits;
+        if (kind == 4) {
+            float f = (float)v;
+            int i;
+            memcpy(&i, &f, sizeof i);
+            bits = (unsigned int)i;
+        } else {
+            memcpy(&bits, &v, sizeof bits);
+        }
+        ffc_put_int(x, n, bits, 8 * kind);
+        return;
+    }
+    ffc_put_real(x, n, v, kind);
+}
+
+void _ffc_fmt_complex(double re, double im, int kind) {
+    _ffc_fmt_real(re, kind);
+    _ffc_fmt_real(im, kind);
+}
+
+void _ffc_fmt_logical(int v) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    struct ffc_fnode *n;
+    int w;
+    x->item++;
+    n = ffc_fmt_advance(x, 0);
+    if (n->kind != FFC_FK_L && n->kind != FFC_FK_G) {
+        ffc_fmt_type_error(x, n->kind == FFC_FK_A ? "CHARACTER"
+                           : n->kind == FFC_FK_I ? "INTEGER"
+                           : "REAL", "LOGICAL");
+    }
+    w = n->w <= 0 ? 1 : n->w;
+    ffc_rec_fill(x, ' ', w - 1);
+    ffc_rec_put(x, v ? "T" : "F", 1);
+}
+
+void _ffc_fmt_char(const char *s, long long len) {
+    struct ffc_xfer *x = ffc_xfer_top();
+    struct ffc_fnode *n;
+    long long w;
+    x->item++;
+    n = ffc_fmt_advance(x, 0);
+    if (n->kind != FFC_FK_A && n->kind != FFC_FK_G) {
+        ffc_fmt_type_error(x, n->kind == FFC_FK_L ? "LOGICAL"
+                           : n->kind == FFC_FK_I ? "INTEGER"
+                           : "REAL", "CHARACTER");
+    }
+    w = n->w <= 0 ? len : n->w;
+    if (w > len) {
+        ffc_rec_fill(x, ' ', w - len);
+        ffc_rec_put(x, s, len);
+    } else {
+        ffc_rec_put(x, s, w);
+    }
 }
