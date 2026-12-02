@@ -5,6 +5,8 @@ module ffc_suite_group_16
         case_test_session_whole_array_not_compiler
     use ffc_case_test_session_whole_array_ops_compiler, only: &
         case_test_session_whole_array_ops_compiler
+    use ffc_case_test_session_whole_array_print_loop_compiler, only: &
+        case_test_session_whole_array_print_loop_compiler
     use ffc_case_test_session_write_stdout_compiler, only: &
         case_test_session_write_stdout_compiler
     implicit none
@@ -23,6 +25,8 @@ contains
             call case_test_session_whole_array_not_compiler()
         case ("test_session_whole_array_ops_compiler")
             call case_test_session_whole_array_ops_compiler()
+        case ("test_session_whole_array_print_loop_compiler")
+            call case_test_session_whole_array_print_loop_compiler()
         case ("test_session_write_stdout_compiler")
             call case_test_session_write_stdout_compiler()
         case default

@@ -1603,15 +1603,10 @@ contains
         end if
 
         handled = .true.
-        n = int(context%symbols(sym)%array_size, c_int64_t)
-        do k = 0_c_int64_t, n - 1_c_int64_t
-            if (.not. emit_liric_print_space(context%session, error_msg)) return
-            call load_array_linear_element(context, sym, k, value, error_msg)
-            if (len_trim(error_msg) > 0) return
-            call emit_typed_array_print_value(context, vk, value, error_msg)
-            if (len_trim(error_msg) > 0) return
-        end do
-        call set_empty(error_msg)
+        call emit_array_print_loop(context, sym, vk, &
+            i32_immediate(context%session, &
+                          int(context%symbols(sym)%array_size, c_int64_t)), &
+            error_msg)
     end subroutine emit_whole_array_print_items
 
     subroutine emit_allocatable_component_print_items(arena, expr_index, context, &
@@ -1875,6 +1870,7 @@ contains
         logical, intent(out) :: handled
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: value
+        type(assignment_node) :: assignment
         integer :: sym
         integer :: target_sym
         integer :: print_sym
@@ -1948,26 +1944,28 @@ contains
 
         handled = .true.
         if (sym > 0) then
+            ! The ordinary array assignment fills the temporary, as a loop
+            ! where it can, and a loop prints it.
             call create_array_expression_temp(context, vk, int(n), 0, print_sym, &
                                               error_msg)
             if (len_trim(error_msg) > 0) return
-            do k = 0_c_int64_t, n - 1_c_int64_t
-                call lower_array_elementwise_value(arena, expr_index, target_sym, &
-                                                   int(k), context, value, error_msg)
-                if (len_trim(error_msg) > 0) return
-                call store_array_linear_element(context, print_sym, k, value, &
-                                                error_msg)
-                if (len_trim(error_msg) > 0) return
-            end do
-            do k = 0_c_int64_t, n - 1_c_int64_t
-                if (.not. emit_liric_print_space(context%session, error_msg)) &
-                    return
-                call load_array_linear_element(context, print_sym, k, value, &
-                                               error_msg)
-                if (len_trim(error_msg) > 0) return
-                call emit_typed_array_print_value(context, vk, value, error_msg)
-                if (len_trim(error_msg) > 0) return
-            end do
+            if (context%symbols(target_sym)%array_size == int(n)) then
+                context%symbols(print_sym)%array_rank = &
+                    context%symbols(target_sym)%array_rank
+                context%symbols(print_sym)%array_dim_sizes = &
+                    context%symbols(target_sym)%array_dim_sizes
+                context%symbols(print_sym)%array_dim_lowers = 1
+            end if
+            assignment%target_index = 0
+            assignment%value_index = expr_index
+            assignment%line = get_node_line(arena, expr_index)
+            assignment%column = get_node_column(arena, expr_index)
+            call lower_array_whole_assignment(arena, assignment, print_sym, &
+                                              context, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call emit_array_print_loop(context, print_sym, vk, &
+                i32_immediate(context%session, n), error_msg)
+            return
         else
             do k = 0_c_int64_t, n - 1_c_int64_t
                 if (.not. emit_liric_print_space(context%session, error_msg)) &
@@ -4732,6 +4730,13 @@ contains
             call emit_array_value_load(context, vk, addr, value, error_msg)
             return
         end if
+        if (context%symbols(symbol_index)%has_runtime_array_stride) then
+            call lower_runtime_strided_array_element_address(context, &
+                symbol_index, index_value, addr, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call emit_array_value_load(context, vk, addr, value, error_msg)
+            return
+        end if
         if (vk == VALUE_F32) then
             if (.not. emit_f32_array_element_addr(context%session, &
                     context%symbols(symbol_index)%array_size, &
@@ -4746,6 +4751,27 @@ contains
                     index_value, addr, error_msg)) return
             if (.not. emit_liric_f64_load(context%session, addr, value, &
                                           error_msg)) return
+        else if (vk == VALUE_I64) then
+            if (.not. emit_i64_array_element_addr(context%session, &
+                    context%symbols(symbol_index)%array_size, &
+                    context%symbols(symbol_index)%element_address, &
+                    index_value, addr, error_msg)) return
+            if (.not. emit_i64_load(context%session, addr, value, error_msg)) &
+                return
+        else if (vk == VALUE_I8) then
+            if (.not. emit_i8_array_element_addr(context%session, &
+                    context%symbols(symbol_index)%array_size, &
+                    context%symbols(symbol_index)%element_address, &
+                    index_value, addr, error_msg)) return
+            if (.not. emit_i8_load(context%session, addr, value, error_msg)) &
+                return
+        else if (vk == VALUE_I16) then
+            if (.not. emit_i16_array_element_addr(context%session, &
+                    context%symbols(symbol_index)%array_size, &
+                    context%symbols(symbol_index)%element_address, &
+                    index_value, addr, error_msg)) return
+            if (.not. emit_i16_load(context%session, addr, value, error_msg)) &
+                return
         else
             if (.not. emit_i32_array_element_addr(context%session, &
                     context%symbols(symbol_index)%array_size, &

@@ -7420,6 +7420,12 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: sym
         end function symbol_is_runtime_local_array
+        module subroutine emit_array_print_loop(context, sym, vk, extent, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: sym, vk
+            type(lr_operand_desc_t), intent(in) :: extent
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine emit_array_print_loop
         module subroutine emit_runtime_local_array_print(context, sym, vk, error_msg)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: sym, vk
