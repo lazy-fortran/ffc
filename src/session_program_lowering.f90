@@ -9966,6 +9966,29 @@ module session_program_lowering_impl
             logical, intent(in) :: pass_arg
             type(lowering_context_t), intent(in) :: context
         end function resolved_impl_pass_position
+        integer module function proc_component_call_kind(arena, node, context) &
+                result(value_kind)
+            type(ast_arena_t), intent(in) :: arena
+            type(call_or_subscript_node), intent(in) :: node
+            type(lowering_context_t), intent(in) :: context
+        end function proc_component_call_kind
+        module subroutine lower_proc_component_call(arena, node, context, value, &
+                                                    error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(call_or_subscript_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: value
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_proc_component_call
+        module subroutine lower_proc_component_subroutine_call(arena, &
+                symbol_index, type_index, comp_index, arg_indices, context, &
+                error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: symbol_index, type_index, comp_index
+            integer, allocatable, intent(in) :: arg_indices(:)
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_proc_component_subroutine_call
         logical module function is_type_bound_method_call(arena, node, context)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node

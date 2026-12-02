@@ -14,7 +14,8 @@ subroutine case_test_session_proc_pointer_component_associated_compiler()
     ! pointer components. A fresh component reads as disassociated, a bound
     ! component reads as associated, and the two-argument form compares the
     ! stored callee address against the named procedure.
-    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_error_contains, &
+        expect_output_matches_gfortran
     implicit none
     save
 
@@ -123,6 +124,75 @@ subroutine case_test_session_proc_pointer_component_associated_compiler()
         'end program main', &
         'procedure pointer target is not a procedure', &
         scratch_path('ffc_proc_comp_assoc_bad_target_test'))) stop 1
+
+    ! obj%p(args) and call obj%p(args) through NOPASS procedure-pointer
+    ! components with integer, real and real(8) function and subroutine
+    ! interfaces.
+    if (.not. expect_output_matches_gfortran( &
+        'module m4'//new_line('a')// &
+        '  implicit none'//new_line('a')// &
+        '  abstract interface'//new_line('a')// &
+        '    real function area_i(r)'//new_line('a')// &
+        '      real, intent(in) :: r'//new_line('a')// &
+        '    end function area_i'//new_line('a')// &
+        '    integer function count_i(n)'//new_line('a')// &
+        '      integer, intent(in) :: n'//new_line('a')// &
+        '    end function count_i'//new_line('a')// &
+        '    real(8) function scale_i(x, y)'//new_line('a')// &
+        '      real(8), intent(in) :: x, y'//new_line('a')// &
+        '    end function scale_i'//new_line('a')// &
+        '    subroutine act_i(x)'//new_line('a')// &
+        '      integer, intent(inout) :: x'//new_line('a')// &
+        '    end subroutine act_i'//new_line('a')// &
+        '  end interface'//new_line('a')// &
+        '  type :: shape'//new_line('a')// &
+        '    procedure(area_i), pointer, nopass :: area => null()'//new_line('a')// &
+        '    procedure(count_i), pointer, nopass :: sides => null()'//new_line('a')// &
+        '    procedure(scale_i), pointer, nopass :: scale => null()'//new_line('a')// &
+        '    procedure(act_i), pointer, nopass :: act => null()'//new_line('a')// &
+        '  end type shape'//new_line('a')// &
+        'contains'//new_line('a')// &
+        '  real function circle(r)'//new_line('a')// &
+        '    real, intent(in) :: r'//new_line('a')// &
+        '    circle = 3.0*r*r'//new_line('a')// &
+        '  end function circle'//new_line('a')// &
+        '  real function square(r)'//new_line('a')// &
+        '    real, intent(in) :: r'//new_line('a')// &
+        '    square = r*r'//new_line('a')// &
+        '  end function square'//new_line('a')// &
+        '  integer function four(n)'//new_line('a')// &
+        '    integer, intent(in) :: n'//new_line('a')// &
+        '    four = 4*n'//new_line('a')// &
+        '  end function four'//new_line('a')// &
+        '  subroutine bump(x)'//new_line('a')// &
+        '    integer, intent(inout) :: x'//new_line('a')// &
+        '    x = x + 10'//new_line('a')// &
+        '  end subroutine bump'//new_line('a')// &
+        '  real(8) function mul(x, y)'//new_line('a')// &
+        '    real(8), intent(in) :: x, y'//new_line('a')// &
+        '    mul = x*y'//new_line('a')// &
+        '  end function mul'//new_line('a')// &
+        'end module m4'//new_line('a')// &
+        'program main'//new_line('a')// &
+        '  use m4'//new_line('a')// &
+        '  implicit none'//new_line('a')// &
+        '  type(shape) :: s'//new_line('a')// &
+        '  real :: a'//new_line('a')// &
+        '  integer :: k'//new_line('a')// &
+        '  s%area => circle'//new_line('a')// &
+        '  s%sides => four'//new_line('a')// &
+        '  s%scale => mul'//new_line('a')// &
+        '  print *, s%area(3.0)'//new_line('a')// &
+        '  a = 2.0*s%area(1.0) + 1.0'//new_line('a')// &
+        '  print *, a, s%sides(2) + 1, s%scale(1.5d0, 2.0d0)'//new_line('a')// &
+        '  s%area => square'//new_line('a')// &
+        '  print *, s%area(3.0), associated(s%area)'//new_line('a')// &
+        '  k = 1'//new_line('a')// &
+        '  s%act => bump'//new_line('a')// &
+        '  call s%act(k)'//new_line('a')// &
+        '  print *, k'//new_line('a')// &
+        'end program main', &
+        'proc_component_call')) stop 1
 
     print *, 'PASS: procedure pointer component associated'
 end subroutine case_test_session_proc_pointer_component_associated_compiler

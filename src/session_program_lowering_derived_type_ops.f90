@@ -3086,6 +3086,10 @@ contains
         integer :: base_var_index
         character(len=:), allocatable :: impl_name, pass_name, err
 
+        if (proc_component_call_kind(arena, node, context) /= 0) then
+            is_type_bound_method_call = .true.
+            return
+        end if
         call method_call_info(arena, node, context, base_var_index, impl_name, &
                               pass_name, is_type_bound_method_call, err)
         ! Keep the method path selected when resolution produced a diagnostic;
@@ -3105,7 +3109,11 @@ contains
         character(len=:), allocatable :: impl_name, pass_name, err
         logical :: found
 
-        value_kind = 0
+        value_kind = proc_component_call_kind(arena, node, context)
+        if (value_kind /= 0) then
+            value_kind = max(value_kind, 0)
+            return
+        end if
         call method_call_info(arena, node, context, base_var_index, impl_name, &
                               pass_name, found, err)
         if (.not. found) return
@@ -3190,6 +3198,17 @@ contains
         call resolve_named_derived_instance(context, var_name, receiver_addr, &
             type_index, symbol_index, nested_receiver, error_msg)
         if (len_trim(error_msg) > 0) return
+        if (.not. nested_receiver) then
+            b = find_derived_component(context, type_index, method_name)
+            if (b > 0) then
+                if (component_kind(context, type_index, b) == VALUE_PROC_PTR) then
+                    call lower_proc_component_subroutine_call(arena, &
+                        symbol_index, type_index, b, arg_indices, context, &
+                        error_msg)
+                    return
+                end if
+            end if
+        end if
         call set_empty(impl_name)
         call set_empty(pass_name)
         pass_arg = .true.
@@ -3302,6 +3321,10 @@ contains
         integer, allocatable :: copyback_indices(:)
         integer :: n, i, k
 
+        if (proc_component_call_kind(arena, node, context) /= 0) then
+            call lower_proc_component_call(arena, node, context, value, error_msg)
+            return
+        end if
         call method_call_info(arena, node, context, base_var_index, impl_name, &
                               pass_name, found, error_msg, receiver_symbol, slot)
         if (len_trim(error_msg) > 0) return
