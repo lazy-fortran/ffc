@@ -454,9 +454,12 @@ contains
         if (.not. node_exists(arena, node_index)) return
 
         if (is_literal(arena, node_index)) then
-            if (.not. is_real_literal(arena, node_index) .and. &
-                .not. is_logical_literal(arena, node_index) .and. &
-                .not. is_character_literal(arena, node_index)) kind = VALUE_I32
+            if (is_real_literal(arena, node_index) .or. &
+                is_logical_literal(arena, node_index) .or. &
+                is_character_literal(arena, node_index)) return
+            kind = VALUE_I32
+            if (operand_has_value_kind(arena, node_index, context, VALUE_I64)) &
+                kind = VALUE_I64
             return
         end if
 
@@ -1673,6 +1676,11 @@ contains
         if (.not. node_exists(arena, node_index)) return
         select type (node => arena%entries(node_index)%node)
         type is (call_or_subscript_node)
+            if (is_integer_huge_call(arena, node, context)) then
+                is_i64_intrinsic_call = integer_operand_kind(arena, &
+                    node%arg_indices(1), context) == VALUE_I64
+                return
+            end if
             if (.not. is_i64_capable_intrinsic(node, context)) return
             is_i64_intrinsic_call = &
                 integer_operand_kind(arena, node_index, context) == VALUE_I64
@@ -1689,6 +1697,20 @@ contains
         if (is_contained_function_reference(node, context)) return
         is_c_sizeof_call = external_procedure_index(context, node%name) <= 0
     end function is_c_sizeof_call
+
+    logical function is_integer_huge_call(arena, node, context) result(is_huge)
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        type(lowering_context_t), intent(in) :: context
+
+        is_huge = .false.
+        if (node%base_expr_index > 0 .or. .not. allocated(node%name)) return
+        if (.not. same_name(node%name, 'huge')) return
+        if (is_contained_function_reference(node, context)) return
+        if (.not. allocated(node%arg_indices)) return
+        if (size(node%arg_indices) /= 1) return
+        is_huge = integer_operand_kind(arena, node%arg_indices(1), context) > 0
+    end function is_integer_huge_call
 
     ! Integer intrinsics whose integer(8) result lower_int_intrinsic_call
     ! computes at 64 bits.
@@ -1847,6 +1869,16 @@ contains
                     same_name(node%name, 'floor')) then
                     call lower_i64_from_f64_intrinsic(arena, node, 'floor', &
                                                       context, value, error_msg)
+                    return
+                end if
+                if (is_integer_huge_call(arena, node, context)) then
+                    block
+                        integer(c_int64_t) :: constant_value
+                        call eval_huge_constant(arena, node, context, &
+                                                constant_value, error_msg)
+                        if (len_trim(error_msg) > 0) return
+                        value = i64_immediate(context%session, constant_value)
+                    end block
                     return
                 end if
                 if (is_i64_capable_intrinsic(node, context)) then
