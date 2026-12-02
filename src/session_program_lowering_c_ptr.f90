@@ -153,6 +153,16 @@ contains
         error_msg = 'c_loc argument was not declared: '//trim(name)
         return
     end if
+    ! A character scalar's address is its descriptor, C wants the bytes.
+    if (context%symbols(symbol_index)%value_kind == VALUE_CHARACTER .and. &
+        .not. context%symbols(symbol_index)%is_array) then
+        block
+            type(lr_operand_desc_t) :: length
+            call char_expr_operands(arena, arg_indices(1), context, value, &
+                                    length, error_msg)
+        end block
+        return
+    end if
     if (context%symbols(symbol_index)%has_address) then
         value = context%symbols(symbol_index)%address
         call set_empty(error_msg)
