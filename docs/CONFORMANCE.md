@@ -528,7 +528,9 @@ The fpm test `test_fortfront_corpus_conformance` runs the full
 `fortfront-f90` and `fortfront-lf` suites through the gauntlet with
 reports under `$TMPDIR`. Passing files need no manifest entry. A new
 FortFront example fails the ffc test until ffc supports it or its
-basename is added to the matching xfail manifest.
+basename is added to the matching xfail manifest. Like the smoke test and
+`test_parity_dashboard`, it carries the fo label `corpus` and runs only
+with `fo test -L corpus` or `fo test --all`.
 
 ### Rejection gate (#663)
 

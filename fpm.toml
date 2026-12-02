@@ -30,6 +30,14 @@ debug-info = "g0"
 pic = "true"
 link = "shared"
 
+# The corpus walkers take minutes and are not part of the edit loop. They run
+# with `fo test -L corpus` or `fo test --all [name]`.
+[extra.fo.test-groups]
+corpus = { tests = ["test/test_conformance_gauntlet_smoke.f90", "test/test_parity_dashboard.f90", "test/test_fortfront_corpus_conformance.f90"] }
+
+[extra.fo.test-defaults]
+exclude = ["corpus"]
+
 # Gremlin's private execution views materialize project files named here.
 # These runtime files are consumed by the CMake/runtime tests, not by FPM's
 # source scanner.
