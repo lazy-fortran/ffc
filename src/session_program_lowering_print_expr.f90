@@ -342,6 +342,7 @@ contains
         type is (call_or_subscript_node)
             if (.not. is_contained_function_reference(node, context) .and. &
                 (node%is_array_access .or. &
+                 is_declared_array_element_ref(node, context) .or. &
                  is_allocatable_element_ref(node, context)) .and. &
                 array_access_value_kind(node, context) == VALUE_CHARACTER) then
                 if (is_allocatable_element_ref(node, context)) then

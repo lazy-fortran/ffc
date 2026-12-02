@@ -554,5 +554,61 @@ subroutine case_test_session_c_interop_compiler()
         '          15   3.0000000000000000     '//new_line('a'), &
         'bindc_module_variable')) stop 18
 
+    ! A character array dummy of a BIND(C) procedure is the C char pointer,
+    ! so C strings are read and written in place for assumed-size,
+    ! runtime-extent and explicit-bound dummies (F2018 18.3.6).
+    if (.not. expect_output_with_c( &
+        'module strs'//new_line('a')// &
+        'use iso_c_binding'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'contains'//new_line('a')// &
+        'integer(c_int) function c_strlen_f(s) bind(c)'//new_line('a')// &
+        'character(kind=c_char), intent(in) :: s(*)'//new_line('a')// &
+        'integer :: i'//new_line('a')// &
+        'i = 1'//new_line('a')// &
+        'do while (s(i) /= c_null_char)'//new_line('a')// &
+        'i = i + 1'//new_line('a')// &
+        'end do'//new_line('a')// &
+        'c_strlen_f = i - 1'//new_line('a')// &
+        'end function'//new_line('a')// &
+        'subroutine upcase(s, n) bind(c)'//new_line('a')// &
+        'integer(c_int), value :: n'//new_line('a')// &
+        'character(kind=c_char), intent(inout) :: s(n)'//new_line('a')// &
+        'integer :: i'//new_line('a')// &
+        'do i = 1, n'//new_line('a')// &
+        'if (s(i) >= ''a'' .and. s(i) <= ''z'') s(i) = achar(iachar(s(i)) - 32)'//new_line('a')// &
+        'end do'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'subroutine show(s) bind(c)'//new_line('a')// &
+        'character(kind=c_char), intent(in) :: s(0:3)'//new_line('a')// &
+        'print *, s(0), s(3)'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'end module'//new_line('a')// &
+        'program main'//new_line('a')// &
+        'use strs'//new_line('a')// &
+        'implicit none'//new_line('a')// &
+        'interface'//new_line('a')// &
+        'subroutine run_c() bind(c)'//new_line('a')// &
+        'end subroutine'//new_line('a')// &
+        'end interface'//new_line('a')// &
+        'call run_c()'//new_line('a')// &
+        'end program main', &
+        '#include <stdio.h>'//new_line('a')// &
+        'int c_strlen_f(const char *);'//new_line('a')// &
+        'void upcase(char *, int);'//new_line('a')// &
+        'void show(const char *);'//new_line('a')// &
+        'void run_c(void) {'//new_line('a')// &
+        '  char buf[] = "hello world";'//new_line('a')// &
+        '  printf("%d\n", c_strlen_f(buf));'//new_line('a')// &
+        '  upcase(buf, 5);'//new_line('a')// &
+        '  printf("%s\n", buf);'//new_line('a')// &
+        '  fflush(stdout);'//new_line('a')// &
+        '  show("wxyz");'//new_line('a')// &
+        '}', &
+        '11'//new_line('a')// &
+        'HELLO world'//new_line('a')// &
+        ' wz'//new_line('a'), &
+        'bindc_char_array_dummy')) stop 19
+
     print *, 'PASS: c_loc / c_associated / c_f_pointer / c_f_strpointer'
 end subroutine case_test_session_c_interop_compiler

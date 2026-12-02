@@ -216,6 +216,11 @@ contains
                 'assumed-shape or assumed-rank character array dummies', error_msg)
             return
         end if
+        if (character_array_is_dummy(context, node) .and. &
+            context%current_proc_bind_c) then
+            call bind_bind_c_character_array_dummy(node, context, error_msg)
+            return
+        end if
         if (character_array_is_dummy(context, node)) then
             call unsupported_feature_error('character array declaration', &
                 node%line, node%column, 'direct LIRIC session does not support '// &
@@ -362,6 +367,62 @@ contains
             node%line, node%column, 'direct LIRIC session does not support '// &
             'character array initializers', error_msg)
     end subroutine decline_character_array_initializer
+
+    subroutine bind_bind_c_character_array_dummy(node, context, error_msg)
+        ! A rank-1 character array dummy of a BIND(C) procedure is a C char
+        ! pointer (F2018 18.3.6): its elements are the caller's contiguous
+        ! storage. An assumed-size or runtime extent leaves the size unknown,
+        ! which element access does not need.
+        type(declaration_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: index, character_length, dim_index
+        integer(c_int64_t) :: lower_value, upper_value
+        character(len=:), allocatable :: bound_error
+
+        call set_empty(error_msg)
+        if (.not. allocated(node%dimension_indices)) return
+        if (size(node%dimension_indices) /= 1) then
+            call unsupported_feature_error('character array declaration', &
+                node%line, node%column, 'direct LIRIC session supports only '// &
+                'rank-1 character array dummies of BIND(C) procedures', error_msg)
+            return
+        end if
+        call declaration_character_length(context, node, character_length, &
+                                          error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (character_length <= 0) character_length = 1
+        index = find_symbol_compat(context, node%var_name)
+        lower_value = 1_c_int64_t
+        upper_value = 0_c_int64_t
+        dim_index = node%dimension_indices(1)
+        if (node_exists(context%arena, dim_index)) then
+            select type (dim_node => context%arena%entries(dim_index)%node)
+            type is (range_expression_node)
+                call eval_i32_constant(context%arena, dim_node%start_index, &
+                                       context, lower_value, error_msg)
+                if (len_trim(error_msg) > 0) return
+                call eval_i32_constant(context%arena, dim_node%end_index, &
+                                       context, upper_value, bound_error)
+                if (len_trim(bound_error) > 0) upper_value = lower_value - 1
+            class default
+                call eval_i32_constant(context%arena, dim_index, context, &
+                                       upper_value, bound_error)
+                if (len_trim(bound_error) > 0) upper_value = 0_c_int64_t
+            end select
+        end if
+        associate (sym => context%symbols(index))
+            sym%value_kind = VALUE_CHARACTER
+            sym%is_array = .true.
+            sym%array_rank = 1
+            sym%character_length = character_length
+            sym%array_lower_bound = int(lower_value)
+            sym%array_dim_lowers(1) = int(lower_value)
+            sym%array_dim_sizes(1) = max(0, int(upper_value - lower_value) + 1)
+            sym%array_size = sym%array_dim_sizes(1)
+            sym%element_address = sym%address
+        end associate
+    end subroutine bind_bind_c_character_array_dummy
 
     logical function character_array_is_dummy(context, node) result(is_dummy)
         type(lowering_context_t), intent(in) :: context
