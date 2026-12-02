@@ -19,6 +19,8 @@ module ffc_suite_group_13
         case_test_session_runtime_any_all_compiler
     use ffc_case_test_session_runtime_archive_compiler, only: &
         case_test_session_runtime_archive_compiler
+    use ffc_case_test_session_runtime_array_io_compiler, only: &
+        case_test_session_runtime_array_io_compiler
     use ffc_case_test_session_runtime_array_section_broadcast_compiler, only: &
         case_test_session_runtime_array_section_broadcast_compiler
     use ffc_case_test_session_runtime_array_section_multidim_compiler, only: &
@@ -93,6 +95,8 @@ contains
             call case_test_session_runtime_any_all_compiler()
         case ("test_session_runtime_archive_compiler")
             call case_test_session_runtime_archive_compiler()
+        case ("test_session_runtime_array_io_compiler")
+            call case_test_session_runtime_array_io_compiler()
         case ("test_session_runtime_array_section_broadcast_compiler")
             call case_test_session_runtime_array_section_broadcast_compiler()
         case ("test_session_runtime_array_section_multidim_compiler")

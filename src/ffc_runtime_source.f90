@@ -1232,6 +1232,15 @@ contains
             '#define FFC_IOSTAT_END (-1)'//NL
         text = text// &
             '#define FFC_IOSTAT_EOR (-2)'//NL
+        text = text// &
+            '#define FFC_IOSTAT_READ_VALUE 5010'//NL
+        text = text//NL
+        text = text// &
+            '/* Text of the last conversion error of a READ, which names the'//NL
+        text = text// &
+            ' * item. */'//NL
+        text = text// &
+            'static char ffc_read_msg[96];'//NL
         text = text//NL
         text = text// &
             '/* Fortran status of the most recent I/O operation. Internal'//NL
@@ -1312,6 +1321,10 @@ contains
             '    case FFC_IOSTAT_WRITE:'//NL
         text = text// &
             '        return "Write failed";'//NL
+        text = text// &
+            '    case FFC_IOSTAT_READ_VALUE:'//NL
+        text = text// &
+            '        return ffc_read_msg;'//NL
         text = text// &
             '    default:'//NL
         text = text// &
@@ -4681,8 +4694,6 @@ contains
         text = text// &
             ' * which is PAD=''YES''. */'//NL
         text = text//NL
-        text = text// &
-            '#define FFC_IOSTAT_READ_VALUE 5010'//NL
         text = text//NL
         text = text// &
             'static void ffc_rd_fail(struct ffc_xfer *x, int status) {'//NL
@@ -4690,6 +4701,51 @@ contains
             '    if (x->status == 0) {'//NL
         text = text// &
             '        x->status = status;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* A value that does not convert, with gfortran''s message for'//NL
+        text = text// &
+            ' * IOMSG= and for the error stop. what is "integer", "real",'//NL
+        text = text// &
+            ' * "logical" or "complex". */'//NL
+        text = text// &
+            'static void ffc_rd_bad(struct ffc_xfer *x, const char *what) {'//NL
+        text = text// &
+            '    if (x->status != 0) {'//NL
+        text = text// &
+            '        return;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    x->status = FFC_IOSTAT_READ_VALUE;'//NL
+        text = text// &
+            '    if (!x->list) {'//NL
+        text = text// &
+            '        snprintf(ffc_read_msg, sizeof ffc_read_msg,'//NL
+        text = text// &
+            '                 "Bad value during %s read",'//NL
+        text = text// &
+            '                 what[0] == ''r'' ? "floating point" : what);'//NL
+        text = text// &
+            '    } else if (what[0] == ''i'') {'//NL
+        text = text// &
+            '        snprintf(ffc_read_msg, sizeof ffc_read_msg,'//NL
+        text = text// &
+            '                 "Bad integer for item %d in list input",'//NL
+        text = text// &
+            '                 x->item);'//NL
+        text = text// &
+            '    } else {'//NL
+        text = text// &
+            '        snprintf(ffc_read_msg, sizeof ffc_read_msg,'//NL
+        text = text// &
+            '                 "Bad %s%s in item %d of list input", what,'//NL
+        text = text// &
+            '                 what[0] == ''r'' ? " number" : " value", x->item);'//NL
         text = text// &
             '    }'//NL
         text = text// &
@@ -4881,18 +4937,6 @@ contains
             '    ffc_unit_last_status = status;'//NL
         text = text// &
             '    if (status != 0 && !x->handles) {'//NL
-        text = text// &
-            '        char msg[96];'//NL
-        text = text// &
-            '        if (status == FFC_IOSTAT_READ_VALUE) {'//NL
-        text = text// &
-            '            snprintf(msg, sizeof msg,'//NL
-        text = text// &
-            '                     "Bad value during read of item %d", x->item);'//NL
-        text = text// &
-            '            ffc_fmt_fatal(msg);'//NL
-        text = text// &
-            '        }'//NL
         text = text// &
             '        ffc_fmt_fatal(ffc_iostat_text(status));'//NL
         text = text// &
@@ -5106,6 +5150,12 @@ contains
             '        x->rpos++;'//NL
         text = text// &
             '        if (r <= 0) {'//NL
+        text = text// &
+            '            snprintf(ffc_read_msg, sizeof ffc_read_msg,'//NL
+        text = text// &
+            '                     "Zero repeat count in item %d of list input",'//NL
+        text = text// &
+            '                     x->item);'//NL
         text = text// &
             '            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
         text = text// &
@@ -5693,7 +5743,7 @@ contains
         text = text// &
             '        if (quoted || !ffc_parse_int(x->tok, 10, &v)) {'//NL
         text = text// &
-            '            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
+            '            ffc_rd_bad(x, "integer");'//NL
         text = text// &
             '            return;'//NL
         text = text// &
@@ -5745,7 +5795,7 @@ contains
         text = text// &
             '        } else if (!ffc_parse_int(x->tok, base, &v)) {'//NL
         text = text// &
-            '            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
+            '            ffc_rd_bad(x, "integer");'//NL
         text = text// &
             '            return;'//NL
         text = text// &
@@ -5778,7 +5828,7 @@ contains
         text = text// &
             '        if (quoted || !ffc_parse_real(x, x->tok, -1, &v)) {'//NL
         text = text// &
-            '            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
+            '            ffc_rd_bad(x, "real");'//NL
         text = text// &
             '            return;'//NL
         text = text// &
@@ -5824,7 +5874,7 @@ contains
         text = text// &
             '                                   &v)) {'//NL
         text = text// &
-            '            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
+            '            ffc_rd_bad(x, "real");'//NL
         text = text// &
             '            return;'//NL
         text = text// &
@@ -5875,7 +5925,7 @@ contains
         text = text// &
             '        x->tok[x->tlen - 1] != '')'') {'//NL
         text = text// &
-            '        ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
+            '        ffc_rd_bad(x, "complex");'//NL
         text = text// &
             '        return;'//NL
         text = text// &
@@ -5887,7 +5937,7 @@ contains
         text = text// &
             '    if (comma == NULL) {'//NL
         text = text// &
-            '        ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
+            '        ffc_rd_bad(x, "complex");'//NL
         text = text// &
             '        return;'//NL
         text = text// &
@@ -5899,7 +5949,7 @@ contains
         text = text// &
             '        !ffc_parse_real(x, comma + 1, -1, &im)) {'//NL
         text = text// &
-            '        ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
+            '        ffc_rd_bad(x, "complex");'//NL
         text = text// &
             '        return;'//NL
         text = text// &
@@ -5932,7 +5982,7 @@ contains
         text = text// &
             '        if (quoted || !ffc_parse_logical(x->tok, &v)) {'//NL
         text = text// &
-            '            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
+            '            ffc_rd_bad(x, "logical");'//NL
         text = text// &
             '            return;'//NL
         text = text// &
@@ -5964,7 +6014,7 @@ contains
         text = text// &
             '        if (!ffc_parse_logical(x->tok, &v)) {'//NL
         text = text// &
-            '            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);'//NL
+            '            ffc_rd_bad(x, "logical");'//NL
         text = text// &
             '            return;'//NL
         text = text// &
@@ -6204,6 +6254,205 @@ contains
             '    }'//NL
         text = text// &
             '    return e;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* ---- Whole-array transfer items ---------------------------- */'//NL
+        text = text//NL
+        text = text// &
+            '/* An array in an I/O list stands for its elements in array'//NL
+        text = text// &
+            ' * element order (F2018 9.5.3.2), which for the contiguous'//NL
+        text = text// &
+            ' * storage passed here is memory order. type is 0 for integer,'//NL
+        text = text// &
+            ' * 1 real, 2 logical and 3 complex, each element kind bytes, or'//NL
+        text = text// &
+            ' * twice that for complex. */'//NL
+        text = text// &
+            'static long long ffc_load_int(const void *p, int kind) {'//NL
+        text = text// &
+            '    switch (kind) {'//NL
+        text = text// &
+            '    case 1: {'//NL
+        text = text// &
+            '        signed char c;'//NL
+        text = text// &
+            '        memcpy(&c, p, 1);'//NL
+        text = text// &
+            '        return c;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    case 2: {'//NL
+        text = text// &
+            '        short h;'//NL
+        text = text// &
+            '        memcpy(&h, p, 2);'//NL
+        text = text// &
+            '        return h;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    case 8: {'//NL
+        text = text// &
+            '        long long v;'//NL
+        text = text// &
+            '        memcpy(&v, p, 8);'//NL
+        text = text// &
+            '        return v;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    default: {'//NL
+        text = text// &
+            '        int i;'//NL
+        text = text// &
+            '        memcpy(&i, p, 4);'//NL
+        text = text// &
+            '        return i;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'static double ffc_load_real(const void *p, int kind) {'//NL
+        text = text// &
+            '    if (kind == 4) {'//NL
+        text = text// &
+            '        float f;'//NL
+        text = text// &
+            '        memcpy(&f, p, 4);'//NL
+        text = text// &
+            '        return f;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '    {'//NL
+        text = text// &
+            '        double d;'//NL
+        text = text// &
+            '        memcpy(&d, p, 8);'//NL
+        text = text// &
+            '        return d;'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_fmt_array(const void *p, long long n, int type,'//NL
+        text = text// &
+            '                    int kind) {'//NL
+        text = text// &
+            '    const char *b = p;'//NL
+        text = text// &
+            '    long long i;'//NL
+        text = text// &
+            '    for (i = 0; i < n; i++) {'//NL
+        text = text// &
+            '        const char *e = b + i * kind * (type == 3 ? 2 : 1);'//NL
+        text = text// &
+            '        switch (type) {'//NL
+        text = text// &
+            '        case 0:'//NL
+        text = text// &
+            '            _ffc_fmt_int(ffc_load_int(e, kind), kind);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case 1:'//NL
+        text = text// &
+            '            _ffc_fmt_real(ffc_load_real(e, kind), kind);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case 2:'//NL
+        text = text// &
+            '            _ffc_fmt_logical(ffc_load_int(e, kind) != 0);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        default:'//NL
+        text = text// &
+            '            _ffc_fmt_complex(ffc_load_real(e, kind),'//NL
+        text = text// &
+            '                             ffc_load_real(e + kind, kind), kind);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_fmt_char_array(const char *p, long long n,'//NL
+        text = text// &
+            '                         long long len) {'//NL
+        text = text// &
+            '    long long i;'//NL
+        text = text// &
+            '    for (i = 0; i < n; i++) {'//NL
+        text = text// &
+            '        _ffc_fmt_char(p + i * len, len);'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_rd_array(void *p, long long n, int type, int kind) {'//NL
+        text = text// &
+            '    char *b = p;'//NL
+        text = text// &
+            '    long long i;'//NL
+        text = text// &
+            '    for (i = 0; i < n; i++) {'//NL
+        text = text// &
+            '        switch (type) {'//NL
+        text = text// &
+            '        case 0:'//NL
+        text = text// &
+            '            _ffc_rd_int(b + i * kind, kind);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case 1:'//NL
+        text = text// &
+            '            _ffc_rd_real(b + i * kind, kind);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        case 2:'//NL
+        text = text// &
+            '            _ffc_rd_logical(b + i * kind, kind);'//NL
+        text = text// &
+            '            break;'//NL
+        text = text// &
+            '        default:'//NL
+        text = text// &
+            '            _ffc_rd_complex(b + 2 * i * kind, kind);'//NL
+        text = text// &
+            '        }'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_rd_char_array(char *p, long long n, long long len) {'//NL
+        text = text// &
+            '    long long i;'//NL
+        text = text// &
+            '    for (i = 0; i < n; i++) {'//NL
+        text = text// &
+            '        _ffc_rd_char(p + i * len, len);'//NL
+        text = text// &
+            '    }'//NL
         text = text// &
             '}'//NL
     end subroutine ffc_runtime_source_text

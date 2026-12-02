@@ -630,6 +630,11 @@ int _ffc_write_unformatted_i64(FILE *fp, long long value) {
 
 #define FFC_IOSTAT_END (-1)
 #define FFC_IOSTAT_EOR (-2)
+#define FFC_IOSTAT_READ_VALUE 5010
+
+/* Text of the last conversion error of a READ, which names the
+ * item. */
+static char ffc_read_msg[96];
 
 /* Fortran status of the most recent I/O operation. Internal
  * codes are already positive error numbers, and the end-of-file
@@ -672,6 +677,8 @@ static const char *ffc_iostat_text(int status) {
         return "Bad STATUS parameter in CLOSE statement";
     case FFC_IOSTAT_WRITE:
         return "Write failed";
+    case FFC_IOSTAT_READ_VALUE:
+        return ffc_read_msg;
     default:
         return "I/O error";
     }
@@ -2402,11 +2409,33 @@ long long _ffc_bits(int op, long long i, long long n, int bits) {
  * unchanged. Records shorter than a field are blank padded,
  * which is PAD='YES'. */
 
-#define FFC_IOSTAT_READ_VALUE 5010
 
 static void ffc_rd_fail(struct ffc_xfer *x, int status) {
     if (x->status == 0) {
         x->status = status;
+    }
+}
+
+/* A value that does not convert, with gfortran's message for
+ * IOMSG= and for the error stop. what is "integer", "real",
+ * "logical" or "complex". */
+static void ffc_rd_bad(struct ffc_xfer *x, const char *what) {
+    if (x->status != 0) {
+        return;
+    }
+    x->status = FFC_IOSTAT_READ_VALUE;
+    if (!x->list) {
+        snprintf(ffc_read_msg, sizeof ffc_read_msg,
+                 "Bad value during %s read",
+                 what[0] == 'r' ? "floating point" : what);
+    } else if (what[0] == 'i') {
+        snprintf(ffc_read_msg, sizeof ffc_read_msg,
+                 "Bad integer for item %d in list input",
+                 x->item);
+    } else {
+        snprintf(ffc_read_msg, sizeof ffc_read_msg,
+                 "Bad %s%s in item %d of list input", what,
+                 what[0] == 'r' ? " number" : " value", x->item);
     }
 }
 
@@ -2505,12 +2534,6 @@ int _ffc_rd_end(void) {
     ffc_xfer_depth--;
     ffc_unit_last_status = status;
     if (status != 0 && !x->handles) {
-        char msg[96];
-        if (status == FFC_IOSTAT_READ_VALUE) {
-            snprintf(msg, sizeof msg,
-                     "Bad value during read of item %d", x->item);
-            ffc_fmt_fatal(msg);
-        }
         ffc_fmt_fatal(ffc_iostat_text(status));
     }
     return status;
@@ -2621,6 +2644,9 @@ static int ffc_ld_value(struct ffc_xfer *x, int *quoted) {
         int r = atoi(x->rec + start);
         x->rpos++;
         if (r <= 0) {
+            snprintf(ffc_read_msg, sizeof ffc_read_msg,
+                     "Zero repeat count in item %d of list input",
+                     x->item);
             ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
             return -1;
         }
@@ -2919,7 +2945,7 @@ void _ffc_rd_int(void *p, int kind) {
             return;
         }
         if (quoted || !ffc_parse_int(x->tok, 10, &v)) {
-            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            ffc_rd_bad(x, "integer");
             return;
         }
     } else {
@@ -2945,7 +2971,7 @@ void _ffc_rd_int(void *p, int kind) {
         if (x->tlen == 0) {
             v = 0;
         } else if (!ffc_parse_int(x->tok, base, &v)) {
-            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            ffc_rd_bad(x, "integer");
             return;
         }
     }
@@ -2962,7 +2988,7 @@ void _ffc_rd_real(void *p, int kind) {
             return;
         }
         if (quoted || !ffc_parse_real(x, x->tok, -1, &v)) {
-            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            ffc_rd_bad(x, "real");
             return;
         }
     } else {
@@ -2985,7 +3011,7 @@ void _ffc_rd_real(void *p, int kind) {
             v = 0.0;
         } else if (!ffc_parse_real(x, x->tok, n->d < 0 ? 0 : n->d,
                                    &v)) {
-            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            ffc_rd_bad(x, "real");
             return;
         }
     }
@@ -3011,19 +3037,19 @@ void _ffc_rd_complex(void *p, int kind) {
     }
     if (quoted || x->tlen < 5 || x->tok[0] != '(' ||
         x->tok[x->tlen - 1] != ')') {
-        ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+        ffc_rd_bad(x, "complex");
         return;
     }
     x->tok[x->tlen - 1] = '\0';
     comma = strchr(x->tok, x->dec_comma ? ';' : ',');
     if (comma == NULL) {
-        ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+        ffc_rd_bad(x, "complex");
         return;
     }
     *comma = '\0';
     if (!ffc_parse_real(x, x->tok + 1, -1, &re) ||
         !ffc_parse_real(x, comma + 1, -1, &im)) {
-        ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+        ffc_rd_bad(x, "complex");
         return;
     }
     ffc_store_real(p, kind, re);
@@ -3040,7 +3066,7 @@ void _ffc_rd_logical(void *p, int kind) {
             return;
         }
         if (quoted || !ffc_parse_logical(x->tok, &v)) {
-            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            ffc_rd_bad(x, "logical");
             return;
         }
     } else {
@@ -3056,7 +3082,7 @@ void _ffc_rd_logical(void *p, int kind) {
         }
         ffc_rd_field(x, ffc_rd_width(n, 1));
         if (!ffc_parse_logical(x->tok, &v)) {
-            ffc_rd_fail(x, FFC_IOSTAT_READ_VALUE);
+            ffc_rd_bad(x, "logical");
             return;
         }
     }
@@ -3181,4 +3207,107 @@ int _ffc_exponent(double x) {
         frexp(x, &e);
     }
     return e;
+}
+
+/* ---- Whole-array transfer items ---------------------------- */
+
+/* An array in an I/O list stands for its elements in array
+ * element order (F2018 9.5.3.2), which for the contiguous
+ * storage passed here is memory order. type is 0 for integer,
+ * 1 real, 2 logical and 3 complex, each element kind bytes, or
+ * twice that for complex. */
+static long long ffc_load_int(const void *p, int kind) {
+    switch (kind) {
+    case 1: {
+        signed char c;
+        memcpy(&c, p, 1);
+        return c;
+    }
+    case 2: {
+        short h;
+        memcpy(&h, p, 2);
+        return h;
+    }
+    case 8: {
+        long long v;
+        memcpy(&v, p, 8);
+        return v;
+    }
+    default: {
+        int i;
+        memcpy(&i, p, 4);
+        return i;
+    }
+    }
+}
+
+static double ffc_load_real(const void *p, int kind) {
+    if (kind == 4) {
+        float f;
+        memcpy(&f, p, 4);
+        return f;
+    }
+    {
+        double d;
+        memcpy(&d, p, 8);
+        return d;
+    }
+}
+
+void _ffc_fmt_array(const void *p, long long n, int type,
+                    int kind) {
+    const char *b = p;
+    long long i;
+    for (i = 0; i < n; i++) {
+        const char *e = b + i * kind * (type == 3 ? 2 : 1);
+        switch (type) {
+        case 0:
+            _ffc_fmt_int(ffc_load_int(e, kind), kind);
+            break;
+        case 1:
+            _ffc_fmt_real(ffc_load_real(e, kind), kind);
+            break;
+        case 2:
+            _ffc_fmt_logical(ffc_load_int(e, kind) != 0);
+            break;
+        default:
+            _ffc_fmt_complex(ffc_load_real(e, kind),
+                             ffc_load_real(e + kind, kind), kind);
+        }
+    }
+}
+
+void _ffc_fmt_char_array(const char *p, long long n,
+                         long long len) {
+    long long i;
+    for (i = 0; i < n; i++) {
+        _ffc_fmt_char(p + i * len, len);
+    }
+}
+
+void _ffc_rd_array(void *p, long long n, int type, int kind) {
+    char *b = p;
+    long long i;
+    for (i = 0; i < n; i++) {
+        switch (type) {
+        case 0:
+            _ffc_rd_int(b + i * kind, kind);
+            break;
+        case 1:
+            _ffc_rd_real(b + i * kind, kind);
+            break;
+        case 2:
+            _ffc_rd_logical(b + i * kind, kind);
+            break;
+        default:
+            _ffc_rd_complex(b + 2 * i * kind, kind);
+        }
+    }
+}
+
+void _ffc_rd_char_array(char *p, long long n, long long len) {
+    long long i;
+    for (i = 0; i < n; i++) {
+        _ffc_rd_char(p + i * len, len);
+    }
 }

@@ -15,8 +15,9 @@ subroutine case_test_session_io_implied_do_print_compiler()
     ! item in the statement, so the element type and the list-directed
     ! separator rule are decided in exactly one place. Every expectation is
     ! gfortran's output.
-    use ffc_test_support, only: scratch_path, expect_output, expect_output_matches_gfortran, &
-        expect_error_contains
+    use ffc_test_support, only: scratch_path, expect_output, &
+        expect_output_matches_gfortran, expect_output_with_stdin, &
+        expect_stderr_and_exit
     implicit none
     save
 
@@ -32,8 +33,8 @@ subroutine case_test_session_io_implied_do_print_compiler()
     if (.not. test_array_constructor_implied_do()) all_passed = .false.
     if (.not. test_multiple_objects()) all_passed = .false.
     if (.not. test_nested_objects()) all_passed = .false.
-    if (.not. test_formatted_objects_refused()) all_passed = .false.
-    if (.not. test_other_io_objects_refused()) all_passed = .false.
+    if (.not. test_formatted_objects()) all_passed = .false.
+    if (.not. test_other_io_objects()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: I/O implied-do print lowers through one dispatch path'
@@ -63,11 +64,9 @@ contains
             'io_nested_objects')
     end function test_nested_objects
 
-    logical function test_formatted_objects_refused()
-        ! Multi-object, nested and unit-* controls lowered byte-exactly by
-        ! the flattened walk (73e8a92): pinned as outputs. Empty formats and
-        ! implied-do beside other items stay refused, each named.
-        test_formatted_objects_refused = expect_output( &
+    logical function test_formatted_objects()
+        ! Multi-object, nested and mixed implied-do items under a format.
+        test_formatted_objects = expect_output( &
             'program main'//new_line('a')// &
             'integer :: i, j'//new_line('a')// &
             'print "(I0)", (i, -i, i=1,2)'//new_line('a')// &
@@ -81,15 +80,27 @@ contains
             'end program main', '1'//new_line('a')//'2'//new_line('a')// &
             '1'//new_line('a')//'2'//new_line('a'), &
             scratch_path('ffc_fmt_nested_objects'))) then
-            test_formatted_objects_refused = .false.
+            test_formatted_objects = .false.
         end if
-        if (.not. refuse_formatted('print "()", (i, -i, i=1,2)', 'empty', &
-            'no data descriptor')) then
-            test_formatted_objects_refused = .false.
+        ! A format without data edit descriptors cannot transfer an item, a
+        ! run-time error in gfortran too.
+        if (.not. expect_stderr_and_exit( &
+            'program main'//new_line('a')// &
+            'integer :: i, j'//new_line('a')// &
+            'print "()", (i, -i, i=1,2)'//new_line('a')// &
+            'end program main', 'Fortran runtime error: Insufficient '// &
+            'data descriptors in format after reversion'//new_line('a'), 2, &
+            scratch_path('ffc_formatted_empty_objects'))) then
+            test_formatted_objects = .false.
         end if
-        if (.not. refuse_formatted('print "(I0)", 9, (i, -i, i=1,2)', &
-            'mixed', 'formatted I/O implied-do')) then
-            test_formatted_objects_refused = .false.
+        if (.not. expect_output( &
+            'program main'//new_line('a')// &
+            'integer :: i, j'//new_line('a')// &
+            'print "(I0)", 9, (i, -i, i=1,2)'//new_line('a')// &
+            'end program main', '9'//new_line('a')//'1'//new_line('a')// &
+            '-1'//new_line('a')//'2'//new_line('a')//'-2'//new_line('a'), &
+            scratch_path('ffc_formatted_mixed_objects'))) then
+            test_formatted_objects = .false.
         end if
         if (.not. expect_output( &
             'program main'//new_line('a')// &
@@ -98,40 +109,40 @@ contains
             'end program main', '1'//new_line('a')//'-1'//new_line('a')// &
             '2'//new_line('a')//'-2'//new_line('a'), &
             scratch_path('ffc_fmt_write_objects'))) then
-            test_formatted_objects_refused = .false.
+            test_formatted_objects = .false.
         end if
-    end function test_formatted_objects_refused
+    end function test_formatted_objects
 
-    logical function refuse_formatted(statement, stem, message) result(refused)
-        character(len=*), intent(in) :: statement, stem, message
-        character(len=:), allocatable :: source
-
-        source = 'program main'//new_line('a')// &
-            'integer :: i, j'//new_line('a')//statement//new_line('a')// &
-            'end program main'
-        refused = expect_error_contains(source, message, &
-            scratch_path('ffc_formatted_')//stem//'_objects')
-    end function refuse_formatted
-
-    logical function test_other_io_objects_refused()
+    logical function test_other_io_objects()
+        ! Implied-dos in READ and in list-directed WRITE to a file unit.
         character(len=*), parameter :: read_source = &
             'program main'//new_line('a')// &
             'integer :: i, a(2)'//new_line('a')// &
             'read *, (a(i), i=1,2)'//new_line('a')// &
+            'print *, a'//new_line('a')// &
             'end program main'
-        character(len=*), parameter :: write_source = &
-            'program main'//new_line('a')// &
-            'integer :: i'//new_line('a')// &
-            'write(10, *) (i, -i, i=1,2)'//new_line('a')// &
-            'end program main'
+        character(len=:), allocatable :: write_source
 
-        test_other_io_objects_refused = expect_error_contains(read_source, &
-            'expected identifier assignment target', scratch_path('ffc_read_io_objects'))
-        if (.not. expect_error_contains(write_source, &
-            'only supports integer expressions', scratch_path('ffc_write_io_objects'))) then
-            test_other_io_objects_refused = .false.
+        write_source = &
+            'program main'//new_line('a')// &
+            'integer :: i, u, a(4)'//new_line('a')// &
+            'open(newunit=u, file="'//scratch_path('ffc_write_io_objects.dat')// &
+            '", status="replace")'//new_line('a')// &
+            'write(u, *) (i, -i, i=1,2)'//new_line('a')// &
+            'rewind(u)'//new_line('a')// &
+            'read(u, *) a'//new_line('a')// &
+            'close(u, status="delete")'//new_line('a')// &
+            'print *, a'//new_line('a')// &
+            'end program main'
+        test_other_io_objects = expect_output_with_stdin(read_source, '3 4', &
+            '           3           4'//new_line('a'), &
+            scratch_path('ffc_read_io_objects'))
+        if (.not. expect_output(write_source, &
+            '           1          -1           2          -2'//new_line('a'), &
+            scratch_path('ffc_write_io_objects'))) then
+            test_other_io_objects = .false.
         end if
-    end function test_other_io_objects_refused
+    end function test_other_io_objects
 
     logical function test_character_elements_print_as_characters()
         ! A character array element is a character value, so consecutive

@@ -955,6 +955,10 @@ remaining items keep their values.
 | `_ffc_rd_complex` | `void _ffc_rd_complex(void *p, int kind)` | Complex item, two reals of `kind` bytes each. |
 | `_ffc_rd_logical` | `void _ffc_rd_logical(void *p, int kind)` | Logical item stored as 1 or 0 in `kind` bytes. |
 | `_ffc_rd_char` | `void _ffc_rd_char(char *p, long long len)` | Character item of length `len`, blank padded. Under `Aw` with `w > len` the rightmost `len` characters are kept. |
+| `_ffc_fmt_array` | `void _ffc_fmt_array(const void *p, long long n, int type, int kind)` | `n` contiguous output items at `p`. `type` is 0 integer, 1 real, 2 logical, 3 complex, each element `kind` bytes (twice that for complex). |
+| `_ffc_fmt_char_array` | `void _ffc_fmt_char_array(const char *p, long long n, long long len)` | `n` contiguous character output items of length `len`. |
+| `_ffc_rd_array` | `void _ffc_rd_array(void *p, long long n, int type, int kind)` | `n` contiguous input items, typed as for `_ffc_fmt_array`. |
+| `_ffc_rd_char_array` | `void _ffc_rd_char_array(char *p, long long n, long long len)` | `n` contiguous character input items of length `len`. |
 | `_ffc_rd_end` | `int _ffc_rd_end(void)` | Runs trailing control edit descriptors and returns the status: 0, -1 at end of file or 5010 for a value that does not convert. |
 
 ### Preconnected units
