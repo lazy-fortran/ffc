@@ -42,7 +42,7 @@ contains
         end select
     end function is_character_substring
 
-    module subroutine substring_operands(arena, node_index, context, data_ptr, &
+    subroutine substring_operands(arena, node_index, context, data_ptr, &
                                          length, error_msg)
         ! Lower a scalar-character substring to a borrowed pointer/length view.
         ! The complete base expression is resolved first, so c(i)(l:u) uses
@@ -221,7 +221,7 @@ contains
         end if
     end function actual_is_character
 
-    module subroutine capture_runtime_fixed_character_length(context, &
+    subroutine capture_runtime_fixed_character_length(context, &
                                                   symbol_index, source_index, error_msg, &
                                                   length_offset)
         ! Capture a runtime character width once at declaration.
@@ -327,7 +327,7 @@ contains
         call set_empty(error_msg)
     end subroutine capture_runtime_fixed_character_length
 
-    module subroutine resolve_runtime_character_length_source(context, &
+    subroutine resolve_runtime_character_length_source(context, &
             node, source_index, allow_integer, length_offset)
         ! Recognize LEN(character), LEN(character)+k / LEN(character)-k with
         ! an integer literal offset k, or a scalar integer specification

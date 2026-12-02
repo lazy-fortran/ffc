@@ -702,38 +702,6 @@ module session_program_lowering_impl
             integer, intent(in) :: want_kind
             logical :: is_c
         end function is_complex_valued
-        recursive module subroutine eval_c4_operand(arena, node_index, context, &
-                                                     re_val, im_val, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: re_val, im_val
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine eval_c4_operand
-        recursive module subroutine eval_c8_operand(arena, node_index, context, &
-                                                     re_val, im_val, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: re_val, im_val
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine eval_c8_operand
-        module subroutine lower_real_component_f32(arena, node_index, context, &
-                                                    value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_real_component_f32
-        module subroutine lower_real_component_f64(arena, node_index, context, &
-                                                    value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_real_component_f64
         recursive module subroutine eval_c4_rhs(arena, rhs_index, context, &
                                                 re_val, im_val, error_msg)
             type(ast_arena_t), intent(in) :: arena
@@ -768,12 +736,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: re_val, im_val
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine complex_combine_c4
-        module subroutine complex_denom_c4(context, cr, ci, denom, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: cr, ci
-            type(lr_operand_desc_t), intent(out) :: denom
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine complex_denom_c4
         module subroutine complex_combine_c8(context, op, opc, ar, ai, br, bi, &
                                              re_val, im_val, error_msg)
             type(lowering_context_t), intent(inout) :: context
@@ -783,41 +745,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: re_val, im_val
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine complex_combine_c8
-        module subroutine complex_denom_c8(context, cr, ci, denom, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: cr, ci
-            type(lr_operand_desc_t), intent(out) :: denom
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine complex_denom_c8
-        module subroutine load_complex_identifier(arena, rhs_index, context, &
-                                                   want_kind, is_f32, re_val, &
-                                                   im_val, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: rhs_index, want_kind
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: is_f32
-            type(lr_operand_desc_t), intent(out) :: re_val, im_val
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine load_complex_identifier
-        module function cmplx_call_args(arena, node_index, re_arg, im_arg) &
-                result(is_call)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, intent(out) :: re_arg, im_arg
-            logical :: is_call
-        end function cmplx_call_args
-        module function keyword_arg_name(arena, arg_index, kw_name) result(is_kw)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_index
-            character(len=:), allocatable, intent(out) :: kw_name
-            logical :: is_kw
-        end function keyword_arg_name
-        module function conjg_call_arg(arena, node_index, arg) result(is_call)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, intent(out) :: arg
-            logical :: is_call
-        end function conjg_call_arg
         module function complex_component_kind(arena, node, context) result(kind)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node
@@ -832,23 +759,6 @@ module session_program_lowering_impl
             integer, intent(in) :: want_kind
             logical :: matches
         end function is_complex_component_extract
-        module function is_complex_array_element_arg(arena, node_index, context, &
-                                                      want_kind) result(matches)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: want_kind
-            logical :: matches
-        end function is_complex_array_element_arg
-        module subroutine lower_complex_component_extract(arena, node, context, &
-                                                           is_f32, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: is_f32
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_complex_component_extract
         module subroutine lower_complex_component_conversion(arena, node, context, &
                                                              want_kind, value, error_msg)
             type(ast_arena_t), intent(in) :: arena
@@ -858,28 +768,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_complex_component_conversion
-        module subroutine lower_complex_array_element_extract(arena, elem_index, &
-                                                              context, is_f32, &
-                                                              want_imag, value, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: elem_index
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: is_f32, want_imag
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_complex_array_element_extract
-        module subroutine resolve_complex_component_slot(arena, comp_node, &
-                                                          context, is_f32, addr, &
-                                                          matched, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(component_access_node), intent(in) :: comp_node
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: is_f32
-            type(lr_operand_desc_t), intent(out) :: addr
-            logical, intent(out) :: matched
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_complex_component_slot
         module subroutine lower_complex_component_access_load(arena, comp_node, &
                                                               context, want_f32, &
                                                               value, matched, &
@@ -939,12 +827,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_print
-        module subroutine lower_formatted_print(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(print_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_formatted_print
         module subroutine parse_single_edit_descriptor(spec, kind_char, printf_fmt, &
                 error_msg)
             character(len=*), intent(in) :: spec
@@ -952,132 +834,16 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: printf_fmt
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine parse_single_edit_descriptor
-        module subroutine lower_compound_formatted_print(arena, node, context, &
-                format_body, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(print_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: format_body
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_compound_formatted_print
-        module subroutine lower_formatted_io_implied_do(arena, node, context, &
-                format_body, handled, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(print_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: format_body
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_formatted_io_implied_do
-        recursive module subroutine lower_next_compound_descriptor(arena, node, &
-                context, format_body, pos, item_index, exhausted, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(print_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: format_body
-            integer, intent(inout) :: pos
-            integer, intent(inout) :: item_index
-            logical, intent(out) :: exhausted
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_next_compound_descriptor
-        recursive module subroutine lower_compound_group(arena, node, context, &
-                format_body, pos, repeat_count, item_index, exhausted, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(print_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: format_body
-            integer, intent(inout) :: pos
-            integer, intent(in) :: repeat_count
-            integer, intent(inout) :: item_index
-            logical, intent(out) :: exhausted
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_compound_group
-        module subroutine find_group_close(text, open_pos, close_pos, error_msg)
-            character(len=*), intent(in) :: text
-            integer, intent(in) :: open_pos
-            integer, intent(out) :: close_pos
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine find_group_close
         module subroutine skip_dot_modifier(format_body, pos)
             character(len=*), intent(in) :: format_body
             integer, intent(inout) :: pos
         end subroutine skip_dot_modifier
-        module subroutine repeat_data_descriptor(arena, node, context, kind_char, &
-                printf_fmt, buffer_size, repeat_count, item_index, exhausted, &
-                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(print_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character, intent(in) :: kind_char
-            character(len=*), intent(in) :: printf_fmt
-            integer, intent(in) :: buffer_size
-            integer, intent(in) :: repeat_count
-            integer, intent(inout) :: item_index
-            logical, intent(out) :: exhausted
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine repeat_data_descriptor
-        module subroutine lower_format_string_literal(context, format_body, pos, &
-                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: format_body
-            integer, intent(inout) :: pos
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_format_string_literal
         module function ffc_unit_global_name(context, kind_tag, counter) result(name)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: kind_tag
             integer, intent(in) :: counter
             character(len=:), allocatable :: name
         end function ffc_unit_global_name
-        module subroutine lower_compound_logical_descriptor(arena, node, context, &
-                width, item_index, exhausted, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(print_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: width
-            integer, intent(inout) :: item_index
-            logical, intent(out) :: exhausted
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_compound_logical_descriptor
-        module subroutine lower_compound_data_descriptor(arena, node, context, &
-                kind_char, printf_fmt, buffer_size, item_index, exhausted, &
-                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(print_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character, intent(in) :: kind_char
-            character(len=*), intent(in) :: printf_fmt
-            integer, intent(in) :: buffer_size
-            integer, intent(inout) :: item_index
-            logical, intent(out) :: exhausted
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_compound_data_descriptor
-        module subroutine repeat_e_en_descriptor(arena, node, context, mode, width, &
-                precision, repeat_count, item_index, exhausted, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(print_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: mode, width, precision, repeat_count
-            integer, intent(inout) :: item_index
-            logical, intent(out) :: exhausted
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine repeat_e_en_descriptor
-        module subroutine lower_formatted_real_item(arena, node_index, context, &
-                fmt_id, buffer_size, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            integer(c_int32_t), intent(in) :: fmt_id
-            integer, intent(in) :: buffer_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_formatted_real_item
-        module subroutine lower_formatted_e_en_real_item(arena, node_index, context, &
-                mode, width, precision, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index, mode, width, precision
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_formatted_e_en_real_item
         module subroutine read_decimal_value(digits, value, error_msg)
             character(len=*), intent(in) :: digits
             integer, intent(out) :: value
@@ -1088,10 +854,6 @@ module session_program_lowering_impl
             integer, intent(inout) :: pos
             character(len=:), allocatable, intent(out) :: digits
         end subroutine parse_decimal_digits
-        module function is_decimal_digit(ch)
-            logical :: is_decimal_digit
-            character, intent(in) :: ch
-        end function is_decimal_digit
         module subroutine expand_format_groups(format_body, expanded, &
                                                error_msg)
             character(len=*), intent(in) :: format_body
@@ -1106,10 +868,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: spec
             character(len=:), allocatable, intent(out) :: body
         end subroutine normalize_format_body
-        module subroutine collapse_doubled_quote(text, quote)
-            character(len=:), allocatable, intent(inout) :: text
-            character, intent(in) :: quote
-        end subroutine collapse_doubled_quote
         module subroutine lower_boz_descriptor(arena, node, context, format_body, &
                 pos, kind_char, repeat_count, item_index, exhausted, error_msg)
             type(ast_arena_t), intent(in) :: arena
@@ -1129,22 +887,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_boz_item
-        module subroutine lower_formatted_int_item(arena, node_index, context, &
-                fmt_id, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            integer(c_int32_t), intent(in) :: fmt_id
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_formatted_int_item
-        module subroutine lower_formatted_char_item(arena, node_index, context, &
-                fmt_id, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            integer(c_int32_t), intent(in) :: fmt_id
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_formatted_char_item
         module function char_print_item(arena, node_index, context) result( &
                 is_char)
             logical :: is_char
@@ -1513,105 +1255,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: output_path
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_module_fmod_artifacts
-        module function path_dirname(path) result(dir)
-            character(len=*), intent(in) :: path
-            character(len=:), allocatable :: dir
-        end function path_dirname
-        module subroutine build_module_info(arena, context, export, info, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            type(module_exports_t), intent(in) :: export
-            type(module_info_t), intent(out) :: info
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine build_module_info
-        module subroutine build_fmod_generics(arena, module_name, procs, generics, &
-                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: module_name
-            type(fmod_procedure_t), allocatable, intent(in) :: procs(:)
-            type(fmod_generic_t), allocatable, intent(out) :: generics(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine build_fmod_generics
-        module function generic_block_name(arena, node_index) result(name)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=:), allocatable :: name
-        end function generic_block_name
-        module subroutine fmod_generic_specifics(arena, node_index, procs, &
-                module_name, specifics)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(fmod_procedure_t), allocatable, intent(in) :: procs(:)
-            character(len=*), intent(in) :: module_name
-            character(len=:), allocatable, intent(out) :: specifics
-        end subroutine fmod_generic_specifics
-        module subroutine append_generic_specific(procs, name, specifics)
-            type(fmod_procedure_t), allocatable, intent(in) :: procs(:)
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable, intent(inout) :: specifics
-        end subroutine append_generic_specific
-        module subroutine grow_fmod_generics(arr, n)
-            type(fmod_generic_t), allocatable, intent(inout) :: arr(:)
-            integer, intent(in) :: n
-        end subroutine grow_fmod_generics
-        module subroutine build_fmod_procedures(arena, context, module_name, procs, &
-                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: module_name
-            type(fmod_procedure_t), allocatable, intent(out) :: procs(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine build_fmod_procedures
-        module subroutine record_fmod_interface_procedures(arena, context, &
-                node_index, mod_node, procs, count)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            type(module_node), intent(in) :: mod_node
-            type(fmod_procedure_t), allocatable, intent(inout) :: procs(:)
-            integer, intent(inout) :: count
-        end subroutine record_fmod_interface_procedures
-        module function procedure_is_deferred_module_body(arena, node_index) &
-                result(is_module_body)
-            logical :: is_module_body
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-        end function procedure_is_deferred_module_body
-        module function prefix_has_module(prefix_keywords) result(has_module)
-            logical :: has_module
-            character(len=16), allocatable, intent(in) :: prefix_keywords(:)
-        end function prefix_has_module
-        module subroutine record_fmod_procedure(arena, context, node_index, mod_node, &
-                deferred_body, procs, count, external_binding)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            type(module_node), intent(in) :: mod_node
-            logical, intent(in) :: deferred_body
-            type(fmod_procedure_t), allocatable, intent(inout) :: procs(:)
-            integer, intent(inout) :: count
-            logical, intent(in), optional :: external_binding
-        end subroutine record_fmod_procedure
-        module subroutine fmod_procedure_result(arena, node_index, kind_text, &
-                result_name, result_kind)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: kind_text
-            character(len=:), allocatable, intent(out) :: result_name
-            character(len=:), allocatable, intent(out) :: result_kind
-        end subroutine fmod_procedure_result
-        module subroutine fmod_procedure_dummy_attributes(arena, node_index, &
-                intents, optionals, values)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=:), allocatable, intent(out) :: intents
-            character(len=:), allocatable, intent(out) :: optionals
-            character(len=:), allocatable, intent(out) :: values
-        end subroutine fmod_procedure_dummy_attributes
-        module function flag_token(flag) result(token)
-            logical, intent(in) :: flag
-            character(len=:), allocatable :: token
-        end function flag_token
         module subroutine param_at_attributes(arena, param_indices, body_indices, &
                 pos, intent_token, is_optional, is_value)
             type(ast_arena_t), intent(in) :: arena
@@ -1622,30 +1265,11 @@ module session_program_lowering_impl
             logical, intent(out) :: is_optional
             logical, intent(out) :: is_value
         end subroutine param_at_attributes
-        module function fmod_procedure_arg_names(arena, node_index) result(tokens)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=:), allocatable :: tokens
-        end function fmod_procedure_arg_names
-        module subroutine grow_fmod_procs(arr, n)
-            type(fmod_procedure_t), allocatable, intent(inout) :: arr(:)
-            integer, intent(in) :: n
-        end subroutine grow_fmod_procs
-        module function get_module_node_ptr(arena, module_index) result(mod_node)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: module_index
-            type(module_node), pointer :: mod_node
-        end function get_module_node_ptr
         module function procedure_fortran_name(arena, node_index) result(name)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
             character(len=:), allocatable :: name
         end function procedure_fortran_name
-        module function fmod_procedure_external_name(arena, node_index) result(name)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=:), allocatable :: name
-        end function fmod_procedure_external_name
         module subroutine fmod_procedure_signature(arena, context, node_index, &
                 mod_node, kind_text, nargs, arg_tokens, rank_tokens, extent_tokens, &
                 allow_runtime_array)
@@ -1660,26 +1284,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: extent_tokens
             logical, intent(in), optional :: allow_runtime_array
         end subroutine fmod_procedure_signature
-        module function fmod_function_result_value_kind(arena, fn_node) &
-                result(value_kind)
-            integer :: value_kind
-            type(ast_arena_t), intent(in) :: arena
-            type(function_def_node), intent(in) :: fn_node
-        end function fmod_function_result_value_kind
-        module function params_all_supported(arena, context, param_indices, &
-                body_indices, nargs, arg_tokens, rank_tokens, extent_tokens, &
-                allow_runtime_array) result(ok)
-            logical :: ok
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, allocatable, intent(in) :: param_indices(:)
-            integer, allocatable, intent(in) :: body_indices(:)
-            integer, intent(out) :: nargs
-            character(len=:), allocatable, intent(out) :: arg_tokens
-            character(len=:), allocatable, intent(out) :: rank_tokens
-            character(len=:), allocatable, intent(out) :: extent_tokens
-            logical, intent(in), optional :: allow_runtime_array
-        end function params_all_supported
         module subroutine param_at_array_shape(arena, context, param_indices, &
                 body_indices, pos, value_kind, rank, extent, allow_runtime_extent)
             type(ast_arena_t), intent(in) :: arena
@@ -1692,57 +1296,6 @@ module session_program_lowering_impl
             integer, intent(out) :: extent
             logical, intent(in), optional :: allow_runtime_extent
         end subroutine param_at_array_shape
-        module subroutine build_fmod_variable(arena, node_index, var, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(fmod_variable_t), intent(out) :: var
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine build_fmod_variable
-        module function fmod_variable_kind_token(type_name) result(token)
-            character(len=*), intent(in) :: type_name
-            character(len=:), allocatable :: token
-        end function fmod_variable_kind_token
-        module subroutine build_fmod_parameter(arena, node_index, param, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(fmod_parameter_t), intent(out) :: param
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine build_fmod_parameter
-        module function fmod_kind_string(type_name) result(kind_text)
-            character(len=*), intent(in) :: type_name
-            character(len=:), allocatable :: kind_text
-        end function fmod_kind_string
-        module subroutine build_fmod_derived_type(arena, context, node_index, dtype, &
-                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            type(fmod_derived_type_t), intent(out) :: dtype
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine build_fmod_derived_type
-        module function module_reexports_type(arena, module_index, type_name, &
-                local_name) &
-                result(reexports)
-            logical :: reexports
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: module_index
-            character(len=*), intent(in) :: type_name
-            character(len=:), allocatable, optional, intent(out) :: local_name
-        end function module_reexports_type
-        module subroutine build_fmod_derived_type_from_context(context, type_index, &
-                dtype, error_msg)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: type_index
-            type(fmod_derived_type_t), intent(out) :: dtype
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine build_fmod_derived_type_from_context
-        module function fmod_component_kind_token(context, type_index, comp_index) &
-                result(token)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: type_index
-            integer, intent(in) :: comp_index
-            character(len=:), allocatable :: token
-        end function fmod_component_kind_token
         module function fmod_component_value_kind(token) result(value_kind)
             integer :: value_kind
             character(len=*), intent(in) :: token
@@ -3256,49 +2809,10 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: name
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine parse_i32_constant
-        module function is_i32_like_kind(value_kind)
-            logical :: is_i32_like_kind
-            integer, intent(in) :: value_kind
-        end function is_i32_like_kind
         module function is_carried_kind(value_kind)
             logical :: is_carried_kind
             integer, intent(in) :: value_kind
         end function is_carried_kind
-        module subroutine lower_do_condition(context, loop_symbol_index, end_value, &
-                                             step_value, condition, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: loop_symbol_index
-            type(lr_operand_desc_t), intent(in) :: end_value
-            integer(c_int64_t), intent(in) :: step_value
-            type(lr_operand_desc_t), intent(out) :: condition
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_do_condition
-        module subroutine resolve_do_step(arena, step_expr_index, context, &
-                                          step_value, step_operand, step_is_runtime, &
-                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: step_expr_index
-            type(lowering_context_t), intent(inout) :: context
-            integer(c_int64_t), intent(out) :: step_value
-            type(lr_operand_desc_t), intent(out) :: step_operand
-            logical, intent(out) :: step_is_runtime
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_do_step
-        module subroutine lower_do_condition_runtime(context, loop_symbol_index, &
-                                                     end_value, step_operand, &
-                                                     condition, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: loop_symbol_index
-            type(lr_operand_desc_t), intent(in) :: end_value
-            type(lr_operand_desc_t), intent(in) :: step_operand
-            type(lr_operand_desc_t), intent(out) :: condition
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_do_condition_runtime
-        module function is_zero_i32_literal(arena, node_index)
-            logical :: is_zero_i32_literal
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-        end function is_zero_i32_literal
     end interface
     interface
         module subroutine lower_do_while(arena, node, context, value, error_msg)
@@ -3710,21 +3224,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: name
             integer, intent(out) :: procedure_index
         end subroutine character_prefix_host_reference
-        module subroutine capture_runtime_fixed_character_length(context, &
-                symbol_index, source_index, error_msg, length_offset)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index, source_index
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(in), optional :: length_offset
-        end subroutine capture_runtime_fixed_character_length
-        module subroutine resolve_runtime_character_length_source(context, &
-                node, source_index, allow_integer, length_offset)
-            type(lowering_context_t), intent(in) :: context
-            type(declaration_node), intent(in) :: node
-            integer, intent(out) :: source_index
-            logical, intent(in) :: allow_integer
-            integer, intent(out), optional :: length_offset
-        end subroutine resolve_runtime_character_length_source
         module function is_character_substring(arena, node_index, context) &
                 result(is_substring)
             type(ast_arena_t), intent(in) :: arena
@@ -3732,15 +3231,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             logical :: is_substring
         end function is_character_substring
-        module subroutine substring_operands(arena, node_index, context, &
-                                              data_ptr, length, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: data_ptr
-            type(lr_operand_desc_t), intent(out) :: length
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine substring_operands
         module function actual_is_character(arena, node_index, context) &
                 result(is_character)
             type(ast_arena_t), intent(in) :: arena
@@ -3773,19 +3263,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             logical :: has_var
         end function bound_expr_references_variable
-        module function bound_identifier_references_variable(arena, idx, context) &
-                result(has_var)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            type(lowering_context_t), intent(in) :: context
-            logical :: has_var
-        end function bound_identifier_references_variable
-        module function declaration_bound_is_variable_driven(node, context) &
-                result(is_var)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(in) :: context
-            logical :: is_var
-        end function declaration_bound_is_variable_driven
         module function declaration_is_runtime_local_array(node, context, value_kind) &
                 result(is_local)
             type(declaration_node), intent(in) :: node
@@ -4122,28 +3599,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine try_alloc_component_mask_reduction
-        module subroutine classify_mask_operands(arena, left_idx, right_idx, &
-                                                  context, comp_access, arr_sym, &
-                                                  comp_on_left)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: left_idx, right_idx
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: comp_access, arr_sym
-            logical, intent(out) :: comp_on_left
-        end subroutine classify_mask_operands
-        module function operand_is_alloc_component(arena, idx, context) &
-            result(is_comp)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            type(lowering_context_t), intent(in) :: context
-            logical :: is_comp
-        end function operand_is_alloc_component
-        module function whole_array_symbol(arena, idx, context) result(sym)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            type(lowering_context_t), intent(in) :: context
-            integer :: sym
-        end function whole_array_symbol
         module subroutine lower_array_locate_intrinsic(arena, node, context, &
                                                         value, error_msg, want_max)
             type(ast_arena_t), intent(in) :: arena
@@ -4153,55 +3608,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             logical, intent(in) :: want_max
         end subroutine lower_array_locate_intrinsic
-        module subroutine resolve_locate_arguments(arena, node, context, which, &
-                                                   sym, mask_sym, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: which
-            integer, intent(out) :: sym, mask_sym
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_locate_arguments
-        module subroutine emit_locate_scan(context, want_max, sym, mask_sym, value, &
-                                           error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: want_max
-            integer, intent(in) :: sym, mask_sym
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_locate_scan
-        module subroutine emit_character_locate_scan(context, want_max, sym, &
-                                                     mask_sym, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: want_max
-            integer, intent(in) :: sym, mask_sym
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_character_locate_scan
-        module subroutine locate_is_better_char(context, want_max, cand_data, &
-                                                cand_len, best_data, best_len, &
-                                                best_idx, better, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: want_max
-            type(lr_operand_desc_t), intent(in) :: cand_data, cand_len
-            type(lr_operand_desc_t), intent(in) :: best_data, best_len, best_idx
-            type(lr_operand_desc_t), intent(out) :: better
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine locate_is_better_char
-        module subroutine locate_is_better(context, want_max, vk, cand, best_val, &
-                                           best_idx, better, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: want_max
-            integer, intent(in) :: vk
-            type(lr_operand_desc_t), intent(in) :: cand, best_val, best_idx
-            type(lr_operand_desc_t), intent(out) :: better
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine locate_is_better
-        module function locate_arg_value_node(arena, arg_index) result(value_node)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_index
-            integer :: value_node
-        end function locate_arg_value_node
         module subroutine lower_scan_intrinsic(arena, node, context, value, &
                                                error_msg)
             type(ast_arena_t), intent(in) :: arena
@@ -4226,16 +3632,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: out_data, out_length
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_repeat_deferred
-        module subroutine check_real_conversion_args(arena, node, context, &
-                                                     wide_kind, argument_index, &
-                                                     kind_index, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(in) :: context
-            logical, intent(out) :: wide_kind
-            integer, intent(out) :: argument_index, kind_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_real_conversion_args
         module subroutine lower_f32_real_conversion(arena, node, libm_name, &
                                                     context, value, error_msg)
             type(ast_arena_t), intent(in) :: arena
@@ -4516,25 +3912,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             logical :: is_abs
         end function reduction_expression_is_abs_call
-        recursive module function reduction_expression_extent_operand(arena, &
-                node_index, context, extent, error_msg) result(has_array)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: extent
-            character(len=:), allocatable, intent(out) :: error_msg
-            logical :: has_array
-        end function reduction_expression_extent_operand
-        recursive module subroutine lower_runtime_reduction_arg_element(arena, &
-                node_index, linear_index, vk, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lr_operand_desc_t), intent(in) :: linear_index
-            integer, intent(in) :: vk
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_reduction_arg_element
         recursive module subroutine lower_runtime_reduction_mask(arena, &
                 node_index, linear_index, context, value, error_msg)
             type(ast_arena_t), intent(in) :: arena
@@ -4554,16 +3931,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: reduction_name
             integer, intent(in), optional :: mask_index
         end subroutine lower_runtime_general_expr_reduction
-        recursive module subroutine lower_reduction_arg_element(arena, node_index, &
-                linear_index, vk, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer(c_int64_t), intent(in) :: linear_index
-            integer, intent(in) :: vk
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_reduction_arg_element
         module function is_merge_call(arena, node_index, context) result(is_merge)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
@@ -4592,22 +3959,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             integer, intent(in), optional :: target_symbol, linear_index
         end subroutine lower_merge_call
-        module subroutine lower_merge_scalar_source(arena, node_index, vk, &
-                                                    context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index, vk
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_merge_scalar_source
-        module subroutine lower_reduction_abs_value(context, vk, argument, &
-                                                   value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            type(lr_operand_desc_t), intent(in) :: argument
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_reduction_abs_value
         module subroutine lower_reduction_scalar(arena, node_index, vk, context, &
                                                  value, error_msg)
             type(ast_arena_t), intent(in) :: arena
@@ -4655,49 +4006,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             character(len=*), intent(in) :: reduction_name
         end subroutine lower_alloc_call_reduction
-        module subroutine norm2_real_immediate(context, vk, val, value)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            real(c_double), intent(in) :: val
-            type(lr_operand_desc_t), intent(out) :: value
-        end subroutine norm2_real_immediate
-        module function norm2_binary(context, vk, op, lhs, rhs, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            integer(c_int), intent(in) :: op
-            type(lr_operand_desc_t), intent(in) :: lhs
-            type(lr_operand_desc_t), intent(in) :: rhs
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-            logical :: norm2_binary
-        end function norm2_binary
-        module function norm2_libm(context, vk, name32, name64, arg, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            character(len=*), intent(in) :: name32
-            character(len=*), intent(in) :: name64
-            type(lr_operand_desc_t), intent(in) :: arg
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-            logical :: norm2_libm
-        end function norm2_libm
-        module function norm2_fcmp(context, vk, predicate, lhs, rhs, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            integer(c_int), intent(in) :: predicate
-            type(lr_operand_desc_t), intent(in) :: lhs
-            type(lr_operand_desc_t), intent(in) :: rhs
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-            logical :: norm2_fcmp
-        end function norm2_fcmp
-        module subroutine norm2_scale_factor(context, vk, elems, scale, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            type(lr_operand_desc_t), intent(in) :: elems(:)
-            type(lr_operand_desc_t), intent(out) :: scale
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine norm2_scale_factor
         module subroutine emit_norm2_from_elements(context, vk, elems, value, &
                                                     error_msg)
             type(lowering_context_t), intent(inout) :: context
@@ -4751,17 +4059,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine collect_lazy_specializations
-        module subroutine record_monomorphized_procedure(arena, node_index, &
-                                                         context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine record_monomorphized_procedure
-        module subroutine add_monomorphized_name(context, proc_name)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: proc_name
-        end subroutine add_monomorphized_name
         module subroutine reject_monomorphized_call(context, call_name, &
                                                     line, column, error_msg)
             type(lowering_context_t), intent(in) :: context
@@ -4788,12 +4085,6 @@ module session_program_lowering_impl
         logical module function is_compound_only_descriptor(format_body)
             character(len=*), intent(in) :: format_body
         end function is_compound_only_descriptor
-        module subroutine lower_internal_write_expression(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(write_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_internal_write_expression
         module subroutine lower_internal_write(arena, node, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(write_statement_node), intent(in) :: node
@@ -4830,43 +4121,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_array_constructor_implied_do_print_items
-        recursive module subroutine emit_array_constructor_implied_do_loop(arena, &
-                                                                           loop, &
-                                                                           context, &
-                                                                           prev_is_char, &
-                                                                           handled, &
-                                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(do_loop_node), intent(in) :: loop
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(inout) :: prev_is_char
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_array_constructor_implied_do_loop
-        recursive module subroutine emit_array_constructor_implied_do_object(arena, &
-                                                                             object_index, &
-                                                                             context, &
-                                                                             prev_is_char, &
-                                                                             handled, &
-                                                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: object_index
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(inout) :: prev_is_char
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_array_constructor_implied_do_object
-        recursive module subroutine emit_io_implied_do_object(arena, &
-                                                              object_index, &
-                                                              context, &
-                                                              prev_is_char, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: object_index
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(inout) :: prev_is_char
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_io_implied_do_object
         module subroutine bind_io_implied_do_var(context, &
                                                  var_name, &
                                                  vsym, &
@@ -4899,40 +4153,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_internal_read
-        module subroutine lower_list_directed_internal_read(context, &
-                                                            buf_index, &
-                                                            target_index, &
-                                                            line, &
-                                                            col, &
-                                                            buffer_value, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: buf_index, target_index, line, col
-            type(lr_operand_desc_t), intent(in) :: buffer_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_list_directed_internal_read
-        module subroutine lower_list_directed_internal_read_char(context, &
-                                                                 buf_index, &
-                                                                 target_index, &
-                                                                 line, &
-                                                                 col, &
-                                                                 buffer_value, &
-                                                                 error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: buf_index, target_index, line, col
-            type(lr_operand_desc_t), intent(in) :: buffer_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_list_directed_internal_read_char
-        module subroutine lower_list_directed_internal_read_logical(context, &
-                                                                    buf_index, &
-                                                                    target_index, &
-                                                                    buffer_value, &
-                                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: buf_index, target_index
-            type(lr_operand_desc_t), intent(in) :: buffer_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_list_directed_internal_read_logical
     end interface
     interface
         module subroutine check_io_spec_types(spec, context, error_msg)
@@ -4940,17 +4160,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine check_io_spec_types
-        module subroutine next_io_spec_arg(spec, n, p, arg_start, arg_end)
-            character(len=*), intent(in) :: spec
-            integer, intent(in) :: n
-            integer, intent(inout) :: p
-            integer, intent(out) :: arg_start, arg_end
-        end subroutine next_io_spec_arg
-        module subroutine check_io_spec_arg(arg, context, error_msg)
-            character(len=*), intent(in) :: arg
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_io_spec_arg
         logical module function is_character_io_spec(kw) result(is_char)
             character(len=*), intent(in) :: kw
         end function is_character_io_spec
@@ -4969,41 +4178,10 @@ module session_program_lowering_impl
             type(ast_arena_t), intent(in) :: arena
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine check_io_control_source
-        module subroutine next_io_source_statement(source, pos, line_no, stmt, stmt_line)
-            character(len=*), intent(in) :: source
-            integer, intent(inout) :: pos, line_no
-            character(len=:), allocatable, intent(out) :: stmt
-            integer, intent(out) :: stmt_line
-        end subroutine next_io_source_statement
-        module subroutine check_io_statement_text(stmt, line_no, error_msg)
-            character(len=*), intent(in) :: stmt
-            integer, intent(in) :: line_no
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_io_statement_text
-        module subroutine check_io_control_list(list, kw, location, error_msg)
-            character(len=*), intent(in) :: list, kw, location
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_io_control_list
-        module subroutine check_io_advance_value(val, location, error_msg)
-            character(len=*), intent(in) :: val, location
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_io_advance_value
-        module subroutine check_io_unit_value(val, kw, location, error_msg)
-            character(len=*), intent(in) :: val, kw, location
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_io_unit_value
-        module subroutine check_io_output_items(items, location, error_msg)
-            character(len=*), intent(in) :: items, location
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_io_output_items
         logical module function is_boz_digits(text, radix) result(ok)
             character(len=*), intent(in) :: text
             character, intent(in) :: radix
         end function is_boz_digits
-        module subroutine split_io_spec_arg(arg, name, val)
-            character(len=*), intent(in) :: arg
-            character(len=:), allocatable, intent(out) :: name, val
-        end subroutine split_io_spec_arg
         integer module function io_top_level_equals(text) result(eqp)
             character(len=*), intent(in) :: text
         end function io_top_level_equals
@@ -5019,18 +4197,6 @@ module session_program_lowering_impl
         integer module function io_paren_balance(text) result(balance)
             character(len=*), intent(in) :: text
         end function io_paren_balance
-        module function strip_statement_label(code) result(rest)
-            character(len=*), intent(in) :: code
-            character(len=:), allocatable :: rest
-        end function strip_statement_label
-        module function leading_io_keyword(low) result(kw)
-            character(len=*), intent(in) :: low
-            character(len=:), allocatable :: kw
-        end function leading_io_keyword
-        module subroutine io_statement_paren_span(code, open_p, close_p)
-            character(len=*), intent(in) :: code
-            integer, intent(out) :: open_p, close_p
-        end subroutine io_statement_paren_span
         logical module function is_dec_io_spec(name) result(is_dec)
             character(len=*), intent(in) :: name
         end function is_dec_io_spec
@@ -5039,59 +4205,10 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: source
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine check_namelist_transfers
-        module subroutine namelist_transfer_group(nml_spec, &
-                                                  format_spec, &
-                                                  source, &
-                                                  line, &
-                                                  group)
-            character(len=:), allocatable, intent(in) :: nml_spec
-            character(len=:), allocatable, intent(in) :: format_spec
-            character(len=*), intent(in) :: source
-            integer, intent(in) :: line
-            character(len=:), allocatable, intent(out) :: group
-        end subroutine namelist_transfer_group
-        module subroutine namelist_source_control_item(source, line, item)
-            character(len=*), intent(in) :: source
-            integer, intent(in) :: line
-            character(len=:), allocatable, intent(out) :: item
-        end subroutine namelist_source_control_item
-        module subroutine namelist_source_line(source, line, text)
-            character(len=*), intent(in) :: source
-            integer, intent(in) :: line
-            character(len=:), allocatable, intent(out) :: text
-        end subroutine namelist_source_line
         logical module function namelist_source_has_group(source, name) result(has_group)
             character(len=*), intent(in) :: source
             character(len=*), intent(in) :: name
         end function namelist_source_has_group
-        module subroutine check_namelist_transfer_group(arena, &
-                                                        source, &
-                                                        group, &
-                                                        is_read, &
-                                                        line, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: source
-            character(len=*), intent(in) :: group
-            logical, intent(in) :: is_read
-            integer, intent(in) :: line
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_namelist_transfer_group
-        module subroutine check_namelist_transfer_member(arena, &
-                                                         source, &
-                                                         name, &
-                                                         group, &
-                                                         is_read, &
-                                                         line, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: source
-            character(len=*), intent(in) :: name
-            character(len=*), intent(in) :: group
-            logical, intent(in) :: is_read
-            integer, intent(in) :: line
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_namelist_transfer_member
         recursive logical module function namelist_type_needs_dtio(arena, &
                                                                    source, &
                                                                    name, &
@@ -5114,12 +4231,6 @@ module session_program_lowering_impl
         end function namelist_type_header_names
     end interface
     interface
-        module subroutine lower_print_expression(arena, node_index, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_print_expression
         module subroutine lower_print_expression_value(arena, &
                                                        node_index, &
                                                        context, &
@@ -5129,37 +4240,10 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_print_expression_value
-        module subroutine lower_emulated_real16_print(context, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_emulated_real16_print
         integer module function array_access_value_kind(node, context) result(value_kind)
             type(call_or_subscript_node), intent(in) :: node
             type(lowering_context_t), intent(in) :: context
         end function array_access_value_kind
-        module subroutine lower_print_component_access_value(arena, &
-                                                             node, &
-                                                             node_index, &
-                                                             context, &
-                                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(component_access_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_print_component_access_value
-        module subroutine lower_print_component_element_value(arena, &
-                                                              node, &
-                                                              node_index, &
-                                                              context, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_print_component_element_value
         integer module function component_element_access_kind(arena, &
                                                               node, &
                                                               context)
@@ -5214,18 +4298,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_read_stdin
-        module subroutine lower_read_stdin_item(arena, &
-                                                node_index, &
-                                                stmt_line, &
-                                                stmt_col, &
-                                                context, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, intent(in) :: stmt_line, stmt_col
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_read_stdin_item
     end interface
     interface
         module subroutine lower_scalar_allocatable_declaration(node, &
@@ -5237,12 +4309,6 @@ module session_program_lowering_impl
             integer, intent(in) :: value_kind
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_scalar_allocatable_declaration
-        module subroutine declare_scalar_allocatable(context, name, value_kind, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine declare_scalar_allocatable
         module subroutine lower_allocate_scalar(symbol_index, context, error_msg)
             integer, intent(in) :: symbol_index
             type(lowering_context_t), intent(inout) :: context
@@ -5257,17 +4323,6 @@ module session_program_lowering_impl
             integer, intent(in) :: derived_type_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine declare_scalar_allocatable_derived
-        module subroutine declare_one_scalar_allocatable_derived(context, &
-                                                                 name, &
-                                                                 derived_type_index, &
-                                                                 is_class, &
-                                                                 error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: derived_type_index
-            logical, intent(in) :: is_class
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine declare_one_scalar_allocatable_derived
         module subroutine lower_allocate_scalar_derived(symbol_index, &
                                                         context, &
                                                         error_msg, &
@@ -5293,61 +4348,15 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_scalar_allocate_mold_source
-        module subroutine lower_class_star_allocate_source(arena, &
-                                                           node, &
-                                                           target_sym, &
-                                                           context, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(allocate_statement_node), intent(in) :: node
-            integer, intent(in) :: target_sym
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_class_star_allocate_source
     end interface
     interface
         logical module function is_submodule_unit(node_type)
             character(len=*), intent(in) :: node_type
         end function is_submodule_unit
-        module function submodule_parent_module(parent_identifier) result(parent_module)
-            character(len=*), intent(in) :: parent_identifier
-            character(len=:), allocatable :: parent_module
-        end function submodule_parent_module
         logical module function module_node_defined(arena, name)
             type(ast_arena_t), intent(in) :: arena
             character(len=*), intent(in) :: name
         end function module_node_defined
-        module subroutine refresh_parent_module_generics(arena, &
-                                                         parent_module, &
-                                                         context, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: parent_module
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine refresh_parent_module_generics
-        module subroutine register_submodule_generic_interfaces(arena, &
-                                                                decl_indices, &
-                                                                context, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(in) :: decl_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_submodule_generic_interfaces
-        module subroutine submodule_signature_mismatch(arena, &
-                                                       proc_index, &
-                                                       proc_name, &
-                                                       parent_module, &
-                                                       what, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: proc_index
-            character(len=*), intent(in) :: proc_name
-            character(len=*), intent(in) :: parent_module
-            character(len=*), intent(in) :: what
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine submodule_signature_mismatch
         logical module function submodule_body_restates_signature(arena, &
                                                                   proc_index)
             type(ast_arena_t), intent(in) :: arena
@@ -5361,11 +4370,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(in) :: text
             character(len=:), allocatable :: out
         end function field_text
-        module subroutine concat_indices(head, tail, joined)
-            integer, allocatable, intent(in) :: head(:)
-            integer, allocatable, intent(in) :: tail(:)
-            integer, allocatable, intent(out) :: joined(:)
-        end subroutine concat_indices
         integer module function find_module_interface_procedure(arena, &
                                                                 parent_module, &
                                                                 name)
@@ -5387,73 +4391,6 @@ module session_program_lowering_impl
             integer, allocatable, intent(out) :: procedure_indices(:)
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine get_submodule_body_info
-        module subroutine check_submodule_procedure_against_parent(arena, &
-                                                                   proc_index, &
-                                                                   parent_module, &
-                                                                   parent_info, &
-                                                                   context, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: proc_index
-            character(len=*), intent(in) :: parent_module
-            type(module_info_t), intent(in) :: parent_info
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_submodule_procedure_against_parent
-        module subroutine build_separate_module_procedure(arena, &
-                                                          proc_index, &
-                                                          parent_module, &
-                                                          found, &
-                                                          is_function, &
-                                                          merged_fn, &
-                                                          merged_sb, &
-                                                          body_source, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: proc_index
-            character(len=*), intent(in) :: parent_module
-            logical, intent(out) :: found
-            logical, intent(out) :: is_function
-            type(function_def_node), intent(out) :: merged_fn
-            type(subroutine_def_node), intent(out) :: merged_sb
-            integer, allocatable, intent(out) :: body_source(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine build_separate_module_procedure
-        module subroutine register_one_submodule_procedure(arena, &
-                                                           proc_index, &
-                                                           parent_module, &
-                                                           context, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: proc_index
-            character(len=*), intent(in) :: parent_module
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_one_submodule_procedure
-        module subroutine bind_submodule_parent(arena, &
-                                                submodule_index, &
-                                                parent_module, &
-                                                proc_indices, &
-                                                context, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: submodule_index
-            character(len=*), intent(in) :: parent_module
-            integer, allocatable, intent(in) :: proc_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_submodule_parent
-        module subroutine lower_one_submodule_procedure(arena, &
-                                                        proc_index, &
-                                                        parent_module, &
-                                                        context, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: proc_index
-            character(len=*), intent(in) :: parent_module
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_one_submodule_procedure
         module subroutine register_one_submodule_procedures(arena, &
                                                             submodule_index, &
                                                             context, &
@@ -5484,9 +4421,6 @@ module session_program_lowering_impl
         integer module function value_kind_type_kind(value_kind) result(type_kind)
             integer, intent(in) :: value_kind
         end function value_kind_type_kind
-        module subroutine grow_declaration_records(context)
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine grow_declaration_records
         logical module function same_declaration_identity(lhs, rhs) result(same)
             type(declaration_record_t), intent(in) :: lhs
             type(declaration_record_t), intent(in) :: rhs
@@ -5495,25 +4429,10 @@ module session_program_lowering_impl
             type(declaration_record_t), intent(in) :: lhs
             type(declaration_record_t), intent(in) :: rhs
         end function same_declaration_metadata
-        module subroutine merge_declaration_metadata(destination, source)
-            type(declaration_record_t), intent(inout) :: destination
-            type(declaration_record_t), intent(in) :: source
-        end subroutine merge_declaration_metadata
         integer module function find_declaration_record(context, binding) result(index)
             type(lowering_context_t), intent(in) :: context
             type(declaration_binding_t), intent(in) :: binding
         end function find_declaration_record
-        recursive module subroutine fold_char_constant_expr(context, &
-                                                            node_index, &
-                                                            accumulated, &
-                                                            ok, &
-                                                            reference_index)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            character(len=:), allocatable, intent(out) :: accumulated
-            logical, intent(out) :: ok
-            integer, intent(in), optional :: reference_index
-        end subroutine fold_char_constant_expr
         logical module function is_intrinsic_type_spec(text)
             character(len=*), intent(in) :: text
         end function is_intrinsic_type_spec
@@ -5544,33 +4463,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: kind_spec
             integer(c_int64_t), intent(out) :: kind_value
         end function resolve_selected_real_kind_spec
-        module subroutine make_function_result_record(arena, &
-                                                      node, &
-                                                      binding, &
-                                                      context, &
-                                                      record)
-            type(ast_arena_t), intent(in) :: arena
-            type(function_def_node), intent(in) :: node
-            type(declaration_binding_t), intent(in) :: binding
-            type(lowering_context_t), intent(in) :: context
-            type(declaration_record_t), intent(out) :: record
-        end subroutine make_function_result_record
-        module subroutine store_declaration_record(context, record, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_record_t), intent(in) :: record
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_declaration_record
-        module subroutine lower_character_constant_declaration(node, &
-                                                               context, &
-                                                               name, &
-                                                               error_msg, &
-                                                               reference_index)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(in), optional :: reference_index
-        end subroutine lower_character_constant_declaration
         module subroutine integer_kind_to_value_kind(kind_spec, &
                                                      line, &
                                                      column, &
@@ -5604,17 +4496,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in), optional :: context
             integer, intent(in), optional :: reference_index
         end function real_kind_is_f64
-        module subroutine collect_function_result_declaration(arena, &
-                                                              node_index, &
-                                                              node, &
-                                                              context, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(function_def_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_function_result_declaration
         module subroutine lower_nonint_constant_declaration(node, &
                                                             context, &
                                                             value_kind, &
@@ -5681,55 +4562,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in), optional :: context
             integer, intent(in), optional :: reference_index
         end subroutine declaration_value_kind
-        module subroutine make_declaration_record(node, name, binding, context, record)
-            type(declaration_node), intent(in) :: node
-            character(len=*), intent(in) :: name
-            type(declaration_binding_t), intent(in) :: binding
-            type(lowering_context_t), intent(in) :: context
-            type(declaration_record_t), intent(out) :: record
-        end subroutine make_declaration_record
-        module subroutine make_parameter_record(node, name, binding, context, record)
-            type(parameter_declaration_node), intent(in) :: node
-            character(len=*), intent(in) :: name
-            type(declaration_binding_t), intent(in) :: binding
-            type(lowering_context_t), intent(in) :: context
-            type(declaration_record_t), intent(out) :: record
-        end subroutine make_parameter_record
-        module subroutine collect_one_declaration_entity(arena, &
-                                                         node_index, &
-                                                         node, &
-                                                         name, &
-                                                         context, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(declaration_node), intent(in) :: node
-            character(len=*), intent(in) :: name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_one_declaration_entity
-        module subroutine collect_parameter_declaration_node(arena, &
-                                                             node_index, &
-                                                             node, &
-                                                             context, &
-                                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(parameter_declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_parameter_declaration_node
-        module subroutine collect_declaration_node(arena, &
-                                                   node_index, &
-                                                   node, &
-                                                   context, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_declaration_node
         module subroutine collect_resolved_declarations(arena, &
                                                         root_index, &
                                                         context, &
@@ -5874,17 +4706,6 @@ module session_program_lowering_impl
             integer, allocatable, intent(in) :: body_indices(:)
             character(len=*), intent(in) :: param_name
         end function dummy_is_class_star
-        module subroutine dummy_declared_derived_type(arena, &
-                                                      body_indices, &
-                                                      param_name, &
-                                                      want_class, &
-                                                      type_name)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(in) :: body_indices(:)
-            character(len=*), intent(in) :: param_name
-            logical, intent(in) :: want_class
-            character(len=:), allocatable, intent(out) :: type_name
-        end subroutine dummy_declared_derived_type
         logical module function dummy_is_assumed_rank(arena, body_indices, param_name)
             type(ast_arena_t), intent(in) :: arena
             integer, allocatable, intent(in) :: body_indices(:)
@@ -5921,11 +4742,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             character(len=*), intent(in) :: fortran_name
         end function procedure_node_named
-        module subroutine procedure_node_bind_c_clause(arena, node_index, bind_c_clause)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=:), allocatable, intent(out) :: bind_c_clause
-        end subroutine procedure_node_bind_c_clause
         module function module_procedure_mangled(module_name, proc_name) result(mangled)
             character(len=*), intent(in) :: module_name, proc_name
             character(len=:), allocatable :: mangled
@@ -5970,11 +4786,6 @@ module session_program_lowering_impl
         logical module function is_bind_c_scalar_result_kind(value_kind)
             integer, intent(in) :: value_kind
         end function is_bind_c_scalar_result_kind
-        module function bind_c_value_type(context, value_kind) result(value_type)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: value_kind
-            type(c_ptr) :: value_type
-        end function bind_c_value_type
         module subroutine split_alt_return_args(arena, arg_indices, alt_labels)
             type(ast_arena_t), intent(in) :: arena
             integer, allocatable, intent(inout) :: arg_indices(:)
@@ -6021,23 +4832,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: required_index
         end subroutine ensure_derived_types_capacity
-        module subroutine ensure_all_context_arrays_allocated(context, &
-                                                              min_symbols, &
-                                                              min_derived_types, &
-                                                              min_module_exports, &
-                                                              min_functions)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: min_symbols
-            integer, intent(in) :: min_derived_types
-            integer, intent(in) :: min_module_exports
-            integer, intent(in) :: min_functions
-        end subroutine ensure_all_context_arrays_allocated
-        module subroutine external_dummy_names(context, callee_name, names, count)
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: callee_name
-            character(len=64), allocatable, intent(inout) :: names(:)
-            integer, intent(inout) :: count
-        end subroutine external_dummy_names
         integer module function arg_intent_code(token) result(code)
             character(len=*), intent(in) :: token
         end function arg_intent_code
@@ -6122,14 +4916,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(in) :: bind_c_clause
             character(len=:), allocatable :: emit_name, base_name
         end function nested_procedure_emit_name
-        module function procedure_module(arena, &
-                                         fortran_name, &
-                                         bind_c_clause) result(module_name)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: fortran_name
-            character(len=:), allocatable, intent(out), optional :: bind_c_clause
-            character(len=:), allocatable :: module_name
-        end function procedure_module
         integer module function visible_nested_procedure_node(context, name) result(index)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
@@ -6149,12 +4935,6 @@ module session_program_lowering_impl
         logical module function is_bind_c_direct_value_kind(value_kind)
             integer, intent(in) :: value_kind
         end function is_bind_c_direct_value_kind
-        module function bind_c_value_param(context, param_index, value_kind) result(value)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: param_index
-            integer, intent(in) :: value_kind
-            type(lr_operand_desc_t) :: value
-        end function bind_c_value_param
         module subroutine collect_param_names(arena, param_indices, names, count)
             type(ast_arena_t), intent(in) :: arena
             integer, allocatable, intent(in) :: param_indices(:)
@@ -6191,21 +4971,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end function begin_bind_c_procedure
-        module subroutine define_parameter_symbol(context, &
-                                                  name, &
-                                                  param_index, &
-                                                  value_kind, &
-                                                  error_msg, &
-                                                  parameter_node_index, &
-                                                  direct_value)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: param_index
-            integer, intent(in) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(in), optional :: parameter_node_index
-            logical, intent(in), optional :: direct_value
-        end subroutine define_parameter_symbol
         integer module function callee_dummy_value_kind(arena, &
                                                         callee_name, &
                                                         param_pos, &
@@ -6286,59 +5051,6 @@ module session_program_lowering_impl
         end subroutine lower_void_subroutine
     end interface
     interface
-        module subroutine define_deferred_character_pointer(node, context, error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine define_deferred_character_pointer
-        module subroutine scalar_character_cstring_symbol(arena, &
-                                                          node_index, &
-                                                          context, &
-                                                          symbol_index)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: symbol_index
-        end subroutine scalar_character_cstring_symbol
-        module subroutine unsupported_pointer_target_array(node, error_msg)
-            type(declaration_node), intent(in) :: node
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine unsupported_pointer_target_array
-        module subroutine define_target_array_symbol(context, &
-                                                     node, &
-                                                     name, &
-                                                     array_lower_bound, &
-                                                     array_size, &
-                                                     value_kind, &
-                                                     error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: array_lower_bound
-            integer, intent(in) :: array_size
-            integer, intent(in) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine define_target_array_symbol
-        module subroutine define_pointer_array_stub(context, &
-                                                    name, &
-                                                    value_kind, &
-                                                    array_rank, &
-                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: value_kind
-            integer, intent(in) :: array_rank
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine define_pointer_array_stub
-        module subroutine emit_pointer_target_slot(context, &
-                                                   symbol_index, &
-                                                   value_kind, &
-                                                   error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_pointer_target_slot
         logical module function is_declared_scalar_array_element_target(arena, &
                                                                         target_index, &
                                                                         context) result(is_target)
@@ -6346,16 +5058,6 @@ module session_program_lowering_impl
             integer, intent(in) :: target_index
             type(lowering_context_t), intent(in) :: context
         end function is_declared_scalar_array_element_target
-        module subroutine alias_pointer_to_scalar_array_element(arena, &
-                                                                target_index, &
-                                                                context, &
-                                                                ptr_index, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: target_index, ptr_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alias_pointer_to_scalar_array_element
         logical module function component_access_is_scalar_derived_pointer(arena, &
                                                                            access_index, &
                                                                            context) result(is_ptr)
@@ -6370,36 +5072,6 @@ module session_program_lowering_impl
             integer, intent(in) :: access_index
             type(lowering_context_t), intent(in) :: context
         end function component_access_is_alloc_array_target
-        module subroutine alias_pointer_to_alloc_array_component(arena, &
-                                                                 access_index, &
-                                                                 context, &
-                                                                 ptr_index, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index, ptr_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alias_pointer_to_alloc_array_component
-        module subroutine alias_pointer_to_derived_component(arena, &
-                                                             access_index, &
-                                                             context, &
-                                                             ptr_index, &
-                                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index, ptr_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alias_pointer_to_derived_component
-        module subroutine alias_pointer_to_derived_array_component(arena, &
-                                                                   target_index, &
-                                                                   context, &
-                                                                   ptr_index, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: target_index, ptr_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alias_pointer_to_derived_array_component
         logical module function target_outlives_procedure(symbol) result(outlives)
             type(symbol_t), intent(in) :: symbol
         end function target_outlives_procedure
@@ -6419,33 +5091,12 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: symbol_index
         end function promote_inferred_data_pointer
-        module subroutine alias_pointer_array(context, ptr_index, target_index, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: ptr_index, target_index
-            character(len=:), allocatable :: error_msg
-        end subroutine alias_pointer_array
-        module subroutine alias_pointer_array_section(arena, &
-                                                      target_index, &
-                                                      context, &
-                                                      ptr_index, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: target_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: ptr_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alias_pointer_array_section
         module subroutine lower_c_f_procpointer(arena, arg_indices, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             integer, allocatable, intent(in) :: arg_indices(:)
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_c_f_procpointer
-        module subroutine define_proc_pointer_symbol(context, name, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine define_proc_pointer_symbol
         logical module function is_proc_pointer_call(context, name) result(ok)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
@@ -6466,17 +5117,6 @@ module session_program_lowering_impl
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
         end function pointer_target_is_null
-        module subroutine proc_component_slot_address(arena, &
-                                                      access_index, &
-                                                      context, &
-                                                      addr, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine proc_component_slot_address
         logical module function is_data_pointer_component_access(arena, &
                                                                  node_index, &
                                                                  context) result(is_ptr)
@@ -6484,30 +5124,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function is_data_pointer_component_access
-        module subroutine data_component_slot_address(arena, &
-                                                      access_index, &
-                                                      context, &
-                                                      addr, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine data_component_slot_address
-        module subroutine data_pointer_target_address(arena, &
-                                                      access_index, &
-                                                      target_index, &
-                                                      context, &
-                                                      target_addr, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index
-            integer, intent(in) :: target_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: target_addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine data_pointer_target_address
         module subroutine lower_c_f_strpointer(arena, arg_indices, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             integer, allocatable, intent(in) :: arg_indices(:)
@@ -6520,30 +5136,6 @@ module session_program_lowering_impl
             integer, intent(in) :: value_kind
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_pointer_target_array
-        module subroutine define_scalar_pointer_target_symbol(context, &
-                                                              node, &
-                                                              name, &
-                                                              value_kind, &
-                                                              character_length, &
-                                                              error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: value_kind
-            integer, intent(in) :: character_length
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine define_scalar_pointer_target_symbol
-        module subroutine bind_data_pointer_result(arena, &
-                                                   node_index, &
-                                                   context, &
-                                                   ptr_index, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: ptr_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_data_pointer_result
         module subroutine lower_proc_pointer_declaration(node, context, error_msg)
             type(declaration_node), intent(in) :: node
             type(lowering_context_t), intent(inout) :: context
@@ -6569,43 +5161,6 @@ module session_program_lowering_impl
             integer, allocatable, intent(in) :: arg_indices(:)
             type(lowering_context_t), intent(in) :: context
         end function associated_uses_proc_component
-        module subroutine load_proc_pointer_operand(arena, &
-                                                    node_index, &
-                                                    context, &
-                                                    ptr_value, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: ptr_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine load_proc_pointer_operand
-        module subroutine lower_data_component_assignment(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(pointer_assignment_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_data_component_assignment
-        module subroutine nullify_data_pointer_component(arena, &
-                                                         access_index, &
-                                                         context, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine nullify_data_pointer_component
-        module subroutine lower_data_pointer_component_associated(arena, &
-                                                                  arg_indices, &
-                                                                  context, &
-                                                                  value, &
-                                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(in) :: arg_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_data_pointer_component_associated
         module subroutine lower_scalar_pointer_target(node, &
                                                       context, &
                                                       value_kind, &
@@ -6621,40 +5176,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_nullify
-        module subroutine lower_proc_pointer_assignment(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(pointer_assignment_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_proc_pointer_assignment
-        module subroutine proc_target_address(arena, &
-                                              node_index, &
-                                              context, &
-                                              ptr_value, &
-                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: ptr_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine proc_target_address
-        module subroutine lower_proc_component_assignment(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(pointer_assignment_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_proc_component_assignment
-        module subroutine lower_proc_pointer_associated(arena, &
-                                                        arg_indices, &
-                                                        context, &
-                                                        value, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(in) :: arg_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_proc_pointer_associated
         module subroutine lower_pointer_assignment(arena, node, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(pointer_assignment_node), intent(in) :: node
@@ -6670,77 +5191,6 @@ module session_program_lowering_impl
         end subroutine lower_associated
     end interface
     interface
-        module subroutine parse_inquire_spec(specifiers, &
-                                             unit_str, &
-                                             file_node, &
-                                             exist_var, &
-                                             opened_var, &
-                                             size_var, &
-                                             iostat_var, &
-                                             error_msg)
-            type(io_specifier_t), intent(in) :: specifiers(:)
-            character(len=:), allocatable, intent(out) :: unit_str, exist_var
-            integer, intent(out) :: file_node
-            character(len=:), allocatable, intent(out) :: opened_var, size_var
-            character(len=:), allocatable, intent(out) :: iostat_var, error_msg
-        end subroutine parse_inquire_spec
-        module subroutine store_inquire_logical(context, &
-                                                node, &
-                                                var_name, &
-                                                kind_label, &
-                                                value, &
-                                                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(inquire_statement_node), intent(in) :: node
-            character(len=*), intent(in) :: var_name, kind_label
-            type(lr_operand_desc_t), intent(in) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_inquire_logical
-        module subroutine store_inquire_size(context, node, var_name, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(inquire_statement_node), intent(in) :: node
-            character(len=*), intent(in) :: var_name
-            type(lr_operand_desc_t), intent(in) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_inquire_size
-        module subroutine lower_inquire_file_path(arena, &
-                                                  file_node, &
-                                                  context, &
-                                                  path_ptr, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: file_node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: path_ptr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_inquire_file_path
-        module subroutine lower_inquire_by_file(node, &
-                                                context, &
-                                                path_ptr, &
-                                                exist_var, &
-                                                size_var, &
-                                                iostat_var, &
-                                                error_msg)
-            type(inquire_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: path_ptr
-            character(len=*), intent(in) :: exist_var, size_var, iostat_var
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_inquire_by_file
-        module subroutine lower_inquire_by_unit(node, &
-                                                context, &
-                                                unit_str, &
-                                                opened_var, &
-                                                exist_var, &
-                                                size_var, &
-                                                iostat_var, &
-                                                error_msg)
-            type(inquire_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: unit_str, opened_var, exist_var, size_var
-            character(len=*), intent(in) :: iostat_var
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_inquire_by_unit
         module subroutine lower_inquire(arena, node, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(inquire_statement_node), intent(in) :: node
@@ -6770,53 +5220,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             integer(c_int64_t), intent(out), optional :: index_offset
         end subroutine describe_vector_subscript
-        module subroutine materialise_vector_subscript_indices(arena, &
-                                                               context, &
-                                                               base_index, &
-                                                               vector_index, &
-                                                               literal_index, &
-                                                               extent, &
-                                                               indices, &
-                                                               error_msg, &
-                                                               index_offset)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: base_index
-            integer, intent(in) :: vector_index
-            integer, intent(in) :: literal_index
-            integer, intent(in) :: extent
-            type(lr_operand_desc_t), intent(inout) :: indices(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer(c_int64_t), intent(in), optional :: index_offset
-        end subroutine materialise_vector_subscript_indices
-        module subroutine lower_vector_subscript_scalar(arena, &
-                                                        expr_index, &
-                                                        context, &
-                                                        vk, &
-                                                        value, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: expr_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_vector_subscript_scalar
-        module subroutine materialise_vector_subscript_rhs(arena, &
-                                                           value_index, &
-                                                           context, &
-                                                           vk, &
-                                                           extent, &
-                                                           values, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            integer, intent(in) :: extent
-            type(lr_operand_desc_t), intent(inout) :: values(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine materialise_vector_subscript_rhs
         module subroutine lower_vector_subscript_assignment(arena, &
                                                             node, &
                                                             target, &
@@ -6933,24 +5336,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(in) :: re_val, im_val
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine store_complex_array_element
-        recursive module subroutine eval_complex_array_element(arena, &
-                                                               node_index, &
-                                                               target_sym, &
-                                                               linear_index, &
-                                                               context, &
-                                                               vk, &
-                                                               re_val, &
-                                                               im_val, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, intent(in) :: target_sym
-            integer, intent(in) :: linear_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            type(lr_operand_desc_t), intent(out) :: re_val, im_val
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine eval_complex_array_element
         module subroutine lower_complex_array_constructor(arena, &
                                                           elements, &
                                                           symbol_index, &
@@ -7001,43 +5386,10 @@ module session_program_lowering_impl
             character(len=64), intent(out) :: names(:)
             integer, intent(in) :: n
         end function gather_dummy_names
-        module subroutine grow_statement_functions(context)
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine grow_statement_functions
         integer module function find_statement_function(context, name) result(index)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
         end function find_statement_function
-        module subroutine set_bound_arg_symbol(sym, name, value_kind, value)
-            type(symbol_t), intent(inout) :: sym
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: value_kind
-            type(lr_operand_desc_t), intent(in) :: value
-        end subroutine set_bound_arg_symbol
-        module subroutine restore_statement_function_args(context, &
-                                                          sf, &
-                                                          saved, &
-                                                          saved_slots, &
-                                                          had_symbol)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sf
-            type(symbol_t), intent(in) :: saved(:)
-            integer, intent(in) :: saved_slots(:)
-            logical, intent(in) :: had_symbol(:)
-        end subroutine restore_statement_function_args
-        recursive module subroutine lower_scalar_expression_kind(arena, &
-                                                                 node_index, &
-                                                                 value_kind, &
-                                                                 context, &
-                                                                 value, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, intent(in) :: value_kind
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_scalar_expression_kind
         logical module function is_declared_in_arena(arena, name) result(declared)
             type(ast_arena_t), intent(in) :: arena
             character(len=*), intent(in) :: name
@@ -7054,28 +5406,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function is_statement_function_call
-        recursive module subroutine bind_statement_function_args(arena, &
-                                                                 arg_indices, &
-                                                                 sf, &
-                                                                 context, &
-                                                                 saved, &
-                                                                 saved_slots, &
-                                                                 had_symbol, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_indices(:)
-            integer, intent(in) :: sf
-            type(lowering_context_t), intent(inout) :: context
-            type(symbol_t), allocatable, intent(out) :: saved(:)
-            integer, allocatable, intent(out) :: saved_slots(:)
-            logical, allocatable, intent(out) :: had_symbol(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_statement_function_args
-        module subroutine record_assignment_statement_function(arena, node, context)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine record_assignment_statement_function
         recursive module subroutine lower_statement_function_call(arena, &
                                                                   node_index, &
                                                                   value_kind, &
@@ -7089,11 +5419,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_statement_function_call
-        module subroutine record_statement_function(arena, node_index, context)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine record_statement_function
         module subroutine collect_statement_functions(arena, &
                                                       root_index, &
                                                       context, &
@@ -7108,113 +5433,6 @@ module session_program_lowering_impl
         logical module function format_has_al_descriptor(format_spec)
             character(len=*), intent(in) :: format_spec
         end function format_has_al_descriptor
-        module function itoa_al(value) result(text)
-            integer, intent(in) :: value
-            character(len=:), allocatable :: text
-        end function itoa_al
-        module subroutine read_al_int(text, pos, value)
-            character(len=*), intent(in) :: text
-            integer, intent(inout) :: pos
-            integer, intent(out) :: value
-        end subroutine read_al_int
-        module subroutine emit_al_error_slot(context, err_slot, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: err_slot
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_al_error_slot
-        module subroutine emit_i32_load_operand(context, slot, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: slot
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_i32_load_operand
-        module subroutine emit_al_record_advance(context, fp, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_al_record_advance
-        module subroutine emit_al_field_buffer(context, fp, width, buf, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp
-            integer, intent(in) :: width
-            type(lr_operand_desc_t), intent(out) :: buf
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_al_field_buffer
-        module subroutine next_al_descriptor(body, &
-                                             pos, &
-                                             repeat_left, &
-                                             code, &
-                                             width, &
-                                             ok, &
-                                             error_msg)
-            character(len=*), intent(in) :: body
-            integer, intent(inout) :: pos
-            integer, intent(inout) :: repeat_left
-            character, intent(inout) :: code
-            integer, intent(inout) :: width
-            logical, intent(out) :: ok
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine next_al_descriptor
-        recursive module subroutine expand_al_sequence(text, &
-                                                       pos, &
-                                                       stop_at_close, &
-                                                       result, &
-                                                       error_msg)
-            character(len=*), intent(in) :: text
-            integer, intent(inout) :: pos
-            logical, intent(in) :: stop_at_close
-            character(len=:), allocatable, intent(inout) :: result
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine expand_al_sequence
-        module subroutine lower_read_al_char(context, &
-                                             fp, &
-                                             sym, &
-                                             width, &
-                                             stmt_line, &
-                                             stmt_col, &
-                                             error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp
-            integer, intent(in) :: sym, width, stmt_line, stmt_col
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_read_al_char
-        module subroutine lower_read_al_logical(context, &
-                                                fp, &
-                                                sym, &
-                                                width, &
-                                                err_slot, &
-                                                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp
-            integer, intent(in) :: sym, width
-            type(lr_operand_desc_t), intent(in) :: err_slot
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_read_al_logical
-        module subroutine expand_al_format(body, flat, error_msg)
-            character(len=*), intent(in) :: body
-            character(len=:), allocatable, intent(out) :: flat
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine expand_al_format
-        module subroutine lower_read_al_item(arena, &
-                                             node_index, &
-                                             fp, &
-                                             code, &
-                                             width, &
-                                             err_slot, &
-                                             stmt_line, &
-                                             stmt_col, &
-                                             context, &
-                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lr_operand_desc_t), intent(in) :: fp
-            character, intent(in) :: code
-            integer, intent(in) :: width
-            type(lr_operand_desc_t), intent(in) :: err_slot
-            integer, intent(in) :: stmt_line, stmt_col
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_read_al_item
         module subroutine lower_read_file_al(arena, node, fp, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(read_statement_node), intent(in) :: node
@@ -7240,12 +5458,6 @@ module session_program_lowering_impl
             integer, intent(in) :: param_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine define_procedure_dummy_symbol
-        module subroutine procedure_symbol_operand(context, emit_name, operand, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: emit_name
-            type(lr_operand_desc_t), intent(out) :: operand
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine procedure_symbol_operand
         recursive logical module function body_contains_proc_assignment(arena, &
                                                                         indices, &
                                                                         ptr_name) result(found)
@@ -7260,20 +5472,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_f32_proc_ptr_call
-        module function intrinsic_thunk_libm_name(name) result(libm_name)
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable :: libm_name
-        end function intrinsic_thunk_libm_name
-        module subroutine procedure_call_actual_indices(arena, node_index, arg_indices)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, allocatable, intent(out) :: arg_indices(:)
-        end subroutine procedure_call_actual_indices
-        module subroutine emit_one_intrinsic_thunk(context, libm_name, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: libm_name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_one_intrinsic_thunk
         logical module function procedure_actual_name(arena, &
                                                       node_index, &
                                                       context, &
@@ -7290,10 +5488,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: ptr_name
             type(lowering_context_t), intent(in) :: context
         end function proc_pointer_f64_target_is_stable
-        module function intrinsic_thunk_name(name) result(thunk_name)
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable :: thunk_name
-        end function intrinsic_thunk_name
         module subroutine emit_intrinsic_procedure_thunks(arena, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(lowering_context_t), intent(inout) :: context
@@ -7333,34 +5527,6 @@ module session_program_lowering_impl
             integer, allocatable, intent(in) :: body_indices(:)
             character(len=*), intent(in) :: param_name
         end function dummy_declared_optional
-        module subroutine dummy_assumed_shape_lowers(arena, &
-                                                     body_indices, &
-                                                     param_name, &
-                                                     context, &
-                                                     dim_count, &
-                                                     lowers, &
-                                                     found, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(in) :: body_indices(:)
-            character(len=*), intent(in) :: param_name
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: dim_count
-            integer, intent(out) :: lowers(:)
-            logical, intent(out) :: found
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine dummy_assumed_shape_lowers
-        module subroutine callee_param_name_at(arena, &
-                                               callee_name, &
-                                               param_pos, &
-                                               name, &
-                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            character(len=:), allocatable, intent(out) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine callee_param_name_at
         integer module function call_arg_param_pos(arg_pos, &
                                                    self_position) result(param_pos)
             integer, intent(in) :: arg_pos
@@ -7390,17 +5556,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: extent
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine actual_extent_i64
-        module subroutine load_array_element_at_runtime_index(context, &
-                                                              symbol_index, &
-                                                              index_i32, &
-                                                              value, &
-                                                              error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            type(lr_operand_desc_t), intent(in) :: index_i32
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine load_array_element_at_runtime_index
         module subroutine runtime_reduction_accumulator_slot(context, &
                                                              value_kind, &
                                                              reduction_name, &
@@ -7511,27 +5666,12 @@ module session_program_lowering_impl
             integer, intent(in) :: sym
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine reload_i32_symbol
-        module function lower_ascii(s) result(t)
-            character(len=*), intent(in) :: s
-            character(len=len(s)) :: t
-        end function lower_ascii
         module subroutine assign_i32_to_symbol(context, sym, value, error_msg)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: sym
             type(lr_operand_desc_t), intent(in) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine assign_i32_to_symbol
-        module subroutine check_read_format_supported(format_spec, line, col, error_msg)
-            character(len=*), intent(in) :: format_spec
-            integer, intent(in) :: line, col
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_read_format_supported
-        module subroutine seed_read_slot(context, sym, previous, slot, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym
-            type(lr_operand_desc_t), intent(in) :: previous, slot
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine seed_read_slot
         module subroutine set_read_slot(context, sym, slot)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: sym
@@ -7542,12 +5682,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_rewind
-        module subroutine emit_empty_token(context, buf, nbytes, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: buf
-            integer, intent(in) :: nbytes
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_empty_token
         logical module function is_unformatted_file_read(node, context)
             type(read_statement_node), intent(in) :: node
             type(lowering_context_t), intent(inout) :: context
@@ -7557,19 +5691,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: keyword
             character(len=:), allocatable, intent(out) :: value
         end subroutine io_control_value
-        module subroutine lower_read_file_char_item(context, &
-                                                    fp, &
-                                                    sym, &
-                                                    stmt_line, &
-                                                    stmt_col, &
-                                                    item_ok, &
-                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp
-            integer, intent(in) :: sym, stmt_line, stmt_col
-            type(lr_operand_desc_t), intent(out) :: item_ok
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_read_file_char_item
         module subroutine file_read_slot_for_kind(context, &
                                                   sym, &
                                                   scanf_fmt, &
@@ -7592,19 +5713,6 @@ module session_program_lowering_impl
             integer, intent(in) :: sym
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine assign_logical_from_token
-        module subroutine lower_read_file_unformatted_item(arena, &
-                                                           node_index, &
-                                                           fp, &
-                                                           context, &
-                                                           item_ok, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lr_operand_desc_t), intent(in) :: fp
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: item_ok
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_read_file_unformatted_item
         module subroutine branch_on_eof_to_end_label(node, fp, context, error_msg)
             type(read_statement_node), intent(in) :: node
             type(lr_operand_desc_t), intent(in) :: fp
@@ -7622,23 +5730,6 @@ module session_program_lowering_impl
             integer, intent(out) :: sym
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine read_iostat_symbol
-        module subroutine lower_read_file_logical_item(context, &
-                                                       fp, &
-                                                       sym, &
-                                                       item_ok, &
-                                                       error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp
-            integer, intent(in) :: sym
-            type(lr_operand_desc_t), intent(out) :: item_ok
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_read_file_logical_item
-        module subroutine lower_read_file_unformatted(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(read_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_read_file_unformatted
         module subroutine store_read_iostat_from_eof(node, &
                                                      fp, &
                                                      context, &
@@ -7650,22 +5741,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             type(lr_operand_desc_t), intent(in), optional :: ok_value
         end subroutine store_read_iostat_from_eof
-        module subroutine lower_read_file_item(arena, &
-                                               node_index, &
-                                               fp, &
-                                               stmt_line, &
-                                               stmt_col, &
-                                               context, &
-                                               item_ok, &
-                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lr_operand_desc_t), intent(in) :: fp
-            integer, intent(in) :: stmt_line, stmt_col
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: item_ok
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_read_file_item
         module subroutine lower_read_file(arena, node, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(read_statement_node), intent(in) :: node
@@ -7677,35 +5752,10 @@ module session_program_lowering_impl
         logical module function is_equivalence_operator(op) result(is_eq)
             character(len=*), intent(in) :: op
         end function is_equivalence_operator
-        module subroutine equivalence_compare_predicate(op, predicate)
-            character(len=*), intent(in) :: op
-            integer(c_int), intent(out) :: predicate
-        end subroutine equivalence_compare_predicate
-        module subroutine mask_accumulator_seed(context, accumulate, acc)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: accumulate
-            type(lr_operand_desc_t), intent(out) :: acc
-        end subroutine mask_accumulator_seed
-        module subroutine mask_accumulator_step(context, &
-                                                accumulate, &
-                                                acc, &
-                                                cond, &
-                                                next_acc, &
-                                                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: accumulate
-            type(lr_operand_desc_t), intent(in) :: acc, cond
-            type(lr_operand_desc_t), intent(out) :: next_acc
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine mask_accumulator_step
         logical module function is_unhandled_call_operand(arena, idx) result(is_call)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: idx
         end function is_unhandled_call_operand
-        module subroutine mask_reduction_extent(left, right, extent)
-            type(reduction_operand_t), intent(in) :: left, right
-            integer, intent(out) :: extent
-        end subroutine mask_reduction_extent
         logical module function mask_side_is(side, vk) result(match)
             type(reduction_operand_t), intent(in) :: side
             integer, intent(in) :: vk
@@ -7717,106 +5767,12 @@ module session_program_lowering_impl
         logical module function mask_side_unsupported_kind(side) result(bad)
             type(reduction_operand_t), intent(in) :: side
         end function mask_side_unsupported_kind
-        module subroutine mask_complex_array_element(arena, &
-                                                     idx, &
-                                                     linear_index, &
-                                                     context, &
-                                                     vk, &
-                                                     re_value, &
-                                                     im_value, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx, linear_index, vk
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: re_value, im_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine mask_complex_array_element
-        module subroutine mask_real_abs(context, value_kind, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: value_kind
-            type(lr_operand_desc_t), intent(inout) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine mask_real_abs
-        module subroutine mask_scalar_element(arena, &
-                                              expr_idx, &
-                                              context, &
-                                              compare_vk, &
-                                              is_equiv, &
-                                              value, &
-                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: expr_idx, compare_vk
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: is_equiv
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine mask_scalar_element
-        module subroutine try_alloc_component_constructor_mask_reduction(arena, &
-                                                                         node, &
-                                                                         context, &
-                                                                         is_all, &
-                                                                         handled, &
-                                                                         value, &
-                                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: is_all
-            logical, intent(out) :: handled
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine try_alloc_component_constructor_mask_reduction
         integer module function context_complex_compare_kind(context, &
                                                              lsym, &
                                                              rsym) result(vk)
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: lsym, rsym
         end function context_complex_compare_kind
-        module subroutine reduction_complex_side_element(arena, &
-                                                         context, &
-                                                         sym, &
-                                                         flat, &
-                                                         scalar_idx, &
-                                                         i, &
-                                                         compare_vk, &
-                                                         re, &
-                                                         im, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym, scalar_idx, i, compare_vk
-            integer, allocatable, intent(in) :: flat(:)
-            type(lr_operand_desc_t), intent(out) :: re, im
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine reduction_complex_side_element
-        module subroutine emit_reduction_comparison(context, &
-                                                    value_kind, &
-                                                    predicate, &
-                                                    lhs, &
-                                                    rhs, &
-                                                    result, &
-                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: value_kind
-            integer(c_int), intent(in) :: predicate
-            type(lr_operand_desc_t), intent(in) :: lhs, rhs
-            type(lr_operand_desc_t), intent(out) :: result
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_reduction_comparison
-        module subroutine classify_reduction_side(arena, &
-                                                  context, &
-                                                  idx, &
-                                                  sym, &
-                                                  flat, &
-                                                  scalar_idx, &
-                                                  ok)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: idx
-            integer, intent(out) :: sym, scalar_idx
-            integer, allocatable, intent(out) :: flat(:)
-            logical, intent(out) :: ok
-        end subroutine classify_reduction_side
         integer module function array_symbol_extent(context, sym) result(extent)
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: sym
@@ -7840,83 +5796,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine coerce_reduction_operand
-        recursive module subroutine classify_mask_side(arena, context, idx, side, ok)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: idx
-            type(reduction_operand_t), intent(out) :: side
-            logical, intent(out) :: ok
-        end subroutine classify_mask_side
-        module subroutine mask_reduction_compare_vk(left, right, is_equiv, compare_vk, ok)
-            type(reduction_operand_t), intent(in) :: left, right
-            logical, intent(in) :: is_equiv
-            integer, intent(out) :: compare_vk
-            logical, intent(out) :: ok
-        end subroutine mask_reduction_compare_vk
-        recursive module subroutine lower_mask_expression_element(arena, &
-                                                                  idx, &
-                                                                  compare_vk, &
-                                                                  linear_index, &
-                                                                  context, &
-                                                                  value, &
-                                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx, compare_vk, linear_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_mask_expression_element
-        module subroutine try_complex_array_mask_reduction(arena, &
-                                                           context, &
-                                                           op, &
-                                                           lsym, &
-                                                           rsym, &
-                                                           lflat, &
-                                                           rflat, &
-                                                           lscalar, &
-                                                           rscalar, &
-                                                           extent, &
-                                                           is_all, &
-                                                           handled, &
-                                                           value, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: op
-            integer, intent(in) :: lsym, rsym, lscalar, rscalar, extent
-            integer, allocatable, intent(in) :: lflat(:), rflat(:)
-            logical, intent(in) :: is_all
-            logical, intent(out) :: handled
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine try_complex_array_mask_reduction
-        module subroutine try_derived_array_component_mask_reduction(arena, &
-                                                                     node, &
-                                                                     context, &
-                                                                     is_all, &
-                                                                     handled, &
-                                                                     value, &
-                                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: is_all
-            logical, intent(out) :: handled
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine try_derived_array_component_mask_reduction
-        module subroutine reduction_extent(context, lsym, rsym, lflat, rflat, extent)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: lsym, rsym
-            integer, allocatable, intent(in) :: lflat(:), rflat(:)
-            integer, intent(out) :: extent
-        end subroutine reduction_extent
-        module subroutine reduction_compare_kind(context, lsym, rsym, compare_vk, ok)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: lsym, rsym
-            integer, intent(out) :: compare_vk
-            logical, intent(out) :: ok
-        end subroutine reduction_compare_kind
         module subroutine reduction_side_element(arena, &
                                                  context, &
                                                  sym, &
@@ -7933,37 +5812,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine reduction_side_element
-        module subroutine mask_side_element(arena, &
-                                            context, &
-                                            side, &
-                                            i, &
-                                            compare_vk, &
-                                            is_equiv, &
-                                            value, &
-                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            type(reduction_operand_t), intent(in) :: side
-            integer, intent(in) :: i, compare_vk
-            logical, intent(in) :: is_equiv
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine mask_side_element
-        module subroutine try_bare_mask_reduction(arena, &
-                                                  node, &
-                                                  context, &
-                                                  accumulate, &
-                                                  handled, &
-                                                  value, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: accumulate
-            logical, intent(out) :: handled
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine try_bare_mask_reduction
         module subroutine try_general_mask_reduction(arena, &
                                                      node, &
                                                      context, &
@@ -7996,83 +5844,6 @@ module session_program_lowering_impl
         end subroutine try_array_mask_reduction
     end interface
     interface
-        module subroutine saved_array_info(arena, &
-                                           node, &
-                                           node_index, &
-                                           context, &
-                                           value_kind, &
-                                           array_size, &
-                                           array_lower, &
-                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: value_kind
-            integer, intent(out) :: array_size
-            integer, intent(out) :: array_lower
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine saved_array_info
-        module subroutine saved_scope_body(arena, node_index, body)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, allocatable, intent(out) :: body(:)
-        end subroutine saved_scope_body
-        module subroutine declared_element_count(decl, context, count)
-            type(declaration_node), intent(in) :: decl
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: count
-        end subroutine declared_element_count
-        module subroutine fold_saved_data_element(arena, &
-                                                  vidx, &
-                                                  value_kind, &
-                                                  out_i32, &
-                                                  out_f32, &
-                                                  out_f64, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: vidx
-            integer, intent(in) :: value_kind
-            integer(c_int32_t), intent(inout) :: out_i32
-            real(c_float), intent(inout) :: out_f32
-            real(c_double), intent(inout) :: out_f64
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_saved_data_element
-        module subroutine scope_object_element_count(arena, body, name, context, count)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: body(:)
-            character(len=*), intent(in) :: name
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: count
-        end subroutine scope_object_element_count
-        module subroutine data_values_for_name(arena, &
-                                               dnode, &
-                                               body, &
-                                               name, &
-                                               context, &
-                                               value_indices, &
-                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: dnode
-            integer, intent(in) :: body(:)
-            character(len=*), intent(in) :: name
-            type(lowering_context_t), intent(in) :: context
-            integer, allocatable, intent(inout) :: value_indices(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine data_values_for_name
-        module subroutine saved_local_data_value_indices(arena, &
-                                                         node_index, &
-                                                         name, &
-                                                         context, &
-                                                         value_indices, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: name
-            type(lowering_context_t), intent(in) :: context
-            integer, allocatable, intent(out) :: value_indices(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine saved_local_data_value_indices
         logical module function saved_local_has_data_values(arena, &
                                                             node_index, &
                                                             name, &
@@ -8082,27 +5853,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: name
             type(lowering_context_t), intent(in) :: context
         end function saved_local_has_data_values
-        module subroutine fold_saved_data_values(arena, &
-                                                 node_index, &
-                                                 name, &
-                                                 value_kind, &
-                                                 array_size, &
-                                                 context, &
-                                                 array_i32, &
-                                                 array_f32, &
-                                                 array_f64, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: value_kind
-            integer, intent(in) :: array_size
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int32_t), intent(inout), allocatable :: array_i32(:)
-            real(c_float), intent(inout), allocatable :: array_f32(:)
-            real(c_double), intent(inout), allocatable :: array_f64(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_saved_data_values
         module subroutine fold_saved_scalar_data(arena, &
                                                  node_index, &
                                                  name, &
@@ -8122,32 +5872,6 @@ module session_program_lowering_impl
             real(c_double), intent(inout) :: init_f64
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine fold_saved_scalar_data
-        module subroutine emit_one_saved_array_global(arena, &
-                                                      node, &
-                                                      node_index, &
-                                                      name, &
-                                                      context, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_one_saved_array_global
-        module subroutine bind_saved_array(arena, &
-                                           node, &
-                                           node_index, &
-                                           name, &
-                                           context, &
-                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_saved_array
         module subroutine emit_saved_array_globals(arena, &
                                                    node, &
                                                    node_index, &
@@ -8175,22 +5899,6 @@ module session_program_lowering_impl
         logical module function is_equivalence_text(text)
             character(len=*), intent(in) :: text
         end function is_equivalence_text
-        module subroutine fold_equivalence_parameter_decl(arena, &
-                                                          context, &
-                                                          name, &
-                                                          value, &
-                                                          found)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: name
-            integer(c_int64_t), intent(out) :: value
-            logical, intent(out) :: found
-        end subroutine fold_equivalence_parameter_decl
-        module subroutine split_equivalence_designators(text, items, count)
-            character(len=*), intent(in) :: text
-            character(len=:), allocatable, intent(out) :: items(:)
-            integer, intent(out) :: count
-        end subroutine split_equivalence_designators
         module subroutine parse_equivalence_group(text, group, error_msg)
             character(len=*), intent(in) :: text
             character(len=:), allocatable, intent(out) :: group
@@ -8199,72 +5907,9 @@ module session_program_lowering_impl
         integer module function equivalence_kind_size(value_kind) result(sz)
             integer, intent(in) :: value_kind
         end function equivalence_kind_size
-        module function equivalence_global_name(group_index) result(gname)
-            integer, intent(in) :: group_index
-            character(len=:), allocatable :: gname
-        end function equivalence_global_name
-        module subroutine fold_equivalence_subscript(arena, &
-                                                     context, &
-                                                     node_index, &
-                                                     sub_text, &
-                                                     subscript, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: sub_text
-            integer, intent(out) :: subscript
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_equivalence_subscript
         integer module function equivalence_member_size(member) result(sz)
             type(equiv_member_t), intent(in) :: member
         end function equivalence_member_size
-        module subroutine rebind_equivalence_symbol(group_index, &
-                                                    member, &
-                                                    sym, &
-                                                    context, &
-                                                    error_msg)
-            integer, intent(in) :: group_index
-            type(equiv_member_t), intent(in) :: member
-            integer, intent(in) :: sym
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine rebind_equivalence_symbol
-        module subroutine parse_equivalence_member(arena, &
-                                                   context, &
-                                                   node_index, &
-                                                   item, &
-                                                   member, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: item
-            type(equiv_member_t), intent(out) :: member
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine parse_equivalence_member
-        module subroutine layout_equivalence_group(members, member_count, byte_size)
-            type(equiv_member_t), intent(inout) :: members(:)
-            integer, intent(in) :: member_count
-            integer, intent(out) :: byte_size
-        end subroutine layout_equivalence_group
-        module subroutine collect_equivalence_members(arena, &
-                                                      context, &
-                                                      node_index, &
-                                                      text, &
-                                                      members, &
-                                                      member_count, &
-                                                      byte_size, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: text
-            type(equiv_member_t), intent(out) :: members(:)
-            integer, intent(out) :: member_count
-            integer, intent(out) :: byte_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_equivalence_members
         module subroutine emit_equivalence_globals(arena, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(lowering_context_t), intent(inout) :: context
@@ -8339,15 +5984,6 @@ module session_program_lowering_impl
             integer, intent(in) :: declared_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine bind_class_dummy_descriptor
-        module subroutine type_vtable_symbol_name(context, type_index, name)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: name
-        end subroutine type_vtable_symbol_name
-        module subroutine emit_type_size_table(context, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_type_size_table
         module subroutine bind_class_allocatable_descriptor(context, &
                                                             symbol_index, &
                                                             declared_index, &
@@ -8418,24 +6054,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: type_index
         end function derived_type_depth
-        module subroutine swap_ints(a, b)
-            integer, intent(inout) :: a, b
-        end subroutine swap_ints
-        module subroutine bind_runtime_guard_symbol(context, &
-                                                    sel_index, &
-                                                    assoc_name, &
-                                                    guard_type_index, &
-                                                    exact, &
-                                                    error_msg, &
-                                                    selector_element_address)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sel_index
-            character(len=*), intent(in) :: assoc_name
-            integer, intent(in) :: guard_type_index
-            logical, intent(in) :: exact
-            character(len=:), allocatable, intent(out) :: error_msg
-            type(lr_operand_desc_t), intent(in), optional :: selector_element_address
-        end subroutine bind_runtime_guard_symbol
         logical module function derived_type_has_extension(context, &
                                                            base_index) result(ext)
             type(lowering_context_t), intent(in) :: context
@@ -8445,17 +6063,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: sel_index
         end function select_type_selector_is_monomorphic
-        module subroutine select_type_guard_type_name(arena, &
-                                                      guard_index, &
-                                                      guard_kind, &
-                                                      type_name, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: guard_index
-            character(len=:), allocatable, intent(out) :: guard_kind
-            character(len=:), allocatable, intent(out) :: type_name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine select_type_guard_type_name
         module subroutine build_class_scalar_descriptor(context, &
                                                         symbol_index, &
                                                         declared_type_index, &
@@ -8492,19 +6099,6 @@ module session_program_lowering_impl
             integer, intent(in) :: slot
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine reject_unsupported_runtime_binding
-        module subroutine runtime_guard_type_index(arena, &
-                                                   guard_index, &
-                                                   context, &
-                                                   guard_kind, &
-                                                   type_index, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: guard_index
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: guard_kind
-            integer, intent(out) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine runtime_guard_type_index
         logical module function select_type_discriminates_subtypes(arena, &
                                                                    guard_indices, &
                                                                    context, &
@@ -8516,19 +6110,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: declared_type
             character(len=:), allocatable, intent(out) :: error_msg
         end function select_type_discriminates_subtypes
-        module subroutine choose_monomorphic_guard(arena, &
-                                                   guard_indices, &
-                                                   default_idx, &
-                                                   declared_type, &
-                                                   chosen_index, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(in) :: guard_indices(:)
-            integer, intent(in) :: default_idx
-            character(len=*), intent(in) :: declared_type
-            integer, intent(out) :: chosen_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine choose_monomorphic_guard
         module subroutine class_receiver_argument(context, &
                                                   arena, &
                                                   impl_name, &
@@ -8544,39 +6125,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: argument
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine class_receiver_argument
-        module subroutine validate_runtime_guards(arena, &
-                                                  guard_indices, &
-                                                  context, &
-                                                  declared_index, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(in) :: guard_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: declared_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_runtime_guards
-        module subroutine ordered_runtime_guards(arena, &
-                                                 guard_indices, &
-                                                 context, &
-                                                 ordered, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(in) :: guard_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            integer, allocatable, intent(out) :: ordered(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine ordered_runtime_guards
-        module subroutine runtime_guard_match_ids(arena, &
-                                                  guard_index, &
-                                                  context, &
-                                                  ids, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: guard_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, allocatable, intent(out) :: ids(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine runtime_guard_match_ids
         module subroutine lower_select_type_derived(arena, &
                                                     node_index, &
                                                     sel_index, &
@@ -8609,62 +6157,10 @@ module session_program_lowering_impl
         integer module function common_kind_bytes(value_kind) result(sz)
             integer, intent(in) :: value_kind
         end function common_kind_bytes
-        module subroutine put_common_i32(buffer, byte_offset, value)
-            character(kind=c_char, len=1), intent(inout) :: buffer(:)
-            integer, intent(in) :: byte_offset
-            integer(c_int32_t), intent(in) :: value
-        end subroutine put_common_i32
-        module subroutine put_common_i64(buffer, byte_offset, value)
-            character(kind=c_char, len=1), intent(inout) :: buffer(:)
-            integer, intent(in) :: byte_offset
-            integer(c_int64_t), intent(in) :: value
-        end subroutine put_common_i64
-        module subroutine merge_common_slot_init(dest, src)
-            type(common_slot_t), intent(inout) :: dest
-            type(common_slot_t), intent(in) :: src
-        end subroutine merge_common_slot_init
         logical module function is_block_data_member(arena, idx)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: idx
         end function is_block_data_member
-        module subroutine find_or_add_block_offset(block_names_seen, &
-                                                   block_offsets, &
-                                                   n_blocks_seen, &
-                                                   block_name, &
-                                                   b, &
-                                                   error_msg)
-            character(len=*), intent(inout) :: block_names_seen(:)
-            integer, intent(inout) :: block_offsets(:)
-            integer, intent(inout) :: n_blocks_seen
-            character(len=*), intent(in) :: block_name
-            integer, intent(out) :: b
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine find_or_add_block_offset
-        module function common_member_block_name(node, member) result(block_name)
-            type(common_block_node), intent(in) :: node
-            integer, intent(in) :: member
-            character(len=:), allocatable :: block_name
-        end function common_member_block_name
-        module subroutine validate_common_member_kind(var_name, &
-                                                      value_kind, &
-                                                      is_array, &
-                                                      error_msg)
-            character(len=*), intent(in) :: var_name
-            integer, intent(in) :: value_kind
-            logical, intent(in) :: is_array
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_common_member_kind
-        module subroutine unit_body_indices_for(arena, &
-                                                unit_index, &
-                                                node_type, &
-                                                body_indices, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: unit_index
-            character(len=*), intent(in) :: node_type
-            integer, allocatable, intent(out) :: body_indices(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine unit_body_indices_for
         logical module function index_in_int_list(list, target) result(found)
             integer, intent(in) :: list(:)
             integer, intent(in) :: target
@@ -8673,174 +6169,22 @@ module session_program_lowering_impl
             type(declaration_node), intent(in) :: decl
             character(len=*), intent(in) :: var_name
         end function declaration_names_var
-        module subroutine extract_dimension_size(arena, dim_idx, dim_size, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: dim_idx
-            integer, intent(out) :: dim_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine extract_dimension_size
-        module subroutine block_data_bound_const(arena, &
-                                                 node_index, &
-                                                 default_value, &
-                                                 value, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, intent(in) :: default_value
-            integer, intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine block_data_bound_const
-        module subroutine common_identifier_text(arena, idx, name)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable, intent(out) :: name
-        end subroutine common_identifier_text
-        module subroutine extract_literal_integer(arena, idx, int_str, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable, intent(out) :: int_str
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine extract_literal_integer
-        module subroutine add_array_element_init(slot, elem_idx, value_text, error_msg)
-            type(common_slot_t), intent(inout) :: slot
-            integer, intent(in) :: elem_idx
-            character(len=*), intent(in) :: value_text
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine add_array_element_init
-        module subroutine literal_text_at(arena, idx, text, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable, intent(out) :: text
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine literal_text_at
         integer module function find_common_slot(slots, slot_count, var_name) result(s)
             type(common_slot_t), intent(in) :: slots(:)
             integer, intent(in) :: slot_count
             character(len=*), intent(in) :: var_name
         end function find_common_slot
-        module subroutine fold_complex_common_initializer(slot, &
-                                                          init_f32_re, &
-                                                          init_f32_im, &
-                                                          init_f64_re, &
-                                                          init_f64_im, &
-                                                          error_msg)
-            type(common_slot_t), intent(in) :: slot
-            real(c_float), intent(out) :: init_f32_re, init_f32_im
-            real(c_double), intent(out) :: init_f64_re, init_f64_im
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_complex_common_initializer
-        module subroutine fold_array_element_i32(init_text, init_value, error_msg)
-            character(len=*), intent(in) :: init_text
-            integer(c_int32_t), intent(out) :: init_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_array_element_i32
-        module subroutine fold_common_initializer(slot, &
-                                                  init_i32, &
-                                                  init_f32, &
-                                                  init_f64, &
-                                                  error_msg)
-            type(common_slot_t), intent(in) :: slot
-            integer(c_int32_t), intent(out) :: init_i32
-            real(c_float), intent(out) :: init_f32
-            real(c_double), intent(out) :: init_f64
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_common_initializer
-        module function common_global_name(block_name) result(gname)
-            character(len=*), intent(in) :: block_name
-            character(len=:), allocatable :: gname
-        end function common_global_name
         integer module function count_commas(text) result(c)
             character(len=*), intent(in) :: text
         end function count_commas
         integer module function common_slot_bytes(slot) result(sz)
             type(common_slot_t), intent(in) :: slot
         end function common_slot_bytes
-        module subroutine put_common_f32(buffer, byte_offset, value)
-            character(kind=c_char, len=1), intent(inout) :: buffer(:)
-            integer, intent(in) :: byte_offset
-            real(c_float), intent(in) :: value
-        end subroutine put_common_f32
-        module subroutine put_common_f64(buffer, byte_offset, value)
-            character(kind=c_char, len=1), intent(inout) :: buffer(:)
-            integer, intent(in) :: byte_offset
-            real(c_double), intent(in) :: value
-        end subroutine put_common_f64
-        module subroutine canonicalize_common_slots(slots, slot_count, canon, canon_count)
-            type(common_slot_t), intent(in) :: slots(:)
-            integer, intent(in) :: slot_count
-            type(common_slot_t), intent(out) :: canon(:)
-            integer, intent(out) :: canon_count
-        end subroutine canonicalize_common_slots
-        module subroutine find_owning_unit_body_indices(arena, &
-                                                        root_index, &
-                                                        target_index, &
-                                                        body_indices, &
-                                                        found)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: root_index, target_index
-            integer, allocatable, intent(out) :: body_indices(:)
-            logical, intent(out) :: found
-        end subroutine find_owning_unit_body_indices
-        module subroutine extract_array_size(arena, decl, array_size, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(declaration_node), intent(in) :: decl
-            integer, intent(out) :: array_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine extract_array_size
-        module subroutine block_data_section_range(arena, &
-                                                   idx, &
-                                                   base_name, &
-                                                   lo, &
-                                                   hi, &
-                                                   st, &
-                                                   is_section, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable, intent(out) :: base_name
-            integer, intent(out) :: lo, hi, st
-            logical, intent(out) :: is_section
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine block_data_section_range
-        module subroutine extract_array_element_name(arena, arr_node, name, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: arr_node
-            character(len=:), allocatable, intent(out) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine extract_array_element_name
-        module subroutine store_data_initialization(slots, &
-                                                    slot_count, &
-                                                    name, &
-                                                    value_text, &
-                                                    error_msg)
-            type(common_slot_t), intent(inout) :: slots(:)
-            integer, intent(in) :: slot_count
-            character(len=*), intent(in) :: name
-            character(len=*), intent(in) :: value_text
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_data_initialization
-        module subroutine complex_literal_text(arena, node, value_text, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(complex_literal_node), intent(in) :: node
-            character(len=:), allocatable, intent(out) :: value_text
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine complex_literal_text
-        module subroutine rebind_complex_common_symbol(slot, sym, context, error_msg)
-            type(common_slot_t), intent(in) :: slot
-            integer, intent(in) :: sym
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine rebind_complex_common_symbol
         module subroutine split_csv(text, items, count)
             character(len=*), intent(in) :: text
             character(len=:), allocatable, intent(out) :: items(:)
             integer, intent(out) :: count
         end subroutine split_csv
-        module subroutine write_common_slot_init(slot, buffer, error_msg)
-            type(common_slot_t), intent(in) :: slot
-            character(kind=c_char, len=1), intent(inout) :: buffer(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine write_common_slot_init
         module subroutine program_declaration_kind_full(arena, &
                                                         var_name, &
                                                         value_kind, &
@@ -8854,114 +6198,6 @@ module session_program_lowering_impl
             integer, intent(out) :: array_size
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine program_declaration_kind_full
-        module subroutine data_object_name_and_index(arena, idx, name, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable, intent(out) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine data_object_name_and_index
-        module subroutine data_value_literal_text(arena, idx, value_text, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable, intent(out) :: value_text
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine data_value_literal_text
-        module subroutine rebind_common_symbol(slot, sym, context, error_msg)
-            type(common_slot_t), intent(in) :: slot
-            integer, intent(in) :: sym
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine rebind_common_symbol
-        module subroutine emit_common_storage_globals(canon, &
-                                                      canon_count, &
-                                                      context, &
-                                                      error_msg)
-            type(common_slot_t), intent(in) :: canon(:)
-            integer, intent(in) :: canon_count
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_common_storage_globals
-        module subroutine program_declaration_kind_in_scope(arena, &
-                                                            scope_indices, &
-                                                            var_name, &
-                                                            value_kind, &
-                                                            is_array, &
-                                                            array_size, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: scope_indices(:)
-            character(len=*), intent(in) :: var_name
-            integer, intent(out) :: value_kind
-            logical, intent(out) :: is_array
-            integer, intent(out) :: array_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine program_declaration_kind_in_scope
-        module subroutine apply_block_data_statement(arena, &
-                                                     idx, &
-                                                     slots, &
-                                                     slot_count, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            type(common_slot_t), intent(inout) :: slots(:)
-            integer, intent(in) :: slot_count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine apply_block_data_statement
-        module subroutine declare_pending_common_symbol(context, name, sym)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(out) :: sym
-        end subroutine declare_pending_common_symbol
-        module subroutine program_declaration_kind_for_common(arena, &
-                                                              root_index, &
-                                                              node_index, &
-                                                              var_name, &
-                                                              value_kind, &
-                                                              is_array, &
-                                                              array_size, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: root_index, node_index
-            character(len=*), intent(in) :: var_name
-            integer, intent(out) :: value_kind
-            logical, intent(out) :: is_array
-            integer, intent(out) :: array_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine program_declaration_kind_for_common
-        module subroutine apply_block_data_initializers(arena, &
-                                                        slots, &
-                                                        slot_count, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(common_slot_t), intent(inout) :: slots(:)
-            integer, intent(in) :: slot_count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine apply_block_data_initializers
-        module subroutine add_common_node_slots(arena, &
-                                                root_index, &
-                                                node_index, &
-                                                node, &
-                                                slots, &
-                                                slot_count, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: root_index, node_index
-            type(common_block_node), intent(in) :: node
-            type(common_slot_t), intent(inout) :: slots(:)
-            integer, intent(inout) :: slot_count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine add_common_node_slots
-        module subroutine collect_common_slots(arena, &
-                                               root_index, &
-                                               slots, &
-                                               slot_count, &
-                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: root_index
-            type(common_slot_t), intent(inout) :: slots(:)
-            integer, intent(inout) :: slot_count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_common_slots
         module subroutine bind_common_block_symbols(arena, &
                                                     node, &
                                                     node_index, &
@@ -8980,90 +6216,11 @@ module session_program_lowering_impl
         end subroutine emit_common_block_globals
     end interface
     interface
-        module subroutine saved_scalar_value_kind(node, value_kind, error_msg, context)
-            type(declaration_node), intent(in) :: node
-            integer, intent(out) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-            type(lowering_context_t), intent(in), optional :: context
-        end subroutine saved_scalar_value_kind
         module function saved_local_global_name(node_index, name) result(gname)
             integer, intent(in) :: node_index
             character(len=*), intent(in) :: name
             character(len=:), allocatable :: gname
         end function saved_local_global_name
-        module subroutine fold_saved_initializer(node, &
-                                                 node_index, &
-                                                 name, &
-                                                 context, &
-                                                 value_kind, &
-                                                 take_initializer, &
-                                                 init_i32, &
-                                                 init_f32, &
-                                                 init_f64, &
-                                                 error_msg)
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: name
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: value_kind
-            logical, intent(in) :: take_initializer
-            integer(c_int32_t), intent(out) :: init_i32
-            real(c_float), intent(out) :: init_f32
-            real(c_double), intent(out) :: init_f64
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_saved_initializer
-        module subroutine emit_saved_derived_global(arena, &
-                                                    node, &
-                                                    node_index, &
-                                                    context, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_saved_derived_global
-        module subroutine emit_one_saved_global(node, &
-                                                node_index, &
-                                                context, &
-                                                name, &
-                                                value_kind, &
-                                                take_initializer, &
-                                                error_msg)
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: value_kind
-            logical, intent(in) :: take_initializer
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_one_saved_global
-        module subroutine lower_saved_derived_declaration(node, &
-                                                          node_index, &
-                                                          context, &
-                                                          error_msg)
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_saved_derived_declaration
-        module subroutine bind_saved_scalar(node_index, &
-                                            context, &
-                                            name, &
-                                            value_kind, &
-                                            error_msg)
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_saved_scalar
-        module subroutine emit_saved_decl_globals(node, node_index, context, error_msg)
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_saved_decl_globals
         module subroutine lower_saved_scalar_declaration(node, &
                                                          node_index, &
                                                          context, &
@@ -9082,80 +6239,6 @@ module session_program_lowering_impl
         end subroutine emit_saved_local_globals
     end interface
     interface
-        module subroutine parse_internal_ia_descriptor(format_body, &
-                                                       pos, &
-                                                       kind_char, &
-                                                       printf_fmt, &
-                                                       error_msg)
-            character(len=*), intent(in) :: format_body
-            integer, intent(inout) :: pos
-            character, intent(in) :: kind_char
-            character(len=:), allocatable, intent(out) :: printf_fmt
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine parse_internal_ia_descriptor
-        module subroutine parse_internal_e_descriptor(format_body, &
-                                                      pos, &
-                                                      width_value, &
-                                                      precision_value, &
-                                                      exponent_digits, &
-                                                      error_msg)
-            character(len=*), intent(in) :: format_body
-            integer, intent(inout) :: pos
-            integer, intent(out) :: width_value, precision_value, exponent_digits
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine parse_internal_e_descriptor
-        module subroutine append_internal_blanks(context, count, dest_tmp, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: count
-            type(lr_operand_desc_t), intent(in) :: dest_tmp
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine append_internal_blanks
-        module subroutine append_internal_e_field(arena, &
-                                                  node_index, &
-                                                  context, &
-                                                  width, &
-                                                  precision, &
-                                                  exponent_digits, &
-                                                  dest_tmp, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index, width, precision, exponent_digits
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: dest_tmp
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine append_internal_e_field
-        module subroutine append_internal_ia_field(arena, &
-                                                   node_index, &
-                                                   context, &
-                                                   kind_char, &
-                                                   printf_fmt, &
-                                                   dest_tmp, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character, intent(in) :: kind_char
-            character(len=*), intent(in) :: printf_fmt
-            type(lr_operand_desc_t), intent(in) :: dest_tmp
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine append_internal_ia_field
-        module subroutine lower_compound_write_descriptor(arena, &
-                                                          node, &
-                                                          context, &
-                                                          format_body, &
-                                                          pos, &
-                                                          item_index, &
-                                                          dest_tmp, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(write_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: format_body
-            integer, intent(inout) :: pos
-            integer, intent(inout) :: item_index
-            type(lr_operand_desc_t), intent(in) :: dest_tmp
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_compound_write_descriptor
         module subroutine lower_compound_internal_write(arena, &
                                                         node, &
                                                         context, &
@@ -9176,53 +6259,10 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function is_character_array_constructor_expression
-        module subroutine accept_assumed_shape_character_dummy(node, context, error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine accept_assumed_shape_character_dummy
-        module subroutine decline_character_array_initializer(node, &
-                                                              initial_texts, &
-                                                              error_msg)
-            type(declaration_node), intent(in) :: node
-            character(len=:), allocatable, intent(out) :: initial_texts(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine decline_character_array_initializer
         logical module function character_array_is_dummy(context, node) result(is_dummy)
             type(lowering_context_t), intent(in) :: context
             type(declaration_node), intent(in) :: node
         end function character_array_is_dummy
-        module subroutine infer_character_array_initializer_length(context, &
-                                                                   node, &
-                                                                   length, &
-                                                                   error_msg)
-            type(lowering_context_t), intent(in) :: context
-            type(declaration_node), intent(in) :: node
-            integer, intent(out) :: length
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine infer_character_array_initializer_length
-        module subroutine character_array_fold_dims(context, &
-                                                    node, &
-                                                    index, &
-                                                    dim_count, &
-                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: index
-            integer, intent(in) :: dim_count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine character_array_fold_dims
-        module subroutine init_character_array_blanks(context, &
-                                                      symbol_index, &
-                                                      character_length, &
-                                                      array_size, &
-                                                      error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: character_length
-            integer, intent(in) :: array_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine init_character_array_blanks
         module subroutine character_array_element_address(context, &
                                                           symbol_index, &
                                                           linear_index, &
@@ -9234,26 +6274,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: address
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine character_array_element_address
-        module subroutine character_array_linear_index(arena, &
-                                                       node, &
-                                                       context, &
-                                                       symbol_index, &
-                                                       linear_index, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            type(lr_operand_desc_t), intent(out) :: linear_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine character_array_linear_index
-        module subroutine declare_deferred_char_allocatable_array(node, &
-                                                                  context, &
-                                                                  error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine declare_deferred_char_allocatable_array
         module subroutine lower_allocate_deferred_char_array(arena, &
                                                              node, &
                                                              context, &
@@ -9272,19 +6292,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function character_array_constructor_size
-        module subroutine fold_character_array_initializer(context, &
-                                                           node, &
-                                                           character_length, &
-                                                           array_size, &
-                                                           initial_texts, &
-                                                           error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: character_length
-            integer, intent(in) :: array_size
-            character(len=:), allocatable, intent(out) :: initial_texts(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_character_array_initializer
         module subroutine store_character_array_initials(context, &
                                                          symbol_index, &
                                                          character_length, &
@@ -9348,23 +6355,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: data_ptr, length
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine character_array_constructor_element_operands
-        module subroutine define_character_array_symbol(context, &
-                                                        node, &
-                                                        name, &
-                                                        character_length, &
-                                                        array_lower_bound, &
-                                                        array_size, &
-                                                        initial_texts, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: character_length
-            integer, intent(in) :: array_lower_bound
-            integer, intent(in) :: array_size
-            character(len=:), allocatable, intent(in) :: initial_texts(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine define_character_array_symbol
         module subroutine lower_character_array_element_assignment(arena, &
                                                                    node, &
                                                                    target, &
@@ -9473,19 +6463,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function actual_is_rank2_allocatable_component
-        module subroutine pointer_actual_argument(arena, &
-                                                  node_index, &
-                                                  context, &
-                                                  address, &
-                                                  copyback_index, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: address
-            integer, intent(out) :: copyback_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine pointer_actual_argument
         recursive logical module function actual_is_array_expression(arena, &
                                                                      node_index, &
                                                                      context) result(is_array)
@@ -9524,11 +6501,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
         end function enclosing_dummy_argument_name
-        module subroutine procedure_node_param_indices(arena, node_index, params)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, allocatable, intent(out) :: params(:)
-        end subroutine procedure_node_param_indices
         logical module function callee_dummy_is_alternate_return(arena, &
                                                                  callee_name, &
                                                                  param_pos) result(is_altret)
@@ -9557,19 +6529,6 @@ module session_program_lowering_impl
             integer, intent(in) :: arg_indices(:)
             integer, intent(in) :: sp
         end function call_has_array_dummy
-        module subroutine check_scalar_actual_compatibility(arena, &
-                                                            actual_index, &
-                                                            context, &
-                                                            callee_name, &
-                                                            param_pos, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: actual_index
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_scalar_actual_compatibility
         logical module function callee_dummy_is_inferred(arena, &
                                                          callee_name, &
                                                          param_pos) result(is_inferred)
@@ -9589,47 +6548,6 @@ module session_program_lowering_impl
         integer module function scalar_value_class(value_kind) result(value_class)
             integer, intent(in) :: value_kind
         end function scalar_value_class
-        module subroutine check_explicit_shape_actual_size(arena, &
-                                                           actual_index, &
-                                                           context, &
-                                                           callee_name, &
-                                                           param_pos, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: actual_index
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_explicit_shape_actual_size
-        module subroutine callee_dummy_explicit_element_count(arena, &
-                                                              context, &
-                                                              callee_name, &
-                                                              param_pos, &
-                                                              element_count, &
-                                                              known, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            integer(c_int64_t), intent(out) :: element_count
-            logical, intent(out) :: known
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine callee_dummy_explicit_element_count
-        module subroutine registered_dummy_explicit_element_count(context, &
-                                                                  callee_name, &
-                                                                  param_pos, &
-                                                                  element_count, &
-                                                                  known, &
-                                                                  error_msg)
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            integer(c_int64_t), intent(out) :: element_count
-            logical, intent(out) :: known
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine registered_dummy_explicit_element_count
         module subroutine dummy_explicit_element_count(arena, &
                                                        context, &
                                                        body_indices, &
@@ -9645,19 +6563,6 @@ module session_program_lowering_impl
             logical, intent(out) :: known
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine dummy_explicit_element_count
-        module subroutine actual_available_element_count(arena, &
-                                                         node_index, &
-                                                         context, &
-                                                         element_count, &
-                                                         known, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), intent(out) :: element_count
-            logical, intent(out) :: known
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine actual_available_element_count
         module subroutine section_available_element_count(arena, &
                                                           node, &
                                                           context, &
@@ -9671,76 +6576,9 @@ module session_program_lowering_impl
             logical, intent(out) :: known
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine section_available_element_count
-        module subroutine call_actual_available_element_count(arena, &
-                                                              node, &
-                                                              node_index, &
-                                                              context, &
-                                                              element_count, &
-                                                              known, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), intent(out) :: element_count
-            logical, intent(out) :: known
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine call_actual_available_element_count
         logical module function call_is_reshape(node)
             type(call_or_subscript_node), intent(in) :: node
         end function call_is_reshape
-        module subroutine reshape_actual_element_count(arena, &
-                                                       node, &
-                                                       context, &
-                                                       element_count, &
-                                                       known, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), intent(out) :: element_count
-            logical, intent(out) :: known
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine reshape_actual_element_count
-        module subroutine reshape_shape_element_count(arena, &
-                                                      shape_index, &
-                                                      context, &
-                                                      element_count, &
-                                                      known, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: shape_index
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), intent(out) :: element_count
-            logical, intent(out) :: known
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine reshape_shape_element_count
-        module subroutine array_element_available_count(arena, &
-                                                        node, &
-                                                        node_index, &
-                                                        context, &
-                                                        element_count, &
-                                                        known, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), intent(out) :: element_count
-            logical, intent(out) :: known
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine array_element_available_count
-        module subroutine box_class_star_actual(arena, &
-                                                node_index, &
-                                                context, &
-                                                descriptor, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: descriptor
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine box_class_star_actual
         logical module function actual_is_derived(arena, node_index, context)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
@@ -9779,39 +6617,6 @@ module session_program_lowering_impl
             integer, allocatable, intent(in) :: arg_indices(:)
             type(lowering_context_t), intent(in) :: context
         end function any_vector_subscript_actual
-        module subroutine materialize_vector_subscript_actual(arena, &
-                                                              node_index, &
-                                                              context, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine materialize_vector_subscript_actual
-        module subroutine elemental_subroutine_signature(arena, &
-                                                         name, &
-                                                         found, &
-                                                         param_count, &
-                                                         is_elemental)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: name
-            logical, intent(out) :: found
-            integer, intent(out) :: param_count
-            logical, intent(out) :: is_elemental
-        end subroutine elemental_subroutine_signature
-        module subroutine whole_array_element_address(arena, &
-                                                      node_index, &
-                                                      context, &
-                                                      linear_index, &
-                                                      address, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            integer(c_int64_t), intent(in) :: linear_index
-            type(lr_operand_desc_t), intent(out) :: address
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine whole_array_element_address
         logical module function actual_is_definite_scalar(arena, node_index, context)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
@@ -9853,83 +6658,11 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function actual_is_allocatable_array
-        module subroutine allocatable_array_actual_descriptor_address(arena, &
-                                                                      node_index, &
-                                                                      context, &
-                                                                      address, &
-                                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: address
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine allocatable_array_actual_descriptor_address
-        module subroutine class_or_derived_actual(arena, &
-                                                  node_index, &
-                                                  context, &
-                                                  callee_name, &
-                                                  param_pos, &
-                                                  address, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            type(lr_operand_desc_t), intent(out) :: address
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine class_or_derived_actual
         logical module function name_is_generic_specific(context, &
                                                          name) result(is_specific)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
         end function name_is_generic_specific
-        module subroutine check_derived_actual_type(arena, &
-                                                    node_index, &
-                                                    context, &
-                                                    callee_name, &
-                                                    param_pos, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_derived_actual_type
-        module subroutine derived_actual_address(arena, &
-                                                 node_index, &
-                                                 context, &
-                                                 address, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: address
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine derived_actual_address
-        module subroutine char_actual_inout_descriptor(arena, &
-                                                       node_index, &
-                                                       context, &
-                                                       descriptor, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: descriptor
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine char_actual_inout_descriptor
-        module subroutine char_actual_descriptor(arena, &
-                                                 node_index, &
-                                                 context, &
-                                                 descriptor, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: descriptor
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine char_actual_descriptor
         integer module function arg_default_kind(arena, &
                                                  context, &
                                                  callee_name, &
@@ -9963,34 +6696,6 @@ module session_program_lowering_impl
             integer, intent(out) :: copyback_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine prepare_reference_arg
-        module subroutine prepare_identifier_reference_arg(arena, &
-                                                           node_index, &
-                                                           context, &
-                                                           arg, &
-                                                           copyback_index, &
-                                                           handled, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: arg
-            integer, intent(out) :: copyback_index
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine prepare_identifier_reference_arg
-        module subroutine make_complex_reference_argument(arena, &
-                                                          node_index, &
-                                                          context, &
-                                                          value_kind, &
-                                                          address, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: value_kind
-            type(lr_operand_desc_t), intent(out) :: address
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine make_complex_reference_argument
         module subroutine call_argument_ranks(arena, node, context, arg_count, arg_ranks)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node
@@ -10060,43 +6765,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine check_dummy_intent_definitions
-        module subroutine check_scope_intent_writes(arena, &
-                                                    context, &
-                                                    param_indices, &
-                                                    body_indices, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: param_indices(:)
-            integer, intent(in) :: body_indices(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_scope_intent_writes
-        recursive module subroutine check_statement_intent_writes(arena, &
-                                                                  context, &
-                                                                  param_indices, &
-                                                                  body_indices, &
-                                                                  stmt_index, &
-                                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: param_indices(:)
-            integer, intent(in) :: body_indices(:)
-            integer, intent(in) :: stmt_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_statement_intent_writes
-        module subroutine check_intent_write_target(arena, &
-                                                    context, &
-                                                    param_indices, &
-                                                    body_indices, &
-                                                    target_index, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: param_indices(:)
-            integer, intent(in) :: body_indices(:)
-            integer, intent(in) :: target_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_intent_write_target
         logical module function name_is_dummy(arena, param_indices, name) result(is_dummy)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: param_indices(:)
@@ -10137,23 +6805,6 @@ module session_program_lowering_impl
             integer, allocatable, intent(out) :: mapped(:)
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine resolve_keyword_actuals
-        module subroutine check_dummy_contract_actual(arena, &
-                                                      node_index, &
-                                                      context, &
-                                                      callee_name, &
-                                                      param_pos, &
-                                                      handled_by_value, &
-                                                      arg, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            logical, intent(out) :: handled_by_value
-            type(lr_operand_desc_t), intent(out) :: arg
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_dummy_contract_actual
         module function intent_text(intent_code) result(text)
             integer, intent(in) :: intent_code
             character(len=:), allocatable :: text
@@ -10169,67 +6820,11 @@ module session_program_lowering_impl
         end function callee_dummy_is_array_ctx
     end interface
     interface
-        module subroutine resolve_status_specifier_symbol(arena, &
-                                                          node_index, &
-                                                          context, &
-                                                          symbol_index, &
-                                                          is_scalar)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: symbol_index
-            logical, intent(out) :: is_scalar
-        end subroutine resolve_status_specifier_symbol
-        module subroutine allocate_status_error(node, specifier, requirement, error_msg)
-            type(allocate_statement_node), intent(in) :: node
-            character(len=*), intent(in) :: specifier
-            character(len=*), intent(in) :: requirement
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine allocate_status_error
-        module subroutine allocate_var_target(arena, &
-                                              vi, &
-                                              name, &
-                                              size_index1, &
-                                              size_index2, &
-                                              size_index3, &
-                                              size_index4, &
-                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: vi
-            character(len=:), allocatable, intent(out) :: name
-            integer, intent(out) :: size_index1, size_index2, size_index3, size_index4
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine allocate_var_target
-        module subroutine set_alloc_stat_zero(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(allocate_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine set_alloc_stat_zero
         module subroutine extract_type_spec_len(type_spec, len_expr, error_msg)
             character(len=*), intent(in) :: type_spec
             character(len=:), allocatable, intent(out) :: len_expr
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine extract_type_spec_len
-        module subroutine lower_type_spec_len_value(context, len_expr, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: len_expr
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_type_spec_len_value
-        recursive module subroutine array_expression_static_shape(arena, &
-                                                                  expr_index, &
-                                                                  context, &
-                                                                  rank, &
-                                                                  shape, &
-                                                                  known)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: expr_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: rank
-            integer, intent(out) :: shape(4)
-            logical, intent(out) :: known
-        end subroutine array_expression_static_shape
         recursive module subroutine array_expression_static_extent(arena, &
                                                                    expr_index, &
                                                                    context, &
@@ -10250,39 +6845,6 @@ module session_program_lowering_impl
             integer, intent(in) :: symbol_index
             type(lowering_context_t), intent(inout) :: context
         end subroutine record_allocatable_static_size
-        module subroutine record_allocatable_static_size_2d(arena, &
-                                                            size_index1, &
-                                                            size_index2, &
-                                                            symbol_index, &
-                                                            context)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: size_index1, size_index2
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine record_allocatable_static_size_2d
-        module subroutine record_allocatable_static_size_3d(arena, &
-                                                            size_index1, &
-                                                            size_index2, &
-                                                            size_index3, &
-                                                            symbol_index, &
-                                                            context)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: size_index1, size_index2, size_index3
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine record_allocatable_static_size_3d
-        module subroutine record_allocatable_static_size_4d(arena, &
-                                                            size_index1, &
-                                                            size_index2, &
-                                                            size_index3, &
-                                                            size_index4, &
-                                                            symbol_index, &
-                                                            context)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: size_index1, size_index2, size_index3, size_index4
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine record_allocatable_static_size_4d
         module subroutine allocate_target(arena, &
                                           node, &
                                           name, &
@@ -10297,80 +6859,6 @@ module session_program_lowering_impl
             integer, intent(out) :: size_index1, size_index2, size_index3, size_index4
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine allocate_target
-        module subroutine lower_allocate_i32_2d(arena, &
-                                                size_index1, &
-                                                size_index2, &
-                                                symbol_index, &
-                                                context, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: size_index1, size_index2
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_i32_2d
-        module subroutine lower_allocate_i32_3d(arena, &
-                                                size_index1, &
-                                                size_index2, &
-                                                size_index3, &
-                                                symbol_index, &
-                                                context, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: size_index1, size_index2, size_index3
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_i32_3d
-        module subroutine lower_allocate_i32_4d(arena, &
-                                                size_index1, &
-                                                size_index2, &
-                                                size_index3, &
-                                                size_index4, &
-                                                symbol_index, &
-                                                context, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: size_index1, size_index2, size_index3, size_index4
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_i32_4d
-        module subroutine lower_allocate_i32_1d_operand(n_i32, &
-                                                        symbol_index, &
-                                                        context, &
-                                                        error_msg, lower_i64)
-            type(lr_operand_desc_t), intent(in) :: n_i32
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-            type(lr_operand_desc_t), intent(in), optional :: lower_i64
-        end subroutine lower_allocate_i32_1d_operand
-        module subroutine expand_allocatable_constructor_elements(arena, &
-                                                                  indices, &
-                                                                  context, &
-                                                                  elements, &
-                                                                  source_symbols, &
-                                                                  source_offsets, &
-                                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: indices(:)
-            type(lowering_context_t), intent(in) :: context
-            integer, allocatable, intent(out) :: elements(:), source_symbols(:),  source_offsets(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine expand_allocatable_constructor_elements
-        module subroutine store_allocatable_complex_element(context, &
-                                                            symbol_index, &
-                                                            index, &
-                                                            vk, &
-                                                            re_value, &
-                                                            im_value, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index, index, vk
-            type(lr_operand_desc_t), intent(in) :: re_value, im_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_allocatable_complex_element
         logical module function allocatable_assignment_rhs_is_matmul(arena, &
                                                                      node) result(is_matmul)
             type(ast_arena_t), intent(in) :: arena
@@ -10439,23 +6927,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end function emit_allocatable_element_load
-        module subroutine lower_deallocate_deferred_char(symbol_index, context, error_msg)
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_deallocate_deferred_char
-        module subroutine lower_deallocate_i32(symbol_index, context, error_msg)
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_deallocate_i32
-        module subroutine lower_deallocate_class_star_scalar(symbol_index, &
-                                                             context, &
-                                                             error_msg)
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_deallocate_class_star_scalar
         module subroutine lower_move_alloc(arena, arg_indices, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: arg_indices(:)
@@ -10506,39 +6977,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             integer(c_int64_t), intent(in), optional :: element_bytes
         end subroutine declare_allocatable
-        module subroutine unwrap_allocated_keyword_argument(arena, &
-                                                            arg_index, &
-                                                            actual_index, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_index
-            integer, intent(out) :: actual_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine unwrap_allocated_keyword_argument
-        module subroutine lower_allocated_scalar_component(arena, &
-                                                           arg_index, &
-                                                           context, &
-                                                           value, &
-                                                           handled, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocated_scalar_component
-        module subroutine lower_deallocate_scalar_component(arena, &
-                                                            target_index, &
-                                                            context, &
-                                                            handled, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: target_index
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_deallocate_scalar_component
         module subroutine validate_allocate_status_specifiers(arena, &
                                                               node, &
                                                               context, &
@@ -10548,22 +6986,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine validate_allocate_status_specifiers
-        module subroutine declare_class_star_array(context, name, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine declare_class_star_array
-        module subroutine lower_allocate_char_type_spec(context, &
-                                                        node, &
-                                                        symbol_index, &
-                                                        name, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(allocate_statement_node), intent(in) :: node
-            integer, intent(in) :: symbol_index
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_char_type_spec
         module subroutine lower_allocate_i32_1d(arena, &
                                                 size_index, &
                                                 symbol_index, &
@@ -10575,39 +6997,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_allocate_i32_1d
-        module subroutine lower_allocate_i32_2d_operands(m_i32, &
-                                                         n_i32, &
-                                                         symbol_index, &
-                                                         context, &
-                                                         error_msg)
-            type(lr_operand_desc_t), intent(in) :: m_i32, n_i32
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_i32_2d_operands
-        module subroutine lower_allocate_i32_3d_operands(m_i32, &
-                                                         n_i32, &
-                                                         p_i32, &
-                                                         symbol_index, &
-                                                         context, &
-                                                         error_msg)
-            type(lr_operand_desc_t), intent(in) :: m_i32, n_i32, p_i32
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_i32_3d_operands
-        module subroutine lower_allocate_i32_4d_operands(m_i32, &
-                                                         n_i32, &
-                                                         p_i32, &
-                                                         q_i32, &
-                                                         symbol_index, &
-                                                         context, &
-                                                         error_msg)
-            type(lr_operand_desc_t), intent(in) :: m_i32, n_i32, p_i32, q_i32
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_i32_4d_operands
         module subroutine lower_allocatable_constructor_assignment(arena, &
                                                                    ctor, &
                                                                    symbol_index, &
@@ -10643,17 +7032,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_allocatable_scalar_broadcast
-        module subroutine lower_allocatable_matmul_vector_result(arena, &
-                                                                 node, &
-                                                                 target_sym, &
-                                                                 context, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: target_sym
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocatable_matmul_vector_result
         module subroutine lower_allocatable_matvec_assignment(a_sym, &
                                                               b_sym, &
                                                               target_sym, &
@@ -10663,22 +7041,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_allocatable_matvec_assignment
-        module subroutine reallocate_allocatable_extent(symbol_index, &
-                                                        n, &
-                                                        context, &
-                                                        error_msg)
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: n
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine reallocate_allocatable_extent
-        module subroutine lower_one_deallocate_var(arena, node, vi, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(deallocate_statement_node), intent(in) :: node
-            integer, intent(in) :: vi
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_one_deallocate_var
         module subroutine init_allocatable_character_blanks(context, &
                                                             symbol_index, &
                                                             error_msg)
@@ -10724,70 +7086,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             integer, intent(in), optional :: value_kind_override
         end subroutine lower_allocatable_declaration
-        module subroutine lower_one_allocate_var(arena, vi, context, handled, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: vi
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_one_allocate_var
-        module subroutine lower_allocate_type_spec(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(allocate_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_type_spec
-        module subroutine lower_allocate_array_expression_source(arena, &
-                                                                 source_expr, &
-                                                                 target_sym, &
-                                                                 context, &
-                                                                 copy_values, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: source_expr, target_sym
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: copy_values
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_array_expression_source
-        module subroutine lower_allocatable_runtime_rank2_copy(arena, &
-                                                               node, &
-                                                               target_sym, &
-                                                               context, &
-                                                               handled, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: target_sym
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocatable_runtime_rank2_copy
-        module subroutine lower_allocatable_runtime_rank3_copy(arena, &
-                                                               node, &
-                                                               target_sym, &
-                                                               context, &
-                                                               handled, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: target_sym
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocatable_runtime_rank3_copy
-        module subroutine lower_allocatable_runtime_rank4_copy(arena, &
-                                                               node, &
-                                                               target_sym, &
-                                                               context, &
-                                                               handled, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: target_sym
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocatable_runtime_rank4_copy
         module subroutine lower_allocatable_elementwise_assignment(arena, &
                                                                    node, &
                                                                    symbol_index, &
@@ -10816,18 +7114,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_deallocate_statement
-        module subroutine lower_multi_var_allocate(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(allocate_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_multi_var_allocate
-        module subroutine lower_allocate_mold_source(arena, node, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(allocate_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_mold_source
         module subroutine lower_allocatable_runtime_whole_copy(arena, &
                                                                node, &
                                                                target_sym, &
@@ -10896,28 +7182,9 @@ module session_program_lowering_impl
             integer, intent(in) :: access_index
             type(lowering_context_t), intent(in) :: context
         end function derived_component_access_kind_at
-        module subroutine emit_runtime_alloc_print_one(context, vk, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            type(lr_operand_desc_t), intent(in) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_runtime_alloc_print_one
         logical module function runtime_local_array_kind_ok(value_kind) result(ok)
             integer, intent(in) :: value_kind
         end function runtime_local_array_kind_ok
-        module subroutine runtime_array_shape(context, &
-                                              node, &
-                                              rank, &
-                                              lowers, &
-                                              extents_i32, &
-                                              error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            integer, intent(out) :: rank
-            integer, intent(out) :: lowers(:)
-            type(lr_operand_desc_t), intent(out) :: extents_i32(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine runtime_array_shape
         integer(c_int64_t) module function runtime_descriptor_dim_offset(dim, &
                                                                          field) result(offset)
             integer, intent(in) :: dim
@@ -10932,28 +7199,6 @@ module session_program_lowering_impl
             integer, intent(in) :: sym, vk
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_runtime_local_array_print
-        module subroutine lower_runtime_local_whole_assignment(context, &
-                                                               dst_sym, &
-                                                               src_op, &
-                                                               src_sym, &
-                                                               error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: dst_sym
-            type(lr_operand_desc_t), intent(in) :: src_op
-            integer, intent(in) :: src_sym
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_local_whole_assignment
-        module subroutine lower_runtime_local_constructor(arena, &
-                                                          ctor, &
-                                                          dst_sym, &
-                                                          context, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_literal_node), intent(in) :: ctor
-            integer, intent(in) :: dst_sym
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_local_constructor
         module subroutine lower_runtime_alloc_i32_sum(context, sym, value, error_msg)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: sym
@@ -10974,23 +7219,6 @@ module session_program_lowering_impl
             integer, intent(in) :: vk
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_runtime_alloc_component_print
-        module subroutine emit_runtime_array_descriptor(context, &
-                                                        base, &
-                                                        rank, &
-                                                        lowers, &
-                                                        extents_i32, &
-                                                        value_kind, &
-                                                        descriptor, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: base
-            integer, intent(in) :: rank
-            integer, intent(in) :: lowers(:)
-            type(lr_operand_desc_t), intent(in) :: extents_i32(:)
-            integer, intent(in) :: value_kind
-            type(lr_operand_desc_t), intent(out) :: descriptor
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_runtime_array_descriptor
         module subroutine lower_runtime_local_array_assignment(arena, &
                                                                node, &
                                                                dst_sym, &
@@ -11004,15 +7232,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_runtime_local_array_assignment
-        module subroutine lower_alloc_component_i32_sum(context, &
-                                                        desc_addr, &
-                                                        value, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: desc_addr
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_alloc_component_i32_sum
         module subroutine define_runtime_array_symbol(context, &
                                                       node, &
                                                       name, &
@@ -11044,9 +7263,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             character(len=:), allocatable, intent(out) :: name
         end subroutine interface_body_procedure_name
-        module subroutine grow_operators(context)
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine grow_operators
         integer module function find_function_index(context, name) result(idx)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
@@ -11091,42 +7307,6 @@ module session_program_lowering_impl
             integer, intent(in) :: call_kinds(MAX_PROC_ARGS)
             integer, intent(in) :: call_ranks(MAX_PROC_ARGS)
         end function generic_signature_matches
-        module subroutine bind_c_interface_array_shape(arena, &
-                                                       context, &
-                                                       param_indices, &
-                                                       body_indices, &
-                                                       pos, &
-                                                       value_kind, &
-                                                       rank, &
-                                                       extent)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, allocatable, intent(in) :: param_indices(:), body_indices(:)
-            integer, intent(in) :: pos
-            integer, intent(out) :: value_kind, rank, extent
-        end subroutine bind_c_interface_array_shape
-        module subroutine check_module_call_arity(arena, &
-                                                  context, &
-                                                  ext_idx, &
-                                                  callee_name, &
-                                                  actual_indices, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: ext_idx
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: actual_indices(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_module_call_arity
-        module subroutine pad_absent_optional_args(context, &
-                                                   ext_idx, &
-                                                   args, &
-                                                   copyback_indices)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: ext_idx
-            type(lr_operand_desc_t), allocatable, intent(inout) :: args(:)
-            integer, allocatable, intent(inout) :: copyback_indices(:)
-        end subroutine pad_absent_optional_args
         logical module function has_bind_c(clause)
             character(len=:), allocatable, intent(in) :: clause
         end function has_bind_c
@@ -11143,24 +7323,10 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
         end function external_procedure_index
-        module subroutine grow_external_procedures(context)
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine grow_external_procedures
         module subroutine copy_external_procedures(source, destination)
             type(lowering_context_t), intent(in) :: source
             type(lowering_context_t), intent(inout) :: destination
         end subroutine copy_external_procedures
-        module function resolve_proc_alias(context, name) result(target)
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable :: target
-        end function resolve_proc_alias
-        module subroutine add_operator_specific(context, operator_idx, name, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: operator_idx
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine add_operator_specific
         integer module function find_operator_slot(context, &
                                                    op_token, &
                                                    is_assignment) result(idx)
@@ -11185,27 +7351,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: op_token
             integer, intent(in) :: operand_kind
         end function find_unary_operator
-        module subroutine query_specific_kinds(context, &
-                                               specific_name, &
-                                               return_kind, &
-                                               arg_count, &
-                                               arg_kinds)
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: specific_name
-            integer, intent(out) :: return_kind, arg_count
-            integer, intent(out) :: arg_kinds(MAX_PROC_ARGS)
-        end subroutine query_specific_kinds
-        module function resolve_generic(context, &
-                                        generic_idx, &
-                                        call_arg_count, &
-                                        call_arg_kinds, &
-                                        call_arg_ranks) result(specific_name)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: generic_idx, call_arg_count
-            integer, intent(in) :: call_arg_kinds(MAX_PROC_ARGS)
-            integer, intent(in) :: call_arg_ranks(MAX_PROC_ARGS)
-            character(len=:), allocatable :: specific_name
-        end function resolve_generic
         integer module function generic_return_kind(context, &
                                                     generic_idx, &
                                                     call_arg_count, &
@@ -11216,26 +7361,6 @@ module session_program_lowering_impl
             integer, intent(in) :: call_arg_kinds(MAX_PROC_ARGS)
             integer, intent(in) :: call_arg_ranks(MAX_PROC_ARGS)
         end function generic_return_kind
-        module subroutine interface_argument_metadata(arena, &
-                                                      context, &
-                                                      param_indices, &
-                                                      body_indices, &
-                                                      arg_kinds, &
-                                                      arg_names, &
-                                                      arg_optionals, &
-                                                      arg_values, &
-                                                      arg_intents, &
-                                                      arg_ranks, &
-                                                      arg_extents, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, allocatable, intent(in) :: param_indices(:), body_indices(:)
-            integer, allocatable, intent(out) :: arg_kinds(:), arg_intents(:),  arg_ranks(:), arg_extents(:)
-            character(len=64), allocatable, intent(out) :: arg_names(:)
-            logical, allocatable, intent(out) :: arg_optionals(:), arg_values(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine interface_argument_metadata
         module subroutine add_external_procedure(context, &
                                                  fortran_name, &
                                                  c_name, &
@@ -11331,17 +7456,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_module_proc_void_call
-        module subroutine prepare_external_args(arena, &
-                                                arg_indices, &
-                                                context, &
-                                                args, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(in) :: arg_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), allocatable, intent(out) :: args(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine prepare_external_args
         module subroutine prepare_bind_c_args(arena, &
                                               actual_indices, &
                                               ext_idx, &
@@ -11357,15 +7471,6 @@ module session_program_lowering_impl
             integer, allocatable, intent(out) :: copyback_indices(:)
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine prepare_bind_c_args
-        module subroutine add_generic_specific(context, &
-                                               generic_idx, &
-                                               specific_name, &
-                                               error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: generic_idx
-            character(len=*), intent(in) :: specific_name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine add_generic_specific
         module subroutine register_operator_interface(arena, &
                                                       node, &
                                                       context, &
@@ -11377,17 +7482,6 @@ module session_program_lowering_impl
             logical, intent(in) :: is_assignment
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine register_operator_interface
-        module subroutine register_interface_procedure(arena, &
-                                                       proc_index, &
-                                                       block, &
-                                                       context, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: proc_index
-            type(interface_block_node), intent(in) :: block
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_interface_procedure
         module subroutine lower_external_i32_call(arena, &
                                                   node, &
                                                   ext_idx, &
@@ -11465,17 +7559,6 @@ module session_program_lowering_impl
         end subroutine lower_interface_block
     end interface
     interface
-        module subroutine module_character_length(arena, &
-                                                  var_idx, &
-                                                  context, &
-                                                  character_length, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: character_length
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine module_character_length
         logical module function module_declaration_is_array(arena, node_index)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
@@ -11515,35 +7598,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function module_var_derived_type_index
-        module subroutine emit_module_allocatable_descriptor_global(var_name, &
-                                                                    module_name, &
-                                                                    context, &
-                                                                    error_msg)
-            character(len=*), intent(in) :: var_name
-            character(len=*), intent(in) :: module_name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_module_allocatable_descriptor_global
-        recursive module subroutine fold_module_real_scalar_initializer(arena, &
-                                                                        node_index, &
-                                                                        context, &
-                                                                        value, &
-                                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            real(c_double), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_module_real_scalar_initializer
-        module subroutine module_array_constructor_elements(arena, &
-                                                            init_index, &
-                                                            flat, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: init_index
-            integer, allocatable, intent(inout) :: flat(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine module_array_constructor_elements
         module subroutine fold_module_derived_constructor_slots(arena, &
                                                                 var_idx, &
                                                                 di, &
@@ -11585,95 +7639,6 @@ module session_program_lowering_impl
             integer, intent(out), optional :: array_dim_sizes(:)
             integer, intent(out), optional :: array_dim_lowers(:)
         end subroutine module_array_variable_info
-        module subroutine fold_module_complex_array_initializer(arena, &
-                                                                var_idx, &
-                                                                value_kind, &
-                                                                array_size, &
-                                                                context, &
-                                                                array_c4_re, &
-                                                                array_c4_im, &
-                                                                array_c8_re, &
-                                                                array_c8_im, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx, value_kind, array_size
-            type(lowering_context_t), intent(in) :: context
-            real(c_float), allocatable, intent(inout) :: array_c4_re(:), array_c4_im(:)
-            real(c_double), allocatable, intent(inout) :: array_c8_re(:), array_c8_im(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_module_complex_array_initializer
-        module subroutine bind_one_module_allocatable_variable(arena, &
-                                                               var_idx, &
-                                                               sym_name, &
-                                                               global_id, &
-                                                               context, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx
-            character(len=*), intent(in) :: sym_name
-            integer(c_int32_t), intent(in) :: global_id
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_one_module_allocatable_variable
-        module subroutine fold_module_array_scalar_initializer(arena, &
-                                                               init_index, &
-                                                               value_kind, &
-                                                               array_size, &
-                                                               context, &
-                                                               array_i32, &
-                                                               array_f32, &
-                                                               array_f64, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: init_index, value_kind, array_size
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int32_t), intent(inout), allocatable :: array_i32(:)
-            real(c_float), intent(inout), allocatable :: array_f32(:)
-            real(c_double), intent(inout), allocatable :: array_f64(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_module_array_scalar_initializer
-        module subroutine fold_module_variable_initializer(arena, &
-                                                           var_idx, &
-                                                           value_kind, &
-                                                           init_i32, &
-                                                           init_f32, &
-                                                           init_f64, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx
-            integer, intent(in) :: value_kind
-            integer(c_int32_t), intent(out) :: init_i32
-            real(c_float), intent(out) :: init_f32
-            real(c_double), intent(out) :: init_f64
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_module_variable_initializer
-        module subroutine module_array_variable_kind(arena, &
-                                                     var_idx, &
-                                                     value_kind, &
-                                                     status, &
-                                                     context, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx
-            integer, intent(out) :: value_kind
-            integer, intent(out) :: status
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine module_array_variable_kind
-        module subroutine emit_module_complex_array_globals(arena, &
-                                                            var_idx, &
-                                                            value_kind, &
-                                                            var_name, &
-                                                            module_name, &
-                                                            array_size, &
-                                                            context, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx, value_kind, array_size
-            character(len=*), intent(in) :: var_name, module_name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_module_complex_array_globals
         module subroutine fold_module_array_initializer(arena, &
                                                         var_idx, &
                                                         value_kind, &
@@ -11693,34 +7658,6 @@ module session_program_lowering_impl
             real(c_double), intent(inout), allocatable :: array_f64(:)
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine fold_module_array_initializer
-        module subroutine emit_derived_module_variable_global(arena, &
-                                                              var_idx, &
-                                                              module_name, &
-                                                              context, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx
-            character(len=*), intent(in) :: module_name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_derived_module_variable_global
-        module subroutine bind_one_module_array_variable(arena, &
-                                                         var_idx, &
-                                                         value_kind, &
-                                                         sym_name, &
-                                                         module_name, &
-                                                         global_id, &
-                                                         context, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx
-            integer, intent(in) :: value_kind
-            character(len=*), intent(in) :: sym_name
-            character(len=*), intent(in) :: module_name
-            integer(c_int32_t), intent(in) :: global_id
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_one_module_array_variable
         module subroutine bind_one_derived_module_variable(arena, &
                                                            var_idx, &
                                                            sym_name, &
@@ -11758,21 +7695,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine probe_module_array_initializer
-        module subroutine emit_module_array_variable_global(arena, &
-                                                            var_idx, &
-                                                            value_kind, &
-                                                            var_name, &
-                                                            module_name, &
-                                                            context, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx
-            integer, intent(in) :: value_kind
-            character(len=*), intent(in) :: var_name
-            character(len=*), intent(in) :: module_name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_module_array_variable_global
         module subroutine bind_one_module_variable(arena, &
                                                    var_idx, &
                                                    value_kind, &
@@ -11788,21 +7710,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine bind_one_module_variable
-        module subroutine emit_module_variable_global(arena, &
-                                                      var_idx, &
-                                                      value_kind, &
-                                                      var_name, &
-                                                      module_name, &
-                                                      context, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: var_idx
-            integer, intent(in) :: value_kind
-            character(len=*), intent(in) :: var_name
-            character(len=*), intent(in) :: module_name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_module_variable_global
         module subroutine lower_module_variables(arena, root_index, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: root_index
@@ -11835,69 +7742,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function actual_is_rank1_section_view
-        module subroutine resolve_section_range_bound(arena, &
-                                                      context, &
-                                                      node_index, &
-                                                      default_value, &
-                                                      bound_value, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            integer(c_int64_t), intent(in) :: default_value
-            integer(c_int64_t), intent(out) :: bound_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_section_range_bound
-        module subroutine resolve_section_stride(arena, &
-                                                 context, &
-                                                 node_index, &
-                                                 stride_value, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            integer(c_int64_t), intent(out) :: stride_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_section_stride
-        module subroutine resolve_section_scalar(arena, &
-                                                 context, &
-                                                 node_index, &
-                                                 scalar_value, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: node_index
-            integer(c_int64_t), intent(out) :: scalar_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_section_scalar
-        module subroutine try_runtime_range_extent(arena, &
-                                                   context, &
-                                                   bounds_index, &
-                                                   extent, &
-                                                   extent_known)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: bounds_index
-            integer(c_int64_t), intent(out) :: extent
-            logical, intent(out) :: extent_known
-        end subroutine try_runtime_range_extent
-        recursive module subroutine affine_bound_expression(arena, &
-                                                            node_index, &
-                                                            context, &
-                                                            variable_names, &
-                                                            coefficients, &
-                                                            term_count, &
-                                                            constant, &
-                                                            known)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(out) :: variable_names(:)
-            integer(c_int64_t), intent(out) :: coefficients(:)
-            integer, intent(out) :: term_count
-            integer(c_int64_t), intent(out) :: constant
-            logical, intent(out) :: known
-        end subroutine affine_bound_expression
         integer(c_int64_t) module function array_section_total_elements(info) result(total)
             type(array_section_info_t), intent(in) :: info
         end function array_section_total_elements
@@ -11917,56 +7761,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_array_section_element_from_info
-        module subroutine ensure_array_section_shapes_match(context, &
-                                                            target_symbol_index, &
-                                                            info, &
-                                                            error_msg)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: target_symbol_index
-            type(array_section_info_t), intent(in) :: info
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine ensure_array_section_shapes_match
-        module subroutine lower_array_section_value(arena, &
-                                                    slice_node, &
-                                                    target_symbol_index, &
-                                                    linear_index, &
-                                                    context, &
-                                                    value, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_slice_node), intent(in) :: slice_node
-            integer, intent(in) :: target_symbol_index
-            integer(c_int64_t), intent(in) :: linear_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_array_section_value
-        module subroutine lower_runtime_array_section_element(arena, &
-                                                              slice_node, &
-                                                              linear_index, &
-                                                              context, &
-                                                              value, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_slice_node), intent(in) :: slice_node
-            integer(c_int64_t), intent(in) :: linear_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_array_section_element
-        module subroutine lower_runtime_array_section_element_address(arena, &
-                                                                      slice_node, &
-                                                                      linear_index, &
-                                                                      context, &
-                                                                      element_address, &
-                                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_slice_node), intent(in) :: slice_node
-            integer(c_int64_t), intent(in) :: linear_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: element_address
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_array_section_element_address
         module subroutine lower_runtime_array_section_element_address_operand(arena, &
                                                                               slice_node, &
                                                                               linear_index, &
@@ -11980,37 +7774,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: element_address
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_runtime_array_section_element_address_operand
-        module subroutine lower_runtime_array_section_element_address_operand_generic(arena, &
-                                                                                      slice_node, &
-                                                                                      linear_index, &
-                                                                                      context, &
-                                                                                      element_address, &
-                                                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_slice_node), intent(in) :: slice_node
-            type(lr_operand_desc_t), intent(in) :: linear_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: element_address
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_array_section_element_address_operand_generic
-        module subroutine validate_runtime_rank34_section(arena, &
-                                                          slice_node, &
-                                                          context, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_slice_node), intent(in) :: slice_node
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_runtime_rank34_section
-        module subroutine lower_runtime_section_safe_extent(context, &
-                                                            extent, &
-                                                            safe_extent, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: extent
-            type(lr_operand_desc_t), intent(out) :: safe_extent
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_section_safe_extent
         recursive integer module function array_expression_symbol(arena, &
                                                                   node_index, &
                                                                   context) result(symbol_index)
@@ -12018,19 +7781,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function array_expression_symbol
-        recursive module subroutine array_section_assignment_rhs_extent(arena, &
-                                                                        node_index, &
-                                                                        context, &
-                                                                        extent, &
-                                                                        known, &
-                                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), intent(out) :: extent
-            logical, intent(out) :: known
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine array_section_assignment_rhs_extent
         module subroutine emit_array_section_print_items(arena, &
                                                          slice_node, &
                                                          context, &
@@ -12055,34 +7805,12 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             logical, intent(in), optional :: prev_is_char
         end subroutine emit_whole_array_print_items
-        module subroutine emit_allocatable_component_print_items(arena, &
-                                                                 expr_index, &
-                                                                 context, &
-                                                                 handled, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: expr_index
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_allocatable_component_print_items
         module subroutine emit_typed_array_print_value(context, vk, value, error_msg)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: vk
             type(lr_operand_desc_t), intent(in) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_typed_array_print_value
-        module subroutine emit_whole_array_expr_print_items(arena, &
-                                                            expr_index, &
-                                                            context, &
-                                                            handled, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: expr_index
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_whole_array_expr_print_items
         logical module function array_valued_call_result(arena, &
                                                          context, &
                                                          name) result(is_array)
@@ -12118,17 +7846,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_array_literal_print_items
-        module subroutine emit_allocatable_print_items(context, &
-                                                       sym, &
-                                                       vk, &
-                                                       handled, &
-                                                       error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym
-            integer, intent(in) :: vk
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_allocatable_print_items
         integer module function cached_array_expression_symbol(context, &
                                                                expr_index) result(symbol_index)
             type(lowering_context_t), intent(in) :: context
@@ -12152,15 +7869,6 @@ module session_program_lowering_impl
             integer, intent(out) :: symbol_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine create_array_expression_temp
-        recursive module subroutine materialize_array_expression_calls(arena, &
-                                                                       expr_index, &
-                                                                       context, &
-                                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: expr_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine materialize_array_expression_calls
         module subroutine describe_fixed_rank1_vector_gather(arena, &
                                                              node_index, &
                                                              context, &
@@ -12185,15 +7893,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function is_fixed_rank1_vector_gather_candidate
-        module subroutine materialize_fixed_rank1_vector_gather(arena, &
-                                                                expr_index, &
-                                                                context, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: expr_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine materialize_fixed_rank1_vector_gather
         module subroutine emit_fixed_vector_subscript_check(context, &
                                                             raw_index, &
                                                             source_lower, &
@@ -12246,80 +7945,9 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_array_elementwise_value
-        module subroutine lower_rank2_minloc_element(arena, &
-                                                     node_index, &
-                                                     linear_index, &
-                                                     target_symbol_index, &
-                                                     context, &
-                                                     value, &
-                                                     handled, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index, linear_index, target_symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_rank2_minloc_element
-        module subroutine locate_minloc_better(context, &
-                                               value_kind, &
-                                               candidate, &
-                                               best, &
-                                               best_idx, &
-                                               better, &
-                                               error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: value_kind
-            type(lr_operand_desc_t), intent(in) :: candidate, best, best_idx
-            type(lr_operand_desc_t), intent(out) :: better
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine locate_minloc_better
-        module subroutine lower_array_constructor_operand_element(arena, &
-                                                                  ctor, &
-                                                                  target_symbol_index, &
-                                                                  linear_index, &
-                                                                  context, &
-                                                                  value, &
-                                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_literal_node), intent(in) :: ctor
-            integer, intent(in) :: target_symbol_index
-            integer, intent(in) :: linear_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_array_constructor_operand_element
         logical module function is_comparison_operator(source_op) result(is_compare)
             character(len=*), intent(in) :: source_op
         end function is_comparison_operator
-        module subroutine lower_array_compare_element(arena, &
-                                                      node_index, &
-                                                      linear_index, &
-                                                      context, &
-                                                      value, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, intent(in) :: linear_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_array_compare_element
-        module subroutine lower_array_not_element(arena, &
-                                                  operand_index, &
-                                                  target_symbol_index, &
-                                                  linear_index, &
-                                                  context, &
-                                                  value, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: operand_index
-            integer, intent(in) :: target_symbol_index
-            integer, intent(in) :: linear_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_array_not_element
         logical module function is_elementwise_array_operand(context, &
                                                              symbol_index) result(is_operand)
             type(lowering_context_t), intent(in) :: context
@@ -12349,17 +7977,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine load_array_linear_element
-        module subroutine load_allocatable_linear_element(context, &
-                                                          symbol_index, &
-                                                          linear_index, &
-                                                          value, &
-                                                          error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer(c_int64_t), intent(in) :: linear_index
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine load_allocatable_linear_element
         module subroutine lower_array_section_assignment(arena, &
                                                          node, &
                                                          target, &
@@ -12396,19 +8013,6 @@ module session_program_lowering_impl
             type(call_or_subscript_node), intent(in) :: target
             type(lowering_context_t), intent(in) :: context
         end function array_section_base_identifier
-        module subroutine lower_runtime_array_section_scalar_broadcast(arena, &
-                                                                       target, &
-                                                                       tinfo, &
-                                                                       context, &
-                                                                       value, &
-                                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_slice_node), intent(in) :: target
-            type(array_section_info_t), intent(in) :: tinfo
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_array_section_scalar_broadcast
         module subroutine lower_runtime_array_section_extent(arena, &
                                                              target, &
                                                              tinfo, &
@@ -12422,49 +8026,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: extent
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_runtime_array_section_extent
-        module subroutine lower_runtime_array_section_dimension_extent(arena, &
-                                                                       target, &
-                                                                       tinfo, &
-                                                                       dim, &
-                                                                       context, &
-                                                                       extent, &
-                                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_slice_node), intent(in) :: target
-            type(array_section_info_t), intent(in) :: tinfo
-            integer, intent(in) :: dim
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: extent
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_array_section_dimension_extent
-        module subroutine lower_runtime_section_trip_count(context, &
-                                                           lower_op, &
-                                                           upper_op, &
-                                                           stride_op, &
-                                                           extent, &
-                                                           error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: lower_op, upper_op, stride_op
-            type(lr_operand_desc_t), intent(out) :: extent
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_section_trip_count
-        module subroutine lower_runtime_section_default_bound(context, &
-                                                              stride_op, &
-                                                              positive_value, &
-                                                              negative_value, &
-                                                              result, &
-                                                              error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: stride_op, positive_value, negative_value
-            type(lr_operand_desc_t), intent(out) :: result
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_section_default_bound
-        module subroutine store_section_elements(context, tinfo, values, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(array_section_info_t), intent(in) :: tinfo
-            type(lr_operand_desc_t), intent(in) :: values(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_section_elements
         module subroutine store_array_linear_element(context, &
                                                      symbol_index, &
                                                      linear_index, &
@@ -12476,17 +8037,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(in) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine store_array_linear_element
-        module subroutine store_allocatable_linear_element(context, &
-                                                           symbol_index, &
-                                                           linear_index, &
-                                                           value, &
-                                                           error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer(c_int64_t), intent(in) :: linear_index
-            type(lr_operand_desc_t), intent(in) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_allocatable_linear_element
         module subroutine store_array_element_at_operand(context, &
                                                          symbol_index, &
                                                          index_value, &
@@ -12550,17 +8100,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_array_element_assignment
-        module subroutine lower_runtime_strided_array_element_address(context, &
-                                                                      symbol_index, &
-                                                                      linear_index, &
-                                                                      element_address, &
-                                                                      error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            type(lr_operand_desc_t), intent(in) :: linear_index
-            type(lr_operand_desc_t), intent(out) :: element_address
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_strided_array_element_address
         module subroutine lower_runtime_descriptor_array_element_address(context, &
                                                                          symbol_index, &
                                                                          linear_index, &
@@ -12583,17 +8122,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_array_value_load
-        module subroutine emit_array_value_store(context, &
-                                                 value_kind, &
-                                                 value, &
-                                                 addr, &
-                                                 error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: value_kind
-            type(lr_operand_desc_t), intent(in) :: value
-            type(lr_operand_desc_t), intent(in) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_array_value_store
         module subroutine lower_i32_array_element_address(arena, &
                                                           node, &
                                                           context, &
@@ -12622,21 +8150,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             character(len=*), intent(in) :: feature
         end subroutine lower_array_element_linear_index
-        module subroutine lower_runtime_element_linear_index(arena, &
-                                                             node, &
-                                                             context, &
-                                                             symbol_index, &
-                                                             rank, &
-                                                             linear_index, &
-                                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: rank
-            type(lr_operand_desc_t), intent(out) :: linear_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_element_linear_index
         module subroutine lower_array_element_address_for_kind(arena, &
                                                                node, &
                                                                context, &
@@ -12667,17 +8180,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             character(len=*), intent(in), optional :: feature
         end subroutine lower_real_array_element_address
-        module subroutine lower_i32_array_subscript(arena, &
-                                                    node_index, &
-                                                    context, &
-                                                    value, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_array_subscript
         recursive module subroutine validate_i32_array_subscript(arena, &
                                                                  node_index, &
                                                                  context, &
@@ -12709,34 +8211,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_bound_intrinsic_assignment
-        recursive module subroutine bound_intrinsic_shape(arena, &
-                                                          rhs, &
-                                                          context, &
-                                                          rank, &
-                                                          extents, &
-                                                          ok, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: rhs
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: rank, extents(7)
-            logical, intent(out) :: ok
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bound_intrinsic_shape
-        module subroutine bound_source_shape(arena, &
-                                             node_index, &
-                                             context, &
-                                             rank, &
-                                             extents, &
-                                             ok, &
-                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: rank, extents(7)
-            logical, intent(out) :: ok
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bound_source_shape
         module subroutine lower_locate_array_assignment(arena, &
                                                         rhs, &
                                                         symbol_index, &
@@ -12763,25 +8237,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_dim_reduction_assignment
-        module subroutine dim_reduction_norm2_slice(context, &
-                                                    src_sym, &
-                                                    source_vk, &
-                                                    dim_value, &
-                                                    d1, &
-                                                    i, &
-                                                    reduce_extent, &
-                                                    acc, &
-                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: src_sym
-            integer, intent(in) :: source_vk
-            integer(c_int64_t), intent(in) :: dim_value
-            integer, intent(in) :: d1
-            integer, intent(in) :: i
-            integer, intent(in) :: reduce_extent
-            type(lr_operand_desc_t), intent(out) :: acc
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine dim_reduction_norm2_slice
         module subroutine split_reduction_args(arena, rhs, source_arg, dim_arg)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: rhs
@@ -12792,68 +8247,12 @@ module session_program_lowering_impl
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: rhs
         end function reduction_mask_argument
-        module subroutine reduction_locate_better(context, &
-                                                  op, &
-                                                  vk, &
-                                                  elem, &
-                                                  best_value, &
-                                                  best_index, &
-                                                  mask, &
-                                                  better, &
-                                                  error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: op, vk
-            type(lr_operand_desc_t), intent(in) :: elem, best_value, best_index, mask
-            type(lr_operand_desc_t), intent(out) :: better
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine reduction_locate_better
         module subroutine dim_reduction_array_symbol(arena, idx, context, sym)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: idx
             type(lowering_context_t), intent(in) :: context
             integer, intent(out) :: sym
         end subroutine dim_reduction_array_symbol
-        module subroutine dim_reduction_comparison(arena, &
-                                                   idx, &
-                                                   context, &
-                                                   op, &
-                                                   lsym, &
-                                                   lscalar, &
-                                                   rsym, &
-                                                   rscalar, &
-                                                   dims_sym, &
-                                                   compare_vk, &
-                                                   ok)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: op
-            integer, intent(out) :: lsym, lscalar, rsym, rscalar
-            integer, intent(out) :: dims_sym, compare_vk
-            logical, intent(out) :: ok
-        end subroutine dim_reduction_comparison
-        module subroutine dim_reduction_mask_element(arena, &
-                                                     context, &
-                                                     is_comparison, &
-                                                     lsym, &
-                                                     lscalar, &
-                                                     rsym, &
-                                                     rscalar, &
-                                                     src_sym, &
-                                                     compare_vk, &
-                                                     predicate, &
-                                                     lin, &
-                                                     cond, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: is_comparison
-            integer, intent(in) :: lsym, lscalar, rsym, rscalar, src_sym
-            integer, intent(in) :: compare_vk, predicate
-            integer(c_int64_t), intent(in) :: lin
-            type(lr_operand_desc_t), intent(out) :: cond
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine dim_reduction_mask_element
     end interface
     interface
         logical module function declaration_is_parameter_assumed_size_array(node, &
@@ -12879,17 +8278,6 @@ module session_program_lowering_impl
             integer, intent(in) :: value_kind
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_assumed_size_declaration
-        module subroutine get_assumed_size_leading_bounds(node, &
-                                                          context, &
-                                                          dim_count, &
-                                                          array_lower_bound, &
-                                                          error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: dim_count
-            integer, intent(out) :: array_lower_bound
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine get_assumed_size_leading_bounds
         module subroutine lower_assumed_rank_declaration(node, &
                                                          context, &
                                                          value_kind, &
@@ -12899,17 +8287,6 @@ module session_program_lowering_impl
             integer, intent(in) :: value_kind
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_assumed_rank_declaration
-        module subroutine bind_one_assumed_rank(node, &
-                                                context, &
-                                                name, &
-                                                value_kind, &
-                                                error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_one_assumed_rank
         module subroutine resolve_assumed_rank(context, proc_name, param_name, rank, ok)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: proc_name
@@ -12937,19 +8314,6 @@ module session_program_lowering_impl
             integer, intent(out) :: lowers(:)
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine assumed_shape_lower_bounds
-        module subroutine bind_one_assumed_shape(node, &
-                                                 context, &
-                                                 name, &
-                                                 dim_count, &
-                                                 value_kind, &
-                                                 error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: dim_count
-            integer, intent(in) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_one_assumed_shape
         module subroutine resolve_assumed_shape_extents(context, &
                                                         proc_name, &
                                                         param_name, &
@@ -12970,21 +8334,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: proc_name
             character(len=*), intent(in) :: param_name
         end function proc_param_position
-        module subroutine find_call_actual_identifier(arena, &
-                                                      proc_name, &
-                                                      param_pos, &
-                                                      actual_name)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: proc_name
-            integer, intent(in) :: param_pos
-            character(len=:), allocatable, intent(out) :: actual_name
-        end subroutine find_call_actual_identifier
-        module subroutine find_call_actual_expr(arena, proc_name, param_pos, actual_index)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: proc_name
-            integer, intent(in) :: param_pos
-            integer, intent(out) :: actual_index
-        end subroutine find_call_actual_expr
         logical module function call_is_within_proc(arena, &
                                                     node_index, &
                                                     proc_name) result(within)
@@ -13050,25 +8399,6 @@ module session_program_lowering_impl
             integer, intent(out) :: extents(:)
             logical, intent(out) :: ok
         end subroutine section_actual_decl_extents
-        module subroutine section_dim_walk(context, &
-                                           slice, &
-                                           base_rank, &
-                                           base_lowers, &
-                                           base_extents, &
-                                           result_rank, &
-                                           keep_dim, &
-                                           kept_extent, &
-                                           ok)
-            type(lowering_context_t), intent(in) :: context
-            type(array_slice_node), intent(in) :: slice
-            integer, intent(in) :: base_rank
-            integer(c_int64_t), intent(in) :: base_lowers(:)
-            integer(c_int64_t), intent(in) :: base_extents(:)
-            integer, intent(out) :: result_rank
-            integer, intent(out) :: keep_dim
-            integer(c_int64_t), intent(out) :: kept_extent
-            logical, intent(out) :: ok
-        end subroutine section_dim_walk
         module subroutine section_bound_const(arena, &
                                               context, &
                                               node_index, &
@@ -13088,21 +8418,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: var_name
             type(declaration_node), pointer :: decl
         end function declaration_named
-        module subroutine array_decl_dim_extents(context, &
-                                                 decl, &
-                                                 dim_count, &
-                                                 extents, &
-                                                 lower_bound, &
-                                                 total, &
-                                                 error_msg)
-            type(lowering_context_t), intent(in) :: context
-            type(declaration_node), intent(in) :: decl
-            integer, intent(in) :: dim_count
-            integer, intent(out) :: extents(:)
-            integer, intent(out) :: lower_bound
-            integer, intent(out) :: total
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine array_decl_dim_extents
         module subroutine get_array_bounds(node, &
                                            context, &
                                            array_lower_bound, &
@@ -13151,43 +8466,6 @@ module session_program_lowering_impl
             integer(c_int64_t), intent(out) :: constant_value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine fold_i32_binding
-        recursive module subroutine fold_i32_declaration_binding(arena, &
-                                                                 context, &
-                                                                 binding, &
-                                                                 node, &
-                                                                 constant_value, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            type(declaration_binding_t), intent(in) :: binding
-            type(declaration_node), intent(in) :: node
-            integer(c_int64_t), intent(out) :: constant_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_i32_declaration_binding
-        recursive module subroutine fold_i32_constant_from_call_site(arena, &
-                                                                     context, &
-                                                                     name, &
-                                                                     constant_value, &
-                                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: name
-            integer(c_int64_t), intent(out) :: constant_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_i32_constant_from_call_site
-        module subroutine fold_caller_scope_i32_name(arena, &
-                                                     context, &
-                                                     actual_index, &
-                                                     name, &
-                                                     constant_value, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: actual_index
-            character(len=*), intent(in) :: name
-            integer(c_int64_t), intent(out) :: constant_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_caller_scope_i32_name
         module subroutine eval_kind_inquiry_constant(arena, &
                                                      node, &
                                                      context, &
@@ -13220,45 +8498,6 @@ module session_program_lowering_impl
             integer(c_int64_t), intent(out) :: k
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine kind_of_literal
-        module subroutine logical_literal_kind_number(text, context, k, error_msg)
-            character(len=*), intent(in) :: text
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), intent(out) :: k
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine logical_literal_kind_number
-        module subroutine eval_size_constant(arena, &
-                                             node, &
-                                             context, &
-                                             constant_value, &
-                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), intent(out) :: constant_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine eval_size_constant
-        module subroutine find_array_decl_extents_any_rank(context, &
-                                                           var_name, &
-                                                           rank, &
-                                                           extents, &
-                                                           ok)
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: var_name
-            integer, intent(out) :: rank
-            integer, intent(out) :: extents(ARRAY_MAX_RANK)
-            logical, intent(out) :: ok
-        end subroutine find_array_decl_extents_any_rank
-        module subroutine eval_len_constant(arena, &
-                                            node, &
-                                            context, &
-                                            constant_value, &
-                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), intent(out) :: constant_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine eval_len_constant
         module subroutine define_declared_array_symbol(context, &
                                                        node, &
                                                        name, &
@@ -13280,28 +8519,6 @@ module session_program_lowering_impl
             integer, intent(in), optional :: assumed_lowers(:)
             logical, intent(in), optional :: is_assumed_size
         end subroutine define_declared_array_symbol
-        module subroutine lower_parameter_transpose_initializer(arena, &
-                                                                rhs, &
-                                                                symbol_index, &
-                                                                context, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: rhs
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_parameter_transpose_initializer
-        module subroutine broadcast_scalar_initializer(context, &
-                                                       symbol_index, &
-                                                       value_index, &
-                                                       array_size, &
-                                                       error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: value_index
-            integer, intent(in) :: array_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine broadcast_scalar_initializer
         logical module function is_implied_do_constructor(arena, ctor) result(is_implied)
             type(ast_arena_t), intent(in) :: arena
             type(array_literal_node), intent(in) :: ctor
@@ -13317,26 +8534,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_array_constructor_assignment
-        module subroutine lower_character_array_constructor(context, &
-                                                            flat, &
-                                                            symbol_index, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: flat(:)
-            integer, intent(in) :: symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_character_array_constructor
-        module subroutine lower_constructor_i32_element(arena, &
-                                                        node_index, &
-                                                        context, &
-                                                        value, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_constructor_i32_element
         recursive module subroutine flatten_constructor_elements(arena, &
                                                                  indices, &
                                                                  flat, &
@@ -13350,69 +8547,6 @@ module session_program_lowering_impl
             integer, allocatable, intent(inout) :: values(:)
             integer, intent(in) :: value
         end subroutine append_integer_element
-        module subroutine expand_implied_do_constructor(arena, &
-                                                        ctor, &
-                                                        symbol_index, &
-                                                        context, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_literal_node), intent(in) :: ctor
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine expand_implied_do_constructor
-        recursive module subroutine expand_implied_do_into_slot(arena, &
-                                                                ctor, &
-                                                                symbol_index, &
-                                                                slot, &
-                                                                context, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_literal_node), intent(in) :: ctor
-            integer, intent(in) :: symbol_index
-            integer, intent(inout) :: slot
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine expand_implied_do_into_slot
-        recursive module subroutine expand_implied_do_body_element(arena, &
-                                                                   body_index, &
-                                                                   symbol_index, &
-                                                                   slot, &
-                                                                   context, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: body_index
-            integer, intent(in) :: symbol_index
-            integer, intent(inout) :: slot
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine expand_implied_do_body_element
-        recursive module subroutine expand_implied_do_inner_loop(arena, &
-                                                                 loop_index, &
-                                                                 symbol_index, &
-                                                                 slot, &
-                                                                 context, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: loop_index
-            integer, intent(in) :: symbol_index
-            integer, intent(inout) :: slot
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine expand_implied_do_inner_loop
-        module subroutine lower_implied_do_element(arena, &
-                                                   body_index, &
-                                                   symbol_index, &
-                                                   slot, &
-                                                   context, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: body_index
-            integer, intent(in) :: symbol_index
-            integer(c_int64_t), intent(in) :: slot
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_implied_do_element
         logical module function is_whole_array_intrinsic_name(name) result(is_intrinsic)
             character(len=*), intent(in) :: name
         end function is_whole_array_intrinsic_name
@@ -13438,17 +8572,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function is_scalar_broadcast_rhs
-        module subroutine lower_shape_intrinsic_assignment(arena, &
-                                                           node, &
-                                                           symbol_index, &
-                                                           context, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_shape_intrinsic_assignment
         module subroutine lower_shape_intrinsic_element(arena, &
                                                         node, &
                                                         target_symbol_index, &
@@ -13464,17 +8587,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_shape_intrinsic_element
-        module subroutine intrinsic_size_args(arena, &
-                                              node, &
-                                              array_index, &
-                                              dim_index, &
-                                              kind_index, &
-                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            integer, intent(out) :: array_index, dim_index, kind_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine intrinsic_size_args
         module subroutine lower_array_size_intrinsic_i64(arena, &
                                                          node, &
                                                          context, &
@@ -13497,30 +8609,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_array_size_intrinsic
-        module subroutine call_actual_keyword(arena, arg_index, keyword, value_index)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_index
-            character(len=:), allocatable, intent(out) :: keyword
-            integer, intent(out) :: value_index
-        end subroutine call_actual_keyword
-        module function pinned_reduction_refusal(reduction_name) result(msg)
-            character(len=*), intent(in) :: reduction_name
-            character(len=:), allocatable :: msg
-        end function pinned_reduction_refusal
-        module subroutine lower_masked_reduction(arena, &
-                                                 array_arg_index, &
-                                                 mask_index, &
-                                                 context, &
-                                                 reduction_name, &
-                                                 value, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: array_arg_index, mask_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: reduction_name
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_masked_reduction
         module subroutine lower_array_reduction_intrinsic(arena, &
                                                           node, &
                                                           context, &
@@ -13547,19 +8635,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: reduction_name
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_section_reduction
-        module subroutine fold_reduction_step(context, &
-                                              vk, &
-                                              reduction_name, &
-                                              acc, &
-                                              candidate, &
-                                              error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            character(len=*), intent(in) :: reduction_name
-            type(lr_operand_desc_t), intent(inout) :: acc
-            type(lr_operand_desc_t), intent(in) :: candidate
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_reduction_step
         module subroutine resolve_i32_array_argument(arena, &
                                                      node, &
                                                      arg_pos, &
@@ -13581,17 +8656,6 @@ module session_program_lowering_impl
             logical, intent(in), optional :: allow_complex
             logical, intent(in), optional :: allow_logical
         end subroutine resolve_i32_array_argument
-        module subroutine lower_matmul_assignment(arena, &
-                                                  node, &
-                                                  symbol_index, &
-                                                  context, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_matmul_assignment
         module subroutine lower_matmul_vector_assignment(a_index, &
                                                          b_index, &
                                                          target_index, &
@@ -13601,158 +8665,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_matmul_vector_assignment
-        module subroutine materialize_matmul_alloc_result(arena, &
-                                                          value_index, &
-                                                          context, &
-                                                          symbol_index, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(out) :: symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine materialize_matmul_alloc_result
-        module subroutine materialize_matmul_array_result(arena, &
-                                                          value_index, &
-                                                          context, &
-                                                          symbol_index, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(out) :: symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine materialize_matmul_array_result
-        module subroutine matmul_array_result_decl_shape(arena, &
-                                                         fn_node, &
-                                                         call_node, &
-                                                         context, &
-                                                         element_kind, &
-                                                         rank, &
-                                                         extents, &
-                                                         ok, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(function_def_node), intent(in) :: fn_node
-            type(call_or_subscript_node), intent(in) :: call_node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(out) :: element_kind, rank, extents(2)
-            logical, intent(out) :: ok
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine matmul_array_result_decl_shape
-        module subroutine matmul_array_result_extent(arena, &
-                                                     fn_node, &
-                                                     call_node, &
-                                                     expr_index, &
-                                                     context, &
-                                                     extent, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(function_def_node), intent(in) :: fn_node
-            type(call_or_subscript_node), intent(in) :: call_node
-            integer, intent(in) :: expr_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(out) :: extent
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine matmul_array_result_extent
-        module subroutine release_matmul_alloc_result(symbol_index, context, error_msg)
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine release_matmul_alloc_result
-        module subroutine lower_transpose_assignment(arena, &
-                                                     node, &
-                                                     symbol_index, &
-                                                     context, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_transpose_assignment
-        module subroutine collect_shift_arguments(arena, &
-                                                  rhs, &
-                                                  circular, &
-                                                  intrinsic_name, &
-                                                  array_arg, &
-                                                  shift_arg, &
-                                                  boundary_arg, &
-                                                  dim_arg, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: rhs
-            logical, intent(in) :: circular
-            character(len=*), intent(in) :: intrinsic_name
-            integer, intent(out) :: array_arg, shift_arg, boundary_arg, dim_arg
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_shift_arguments
-        module subroutine resolve_shift_values(arena, &
-                                               shift_arg, &
-                                               context, &
-                                               intrinsic_name, &
-                                               slice_count, &
-                                               shifts, &
-                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: shift_arg
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: intrinsic_name
-            integer, intent(in) :: slice_count
-            integer(c_int64_t), allocatable, intent(out) :: shifts(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_shift_values
-        module subroutine resolve_shift_boundary(arena, &
-                                                 boundary_arg, &
-                                                 symbol_index, &
-                                                 context, &
-                                                 value, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: boundary_arg
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_shift_boundary
-        module subroutine lower_shift_assignment(arena, &
-                                                 node, &
-                                                 symbol_index, &
-                                                 context, &
-                                                 circular, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(in) :: circular
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_shift_assignment
-        module subroutine resolve_shift_source(arena, &
-                                               array_arg, &
-                                               context, &
-                                               intrinsic_name, &
-                                               source_index, &
-                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: array_arg
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: intrinsic_name
-            integer, intent(out) :: source_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_shift_source
-        module subroutine check_shift_shapes(context, &
-                                             source_index, &
-                                             symbol_index, &
-                                             intrinsic_name, &
-                                             rank, &
-                                             error_msg)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: source_index, symbol_index
-            character(len=*), intent(in) :: intrinsic_name
-            integer, intent(out) :: rank
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_shift_shapes
         logical module function merge_mask_is_scalar(arena, &
                                                      mask_index, &
                                                      context) result(is_scalar)
@@ -13760,190 +8672,15 @@ module session_program_lowering_impl
             integer, intent(in) :: mask_index
             type(lowering_context_t), intent(in) :: context
         end function merge_mask_is_scalar
-        module subroutine lower_merge_assignment(arena, &
-                                                 node, &
-                                                 symbol_index, &
-                                                 context, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_merge_assignment
-        module subroutine lower_spread_assignment(arena, &
-                                                  node, &
-                                                  symbol_index, &
-                                                  context, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_spread_assignment
         integer module function mask_extent(arena, mask_index, context) result(extent)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: mask_index
             type(lowering_context_t), intent(in) :: context
         end function mask_extent
-        module subroutine mask_element_value(arena, &
-                                             mask_index, &
-                                             context, &
-                                             linear_index, &
-                                             value, &
-                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: mask_index
-            type(lowering_context_t), intent(inout) :: context
-            integer(c_int64_t), intent(in) :: linear_index
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine mask_element_value
-        module subroutine lower_pack_assignment(arena, &
-                                                node, &
-                                                target_index, &
-                                                context, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: target_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_pack_assignment
-        module subroutine resolve_pack_arguments(arena, &
-                                                 call_index, &
-                                                 context, &
-                                                 source_index, &
-                                                 extent, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: call_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: source_index
-            integer, intent(out) :: extent
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_pack_arguments
         integer module function pack_mask_index(arena, call_index) result(mask_index)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: call_index
         end function pack_mask_index
-        module subroutine lower_unpack_assignment(arena, &
-                                                  node, &
-                                                  target_index, &
-                                                  context, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: target_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_unpack_assignment
-        module subroutine lower_unpack_scalar_field(arena, &
-                                                    field_scalar_index, &
-                                                    field_sym, &
-                                                    target_index, &
-                                                    context, &
-                                                    value, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: field_scalar_index, field_sym, target_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_unpack_scalar_field
-        module subroutine resolve_unpack_arguments(arena, &
-                                                   call_index, &
-                                                   context, &
-                                                   vector_index, &
-                                                   mask_idx, &
-                                                   field_sym, &
-                                                   field_is_scalar, &
-                                                   field_scalar_index, &
-                                                   extent, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: call_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: vector_index, mask_idx, field_sym, extent
-            logical, intent(out) :: field_is_scalar
-            integer, intent(out) :: field_scalar_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_unpack_arguments
-        module subroutine resolve_logical_mask_argument(arena, &
-                                                        node, &
-                                                        arg_pos, &
-                                                        context, &
-                                                        intrinsic_name, &
-                                                        symbol_index, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            integer, intent(in) :: arg_pos
-            type(lowering_context_t), intent(in) :: context
-            character(len=*), intent(in) :: intrinsic_name
-            integer, intent(out) :: symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_logical_mask_argument
-        module subroutine zero_operand(context, value_kind, value)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: value_kind
-            type(lr_operand_desc_t), intent(out) :: value
-        end subroutine zero_operand
-        module subroutine lower_reshape_assignment(arena, &
-                                                   node, &
-                                                   symbol_index, &
-                                                   context, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_reshape_assignment
-        module subroutine lower_reshape_call(arena, rhs, symbol_index, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: rhs
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_reshape_call
-        module subroutine lower_reshape_dim_reduction(arena, &
-                                                      source_index, &
-                                                      symbol_index, &
-                                                      context, &
-                                                      handled, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: source_index, symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_reshape_dim_reduction
-        module subroutine lower_complex_reshape_literal(arena, &
-                                                        source_index, &
-                                                        order_index, &
-                                                        symbol_index, &
-                                                        context, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: source_index, order_index, symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_complex_reshape_literal
-        module subroutine resolve_reshape_order(arena, &
-                                                order_index, &
-                                                symbol_index, &
-                                                context, &
-                                                order_perm, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: order_index
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, allocatable, intent(out) :: order_perm(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_reshape_order
         integer(c_int64_t) module function reshape_target_slot(order_perm, &
                                                                symbol_index, &
                                                                context, &
@@ -13968,34 +8705,12 @@ module session_program_lowering_impl
             integer, intent(out) :: order_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine resolve_reshape_args
-        module subroutine check_reshape_shape(arena, &
-                                              shape_index, &
-                                              symbol_index, &
-                                              context, &
-                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: shape_index
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_reshape_shape
         module subroutine reshape_keyword_arg(arena, arg_index, kw_name, kw_value)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: arg_index
             character(len=:), allocatable, intent(out) :: kw_name
             integer, intent(out) :: kw_value
         end subroutine reshape_keyword_arg
-        module subroutine check_reshape_shape_from_array(arena, &
-                                                         shape_index, &
-                                                         symbol_index, &
-                                                         context, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: shape_index
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_reshape_shape_from_array
         module subroutine resolve_shape_of_symbol(arena, &
                                                   shape_index, &
                                                   context, &
@@ -14007,120 +8722,6 @@ module session_program_lowering_impl
             integer, intent(out) :: shape_sym
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine resolve_shape_of_symbol
-        module subroutine lower_reshape_source(arena, &
-                                               source_index_in, &
-                                               pad_index, &
-                                               order_perm, &
-                                               symbol_index, &
-                                               context, &
-                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: source_index_in
-            integer, intent(in) :: pad_index
-            integer, intent(in) :: order_perm(:)
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_reshape_source
-        module subroutine analyze_reshape_operand(arena, &
-                                                  operand_index, &
-                                                  context, &
-                                                  form, &
-                                                  sym, &
-                                                  nodes, &
-                                                  consts, &
-                                                  count, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: operand_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: form
-            integer, intent(out) :: sym
-            integer, allocatable, intent(out) :: nodes(:)
-            integer(c_int64_t), allocatable, intent(out) :: consts(:)
-            integer(c_int64_t), intent(out) :: count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine analyze_reshape_operand
-        module subroutine reshape_shape_operand_consts(arena, &
-                                                       operand, &
-                                                       context, &
-                                                       consts, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: operand
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t), allocatable, intent(out) :: consts(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine reshape_shape_operand_consts
-        module subroutine load_reshape_operand_element(arena, &
-                                                       form, &
-                                                       sym, &
-                                                       nodes, &
-                                                       consts, &
-                                                       slot, &
-                                                       symbol_index, &
-                                                       context, &
-                                                       value, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: form
-            integer, intent(in) :: sym
-            integer, intent(in) :: nodes(:)
-            integer(c_int64_t), intent(in) :: consts(:)
-            integer(c_int64_t), intent(in) :: slot
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine load_reshape_operand_element
-        module subroutine lower_reshape_element_node(arena, &
-                                                     node_index, &
-                                                     target_kind, &
-                                                     context, &
-                                                     value, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer, intent(in) :: target_kind
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_reshape_element_node
-        module subroutine convert_reshape_element(context, &
-                                                  value, &
-                                                  src_kind, &
-                                                  dst_kind, &
-                                                  converted, &
-                                                  error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: value
-            integer, intent(in) :: src_kind
-            integer, intent(in) :: dst_kind
-            type(lr_operand_desc_t), intent(out) :: converted
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine convert_reshape_element
-        module subroutine lower_reshape_literal_source(arena, &
-                                                       source_index, &
-                                                       symbol_index, &
-                                                       context, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: source_index
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_reshape_literal_source
-        module subroutine resolve_reshape_identifier_source(arena, &
-                                                            source_index, &
-                                                            context, &
-                                                            source_sym, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: source_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: source_sym
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_reshape_identifier_source
     end interface
     interface
         integer(c_int64_t) module function assumed_shape_dim_field_offset(dim, &
@@ -14147,17 +8748,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: var_name
         end function declared_dimension_count
-        module subroutine rank1_section_actual_base(arena, &
-                                                    node_index, &
-                                                    context, &
-                                                    base, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: base
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine rank1_section_actual_base
         module subroutine store_descriptor_i32(context, &
                                                value, &
                                                descriptor, &
@@ -14169,31 +8759,6 @@ module session_program_lowering_impl
             integer(c_int64_t), intent(in) :: offset
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine store_descriptor_i32
-        module subroutine copy_forwarded_descriptor_i32(context, &
-                                                        source_descriptor, &
-                                                        descriptor, &
-                                                        offset, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: source_descriptor, descriptor
-            integer(c_int64_t), intent(in) :: offset
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine copy_forwarded_descriptor_i32
-        module subroutine rank1_section_stride_bytes(arena, &
-                                                     node_index, &
-                                                     context, &
-                                                     element_bytes, &
-                                                     stride_bytes, &
-                                                     is_contiguous, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            integer(c_int64_t), intent(in) :: element_bytes
-            type(lr_operand_desc_t), intent(out) :: stride_bytes
-            logical, intent(out) :: is_contiguous
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine rank1_section_stride_bytes
         recursive logical module function section_bound_has_user_function(arena, &
                                                                           node_index) result(found)
             type(ast_arena_t), intent(in) :: arena
@@ -14212,30 +8777,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: callee_name
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine bind_assumed_rank_descriptor_params
-        module subroutine bind_polymorphic_array_element_stride(arena, &
-                                                                context, &
-                                                                callee_name, &
-                                                                param_pos, &
-                                                                sym_index, &
-                                                                descriptor, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            integer, intent(in) :: sym_index
-            type(lr_operand_desc_t), intent(in) :: descriptor
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_polymorphic_array_element_stride
-        module subroutine bind_optional_assumed_shape_descriptor(context, &
-                                                                 sym_index, &
-                                                                 rank, &
-                                                                 error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym_index
-            integer, intent(in) :: rank
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_optional_assumed_shape_descriptor
         logical module function assumed_shape_descriptor_forward_actual(arena, &
                                                                         node_index, &
                                                                         context, &
@@ -14252,41 +8793,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(inout) :: context
         end function assumed_shape_actual_rank
-        module subroutine assumed_shape_actual_base(arena, &
-                                                    node_index, &
-                                                    context, &
-                                                    base, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: base
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine assumed_shape_actual_base
-        module subroutine build_forwarded_assumed_shape_descriptor(arena, &
-                                                                   context, &
-                                                                   rank, &
-                                                                   callee_name, &
-                                                                   param_pos, &
-                                                                   source_symbol, &
-                                                                   descriptor, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: rank
-            character(len=*), intent(in) :: callee_name
-            integer, intent(in) :: param_pos
-            integer, intent(in) :: source_symbol
-            type(lr_operand_desc_t), intent(out) :: descriptor
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine build_forwarded_assumed_shape_descriptor
-        module subroutine reject_side_effectful_section_bounds(arena, &
-                                                               node_index, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine reject_side_effectful_section_bounds
         module subroutine bind_assumed_shape_descriptor_params(arena, &
                                                                param_indices, &
                                                                context, &
@@ -14309,21 +8815,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: extent_i32
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine read_runtime_dim_extent
-        module subroutine assumed_shape_actual_extent(arena, &
-                                                      node_index, &
-                                                      context, &
-                                                      rank, &
-                                                      dim, &
-                                                      extent, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: rank
-            integer, intent(in) :: dim
-            type(lr_operand_desc_t), intent(out) :: extent
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine assumed_shape_actual_extent
         module subroutine build_assumed_shape_descriptor(arena, &
                                                          node_index, &
                                                          context, &
@@ -14356,13 +8847,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             logical, intent(in) :: zero_fill
         end subroutine flush_data_statements
-        module subroutine grow_seen_list(arena, node_idx, seen, cap, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_idx
-            integer, allocatable, intent(inout) :: seen(:)
-            integer, intent(inout) :: cap
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine grow_seen_list
         logical module function is_data_statement_at(arena, idx)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: idx
@@ -14388,213 +8872,10 @@ module session_program_lowering_impl
             integer, intent(in) :: obj_index
             type(lowering_context_t), intent(inout) :: context
         end function data_object_array_base_sym
-        module subroutine zero_fill_data_array_once(context, sym, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine zero_fill_data_array_once
-        recursive module subroutine lower_data_object(arena, &
-                                                      node, &
-                                                      obj_index, &
-                                                      cursor, &
-                                                      context, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            integer, intent(in) :: obj_index
-            type(data_value_cursor_t), intent(inout) :: cursor
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_data_object
         logical module function is_data_section_object(arena, idx)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: idx
         end function is_data_section_object
-        module subroutine lower_data_section_object(arena, &
-                                                    node, &
-                                                    obj_index, &
-                                                    cursor, &
-                                                    context, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            integer, intent(in) :: obj_index
-            type(data_value_cursor_t), intent(inout) :: cursor
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_data_section_object
-        module subroutine data_section_ranges(arena, &
-                                              context, &
-                                              slice, &
-                                              rank, &
-                                              lowers, &
-                                              extents, &
-                                              first, &
-                                              step, &
-                                              count, &
-                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            type(array_slice_node), intent(in) :: slice
-            integer, intent(in) :: rank
-            integer(c_int64_t), intent(in) :: lowers(:), extents(:)
-            integer(c_int64_t), intent(out) :: first(:), step(:), count(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine data_section_ranges
-        module subroutine store_next_data_value_to_derived(arena, &
-                                                           node, &
-                                                           cursor, &
-                                                           sym, &
-                                                           name, &
-                                                           context, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            type(data_value_cursor_t), intent(inout) :: cursor
-            integer, intent(in) :: sym
-            character(len=*), intent(in) :: name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_next_data_value_to_derived
-        module subroutine skip_static_data_values(arena, &
-                                                  node, &
-                                                  cursor, &
-                                                  sym, &
-                                                  context, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            type(data_value_cursor_t), intent(inout) :: cursor
-            integer, intent(in) :: sym
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine skip_static_data_values
-        module subroutine store_next_data_value_to_scalar(arena, &
-                                                          node, &
-                                                          cursor, &
-                                                          sym, &
-                                                          name, &
-                                                          context, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            type(data_value_cursor_t), intent(inout) :: cursor
-            integer, intent(in) :: sym
-            character(len=*), intent(in) :: name
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_next_data_value_to_scalar
-        module subroutine store_next_data_value_to_element(arena, &
-                                                           node, &
-                                                           cursor, &
-                                                           sym, &
-                                                           linear_index, &
-                                                           context, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            type(data_value_cursor_t), intent(inout) :: cursor
-            integer, intent(in) :: sym
-            integer(c_int64_t), intent(in) :: linear_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_next_data_value_to_element
-        module subroutine lower_data_value_operand(arena, &
-                                                   vidx, &
-                                                   vk, &
-                                                   context, &
-                                                   value, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: vidx, vk
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_data_value_operand
-        recursive module subroutine lower_data_implied_do_object(arena, &
-                                                                 node, &
-                                                                 obj_index, &
-                                                                 cursor, &
-                                                                 context, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            integer, intent(in) :: obj_index
-            type(data_value_cursor_t), intent(inout) :: cursor
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_data_implied_do_object
-        recursive module subroutine lower_implied_do_inner_objects(arena, &
-                                                                   node, &
-                                                                   obj_index, &
-                                                                   cursor, &
-                                                                   context, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            integer, intent(in) :: obj_index
-            type(data_value_cursor_t), intent(inout) :: cursor
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_implied_do_inner_objects
-        module subroutine lower_data_array_element_object(arena, &
-                                                          node, &
-                                                          obj_index, &
-                                                          cursor, &
-                                                          context, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            integer, intent(in) :: obj_index
-            type(data_value_cursor_t), intent(inout) :: cursor
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_data_array_element_object
-        module subroutine store_data_element_value(context, vk, value, addr, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: vk
-            type(lr_operand_desc_t), intent(in) :: value, addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_data_element_value
-        module subroutine bind_loop_var_constant(context, var_sym, iv, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: var_sym, iv
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine bind_loop_var_constant
-        module subroutine data_implied_do_control(arena, &
-                                                  obj_index, &
-                                                  context, &
-                                                  var_sym, &
-                                                  start_v, &
-                                                  end_v, &
-                                                  step_v, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: obj_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(out) :: var_sym, start_v, end_v, step_v
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine data_implied_do_control
-        recursive module subroutine next_data_value(arena, &
-                                                    node, &
-                                                    cursor, &
-                                                    context, &
-                                                    vidx, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            type(data_value_cursor_t), intent(inout) :: cursor
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(out) :: vidx
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine next_data_value
-        module subroutine open_value_implied_do(arena, vidx, cursor, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: vidx
-            type(data_value_cursor_t), intent(inout) :: cursor
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine open_value_implied_do
         logical module function is_data_implied_do(arena, idx)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: idx
@@ -14603,98 +8884,19 @@ module session_program_lowering_impl
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: idx
         end function is_array_element_object
-        module subroutine data_fold_const_int(arena, idx, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine data_fold_const_int
         module subroutine check_data_statement_restrictions(arena, error_msg)
             type(ast_arena_t), intent(in) :: arena
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine check_data_statement_restrictions
-        module subroutine check_one_data_statement(arena, node, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(data_statement_node), intent(in) :: node
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_one_data_statement
-        recursive module subroutine collect_implied_do_names(arena, idx, bound)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable, intent(inout) :: bound
-        end subroutine collect_implied_do_names
-        recursive module subroutine check_data_object_node(arena, &
-                                                           idx, &
-                                                           obj_class, &
-                                                           error_msg, &
-                                                           allow_null_pointer)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable, intent(inout) :: obj_class
-            character(len=:), allocatable, intent(out) :: error_msg
-            logical, intent(in) :: allow_null_pointer
-        end subroutine check_data_object_node
         logical module function data_object_has_null_value(arena, node, object_position)
             type(ast_arena_t), intent(in) :: arena
             type(data_statement_node), intent(in) :: node
             integer, intent(in) :: object_position
         end function data_object_has_null_value
-        module subroutine check_data_object_attributes(arena, &
-                                                       decl, &
-                                                       name, &
-                                                       idx, &
-                                                       allow_null_pointer, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: decl, idx
-            character(len=*), intent(in) :: name
-            logical, intent(in) :: allow_null_pointer
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_data_object_attributes
-        recursive module subroutine check_data_value_node(arena, &
-                                                          idx, &
-                                                          obj_class, &
-                                                          bound, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=*), intent(in) :: obj_class, bound
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_data_value_node
-        recursive module subroutine check_data_value_children(arena, &
-                                                              idx, &
-                                                              obj_class, &
-                                                              bound, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=*), intent(in) :: obj_class, bound
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_data_value_children
-        module subroutine data_base_name(arena, idx, name)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable, intent(out) :: name
-        end subroutine data_base_name
         integer module function declaration_index_for_name(arena, name) result(idx)
             type(ast_arena_t), intent(in) :: arena
             character(len=*), intent(in) :: name
         end function declaration_index_for_name
-        module function data_type_class_of_declaration(arena, decl) result(cls)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: decl
-            character(len=:), allocatable :: cls
-        end function data_type_class_of_declaration
-        module function data_type_class_of_name(type_name) result(cls)
-            character(len=*), intent(in) :: type_name
-            character(len=:), allocatable :: cls, low
-        end function data_type_class_of_name
-        module function data_value_type_class(arena, idx) result(cls)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: idx
-            character(len=:), allocatable :: cls, name
-        end function data_value_type_class
     end interface
     interface
         integer module function resolve_concat_operand(arena, &
@@ -14714,21 +8916,6 @@ module session_program_lowering_impl
             logical, intent(out), optional :: operand_is_call
             logical, intent(out), optional :: operand_is_view
         end function resolve_concat_operand
-        module subroutine materialize_concat_literal(context, &
-                                                     text, &
-                                                     data_op, &
-                                                     len_op, &
-                                                     error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: text
-            type(lr_operand_desc_t), intent(out) :: data_op
-            type(lr_operand_desc_t), intent(out) :: len_op
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine materialize_concat_literal
-        module subroutine adopt_char_temp(context, mark)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: mark
-        end subroutine adopt_char_temp
         integer module function char_temp_mark(context) result(mark)
             type(lowering_context_t), intent(in) :: context
         end function char_temp_mark
@@ -14756,21 +8943,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(in) :: storage_addr
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine release_character_descriptor_storage
-        module subroutine prepare_deferred_char_call_args(arena, &
-                                                          arg_indices, &
-                                                          context, &
-                                                          callee_name, &
-                                                          args, &
-                                                          copyback_indices, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: callee_name
-            type(lr_operand_desc_t), allocatable, intent(out) :: args(:)
-            integer, allocatable, intent(out) :: copyback_indices(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine prepare_deferred_char_call_args
         integer module function concat_leaf_static_len(arena, &
                                                        node_index, &
                                                        context) result(static_len)
@@ -14778,21 +8950,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function concat_leaf_static_len
-        module subroutine emit_concat_copies(context, &
-                                             data_ops, &
-                                             len_ops, &
-                                             stat_len, &
-                                             count, &
-                                             dest_len, &
-                                             buf, &
-                                             error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: data_ops(:), len_ops(:)
-            integer, intent(in) :: stat_len(:)
-            integer, intent(in) :: count, dest_len
-            type(lr_operand_desc_t), intent(in) :: buf
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_concat_copies
         module subroutine load_alloc_char_descriptor(context, &
                                                      slot_address, &
                                                      data_ptr, &
@@ -14829,11 +8986,6 @@ module session_program_lowering_impl
             integer, intent(in) :: dest_symbol_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_deferred_folded_literal_assignment
-        module subroutine register_char_temp(context, data_addr, storage_addr)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: data_addr
-            type(lr_operand_desc_t), intent(in) :: storage_addr
-        end subroutine register_char_temp
         module subroutine release_char_temps_since(context, mark, error_msg)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: mark
@@ -14850,34 +9002,6 @@ module session_program_lowering_impl
             integer, intent(in) :: dest_symbol_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_deferred_char_result_call
-        recursive module subroutine collect_concat_operands(arena, &
-                                                            node_index, &
-                                                            context, &
-                                                            data_ops, &
-                                                            len_ops, &
-                                                            stat_len, &
-                                                            count, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), allocatable, intent(inout) :: data_ops(:)
-            type(lr_operand_desc_t), allocatable, intent(inout) :: len_ops(:)
-            integer, allocatable, intent(inout) :: stat_len(:)
-            integer, intent(inout) :: count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_concat_operands
-        module subroutine lower_fixed_width_deferred_concat(arena, &
-                                                            node, &
-                                                            context, &
-                                                            dest_symbol_index, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: dest_symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_fixed_width_deferred_concat
         module subroutine lower_deferred_literal_assignment(literal_value, &
                                                             context, &
                                                             dest_symbol_index, &
@@ -14967,29 +9091,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_derived_array_whole_assignment
-        module subroutine lower_derived_alloc_array_copy(arena, &
-                                                         node, &
-                                                         context, &
-                                                         target_index, &
-                                                         source_index, &
-                                                         handled, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: target_index, source_index
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_derived_alloc_array_copy
-        module subroutine release_derived_array_element_components(context, &
-                                                                   element_address, &
-                                                                   type_index, &
-                                                                   error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: element_address
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine release_derived_array_element_components
         module subroutine deep_copy_derived_array_element_components(context, &
                                                                      dest_address, &
                                                                      source_address, &
@@ -15000,24 +9101,6 @@ module session_program_lowering_impl
             integer, intent(in) :: type_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine deep_copy_derived_array_element_components
-        module subroutine lower_derived_scalar_copy(context, &
-                                                    dest_index, &
-                                                    src_index, &
-                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: dest_index, src_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_derived_scalar_copy
-        recursive module subroutine apply_nested_defined_assignments(context, &
-                                                                     dest_base, &
-                                                                     src_base, &
-                                                                     type_index, &
-                                                                     error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: dest_base, src_base
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine apply_nested_defined_assignments
         integer module function find_nested_defined_assignment(context, &
                                                                type_index) result(slot)
             type(lowering_context_t), intent(in) :: context
@@ -15029,48 +9112,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: fn_index, arg_pos
         end function specific_argument_derived_type
-        module subroutine deep_copy_alloc_components(context, &
-                                                     dest_index, &
-                                                     src_index, &
-                                                     type_index, &
-                                                     error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: dest_index, src_index, type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine deep_copy_alloc_components
-        module subroutine deep_copy_one_alloc_component(context, &
-                                                        dest_index, &
-                                                        src_index, &
-                                                        type_index, &
-                                                        comp_index, &
-                                                        is_array_comp, &
-                                                        elem_bytes, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: dest_index, src_index, type_index, comp_index
-            logical, intent(in) :: is_array_comp
-            integer, intent(in) :: elem_bytes
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine deep_copy_one_alloc_component
-        module subroutine alloc_char_component_slot_address(context, &
-                                                            symbol_index, &
-                                                            type_index, &
-                                                            comp_index, &
-                                                            addr, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index, type_index, comp_index
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alloc_char_component_slot_address
-        module subroutine release_derived_alloc_char_components(context, &
-                                                                symbol_index, &
-                                                                type_index, &
-                                                                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index, type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine release_derived_alloc_char_components
         module subroutine lower_derived_constructor_assignment(arena, &
                                                                call_index, &
                                                                context, &
@@ -15109,49 +9150,10 @@ module session_program_lowering_impl
             integer, intent(in) :: type_index
             integer, allocatable, intent(out) :: comp_value_index(:)
         end subroutine map_constructor_args
-        module subroutine classify_constructor_arg(arena, &
-                                                   arg_index, &
-                                                   is_kw, &
-                                                   kw_name, &
-                                                   value_index)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_index
-            logical, intent(out) :: is_kw
-            character(len=:), allocatable, intent(out) :: kw_name
-            integer, intent(out) :: value_index
-        end subroutine classify_constructor_arg
         logical module function is_safe_constructor_value(arena, node_index)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
         end function is_safe_constructor_value
-        module subroutine emit_constructor_component(arena, &
-                                                     context, &
-                                                     symbol_index, &
-                                                     type_index, &
-                                                     comp_index, &
-                                                     value_index, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: type_index
-            integer, intent(in) :: comp_index
-            integer, intent(in) :: value_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_constructor_component
-        module subroutine emit_nested_constructor_value(arena, &
-                                                        context, &
-                                                        base_address, &
-                                                        type_index, &
-                                                        value_index, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: base_address
-            integer, intent(in) :: type_index
-            integer, intent(in) :: value_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_nested_constructor_value
         module subroutine emit_nested_constructor_at_address(arena, &
                                                              call_index, &
                                                              context, &
@@ -15165,87 +9167,6 @@ module session_program_lowering_impl
             integer, intent(in) :: type_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_nested_constructor_at_address
-        module subroutine emit_constructor_component_at_address(arena, &
-                                                                context, &
-                                                                base_address, &
-                                                                type_index, &
-                                                                comp_index, &
-                                                                value_index, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: base_address
-            integer, intent(in) :: type_index, comp_index, value_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_constructor_component_at_address
-        module subroutine emit_pointer_constructor_component(arena, &
-                                                             context, &
-                                                             base_address, &
-                                                             type_index, &
-                                                             comp_index, &
-                                                             value_index, &
-                                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: base_address
-            integer, intent(in) :: type_index, comp_index, value_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_pointer_constructor_component
-        module subroutine component_address_from_base(context, &
-                                                      base_address, &
-                                                      type_index, &
-                                                      comp_index, &
-                                                      component_address, &
-                                                      error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: base_address
-            integer, intent(in) :: type_index, comp_index
-            type(lr_operand_desc_t), intent(out) :: component_address
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine component_address_from_base
-        recursive module subroutine emit_constructor_default_at_address(context, &
-                                                                        base_address, &
-                                                                        type_index, &
-                                                                        comp_index, &
-                                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: base_address
-            integer, intent(in) :: type_index, comp_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_constructor_default_at_address
-        recursive module subroutine emit_nested_defaults_at_address(context, &
-                                                                    base_address, &
-                                                                    type_index, &
-                                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: base_address
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_nested_defaults_at_address
-        module subroutine emit_constructor_default(context, &
-                                                   symbol_index, &
-                                                   type_index, &
-                                                   comp_index, &
-                                                   error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: type_index
-            integer, intent(in) :: comp_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_constructor_default
-        module subroutine emit_component_slot_address(context, &
-                                                      symbol_index, &
-                                                      type_index, &
-                                                      comp_index, &
-                                                      addr, &
-                                                      error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: type_index
-            integer, intent(in) :: comp_index
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_component_slot_address
         logical module function constructor_uses_user_routine(context, name)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
@@ -15299,76 +9220,13 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: module_name
         end function fmod_module_was_imported
-        module subroutine record_fmod_module_imported(context, module_name)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: module_name
-        end subroutine record_fmod_module_imported
         module function integer_text(value) result(text)
             integer, intent(in) :: value
             character(len=:), allocatable :: text
         end function integer_text
-        module function integer64_text(value) result(text)
-            integer(c_int64_t), intent(in) :: value
-            character(len=:), allocatable :: text
-        end function integer64_text
-        module subroutine add_generic_specific_from_external(context, &
-                                                             generic_idx, &
-                                                             name, &
-                                                             ext_idx)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: generic_idx
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: ext_idx
-        end subroutine add_generic_specific_from_external
-        module subroutine validate_fmod_flag_tokens(text, &
-                                                    nargs, &
-                                                    procedure_name, &
-                                                    error_msg)
-            character(len=:), allocatable, intent(in) :: text
-            integer, intent(in) :: nargs
-            character(len=*), intent(in) :: procedure_name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_fmod_flag_tokens
         integer module function fmod_token_count(text) result(count)
             character(len=:), allocatable, intent(in) :: text
         end function fmod_token_count
-        module subroutine parse_fmod_arg_opaque(proc, opaque)
-            type(fmod_procedure_t), intent(in) :: proc
-            logical, allocatable, intent(out) :: opaque(:)
-        end subroutine parse_fmod_arg_opaque
-        module subroutine parse_fmod_arg_class_types(proc, class_types)
-            type(fmod_procedure_t), intent(in) :: proc
-            character(len=64), allocatable, intent(out) :: class_types(:)
-        end subroutine parse_fmod_arg_class_types
-        module subroutine parse_fmod_arg_class_type_identities(proc, identities)
-            type(fmod_procedure_t), intent(in) :: proc
-            character(len=:), allocatable, intent(out) :: identities(:)
-        end subroutine parse_fmod_arg_class_type_identities
-        module subroutine parse_fmod_arg_flags(text, nargs, flags, error_msg)
-            character(len=:), allocatable, intent(in) :: text
-            integer, intent(in) :: nargs
-            logical, allocatable, intent(out) :: flags(:)
-            character(len=:), allocatable, intent(out), optional :: error_msg
-        end subroutine parse_fmod_arg_flags
-        module subroutine parse_fmod_arg_integers(text, nargs, values, error_msg)
-            character(len=:), allocatable, intent(in) :: text
-            integer, intent(in) :: nargs
-            integer, allocatable, intent(out) :: values(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine parse_fmod_arg_integers
-        module subroutine parse_fmod_arg_intents(proc, intents)
-            type(fmod_procedure_t), intent(in) :: proc
-            integer, allocatable, intent(out) :: intents(:)
-        end subroutine parse_fmod_arg_intents
-        module subroutine parse_fmod_arg_names(proc, arg_names)
-            type(fmod_procedure_t), intent(in) :: proc
-            character(len=64), allocatable, intent(out) :: arg_names(:)
-        end subroutine parse_fmod_arg_names
-        module subroutine parse_fmod_arg_kinds(proc, arg_kinds, error_msg)
-            type(fmod_procedure_t), intent(in) :: proc
-            integer, allocatable, intent(out) :: arg_kinds(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine parse_fmod_arg_kinds
         logical module function module_defined_in_unit(arena, module_lowered)
             type(ast_arena_t), intent(in) :: arena
             character(len=*), intent(in) :: module_lowered
@@ -15381,73 +9239,14 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: name
             character(len=:), allocatable :: path
         end function find_fmod_on_path
-        module subroutine check_use_rename_collision(context, &
-                                                     local_name, &
-                                                     module_name, &
-                                                     remote_name, &
-                                                     existing_idx, &
-                                                     rebind, &
-                                                     error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: local_name
-            character(len=*), intent(in) :: module_name
-            character(len=*), intent(in) :: remote_name
-            integer, intent(out) :: existing_idx
-            logical, intent(out) :: rebind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_use_rename_collision
-        module subroutine use_import_symbol_slot(context, &
-                                                 existing_idx, &
-                                                 rebind, &
-                                                 sym_idx, &
-                                                 skip)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: existing_idx
-            logical, intent(in) :: rebind
-            integer, intent(out) :: sym_idx
-            logical, intent(out) :: skip
-        end subroutine use_import_symbol_slot
-        module subroutine record_use_rename_source(context, &
-                                                   sym_idx, &
-                                                   module_name, &
-                                                   remote_name)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym_idx
-            character(len=*), intent(in) :: module_name
-            character(len=*), intent(in) :: remote_name
-        end subroutine record_use_rename_source
-        module subroutine import_renamed_parameter(decl, &
-                                                   local_name, &
-                                                   value_kind, &
-                                                   context, &
-                                                   error_msg)
-            type(declaration_node), intent(in) :: decl
-            character(len=*), intent(in) :: local_name
-            integer, intent(in) :: value_kind
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_renamed_parameter
         logical module function use_only_wants(use_node, name)
             type(use_statement_node), intent(in) :: use_node
             character(len=*), intent(in) :: name
         end function use_only_wants
-        module subroutine resolve_fmod_import_name(use_node, &
-                                                   remote_name, &
-                                                   local_name, &
-                                                   imported)
-            type(use_statement_node), intent(in) :: use_node
-            character(len=*), intent(in) :: remote_name
-            character(len=:), allocatable, intent(out) :: local_name
-            logical, intent(out) :: imported
-        end subroutine resolve_fmod_import_name
         logical module function fmod_exports_name(info, name)
             type(module_info_t), intent(in) :: info
             character(len=*), intent(in) :: name
         end function fmod_exports_name
-        module function canonical_operator_name(token) result(canon)
-            character(len=*), intent(in) :: token
-            character(len=:), allocatable :: canon
-        end function canonical_operator_name
         logical module function module_declares_interface_procedure(arena, mod_node, name)
             type(ast_arena_t), intent(in) :: arena
             type(module_node), intent(in) :: mod_node
@@ -15458,28 +9257,6 @@ module session_program_lowering_impl
             type(module_node), intent(in) :: mod_node
             character(len=*), intent(in) :: name
         end function module_procedure_named
-        module subroutine import_module_namelists(arena, &
-                                                  export_idx, &
-                                                  use_node, &
-                                                  context, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: export_idx
-            type(use_statement_node), intent(in) :: use_node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_module_namelists
-        module subroutine collect_derived_components_from_context_arena(arena, &
-                                                                        type_index, &
-                                                                        context, &
-                                                                        type_index_new, &
-                                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: type_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index_new
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_derived_components_from_context_arena
         module subroutine lower_program_body(arena, program, context, value, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(program_node), intent(in) :: program
@@ -15511,56 +9288,11 @@ module session_program_lowering_impl
         logical module function is_derived_type_spec(type_spec)
             character(len=*), intent(in) :: type_spec
         end function is_derived_type_spec
-        module subroutine register_derived_type_alias(context, &
-                                                      alias_name, &
-                                                      type_index, &
-                                                      error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: alias_name
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_derived_type_alias
         logical module function fmod_derived_type_dependencies_available(dtype, &
                                                                          context) result(available)
             type(fmod_derived_type_t), intent(in) :: dtype
             type(lowering_context_t), intent(in) :: context
         end function fmod_derived_type_dependencies_available
-        module subroutine parse_fmod_arg_classes(proc, classes)
-            type(fmod_procedure_t), intent(in) :: proc
-            logical, allocatable, intent(out) :: classes(:)
-        end subroutine parse_fmod_arg_classes
-        module subroutine import_fmod_parameter(use_node, param, context, error_msg)
-            type(use_statement_node), intent(in) :: use_node
-            type(fmod_parameter_t), intent(in) :: param
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_fmod_parameter
-        module subroutine import_fmod_variable(use_node, var, context, error_msg)
-            type(use_statement_node), intent(in) :: use_node
-            type(fmod_variable_t), intent(in) :: var
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_fmod_variable
-        module subroutine import_renamed_variable(arena, &
-                                                  export_idx, &
-                                                  remote_name, &
-                                                  local_name, &
-                                                  context, &
-                                                  found, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: export_idx
-            character(len=*), intent(in) :: remote_name
-            character(len=*), intent(in) :: local_name
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: found
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_renamed_variable
-        module subroutine validate_fmod_use_names(use_node, info, error_msg)
-            type(use_statement_node), intent(in) :: use_node
-            type(module_info_t), intent(in) :: info
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_fmod_use_names
         logical module function same_operator_name(lhs, rhs)
             character(len=*), intent(in) :: lhs, rhs
         end function same_operator_name
@@ -15569,163 +9301,26 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: module_name
             character(len=*), intent(in) :: name
         end function module_exports_procedure
-        module subroutine import_module_constants(arena, &
-                                                  export_idx, &
-                                                  use_node, &
-                                                  context, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: export_idx
-            type(use_statement_node), intent(in) :: use_node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_module_constants
-        module subroutine import_module_variables(arena, &
-                                                  export_idx, &
-                                                  use_node, &
-                                                  context, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: export_idx
-            type(use_statement_node), intent(in) :: use_node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_module_variables
-        module subroutine collect_derived_components_via_arena(arena, &
-                                                               type_index, &
-                                                               context, &
-                                                               type_index_new, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: type_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index_new
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_derived_components_via_arena
         logical module function is_class_derived_type_spec(type_spec)
             character(len=*), intent(in) :: type_spec
         end function is_class_derived_type_spec
-        module subroutine import_fmod_derived_type(use_node, &
-                                                   dtype, &
-                                                   context, &
-                                                   error_msg, &
-                                                   local_name)
-            type(use_statement_node), intent(in) :: use_node
-            type(fmod_derived_type_t), intent(in) :: dtype
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-            character(len=*), intent(in), optional :: local_name
-        end subroutine import_fmod_derived_type
-        module subroutine validate_fmod_procedure_metadata(proc, error_msg)
-            type(fmod_procedure_t), intent(in) :: proc
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_fmod_procedure_metadata
-        module subroutine import_renamed_procedure(arena, &
-                                                   module_name, &
-                                                   remote_name, &
-                                                   local_name, &
-                                                   context, &
-                                                   found, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: module_name
-            character(len=*), intent(in) :: remote_name
-            character(len=*), intent(in) :: local_name
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: found
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_renamed_procedure
         logical module function module_exports_operator(arena, module_name, name)
             type(ast_arena_t), intent(in) :: arena
             character(len=*), intent(in) :: module_name
             character(len=*), intent(in) :: name
         end function module_exports_operator
-        module subroutine import_derived_type_from_arena(arena, &
-                                                         type_index, &
-                                                         context, &
-                                                         type_index_new, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: type_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index_new
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_derived_type_from_arena
         logical module function declaration_is_class_polymorphic(node)
             type(declaration_node), intent(in) :: node
         end function declaration_is_class_polymorphic
         logical module function declaration_is_class_pointer(node)
             type(declaration_node), intent(in) :: node
         end function declaration_is_class_pointer
-        module subroutine import_fmod_derived_types(use_node, info, context, error_msg)
-            type(use_statement_node), intent(in) :: use_node
-            type(module_info_t), intent(in) :: info
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_fmod_derived_types
-        module subroutine import_fmod_procedure(use_node, &
-                                                module_name, &
-                                                proc, &
-                                                context, &
-                                                error_msg, &
-                                                force)
-            type(use_statement_node), intent(in) :: use_node
-            character(len=*), intent(in) :: module_name
-            type(fmod_procedure_t), intent(in) :: proc
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-            logical, intent(in), optional :: force
-        end subroutine import_fmod_procedure
-        module subroutine import_use_renames(arena, &
-                                             export_idx, &
-                                             use_node, &
-                                             context, &
-                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: export_idx
-            type(use_statement_node), intent(in) :: use_node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_use_renames
         logical module function module_exports_name(arena, export_idx, context, name)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: export_idx
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
         end function module_exports_name
-        module subroutine add_derived_type_from_arena(arena, &
-                                                      type_index, &
-                                                      context, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: type_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine add_derived_type_from_arena
-        module subroutine import_fmod_generic(use_node, &
-                                              module_name, &
-                                              gen, &
-                                              info, &
-                                              context, &
-                                              error_msg)
-            type(use_statement_node), intent(in) :: use_node
-            character(len=*), intent(in) :: module_name
-            type(fmod_generic_t), intent(in) :: gen
-            type(module_info_t), intent(in) :: info
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_fmod_generic
-        module subroutine validate_use_only_names(arena, &
-                                                  export_idx, &
-                                                  use_node, &
-                                                  context, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: export_idx
-            type(use_statement_node), intent(in) :: use_node
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_use_only_names
         recursive module subroutine import_module_from_fmod(use_node, &
                                                             context, &
                                                             error_msg, &
@@ -15843,19 +9438,6 @@ module session_program_lowering_impl
             integer, intent(in) :: base_slot
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine store_type_default_slots
-        module subroutine null_allocatable_component_slots(context, &
-                                                           symbol_index, &
-                                                           outer_slots, &
-                                                           base_slot, &
-                                                           n_slots, &
-                                                           error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: outer_slots
-            integer, intent(in) :: base_slot
-            integer, intent(in) :: n_slots
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine null_allocatable_component_slots
         recursive module subroutine fill_type_default_slots(context, &
                                                             type_index, &
                                                             base_slot, &
@@ -15874,15 +9456,6 @@ module session_program_lowering_impl
             integer, intent(in) :: derived_type_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_derived_type_declaration
-        module subroutine declare_allocatable_derived_array(context, &
-                                                            node, &
-                                                            type_index, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine declare_allocatable_derived_array
         module subroutine lower_allocate_derived_array(arena, &
                                                        size_index1, &
                                                        size_index2, &
@@ -15900,117 +9473,10 @@ module session_program_lowering_impl
             integer, intent(in), optional :: size_index3
             integer, intent(in), optional :: size_index4
         end subroutine lower_allocate_derived_array
-        module subroutine lower_derived_allocate_shape(arena, &
-                                                       shape_index, &
-                                                       context, &
-                                                       lower_i64, &
-                                                       extent_i64, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: shape_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: lower_i64, extent_i64
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_derived_allocate_shape
-        module subroutine lower_derived_scalar_initializer(node, &
-                                                           context, &
-                                                           type_index, &
-                                                           error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_derived_scalar_initializer
         logical module function constructor_call_is_argumentless(arena, call_index)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: call_index
         end function constructor_call_is_argumentless
-        recursive module subroutine lower_derived_array_declaration(node, &
-                                                                    context, &
-                                                                    derived_type_index, &
-                                                                    error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: derived_type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_derived_array_declaration
-        module subroutine derived_assumed_shape_extents(node, &
-                                                        context, &
-                                                        name, &
-                                                        dim_count, &
-                                                        extents, &
-                                                        error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(out) :: dim_count
-            integer, intent(out) :: extents(2)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine derived_assumed_shape_extents
-        module subroutine record_derived_array_shape(node, context, index, error_msg)
-            type(declaration_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine record_derived_array_shape
-        module subroutine derived_array_slot_offset(arena, &
-                                                    arg_indices, &
-                                                    context, &
-                                                    symbol_index, &
-                                                    slots, &
-                                                    offset, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            integer, intent(in) :: slots
-            type(lr_operand_desc_t), intent(out) :: offset
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine derived_array_slot_offset
-        module subroutine component_zero_based_index(arena, &
-                                                     arg_indices, &
-                                                     context, &
-                                                     base_type, &
-                                                     comp_index, &
-                                                     zero_based, &
-                                                     error_msg, &
-                                                     access_index)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: arg_indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: base_type
-            integer, intent(in) :: comp_index
-            type(lr_operand_desc_t), intent(out) :: zero_based
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(in), optional :: access_index
-        end subroutine component_zero_based_index
-        module subroutine define_derived_symbol(context, &
-                                                node, &
-                                                name, &
-                                                derived_type_index, &
-                                                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: derived_type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine define_derived_symbol
-        module subroutine derived_component_element_address(arena, &
-                                                            access_index, &
-                                                            sub_index, &
-                                                            context, &
-                                                            addr, &
-                                                            error_msg, &
-                                                            comp_kind)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index
-            integer, intent(in) :: sub_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(out), optional :: comp_kind
-        end subroutine derived_component_element_address
         module subroutine alloc_array_component_descriptor(arena, &
                                                            access_index, &
                                                            context, &
@@ -16022,70 +9488,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: desc_addr
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine alloc_array_component_descriptor
-        module subroutine alloc_array_component_element_address(arena, &
-                                                                access_index, &
-                                                                sub_index, &
-                                                                context, &
-                                                                comp_kind, &
-                                                                addr, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index
-            integer, intent(in) :: sub_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: comp_kind
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alloc_array_component_element_address
-        module subroutine alloc_array_component_element_address_2d(arena, &
-                                                                   access_index, &
-                                                                   sub_index1, &
-                                                                   sub_index2, &
-                                                                   context, &
-                                                                   comp_kind, &
-                                                                   addr, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index, sub_index1, sub_index2
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: comp_kind
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alloc_array_component_element_address_2d
-        module subroutine alloc_array_component_element_address_3d(arena, &
-                                                                   access_index, &
-                                                                   sub_index1, &
-                                                                   sub_index2, &
-                                                                   sub_index3, &
-                                                                   context, &
-                                                                   comp_kind, &
-                                                                   addr, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index, sub_index1, sub_index2, sub_index3
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: comp_kind
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alloc_array_component_element_address_3d
-        module subroutine alloc_array_component_element_address_4d(arena, &
-                                                                   access_index, &
-                                                                   sub_index1, &
-                                                                   sub_index2, &
-                                                                   sub_index3, &
-                                                                   sub_index4, &
-                                                                   context, &
-                                                                   comp_kind, &
-                                                                   addr, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index, sub_index1, sub_index2, sub_index3
-            integer, intent(in) :: sub_index4
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: comp_kind
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alloc_array_component_element_address_4d
         module subroutine lower_alloc_array_component_size(arena, &
                                                            arg_index, &
                                                            context, &
@@ -16130,19 +9532,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: comp_name
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine resolve_component_ref
-        module subroutine resolve_array_component(arena, &
-                                                  access_index, &
-                                                  context, &
-                                                  symbol_index, &
-                                                  type_index, &
-                                                  component_index, &
-                                                  error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: symbol_index, type_index, component_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_array_component
         module subroutine resolve_derived_array_component(arena, &
                                                           access_index, &
                                                           context, &
@@ -16181,20 +9570,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: addr
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine derived_array_component_address_at
-        module subroutine derived_array_component_element_address(arena, &
-                                                                  access_index, &
-                                                                  sub_index, &
-                                                                  context, &
-                                                                  addr, &
-                                                                  error_msg, &
-                                                                  comp_kind)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: access_index, sub_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(out), optional :: comp_kind
-        end subroutine derived_array_component_element_address
         module subroutine load_derived_array_component_linear(context, &
                                                               symbol_index, &
                                                               type_index, &
@@ -16208,19 +9583,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine load_derived_array_component_linear
-        module subroutine component_slot_address(context, &
-                                                 symbol_index, &
-                                                 type_index, &
-                                                 component_index, &
-                                                 element_offset, &
-                                                 addr, &
-                                                 error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index, type_index, component_index
-            type(lr_operand_desc_t), intent(in) :: element_offset
-            type(lr_operand_desc_t), intent(out) :: addr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine component_slot_address
         module subroutine component_element_address_at(context, &
                                                        symbol_index, &
                                                        type_index, &
@@ -16266,42 +9628,6 @@ module session_program_lowering_impl
             integer, intent(out), optional :: receiver_symbol
             integer, intent(out), optional :: binding_slot
         end subroutine method_call_info
-        module subroutine resolve_type_bound_target(arena, &
-                                                    type_index, &
-                                                    binding_slot, &
-                                                    arg_indices, &
-                                                    pass_arg, &
-                                                    context, &
-                                                    impl_name, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: type_index, binding_slot
-            integer, allocatable, intent(in) :: arg_indices(:)
-            logical, intent(in) :: pass_arg
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: impl_name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_type_bound_target
-        module subroutine resolve_named_derived_instance(context, &
-                                                         path, &
-                                                         address, &
-                                                         type_index, &
-                                                         root_symbol, &
-                                                         nested, &
-                                                         error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: path
-            type(lr_operand_desc_t), intent(out) :: address
-            integer, intent(out) :: type_index, root_symbol
-            logical, intent(out) :: nested
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_named_derived_instance
-        module function type_bound_emit_name(arena, impl_name, context) result(emit_name)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: impl_name
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable :: emit_name
-        end function type_bound_emit_name
         integer module function impl_pass_position(arena, &
                                                    impl_name, &
                                                    pass_name, &
@@ -16321,25 +9647,11 @@ module session_program_lowering_impl
             logical, intent(in) :: pass_arg
             type(lowering_context_t), intent(in) :: context
         end function resolved_impl_pass_position
-        module subroutine impl_param_indices(arena, impl_name, params)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: impl_name
-            integer, allocatable, intent(out) :: params(:)
-        end subroutine impl_param_indices
         logical module function is_type_bound_method_call(arena, node, context)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node
             type(lowering_context_t), intent(in) :: context
         end function is_type_bound_method_call
-        module subroutine method_call_arg_indices(node, &
-                                                  base_var_index, &
-                                                  position, &
-                                                  combined)
-            type(call_or_subscript_node), intent(in) :: node
-            integer, intent(in) :: base_var_index
-            integer, intent(in) :: position
-            integer, allocatable, intent(out) :: combined(:)
-        end subroutine method_call_arg_indices
         logical module function is_method_subroutine_call(name)
             character(len=*), intent(in) :: name
         end function is_method_subroutine_call
@@ -16398,107 +9710,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_derived_component_assignment
-        module subroutine lower_polymorphic_component_assignment(arena, &
-                                                                 node, &
-                                                                 target, &
-                                                                 context, &
-                                                                 base_type, &
-                                                                 component_index, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(component_access_node), intent(in) :: target
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: base_type, component_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_polymorphic_component_assignment
-        module subroutine lower_derived_array_component_assignment(arena, &
-                                                                   node, &
-                                                                   context, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_derived_array_component_assignment
-        module subroutine load_derived_array_component_source(arena, &
-                                                              value_index, &
-                                                              comp_kind, &
-                                                              extent, &
-                                                              zero_based, &
-                                                              context, &
-                                                              value, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index, comp_kind, extent, zero_based
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine load_derived_array_component_source
-        module subroutine component_target_is_array(arena, &
-                                                    target_index, &
-                                                    context, &
-                                                    is_array)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: target_index
-            type(lowering_context_t), intent(in) :: context
-            logical, intent(out) :: is_array
-        end subroutine component_target_is_array
-        module subroutine lower_derived_component_array_assignment(arena, &
-                                                                   node, &
-                                                                   context, &
-                                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_derived_component_array_assignment
-        module subroutine store_component_array_constructor(arena, &
-                                                            ctor, &
-                                                            symbol_index, &
-                                                            type_index, &
-                                                            component_index, &
-                                                            comp_kind, &
-                                                            array_size, &
-                                                            context, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(array_literal_node), intent(in) :: ctor
-            integer, intent(in) :: symbol_index, type_index, component_index
-            integer, intent(in) :: comp_kind, array_size
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_component_array_constructor
-        module subroutine store_component_array_copy(arena, &
-                                                     value_index, &
-                                                     symbol_index, &
-                                                     type_index, &
-                                                     component_index, &
-                                                     comp_kind, &
-                                                     array_size, &
-                                                     context, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index
-            integer, intent(in) :: symbol_index, type_index, component_index
-            integer, intent(in) :: comp_kind, array_size
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_component_array_copy
-        module subroutine load_component_array_source(arena, &
-                                                      value_index, &
-                                                      comp_kind, &
-                                                      array_size, &
-                                                      zero_based, &
-                                                      context, &
-                                                      value, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index, comp_kind, array_size, zero_based
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine load_component_array_source
         module subroutine try_load_array_component_element(arena, &
                                                            access_index, &
                                                            zero_based, &
@@ -16513,17 +9724,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine try_load_array_component_element
-        module subroutine store_allocatable_component_value(context, &
-                                                            slot_address, &
-                                                            comp_kind, &
-                                                            value, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: slot_address
-            integer, intent(in) :: comp_kind
-            type(lr_operand_desc_t), intent(in) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_allocatable_component_value
         module subroutine lower_allocate_scalar_component(arena, &
                                                           target_index, &
                                                           context, &
@@ -16535,17 +9735,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_allocate_scalar_component
-        module subroutine lower_allocate_polymorphic_component(arena, &
-                                                               target, &
-                                                               context, &
-                                                               handled, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(component_access_node), intent(in) :: target
-            type(lowering_context_t), intent(inout) :: context
-            logical, intent(out) :: handled
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_polymorphic_component
         module subroutine lower_allocate_array_component(arena, &
                                                          target_index, &
                                                          context, &
@@ -16557,72 +9746,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_allocate_array_component
-        module subroutine lower_alloc_component_shape_extent(arena, &
-                                                             shape_index, &
-                                                             context, &
-                                                             extent, &
-                                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: shape_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: extent
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_alloc_component_shape_extent
-        module subroutine lower_alloc_array_component_assignment(arena, &
-                                                                 node, &
-                                                                 target, &
-                                                                 context, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(component_access_node), intent(in) :: target
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_alloc_array_component_assignment
-        module subroutine lower_alloc_rank2_component_assignment(arena, &
-                                                                 node, &
-                                                                 target, &
-                                                                 context, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(component_access_node), intent(in) :: target
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_alloc_rank2_component_assignment
-        module subroutine lower_alloc_rank3_component_assignment(arena, &
-                                                                 node, &
-                                                                 target, &
-                                                                 context, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(component_access_node), intent(in) :: target
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_alloc_rank3_component_assignment
-        module subroutine lower_alloc_rank4_component_assignment(arena, &
-                                                                 node, &
-                                                                 target, &
-                                                                 context, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(component_access_node), intent(in) :: target
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_alloc_rank4_component_assignment
-        module subroutine lower_alloc_derived_array_component_assignment(arena, &
-                                                                         node, &
-                                                                         target, &
-                                                                         context, &
-                                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(component_access_node), intent(in) :: target
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_alloc_derived_array_component_assignment
         module subroutine lower_alloc_array_component_section_assignment(arena, &
                                                                          node, &
                                                                          target, &
@@ -16641,112 +9764,6 @@ module session_program_lowering_impl
             integer, intent(in) :: value_index
             type(lowering_context_t), intent(inout) :: context
         end function component_assign_rhs_is_scalar
-        module subroutine lower_alloc_rank1_component_scalar_broadcast(arena, &
-                                                                       node, &
-                                                                       target, &
-                                                                       comp_kind, &
-                                                                       context, &
-                                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: node
-            type(component_access_node), intent(in) :: target
-            integer, intent(in) :: comp_kind
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_alloc_rank1_component_scalar_broadcast
-        module subroutine store_alloc_component_element_runtime(context, &
-                                                                desc_addr, &
-                                                                comp_kind, &
-                                                                index_i32, &
-                                                                value, &
-                                                                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: desc_addr, index_i32, value
-            integer, intent(in) :: comp_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_alloc_component_element_runtime
-        module subroutine alloc_component_assign_shape(arena, &
-                                                       value_index, &
-                                                       context, &
-                                                       from_ctor, &
-                                                       flat, &
-                                                       src_sym, &
-                                                       n, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index
-            type(lowering_context_t), intent(in) :: context
-            logical, intent(out) :: from_ctor
-            integer, allocatable, intent(out) :: flat(:)
-            integer, intent(out) :: src_sym, n
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine alloc_component_assign_shape
-        module subroutine realloc_alloc_component(context, &
-                                                  desc_addr, &
-                                                  comp_kind, &
-                                                  n, &
-                                                  data_ptr, &
-                                                  error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: desc_addr
-            integer, intent(in) :: comp_kind, n
-            type(lr_operand_desc_t), intent(out) :: data_ptr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine realloc_alloc_component
-        module subroutine realloc_alloc_component_rank2(context, &
-                                                        desc_addr, &
-                                                        comp_kind, &
-                                                        n1, &
-                                                        n2, &
-                                                        data_ptr, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: desc_addr
-            integer, intent(in) :: comp_kind, n1, n2
-            type(lr_operand_desc_t), intent(out) :: data_ptr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine realloc_alloc_component_rank2
-        module subroutine realloc_alloc_component_rank3(context, &
-                                                        desc_addr, &
-                                                        comp_kind, &
-                                                        n1, &
-                                                        n2, &
-                                                        n3, &
-                                                        data_ptr, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: desc_addr
-            integer, intent(in) :: comp_kind, n1, n2, n3
-            type(lr_operand_desc_t), intent(out) :: data_ptr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine realloc_alloc_component_rank3
-        module subroutine realloc_alloc_component_rank4(context, &
-                                                        desc_addr, &
-                                                        comp_kind, &
-                                                        n1, &
-                                                        n2, &
-                                                        n3, &
-                                                        n4, &
-                                                        data_ptr, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: desc_addr
-            integer, intent(in) :: comp_kind, n1, n2, n3, n4
-            type(lr_operand_desc_t), intent(out) :: data_ptr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine realloc_alloc_component_rank4
-        module subroutine store_alloc_component_element(context, &
-                                                        data_ptr, &
-                                                        comp_kind, &
-                                                        zero_based, &
-                                                        value, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: data_ptr
-            integer, intent(in) :: comp_kind, zero_based
-            type(lr_operand_desc_t), intent(in) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine store_alloc_component_element
         module subroutine lower_component_rhs_value(arena, &
                                                     value_index, &
                                                     comp_kind, &
@@ -16806,17 +9823,6 @@ module session_program_lowering_impl
             type(component_access_node), intent(in) :: node
             type(lowering_context_t), intent(in) :: context
         end function component_access_is_indirect
-        module subroutine load_allocatable_component_value(context, &
-                                                           slot_address, &
-                                                           comp_kind, &
-                                                           value, &
-                                                           error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: slot_address
-            integer, intent(in) :: comp_kind
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine load_allocatable_component_value
         logical module function is_derived_result_call(arena, value_index, context)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: value_index
@@ -16862,55 +9868,6 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_derived_operator_assignment
-        recursive module subroutine resolve_component_base(arena, &
-                                                           base_index, &
-                                                           context, &
-                                                           symbol_index, &
-                                                           type_index, &
-                                                           element_base, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: base_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(out) :: symbol_index
-            integer, intent(out) :: type_index
-            type(lr_operand_desc_t), intent(out) :: element_base
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_component_base
-        recursive module subroutine resolve_nested_component_base(arena, &
-                                                                  node, &
-                                                                  context, &
-                                                                  symbol_index, &
-                                                                  type_index, &
-                                                                  element_base, &
-                                                                  error_msg, &
-                                                                  owner_type_index, &
-                                                                  owner_component_index)
-            type(ast_arena_t), intent(in) :: arena
-            type(component_access_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(out) :: symbol_index
-            integer, intent(out) :: type_index
-            type(lr_operand_desc_t), intent(out) :: element_base
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(out), optional :: owner_type_index
-            integer, intent(out), optional :: owner_component_index
-        end subroutine resolve_nested_component_base
-        recursive module subroutine resolve_subscripted_nested_base(arena, &
-                                                                    node, &
-                                                                    context, &
-                                                                    symbol_index, &
-                                                                    type_index, &
-                                                                    element_base, &
-                                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(out) :: symbol_index
-            integer, intent(out) :: type_index
-            type(lr_operand_desc_t), intent(out) :: element_base
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine resolve_subscripted_nested_base
         integer module function alloc_derived_inner_bytes(context, &
                                                           type_index, &
                                                           comp_index) result(bytes)
@@ -16938,32 +9895,6 @@ module session_program_lowering_impl
             integer, intent(out) :: type_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine derived_instance_addr
-        recursive module subroutine derived_element_addr(arena, &
-                                                         node, &
-                                                         context, &
-                                                         addr, &
-                                                         type_index, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: addr
-            integer, intent(out) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine derived_element_addr
-        recursive module subroutine nested_scalar_component_addr(arena, &
-                                                                 node, &
-                                                                 context, &
-                                                                 addr, &
-                                                                 type_index, &
-                                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(component_access_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: addr
-            integer, intent(out) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine nested_scalar_component_addr
         module subroutine lower_derived_component_address(arena, &
                                                           node, &
                                                           context, &
@@ -17036,17 +9967,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(in) :: addr
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_typed_component_store
-        module subroutine emit_typed_component_load(context, &
-                                                    comp_kind, &
-                                                    addr, &
-                                                    value, &
-                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: comp_kind
-            type(lr_operand_desc_t), intent(in) :: addr
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_typed_component_load
     end interface
     interface
         module subroutine collect_program_parameters(arena, &
@@ -17058,20 +9978,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine collect_program_parameters
-        module subroutine collect_parameter_declarations(arena, &
-                                                         indices, &
-                                                         context, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: indices(:)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_parameter_declarations
-        module subroutine collect_old_style_parameters(arena, context, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_old_style_parameters
         logical module function declaration_is_old_style_parameter(node) result(is_old)
             type(declaration_node), intent(in) :: node
         end function declaration_is_old_style_parameter
@@ -17092,36 +9998,17 @@ module session_program_lowering_impl
             integer, intent(in) :: indices(:)
             type(lowering_context_t), intent(inout) :: context
         end subroutine reserve_derived_type_names
-        module subroutine collect_module_derived_types(arena, &
-                                                       mod_node, &
-                                                       context, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(module_node), intent(in) :: mod_node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_module_derived_types
         module subroutine emit_type_info_constant(context, type_index, error_msg)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: type_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_type_info_constant
-        module function type_info_symbol_name(context, type_index) result(symbol)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: type_index
-            character(len=:), allocatable :: symbol
-        end function type_info_symbol_name
         module subroutine collect_module_exports(arena, root_index, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: root_index
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine collect_module_exports
-        module subroutine collect_one_module_exports(arena, mod_node, context)
-            type(ast_arena_t), intent(in) :: arena
-            type(module_node), intent(in) :: mod_node
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine collect_one_module_exports
         logical module function module_symbol_is_private(arena, mod_node, name)
             type(ast_arena_t), intent(in) :: arena
             type(module_node), intent(in) :: mod_node
@@ -17170,45 +10057,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             character(len=*), intent(in), optional :: parent_layout_name
         end subroutine register_derived_type_layout
-        module subroutine collect_type_bindings(node, context, type_index, error_msg)
-            type(derived_type_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_type_bindings
-        module subroutine collect_derived_components(node, context, type_index, error_msg)
-            type(derived_type_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_derived_components
-        module subroutine inherit_parent_members(node, &
-                                                 context, &
-                                                 type_index, &
-                                                 parent_name, &
-                                                 error_msg)
-            type(derived_type_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-            character(len=*), intent(in) :: parent_name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine inherit_parent_members
-        module subroutine inherit_parent_bindings(context, type_index, parent_index)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-            integer, intent(in) :: parent_index
-        end subroutine inherit_parent_bindings
-        module subroutine fold_component_default(context, &
-                                                 init_index, &
-                                                 value_kind, &
-                                                 default_value, &
-                                                 error_msg)
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: init_index
-            integer, intent(in) :: value_kind
-            integer(c_int64_t), intent(out) :: default_value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine fold_component_default
         module subroutine character_default_words(context, &
                                                   type_index, &
                                                   comp_index, &
@@ -17233,37 +10081,6 @@ module session_program_lowering_impl
             integer, intent(in) :: type_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine collect_component_declaration
-        module subroutine collect_nested_derived_component(component, &
-                                                           context, &
-                                                           type_index, &
-                                                           nested_type_index, &
-                                                           error_msg)
-            type(declaration_node), intent(in) :: component
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-            integer, intent(in) :: nested_type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_nested_derived_component
-        module subroutine record_component_leading_extent(component, &
-                                                          context, &
-                                                          type_index, &
-                                                          error_msg)
-            type(declaration_node), intent(in) :: component
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine record_component_leading_extent
-        module subroutine collect_alloc_derived_array_component(component, &
-                                                                context, &
-                                                                type_index, &
-                                                                elem_type_index, &
-                                                                error_msg)
-            type(declaration_node), intent(in) :: component
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-            integer, intent(in) :: elem_type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_alloc_derived_array_component
         logical module function nested_default_constructor_initializer(component, &
                                                                        context, &
                                                                        nested_type_index)
@@ -17271,39 +10088,12 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: nested_type_index
         end function nested_default_constructor_initializer
-        module subroutine validate_component_declaration(component, &
-                                                         parent_line, &
-                                                         parent_column, &
-                                                         context, &
-                                                         error_msg)
-            type(declaration_node), intent(in) :: component
-            integer, intent(in) :: parent_line
-            integer, intent(in) :: parent_column
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_component_declaration
-        module subroutine validate_character_component_length(component, &
-                                                              context, &
-                                                              error_msg)
-            type(declaration_node), intent(in) :: component
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_character_component_length
         integer module function character_component_slots(character_length)
             integer, intent(in) :: character_length
         end function character_component_slots
         logical module function is_proc_pointer_component(component) result(is_proc)
             type(declaration_node), intent(in) :: component
         end function is_proc_pointer_component
-        module subroutine collect_proc_pointer_component(component, &
-                                                         context, &
-                                                         type_index, &
-                                                         error_msg)
-            type(declaration_node), intent(in) :: component
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_proc_pointer_component
         logical module function is_proc_component_attribute(text) result(is_attribute)
             character(len=*), intent(in) :: text
         end function is_proc_component_attribute
@@ -17319,23 +10109,6 @@ module session_program_lowering_impl
         logical module function component_alloc_array_rank_bounded(component) result(is_bounded)
             type(declaration_node), intent(in) :: component
         end function component_alloc_array_rank_bounded
-        module subroutine component_array_count(component, context, array_size, error_msg)
-            type(declaration_node), intent(in) :: component
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: array_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine component_array_count
-        module subroutine component_array_count_constant_bounds(component, &
-                                                                context, &
-                                                                array_lower_bound, &
-                                                                array_size, &
-                                                                error_msg)
-            type(declaration_node), intent(in) :: component
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: array_lower_bound
-            integer, intent(out) :: array_size
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine component_array_count_constant_bounds
         module subroutine add_derived_component(context, &
                                                 type_index, &
                                                 name, &
@@ -17372,76 +10145,20 @@ module session_program_lowering_impl
             logical, intent(in), optional :: is_pointer
             logical, intent(in), optional :: is_polymorphic
         end subroutine add_derived_component
-        module subroutine grow_derived_type_components(context, type_index)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: type_index
-        end subroutine grow_derived_type_components
-        module subroutine grow_module_export_derived_indices(context, export_idx)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: export_idx
-        end subroutine grow_module_export_derived_indices
-        module subroutine grow_module_export_parameter_indices(context, export_idx)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: export_idx
-        end subroutine grow_module_export_parameter_indices
-        module subroutine grow_module_export_variable_indices(context, export_idx)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: export_idx
-        end subroutine grow_module_export_variable_indices
-        module subroutine grow_module_export_enum_indices(context, export_idx)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: export_idx
-        end subroutine grow_module_export_enum_indices
-        module subroutine grow_module_export_namelist_indices(context, export_idx)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: export_idx
-        end subroutine grow_module_export_namelist_indices
         module subroutine check_derived_type_definition_forms(arena, error_msg)
             type(ast_arena_t), intent(in) :: arena
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine check_derived_type_definition_forms
-        module subroutine scan_derived_type_bodies(source, init_types, error_msg)
-            character(len=*), intent(in) :: source
-            character(len=:), allocatable, intent(out) :: init_types
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine scan_derived_type_bodies
-        module subroutine check_assumed_size_dt_dummies(source, init_types, error_msg)
-            character(len=*), intent(in) :: source
-            character(len=*), intent(in) :: init_types
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_assumed_size_dt_dummies
-        module subroutine derived_type_header_info(code, name, is_header)
-            character(len=*), intent(in) :: code
-            character(len=:), allocatable, intent(out) :: name
-            logical, intent(out) :: is_header
-        end subroutine derived_type_header_info
         logical module function is_type_body_keyword(packed) result(is_keyword)
             character(len=*), intent(in) :: packed
         end function is_type_body_keyword
         logical module function has_default_initializer(code) result(has_init)
             character(len=*), intent(in) :: code
         end function has_default_initializer
-        module function declared_entity_name(packed) result(name)
-            character(len=*), intent(in) :: packed
-            character(len=:), allocatable :: name, rest
-        end function declared_entity_name
-        module subroutine next_source_line(source, pos, line)
-            character(len=*), intent(in) :: source
-            integer, intent(inout) :: pos
-            character(len=:), allocatable, intent(out) :: line
-        end subroutine next_source_line
-        module function statement_code_text(line) result(code)
-            character(len=*), intent(in) :: line
-            character(len=:), allocatable :: code
-        end function statement_code_text
         module function remove_blanks(text) result(packed)
             character(len=*), intent(in) :: text
             character(len=:), allocatable :: packed
         end function remove_blanks
-        module function first_word_of(text) result(word)
-            character(len=*), intent(in) :: text
-            character(len=:), allocatable :: word
-        end function first_word_of
     end interface
     interface
         logical module function is_present_call(arena, node_index)
@@ -17517,18 +10234,6 @@ module session_program_lowering_impl
         integer module function wider_integer_kind(left_kind, right_kind) result(kind)
             integer, intent(in) :: left_kind, right_kind
         end function wider_integer_kind
-        recursive module subroutine lower_integer_operand(arena, &
-                                                          node_index, &
-                                                          integer_kind, &
-                                                          context, &
-                                                          value, &
-                                                          error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index, integer_kind
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_integer_operand
         logical module function is_integer_component_access(arena, &
                                                             node_index, &
                                                             context) result(is_int)
@@ -17547,26 +10252,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_f32_expression
-        module subroutine lower_f32_call(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f32_call
-        module subroutine lower_contained_f32_call_named(arena, &
-                                                         node, &
-                                                         context, &
-                                                         call_name, &
-                                                         value, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: call_name
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_contained_f32_call_named
         recursive module subroutine lower_f64_expression(arena, &
                                                          node_index, &
                                                          context, &
@@ -17578,33 +10263,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_f64_expression
-        recursive module subroutine lower_f64_call(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f64_call
-        module subroutine lower_contained_f64_call(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_contained_f64_call
-        module subroutine lower_contained_f64_call_named(arena, &
-                                                         node, &
-                                                         context, &
-                                                         call_name, &
-                                                         value, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: call_name
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_contained_f64_call_named
         logical module function overloaded_operator_slot(arena, node_index, context, slot)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
@@ -17660,13 +10318,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_i64_expression
-        module subroutine lower_i64_call(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i64_call
         module subroutine lower_i64_array_element(arena, node, context, value, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node
@@ -17731,10 +10382,6 @@ module session_program_lowering_impl
             integer, allocatable, intent(out) :: body_indices(:)
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine get_unit_body_indices
-        module subroutine drop_nested_procedure_units(arena, body_indices)
-            type(ast_arena_t), intent(in) :: arena
-            integer, allocatable, intent(inout) :: body_indices(:)
-        end subroutine drop_nested_procedure_units
         logical module function name_precedes_in_list(arena, &
                                                       body_indices, &
                                                       pos, &
@@ -17760,61 +10407,11 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine collect_internal_function_names
-        module subroutine register_program_contained_procedures(arena, &
-                                                                program_index, &
-                                                                context, &
-                                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: program_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_program_contained_procedures
-        module subroutine lower_program_contained_functions(arena, &
-                                                            program_index, &
-                                                            context, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: program_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_program_contained_functions
         logical module function proc_node_has_executable_body(arena, &
                                                               node_index) result(has_body)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
         end function proc_node_has_executable_body
-        module subroutine reconcile_duplicate_procedure(context, &
-                                                        existing, &
-                                                        node_index, &
-                                                        param_count, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: existing
-            integer, intent(in) :: node_index
-            integer, intent(in) :: param_count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine reconcile_duplicate_procedure
-        module subroutine reject_result_signature_mismatch(arena, &
-                                                           index_a, &
-                                                           index_b, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: index_a, index_b
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine reject_result_signature_mismatch
-        module subroutine function_result_signature(arena, &
-                                                    node_index, &
-                                                    found, &
-                                                    rank, &
-                                                    type_name, &
-                                                    is_pointer)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            logical, intent(out) :: found
-            integer, intent(out) :: rank
-            character(len=:), allocatable, intent(out) :: type_name
-            logical, intent(out) :: is_pointer
-        end subroutine function_result_signature
         logical module function decl_names_result(decl, result_name) result(names)
             type(declaration_node), intent(in) :: decl
             character(len=*), intent(in) :: result_name
@@ -17855,11 +10452,6 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: alias_name
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine register_procedure_alias
-        module subroutine record_proc_alias(context, local_name, target_name)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: local_name
-            character(len=*), intent(in) :: target_name
-        end subroutine record_proc_alias
         integer module function proc_param_count(context, name) result(count)
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
@@ -17873,25 +10465,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             integer, intent(in), optional :: node_index
         end subroutine register_internal_function_name
-        module subroutine register_function_entry_names(arena, &
-                                                        node_index, &
-                                                        context, &
-                                                        error_msg)
-            type(ast_arena_t), intent(inout) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_function_entry_names
-        module subroutine entry_parameter_indices(arena, entry, params)
-            type(ast_arena_t), intent(in) :: arena
-            type(entry_node), intent(in) :: entry
-            integer, allocatable, intent(out) :: params(:)
-        end subroutine entry_parameter_indices
-        module subroutine materialize_entry_parameter_nodes(arena, entry, params)
-            type(ast_arena_t), intent(inout) :: arena
-            type(entry_node), intent(in) :: entry
-            integer, allocatable, intent(out) :: params(:)
-        end subroutine materialize_entry_parameter_nodes
         logical module function result_var_is_procedure_pointer(node, &
                                                                 context) result(is_procedure_pointer)
             type(function_def_node), intent(in) :: node
@@ -17923,51 +10496,6 @@ module session_program_lowering_impl
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
         end function body_node_has_i64_literal
-        module subroutine result_var_scalar_kind(node, &
-                                                 context, &
-                                                 value_kind, &
-                                                 derived_type_index, &
-                                                 error_msg)
-            type(function_def_node), intent(in) :: node
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: value_kind
-            integer, intent(out) :: derived_type_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine result_var_scalar_kind
-        module subroutine implicit_result_kind(node, result_name, value_kind, error_msg)
-            type(function_def_node), intent(in) :: node
-            character(len=*), intent(in) :: result_name
-            integer, intent(out) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine implicit_result_kind
-        module subroutine unsupported_result_type(node, error_msg)
-            type(function_def_node), intent(in) :: node
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine unsupported_result_type
-        module subroutine remap_scalar_char_result_kind(context, &
-                                                        decl, &
-                                                        value_kind, &
-                                                        reference_index)
-            type(lowering_context_t), intent(in) :: context
-            type(declaration_node), intent(in) :: decl
-            integer, intent(inout) :: value_kind
-            integer, intent(in), optional :: reference_index
-        end subroutine remap_scalar_char_result_kind
-        module subroutine resolve_result_decl_kind(decl, &
-                                                   context, &
-                                                   value_kind, &
-                                                   derived_type_index, &
-                                                   is_array, &
-                                                   error_msg, &
-                                                   reference_index)
-            type(declaration_node), intent(in) :: decl
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: value_kind
-            integer, intent(out) :: derived_type_index
-            logical, intent(out) :: is_array
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(in), optional :: reference_index
-        end subroutine resolve_result_decl_kind
         logical module function result_var_is_fixed_array(node, context) result(is_fixed)
             type(function_def_node), intent(in) :: node
             type(lowering_context_t), intent(in) :: context
@@ -18000,21 +10528,6 @@ module session_program_lowering_impl
             integer, intent(out) :: elem_kind
             integer, intent(out) :: rank
         end subroutine alloc_array_result_info
-        module subroutine classify_alloc_array_decl(decl, &
-                                                    context, &
-                                                    is_alloc, &
-                                                    elem_kind, &
-                                                    rank, &
-                                                    decl_err, &
-                                                    reference_index)
-            type(declaration_node), intent(in) :: decl
-            type(lowering_context_t), intent(in) :: context
-            logical, intent(out) :: is_alloc
-            integer, intent(out) :: elem_kind
-            integer, intent(out) :: rank
-            character(len=:), allocatable, intent(out) :: decl_err
-            integer, intent(in), optional :: reference_index
-        end subroutine classify_alloc_array_decl
         integer module function result_var_derived_type(node, context) result(type_index)
             type(function_def_node), intent(in) :: node
             type(lowering_context_t), intent(in) :: context
@@ -18044,59 +10557,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine collect_host_associated_symbols
-        module subroutine register_host_proc_pointer_global(context, &
-                                                            binding, &
-                                                            name, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_binding_t), intent(in) :: binding
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_host_proc_pointer_global
-        module subroutine register_host_global_symbol(context, &
-                                                      binding, &
-                                                      name, &
-                                                      value_kind, &
-                                                      error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_binding_t), intent(in) :: binding
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: value_kind
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_host_global_symbol
-        module subroutine register_host_class_allocatable_global(context, &
-                                                                 binding, &
-                                                                 name, &
-                                                                 decl, &
-                                                                 error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_binding_t), intent(in) :: binding
-            character(len=*), intent(in) :: name
-            type(declaration_node), intent(in) :: decl
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_host_class_allocatable_global
-        module subroutine register_host_derived_global_symbol(context, &
-                                                              binding, &
-                                                              name, &
-                                                              decl, &
-                                                              error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_binding_t), intent(in) :: binding
-            character(len=*), intent(in) :: name
-            type(declaration_node), intent(in) :: decl
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_host_derived_global_symbol
-        module subroutine register_host_array_global_symbol(context, &
-                                                            binding, &
-                                                            name, &
-                                                            record, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_binding_t), intent(in) :: binding
-            character(len=*), intent(in) :: name
-            type(declaration_record_t), intent(in) :: record
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_host_array_global_symbol
         logical module function host_array_scope_is_program(arena, &
                                                             scope_node_index) result(is_program_scope)
             type(ast_arena_t), intent(in) :: arena
@@ -18106,13 +10566,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine materialize_host_character_globals
-        module subroutine emit_host_character_result_return(context, &
-                                                            symbol_index, &
-                                                            error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine emit_host_character_result_return
         module subroutine load_function_result_value(context, &
                                                      symbol_index, &
                                                      value, &
@@ -18122,20 +10575,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine load_function_result_value
-        module subroutine resolve_function_result_binding(arena, &
-                                                          procedure_node_index, &
-                                                          name, &
-                                                          binding)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: procedure_node_index
-            character(len=*), intent(in) :: name
-            type(declaration_binding_t), intent(out) :: binding
-        end subroutine resolve_function_result_binding
-        module function host_global_name(binding, name) result(global_name)
-            type(declaration_binding_t), intent(in) :: binding
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable :: global_name
-        end function host_global_name
         logical module function symbol_has_global_storage(symbol)
             type(symbol_t), intent(in) :: symbol
         end function symbol_has_global_storage
@@ -18226,53 +10665,12 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_internal_functions
-        module subroutine lower_one_internal_function(arena, &
-                                                      node_index, &
-                                                      context, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_one_internal_function
-        module subroutine lower_function_entries(arena, &
-                                                 parent, &
-                                                 parent_index, &
-                                                 context, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(function_def_node), intent(in) :: parent
-            integer, intent(in) :: parent_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_function_entries
-        module subroutine lower_one_function_entry(arena, &
-                                                   parent, &
-                                                   parent_index, &
-                                                   entry_pos, &
-                                                   context, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(function_def_node), intent(in) :: parent
-            integer, intent(in) :: parent_index, entry_pos
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_one_function_entry
         module subroutine lower_module_procedures(arena, root_index, context, error_msg)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: root_index
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_module_procedures
-        module subroutine lower_one_module_unit_procedures(arena, &
-                                                           module_index, &
-                                                           context, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: module_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_one_module_unit_procedures
         module subroutine lower_one_module_procedure(arena, &
                                                      node_index, &
                                                      module_name, &
@@ -18297,15 +10695,6 @@ module session_program_lowering_impl
             type(ast_arena_t), intent(in) :: arena
             integer, allocatable, intent(in) :: body_indices(:)
         end function procedure_has_nested_contains
-        module subroutine register_module_procedures(arena, &
-                                                     module_index, &
-                                                     context, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: module_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine register_module_procedures
         module subroutine register_procedures_from_indices(arena, &
                                                            declaration_indices, &
                                                            procedure_indices, &
@@ -18317,15 +10706,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine register_procedures_from_indices
-        module subroutine enrich_bind_c_interface_contracts(arena, &
-                                                            block, &
-                                                            context, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(interface_block_node), intent(in) :: block
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine enrich_bind_c_interface_contracts
         module subroutine register_nested_internal_names(arena, &
                                                          body_indices, &
                                                          context, &
@@ -18361,17 +10741,6 @@ module session_program_lowering_impl
                                                                     r) result(kind_value)
             integer(c_int64_t), intent(in) :: p, r
         end function selected_real_kind_value
-        module subroutine literal_shift_count(arena, &
-                                              shift_index, &
-                                              shift_count, &
-                                              name, &
-                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: shift_index
-            integer(c_int64_t), intent(out) :: shift_count
-            character(len=*), intent(in) :: name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine literal_shift_count
         recursive module subroutine lower_f32_intrinsic_arg(arena, &
                                                             node_index, &
                                                             context, &
@@ -18383,17 +10752,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_f32_intrinsic_arg
-        module subroutine lower_i32_bit_size_intrinsic(arena, &
-                                                       node, &
-                                                       context, &
-                                                       value, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_bit_size_intrinsic
         recursive module subroutine lower_f64_intrinsic_arg(arena, &
                                                             node_index, &
                                                             context, &
@@ -18458,70 +10816,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_get_command_argument
-        module subroutine lower_selected_int_kind_intrinsic(arena, &
-                                                            node, &
-                                                            context, &
-                                                            value, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_selected_int_kind_intrinsic
-        module subroutine lower_selected_real_kind_intrinsic(arena, &
-                                                             node, &
-                                                             context, &
-                                                             value, &
-                                                             error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_selected_real_kind_intrinsic
-        module subroutine lower_i32_bitwise_intrinsic(arena, &
-                                                      node, &
-                                                      opcode, &
-                                                      context, &
-                                                      value, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            integer(c_int), intent(in) :: opcode
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_bitwise_intrinsic
-        module subroutine lower_i32_not_intrinsic(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_not_intrinsic
-        module subroutine lower_i32_ishft_intrinsic(arena, &
-                                                    node, &
-                                                    context, &
-                                                    value, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_ishft_intrinsic
-        module subroutine lower_i32_ishftc_intrinsic(arena, &
-                                                     node, &
-                                                     context, &
-                                                     value, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_ishftc_intrinsic
         module subroutine lower_real_inquiry_intrinsic(arena, &
                                                        node, &
                                                        context, &
@@ -18535,59 +10829,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_real_inquiry_intrinsic
-        module subroutine lower_f32_libm_call(arena, &
-                                              node, &
-                                              libm_name, &
-                                              arg_count, &
-                                              context, &
-                                              value, &
-                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            character(len=*), intent(in) :: libm_name
-            integer, intent(in) :: arg_count
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f32_libm_call
-        module subroutine lower_f32_modulo_intrinsic(arena, &
-                                                     node, &
-                                                     context, &
-                                                     value, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f32_modulo_intrinsic
-        module subroutine lower_f32_remainder_intrinsic(arena, &
-                                                        node, &
-                                                        rounding_name, &
-                                                        context, &
-                                                        value, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            character(len=*), intent(in) :: rounding_name
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f32_remainder_intrinsic
-        module subroutine lower_f32_sign_intrinsic(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f32_sign_intrinsic
-        module subroutine lower_f32_abs_intrinsic(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f32_abs_intrinsic
         module subroutine lower_ieee_value_intrinsic(arena, &
                                                      node, &
                                                      context, &
@@ -18625,13 +10866,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_f32_minmax_intrinsic
-        module subroutine lower_f32_real_intrinsic(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f32_real_intrinsic
         recursive module subroutine lower_legacy_integer_conversion(arena, &
                                                                     node, &
                                                                     context, &
@@ -18645,33 +10879,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_legacy_integer_conversion
-        module subroutine lower_i32_abs_intrinsic(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_abs_intrinsic
-        module subroutine lower_i32_sign_intrinsic(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_sign_intrinsic
-        module subroutine lower_i32_from_f64_intrinsic(arena, &
-                                                       node, &
-                                                       libm_name, &
-                                                       context, &
-                                                       value, &
-                                                       error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            character(len=*), intent(in) :: libm_name
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_from_f64_intrinsic
         module subroutine lower_i64_from_f64_intrinsic(arena, &
                                                        node, &
                                                        libm_name, &
@@ -18696,71 +10903,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_f64_abs_intrinsic
-        module subroutine lower_f64_sign_intrinsic(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f64_sign_intrinsic
-        module subroutine lower_i32_mod_intrinsic(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_mod_intrinsic
-        module subroutine lower_i32_modulo_intrinsic(arena, &
-                                                     node, &
-                                                     context, &
-                                                     value, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_modulo_intrinsic
-        module subroutine lower_i32_dim_intrinsic(arena, node, context, value, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_dim_intrinsic
-        module subroutine lower_i32_ibits_intrinsic(arena, &
-                                                    node, &
-                                                    context, &
-                                                    value, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_ibits_intrinsic
-        module subroutine lower_i32_ibset_intrinsic(arena, &
-                                                    node, &
-                                                    context, &
-                                                    value, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_ibset_intrinsic
-        module subroutine lower_i32_ibclr_intrinsic(arena, &
-                                                    node, &
-                                                    context, &
-                                                    value, &
-                                                    error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_ibclr_intrinsic
         module subroutine lower_btest_intrinsic(arena, node, context, value, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node
@@ -18768,19 +10910,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_btest_intrinsic
-        module subroutine lower_i32_minmax_intrinsic(arena, &
-                                                     node, &
-                                                     predicate, &
-                                                     context, &
-                                                     value, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            integer(c_int), intent(in) :: predicate
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_i32_minmax_intrinsic
         module subroutine lower_i64_minmax_intrinsic(arena, &
                                                      node, &
                                                      predicate, &
@@ -18814,34 +10943,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_f64_real_intrinsic
-        module subroutine lower_f64_libm_call(arena, &
-                                              node, &
-                                              libm_name, &
-                                              arg_count, &
-                                              context, &
-                                              value, &
-                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            character(len=*), intent(in) :: libm_name
-            integer, intent(in) :: arg_count
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f64_libm_call
-        module subroutine lower_f64_remainder_intrinsic(arena, &
-                                                        node, &
-                                                        rounding_name, &
-                                                        context, &
-                                                        value, &
-                                                        error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            character(len=*), intent(in) :: rounding_name
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_f64_remainder_intrinsic
         module subroutine reduction_identity(context, op, vk, acc, error_msg)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: op
@@ -18979,223 +11080,14 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_namelist_write
-        module subroutine lower_namelist_member(context, &
-                                                fp, &
-                                                have_fp, &
-                                                name, &
-                                                line, &
-                                                col, &
-                                                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp
-            logical, intent(in) :: have_fp
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: line, col
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_namelist_member
-        module subroutine namelist_load_scalar(context, sym, vk, val, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym
-            integer, intent(in) :: vk
-            type(lr_operand_desc_t), intent(out) :: val
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_load_scalar
-        module subroutine namelist_emit_text(context, &
-                                             fp, &
-                                             have_fp, &
-                                             text, &
-                                             newline, &
-                                             error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp
-            logical, intent(in) :: have_fp
-            character(len=*), intent(in) :: text
-            logical, intent(in) :: newline
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_emit_text
-        module subroutine namelist_emit_i32(context, fp, have_fp, val, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp, val
-            logical, intent(in) :: have_fp
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_emit_i32
-        module subroutine namelist_emit_i64(context, fp, have_fp, val, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp, val
-            logical, intent(in) :: have_fp
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_emit_i64
-        module subroutine namelist_emit_f64(context, fp, have_fp, val, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp, val
-            logical, intent(in) :: have_fp
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_emit_f64
-        module subroutine namelist_fprintf_logical(context, fp, val, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp, val
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_fprintf_logical
-        module subroutine namelist_fprintf_value(context, fp, conv, val, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp, val
-            character(len=*), intent(in) :: conv
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_fprintf_value
         module subroutine lower_namelist_read(node, context, error_msg)
             type(read_statement_node), intent(in) :: node
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_namelist_read
-        module function namelist_read_group_name(node) result(name)
-            type(read_statement_node), intent(in) :: node
-            character(len=:), allocatable :: name
-        end function namelist_read_group_name
-        module function namelist_write_group_name(node) result(name)
-            type(write_statement_node), intent(in) :: node
-            character(len=:), allocatable :: name
-        end function namelist_write_group_name
         logical module function namelist_read_from_file_unit(node) result(is_file)
             type(read_statement_node), intent(in) :: node
         end function namelist_read_from_file_unit
-        module subroutine namelist_read_buffers(context, &
-                                                name_buf, &
-                                                val_buf, &
-                                                status_slot, &
-                                                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: name_buf, val_buf, status_slot
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_buffers
-        module subroutine namelist_read_member_slot(context, &
-                                                    name, &
-                                                    line, &
-                                                    col, &
-                                                    sym, &
-                                                    slot, &
-                                                    tmp, &
-                                                    error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: line, col
-            integer, intent(out) :: sym
-            type(lr_operand_desc_t), intent(out) :: slot, tmp
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_member_slot
-        module subroutine namelist_read_header(context, &
-                                               fp, &
-                                               name_buf, &
-                                               status_slot, &
-                                               group, &
-                                               scan_blk, &
-                                               body_blk, &
-                                               done_blk, &
-                                               error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp, name_buf, status_slot
-            character(len=*), intent(in) :: group
-            integer(c_int32_t), intent(in) :: scan_blk, body_blk, done_blk
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_header
-        module subroutine namelist_read_body(context, &
-                                             fp, &
-                                             name_buf, &
-                                             val_buf, &
-                                             status_slot, &
-                                             syms, &
-                                             slots, &
-                                             tmps, &
-                                             nmem, &
-                                             gidx, &
-                                             body_blk, &
-                                             done_blk, &
-                                             error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp, name_buf, val_buf, status_slot
-            integer, intent(in) :: syms(:), nmem, gidx
-            type(lr_operand_desc_t), intent(in) :: slots(:), tmps(:)
-            integer(c_int32_t), intent(in) :: body_blk, done_blk
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_body
-        module subroutine namelist_read_parse_member(context, &
-                                                     sym, &
-                                                     slot, &
-                                                     tmp, &
-                                                     val_buf, &
-                                                     body_blk, &
-                                                     bad_blk, &
-                                                     error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym
-            type(lr_operand_desc_t), intent(in) :: slot, tmp, val_buf
-            integer(c_int32_t), intent(in) :: body_blk, bad_blk
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_parse_member
-        module subroutine namelist_read_sscanf_chain(context, &
-                                                     src, &
-                                                     fmts, &
-                                                     nfmt, &
-                                                     dest, &
-                                                     ok_blk, &
-                                                     fail_blk, &
-                                                     error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: src, dest
-            character(len=*), intent(in) :: fmts(:)
-            integer, intent(in) :: nfmt
-            integer(c_int32_t), intent(in) :: ok_blk, fail_blk
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_sscanf_chain
-        module subroutine namelist_read_token(context, fp, fmt, dest, count, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: fp, dest
-            character(len=*), intent(in) :: fmt
-            type(lr_operand_desc_t), intent(out) :: count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_token
-        module subroutine namelist_read_name_matches(context, buf, name, cond, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: buf
-            character(len=*), intent(in) :: name
-            type(lr_operand_desc_t), intent(out) :: cond
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_name_matches
-        module subroutine namelist_read_cstring(context, tag, text, ptr, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: tag, text
-            type(lr_operand_desc_t), intent(out) :: ptr
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_cstring
-        module subroutine namelist_read_fail(context, &
-                                             status_slot, &
-                                             status, &
-                                             done_blk, &
-                                             error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: status_slot
-            integer, intent(in) :: status
-            integer(c_int32_t), intent(in) :: done_blk
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_fail
-        module subroutine namelist_read_reload(context, sym, slot, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym
-            type(lr_operand_desc_t), intent(in) :: slot
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_reload
-        module subroutine namelist_read_store_iostat(node, &
-                                                     context, &
-                                                     status_slot, &
-                                                     error_msg)
-            type(read_statement_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: status_slot
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine namelist_read_store_iostat
-        pure module function upcase(text) result(out)
-            character(len=*), intent(in) :: text
-            character(len=len(text)) :: out
-        end function upcase
         module subroutine check_namelist_members(arena, error_msg)
             type(ast_arena_t), intent(in) :: arena
             character(len=:), allocatable, intent(out) :: error_msg
@@ -19216,21 +11108,6 @@ module session_program_lowering_impl
         logical module function is_namelist_statement_text(text) result(is_nml)
             character(len=*), intent(in) :: text
         end function is_namelist_statement_text
-        module subroutine check_namelist_statement(arena, &
-                                                   source, &
-                                                   stmt, &
-                                                   stmt_line, &
-                                                   error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: source
-            character(len=*), intent(in) :: stmt
-            integer, intent(in) :: stmt_line
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_namelist_statement
-        module function namelist_syntax_error(stmt_line) result(msg)
-            integer, intent(in) :: stmt_line
-            character(len=:), allocatable :: msg
-        end function namelist_syntax_error
         module subroutine namelist_take_group(stmt, n, p, group, ok)
             character(len=*), intent(in) :: stmt
             integer, intent(in) :: n
@@ -19246,19 +11123,6 @@ module session_program_lowering_impl
             logical, intent(out) :: new_group
             logical, intent(out) :: ok
         end subroutine namelist_take_member
-        module subroutine check_namelist_member(arena, &
-                                                source, &
-                                                name, &
-                                                group, &
-                                                stmt_line, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: source
-            character(len=*), intent(in) :: name
-            character(len=*), intent(in) :: group
-            integer, intent(in) :: stmt_line
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine check_namelist_member
         integer module function namelist_find_declaration(arena, &
                                                           name, &
                                                           max_line) result(decl_index)
@@ -19294,11 +11158,6 @@ module session_program_lowering_impl
             integer, intent(in) :: decl_index
             integer, intent(in) :: stmt_line
         end function namelist_member_has_private_components
-        module subroutine namelist_source_module_at(source, line, mod_name)
-            character(len=*), intent(in) :: source
-            integer, intent(in) :: line
-            character(len=:), allocatable, intent(out) :: mod_name
-        end subroutine namelist_source_module_at
         recursive logical module function namelist_source_type_private(source, &
                                                                        name, &
                                                                        here, &
@@ -19351,58 +11210,10 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=*), intent(in) :: name
         end function find_pdt_template
-        module subroutine pdt_base_name(type_name, base)
-            character(len=*), intent(in) :: type_name
-            character(len=:), allocatable, intent(out) :: base
-        end subroutine pdt_base_name
-        module subroutine pdt_instance_name(base, values, name)
-            character(len=*), intent(in) :: base
-            integer(c_int64_t), intent(in) :: values(:)
-            character(len=:), allocatable, intent(out) :: name
-        end subroutine pdt_instance_name
         integer module function pdt_template_node_index(arena, base) result(node_index)
             type(ast_arena_t), intent(in) :: arena
             character(len=*), intent(in) :: base
         end function pdt_template_node_index
-        recursive module subroutine pdt_formal_chain(arena, &
-                                                     template_index, &
-                                                     names, &
-                                                     defaults, &
-                                                     inherited_count, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: template_index
-            character(len=64), allocatable, intent(out) :: names(:)
-            integer, allocatable, intent(out) :: defaults(:)
-            integer, intent(out) :: inherited_count
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine pdt_formal_chain
-        module subroutine grow_pdt_formals(names, defaults, extra)
-            character(len=64), allocatable, intent(inout) :: names(:)
-            integer, allocatable, intent(inout) :: defaults(:)
-            integer, intent(in) :: extra
-        end subroutine grow_pdt_formals
-        module subroutine pdt_actual_values(arena, &
-                                            context, &
-                                            template_index, &
-                                            actuals, &
-                                            line, &
-                                            column, &
-                                            values, &
-                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(in) :: template_index
-            integer, intent(in) :: actuals(:)
-            integer, intent(in) :: line, column
-            integer(c_int64_t), allocatable, intent(out) :: values(:)
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine pdt_actual_values
-        module subroutine pdt_template_name(arena, template_index, type_name)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: template_index
-            character(len=:), allocatable, intent(out) :: type_name
-        end subroutine pdt_template_name
         module subroutine pdt_declaration_instance(arena, &
                                                    context, &
                                                    node, &
@@ -19421,49 +11232,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine instantiate_pdt_declarations
-        module subroutine instantiate_pdt_for_declaration(arena, context, node, error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine instantiate_pdt_for_declaration
-        recursive module subroutine instantiate_pdt_layout(arena, &
-                                                           context, &
-                                                           template_index, &
-                                                           values, &
-                                                           instance_name, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: template_index
-            integer(c_int64_t), intent(in) :: values(:)
-            character(len=*), intent(in) :: instance_name
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine instantiate_pdt_layout
-        recursive module subroutine instantiate_pdt_parent(arena, &
-                                                           context, &
-                                                           template_index, &
-                                                           values, &
-                                                           inherited_count, &
-                                                           parent_instance, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: template_index
-            integer(c_int64_t), intent(in) :: values(:)
-            integer, intent(in) :: inherited_count
-            character(len=:), allocatable, intent(out) :: parent_instance
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine instantiate_pdt_parent
-        module subroutine bind_pdt_parameter(context, name, value)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer(c_int64_t), intent(in) :: value
-        end subroutine bind_pdt_parameter
-        module subroutine unbind_pdt_parameters(context, saved_symbol_count)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: saved_symbol_count
-        end subroutine unbind_pdt_parameters
     end interface
 
     interface
@@ -19476,30 +11244,6 @@ module session_program_lowering_impl
         logical module function character_length_is_len_trim(node)
             type(declaration_node), intent(in) :: node
         end function character_length_is_len_trim
-        module subroutine capture_runtime_len_trim_length(context, &
-                                                          node, &
-                                                          symbol_index, &
-                                                          error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(declaration_node), intent(in) :: node
-            integer, intent(in) :: symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine capture_runtime_len_trim_length
-        module subroutine define_runtime_length_character_local(context, &
-                                                                name, &
-                                                                source_index, &
-                                                                error_msg, &
-                                                                length_offset)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: name
-            integer, intent(in) :: source_index
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(in), optional :: length_offset
-        end subroutine define_runtime_length_character_local
-        module subroutine validate_character_length_expression(node, error_msg)
-            type(declaration_node), intent(in) :: node
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine validate_character_length_expression
         module subroutine declaration_character_length(context, &
                                                        node, &
                                                        character_length, &
@@ -19511,17 +11255,6 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             integer, intent(in), optional :: reference_index
         end subroutine declaration_character_length
-        module subroutine resolve_named_character_length(context, &
-                                                         node, &
-                                                         character_length, &
-                                                         error_msg, &
-                                                         reference_index)
-            type(lowering_context_t), intent(in) :: context
-            type(declaration_node), intent(in) :: node
-            integer, intent(out) :: character_length
-            character(len=:), allocatable, intent(out) :: error_msg
-            integer, intent(in), optional :: reference_index
-        end subroutine resolve_named_character_length
         logical module function result_length_is_local_variable(context, node)
             type(lowering_context_t), intent(in) :: context
             type(declaration_node), intent(in) :: node
@@ -19558,28 +11291,6 @@ module session_program_lowering_impl
             integer, intent(in) :: symbol_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_character_assignment
-        module subroutine lower_deferred_identifier_assignment(arena, &
-                                                               value_index, &
-                                                               context, &
-                                                               symbol_index, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_deferred_identifier_assignment
-        module subroutine copy_character_bytes_to_owned(context, &
-                                                        src_data, &
-                                                        len_i64, &
-                                                        buf, &
-                                                        error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(in) :: src_data
-            type(lr_operand_desc_t), intent(in) :: len_i64
-            type(lr_operand_desc_t), intent(out) :: buf
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine copy_character_bytes_to_owned
         recursive module subroutine concat_character_literals(arena, &
                                                               node_index, &
                                                               accumulated, &
@@ -19624,10 +11335,6 @@ module session_program_lowering_impl
             integer(c_int64_t), intent(in) :: storage_class
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine set_character_storage
-        pure module function character_expression_storage_class(context) result(storage_class)
-            type(lowering_context_t), intent(in) :: context
-            integer(c_int64_t) :: storage_class
-        end function character_expression_storage_class
         module subroutine release_owned_character_storage(context, &
                                                           symbol_index, &
                                                           error_msg)
@@ -19651,17 +11358,6 @@ module session_program_lowering_impl
             integer, intent(in) :: character_length
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine bind_fixed_character_parameter_symbol
-        module subroutine char_length_arg_symbol(arena, &
-                                                 node, &
-                                                 context, &
-                                                 symbol_index, &
-                                                 error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(in) :: context
-            integer, intent(out) :: symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine char_length_arg_symbol
         module subroutine char_length_operands(context, &
                                                symbol_index, &
                                                data_ptr, &
@@ -19673,17 +11369,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: length
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine char_length_operands
-        module subroutine lower_fixed_char_expr_assignment(arena, &
-                                                           value_index, &
-                                                           context, &
-                                                           dest_symbol_index, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: dest_symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_fixed_char_expr_assignment
         logical module function is_character_merge_call(arena, &
                                                         node_index, &
                                                         context) result(is_merge)
@@ -19691,28 +11376,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function is_character_merge_call
-        module subroutine lower_fixed_char_merge_assignment(arena, &
-                                                            assignment, &
-                                                            context, &
-                                                            dest_symbol_index, &
-                                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(assignment_node), intent(in) :: assignment
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: dest_symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_fixed_char_merge_assignment
-        module subroutine lower_merge_character_mask(arena, &
-                                                     mask_index, &
-                                                     context, &
-                                                     value, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: mask_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_merge_character_mask
         module subroutine store_fixed_character_value(context, &
                                                       dest_symbol_index, &
                                                       src_data, &
@@ -19735,17 +11398,6 @@ module session_program_lowering_impl
             integer, intent(in) :: dest_symbol_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_runtime_fixed_char_assignment
-        module subroutine lower_deferred_trim_assignment(arena, &
-                                                         trim_index, &
-                                                         context, &
-                                                         dest_symbol_index, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: trim_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: dest_symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_deferred_trim_assignment
         module subroutine lower_i32_len_intrinsic(arena, node, context, value, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node
@@ -19797,23 +11449,6 @@ module session_program_lowering_impl
             integer, intent(in) :: upper_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine reject_constant_substring_overrun
-        module subroutine constant_i64_value(arena, node_index, value, is_known)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            integer(c_int64_t), intent(out) :: value
-            logical, intent(out) :: is_known
-        end subroutine constant_i64_value
-        module subroutine lower_deferred_char_view_assignment(arena, &
-                                                              value_index, &
-                                                              context, &
-                                                              symbol_index, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: value_index
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: symbol_index
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_deferred_char_view_assignment
         module subroutine lower_character_substring_assignment(arena, &
                                                                node, &
                                                                context, &
@@ -19848,19 +11483,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function is_character_array_element
-        module subroutine char_array_element_operands(arena, &
-                                                      node, &
-                                                      context, &
-                                                      data_ptr, &
-                                                      length, &
-                                                      error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: data_ptr
-            type(lr_operand_desc_t), intent(out) :: length
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine char_array_element_operands
         logical module function is_contained_char_result_call(arena, &
                                                               node_index, &
                                                               context) result(is_call)
@@ -19920,19 +11542,6 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             character(len=*), intent(in) :: name
         end function is_named_char_call
-        module subroutine lower_achar_deferred(arena, &
-                                               node, &
-                                               context, &
-                                               out_data, &
-                                               out_length, &
-                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            type(call_or_subscript_node), intent(in) :: node
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: out_data
-            type(lr_operand_desc_t), intent(out) :: out_length
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_achar_deferred
         module subroutine lower_iachar_intrinsic(arena, node, context, value, error_msg)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node
@@ -19940,17 +11549,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_iachar_intrinsic
-        module subroutine char_literal_operands(context, &
-                                                literal_value, &
-                                                data_ptr, &
-                                                length, &
-                                                error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            character(len=*), intent(in) :: literal_value
-            type(lr_operand_desc_t), intent(out) :: data_ptr
-            type(lr_operand_desc_t), intent(out) :: length
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine char_literal_operands
         module subroutine compute_leading_blanks(context, &
                                                  data_ptr, &
                                                  length, &
@@ -19972,11 +11570,6 @@ module session_program_lowering_impl
             type(ast_arena_t), intent(in) :: arena
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine check_character_length_specs
-        module subroutine character_length_spec_reason(line, reason, column)
-            character(len=*), intent(in) :: line
-            character(len=:), allocatable, intent(out) :: reason
-            integer, intent(out) :: column
-        end subroutine character_length_spec_reason
         integer module function next_character_keyword(lowered, from) result(at)
             character(len=*), intent(in) :: lowered
             integer, intent(in) :: from
@@ -19986,46 +11579,11 @@ module session_program_lowering_impl
             integer, intent(in) :: start
             integer, intent(in) :: word_len
         end function identifier_boundary
-        module subroutine character_spec_bounds(code, start, spec_start, spec_end)
-            character(len=*), intent(in) :: code
-            integer, intent(in) :: start
-            integer, intent(out) :: spec_start
-            integer, intent(out) :: spec_end
-        end subroutine character_spec_bounds
-        module function character_length_spec_text(spec) result(text)
-            character(len=*), intent(in) :: spec
-            character(len=:), allocatable :: text
-        end function character_length_spec_text
         logical module function statement_is_implicit(lowered)
             character(len=*), intent(in) :: lowered
         end function statement_is_implicit
-        module subroutine strip_char_length_source_comment(line, code)
-            character(len=*), intent(in) :: line
-            character(len=:), allocatable, intent(out) :: code
-        end subroutine strip_char_length_source_comment
-        module function mask_string_literals(code) result(masked)
-            character(len=*), intent(in) :: code
-            character(len=:), allocatable :: masked
-        end function mask_string_literals
     end interface
     interface
-        module subroutine collect_nested_program_derived_types(arena, &
-                                                               root_index, &
-                                                               context, &
-                                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: root_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine collect_nested_program_derived_types
-        module subroutine assert_declaration_collection_complete(context, error_msg)
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine assert_declaration_collection_complete
-        module function unit_prefix_from_path(path) result(prefix)
-            character(len=*), intent(in) :: path
-            character(len=:), allocatable :: prefix
-        end function unit_prefix_from_path
         integer module function program_node_count(arena) result(count)
             type(ast_arena_t), intent(in) :: arena
         end function program_node_count
@@ -20058,66 +11616,15 @@ module session_program_lowering_impl
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index
         end function module_declaration_is_procedure
-        module subroutine unsupported_statement_node(arena, &
-                                                     node_index, &
-                                                     node_type, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            character(len=*), intent(in) :: node_type
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine unsupported_statement_node
         logical module function unit_is_procedure_only(arena, &
                                                        root_index) result(procs_only)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: root_index
         end function unit_is_procedure_only
-        module subroutine import_module_use_at_index(arena, &
-                                                     node_index, &
-                                                     context, &
-                                                     error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_module_use_at_index
-        module subroutine lower_module_unit(arena, &
-                                            mod_name, &
-                                            declaration_indices, &
-                                            procedure_indices, &
-                                            context, &
-                                            error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            character(len=*), intent(in) :: mod_name
-            integer, intent(in) :: declaration_indices(:)
-            integer, intent(in) :: procedure_indices(:)
-            type(lowering_context_t), intent(in) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_module_unit
-        recursive module subroutine lower_statement_body(arena, &
-                                                         node_index, &
-                                                         context, &
-                                                         value, &
-                                                         error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: node_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_statement_body
         logical module function unit_defines_main(arena, root_index) result(has_main)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: root_index
         end function unit_defines_main
-        module subroutine import_one_module_use_statements(arena, &
-                                                           module_index, &
-                                                           context, &
-                                                           error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: module_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_one_module_use_statements
         recursive module subroutine lower_statement(arena, &
                                                     node_index, &
                                                     context, &
@@ -20129,26 +11636,6 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: value
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_statement
-        module subroutine import_bare_module_use_dependencies(arena, &
-                                                              root_index, &
-                                                              context, &
-                                                              error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: root_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine import_bare_module_use_dependencies
-        module subroutine lower_program_return(arena, &
-                                               root_index, &
-                                               context, &
-                                               value, &
-                                               error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: root_index
-            type(lowering_context_t), intent(inout) :: context
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_program_return
         recursive module subroutine lower_statement_list(arena, &
                                                node_indices, &
                                                context, &
@@ -20162,33 +11649,6 @@ module session_program_lowering_impl
             logical, intent(out) :: terminated
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_statement_list
-        module subroutine validate_program(arena, root_index, error_msg, lazy_mode)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: root_index
-            character(len=:), allocatable, intent(out) :: error_msg
-            logical, intent(in), optional :: lazy_mode
-        end subroutine validate_program
-        module subroutine lower_program_to_liric_path(arena, &
-                                                      root_index, &
-                                                      output_path, &
-                                                      emit_executable, &
-                                                      error_msg, &
-                                                      include_paths, &
-                                                      link_objects, &
-                                                      backend, &
-                                                      opt_level, &
-                                                      lazy_mode)
-            type(ast_arena_t), target, intent(in) :: arena
-            integer, intent(in) :: root_index
-            character(len=*), intent(in) :: output_path
-            logical, intent(in) :: emit_executable
-            character(len=:), allocatable, intent(out) :: error_msg
-            character(len=*), intent(in), optional :: include_paths(:)
-            character(len=*), intent(in), optional :: link_objects(:)
-            integer, intent(in), optional :: backend
-            integer, intent(in), optional :: opt_level
-            logical, intent(in), optional :: lazy_mode
-        end subroutine lower_program_to_liric_path
         module subroutine lower_program_to_liric_exe(arena, &
                                                      root_index, &
                                                      output_path, &

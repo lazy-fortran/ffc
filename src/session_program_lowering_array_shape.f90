@@ -144,7 +144,7 @@ contains
         end select
     end function bound_expr_references_variable
 
-    module function bound_identifier_references_variable(arena, idx, context) &
+    function bound_identifier_references_variable(arena, idx, context) &
         result(has_var)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: idx
@@ -174,7 +174,7 @@ contains
         if (iso_fortran_env_kind_value(id_name, kind_value)) has_var = .false.
     end function bound_identifier_references_variable
 
-    module function declaration_bound_is_variable_driven(node, context) &
+    function declaration_bound_is_variable_driven(node, context) &
             result(is_var)
         type(declaration_node), intent(in) :: node
         type(lowering_context_t), intent(in) :: context

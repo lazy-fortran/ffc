@@ -119,7 +119,7 @@ contains
     ! Evaluate an operand of a complex(4) binary combination: route through
     ! eval_c4_rhs when it is genuinely complex, otherwise widen the real value
     ! with a zero imaginary part.
-    recursive module subroutine eval_c4_operand(arena, node_index, context, re_val, &
+    recursive subroutine eval_c4_operand(arena, node_index, context, re_val, &
                                          im_val, error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
@@ -137,7 +137,7 @@ contains
         im_val = liric_f32_immediate(context%session, 0.0_c_float)
     end subroutine eval_c4_operand
 
-    recursive module subroutine eval_c8_operand(arena, node_index, context, re_val, &
+    recursive subroutine eval_c8_operand(arena, node_index, context, re_val, &
                                          im_val, error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
@@ -160,7 +160,7 @@ contains
     ! literal/real-to-complex forms accept integer or wider-precision operands.
     ! Unknown kinds fall through to the plain f32 path, which either handles the
     ! node or emits the existing unsupported-form error (no new hard failure).
-    module subroutine lower_real_component_f32(arena, node_index, context, value, &
+    subroutine lower_real_component_f32(arena, node_index, context, value, &
                                         error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
@@ -189,7 +189,7 @@ contains
         end select
     end subroutine lower_real_component_f32
 
-    module subroutine lower_real_component_f64(arena, node_index, context, value, &
+    subroutine lower_real_component_f64(arena, node_index, context, value, &
                                         error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
@@ -572,7 +572,7 @@ contains
                                         im_val, error_msg)) return
     end subroutine complex_combine_c4
 
-    module subroutine complex_denom_c4(context, cr, ci, denom, error_msg)
+    subroutine complex_denom_c4(context, cr, ci, denom, error_msg)
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(in) :: cr, ci
         type(lr_operand_desc_t), intent(out) :: denom
@@ -633,7 +633,7 @@ contains
                                         im_val, error_msg)) return
     end subroutine complex_combine_c8
 
-    module subroutine complex_denom_c8(context, cr, ci, denom, error_msg)
+    subroutine complex_denom_c8(context, cr, ci, denom, error_msg)
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(in) :: cr, ci
         type(lr_operand_desc_t), intent(out) :: denom
@@ -650,7 +650,7 @@ contains
 
     ! Load the re/im components of a complex identifier rhs of want_kind.
     ! is_f32 selects f32 vs f64 component loads.
-    module subroutine load_complex_identifier(arena, rhs_index, context, want_kind, &
+    subroutine load_complex_identifier(arena, rhs_index, context, want_kind, &
                                        is_f32, re_val, im_val, error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: rhs_index, want_kind
@@ -701,7 +701,7 @@ contains
     ! target): a keyword kind= argument, which fortfront keeps as a keyword
     ! assignment node, or a third positional argument. Any other keyword argument
     ! makes the recognizer decline.
-    module function cmplx_call_args(arena, node_index, re_arg, im_arg) &
+    function cmplx_call_args(arena, node_index, re_arg, im_arg) &
         result(is_call)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
@@ -746,7 +746,7 @@ contains
     ! True when arg_index is a keyword actual argument (name=value), which
     ! fortfront keeps as a keyword assignment node; kw_name is the lowercased
     ! keyword name.
-    module function keyword_arg_name(arena, arg_index, kw_name) result(is_kw)
+    function keyword_arg_name(arena, arg_index, kw_name) result(is_kw)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: arg_index
         character(len=:), allocatable, intent(out) :: kw_name
@@ -772,7 +772,7 @@ contains
 
     ! Recognize a conjg()/dconjg() intrinsic call with a single argument; arg
     ! is that argument's node index.
-    module function conjg_call_arg(arena, node_index, arg) result(is_call)
+    function conjg_call_arg(arena, node_index, arg) result(is_call)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         integer, intent(out) :: arg
@@ -853,7 +853,7 @@ contains
     end function is_complex_component_extract
 
     ! True when node_index is a complex(want_kind) array element access x(i).
-    module function is_complex_array_element_arg(arena, node_index, context, &
+    function is_complex_array_element_arg(arena, node_index, context, &
                                                   want_kind) result(matches)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
@@ -879,7 +879,7 @@ contains
 
     ! Lower real(z)/aimag(z) by loading the matching component slot of the
     ! complex symbol. is_f32 selects f32 vs f64 component loads.
-    module subroutine lower_complex_component_extract(arena, node, context, &
+    subroutine lower_complex_component_extract(arena, node, context, &
                                                is_f32, value, error_msg)
         type(ast_arena_t), intent(in) :: arena
         type(call_or_subscript_node), intent(in) :: node
@@ -958,7 +958,7 @@ contains
 
     ! Lower real(x(i))/aimag(x(i)) for a complex array element by loading the
     ! wanted component of the element's re/im GEP addresses.
-    module subroutine lower_complex_array_element_extract(arena, elem_index, context, &
+    subroutine lower_complex_array_element_extract(arena, elem_index, context, &
                                                    is_f32, want_imag, value, &
                                                    error_msg)
         type(ast_arena_t), intent(in) :: arena
@@ -998,7 +998,7 @@ contains
     ! component access to the single f32/f64 slot address it names. matched is
     ! .false. with an empty error_msg when the node is not a complex re/im
     ! component, so the caller falls through to the derived-type component path.
-    module subroutine resolve_complex_component_slot(arena, comp_node, context, &
+    subroutine resolve_complex_component_slot(arena, comp_node, context, &
                                               is_f32, addr, matched, error_msg)
         type(ast_arena_t), intent(in) :: arena
         type(component_access_node), intent(in) :: comp_node

@@ -755,7 +755,7 @@ contains
         end select
     end function emit_carried_copy
 
-    module function is_i32_like_kind(value_kind)
+    function is_i32_like_kind(value_kind)
         logical :: is_i32_like_kind
         integer, intent(in) :: value_kind
 
@@ -787,7 +787,7 @@ contains
         end if
     end subroutine reserve_backedge_value
 
-    module subroutine lower_do_condition(context, loop_symbol_index, end_value, &
+    subroutine lower_do_condition(context, loop_symbol_index, end_value, &
             step_value, condition, error_msg)
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: loop_symbol_index
@@ -807,7 +807,7 @@ contains
             end_value, condition, error_msg)) return
     end subroutine lower_do_condition
 
-    module subroutine resolve_do_step(arena, step_expr_index, context, step_value, &
+    subroutine resolve_do_step(arena, step_expr_index, context, step_value, &
             step_operand, step_is_runtime, error_msg)
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: step_expr_index
@@ -848,7 +848,7 @@ contains
             error_msg)
     end subroutine resolve_do_step
 
-    module subroutine lower_do_condition_runtime(context, loop_symbol_index, &
+    subroutine lower_do_condition_runtime(context, loop_symbol_index, &
             end_value, step_operand, condition, &
             error_msg)
         type(lowering_context_t), intent(inout) :: context
@@ -926,7 +926,7 @@ contains
             'supports literal steps', error_msg)
     end subroutine parse_i32_constant
 
-    module function is_zero_i32_literal(arena, node_index)
+    function is_zero_i32_literal(arena, node_index)
         logical :: is_zero_i32_literal
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
