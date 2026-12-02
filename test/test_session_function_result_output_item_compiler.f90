@@ -12,7 +12,7 @@ end module ffc_case_test_session_function_result_output_item_compiler
 subroutine case_test_session_function_result_output_item_compiler()
     ! A contained function's RESULT variable is an ordinary output-list item.
     ! An unrelated external procedure name remains an invalid bare item.
-    use ffc_test_support, only: expect_output_matches_gfortran, &
+    use ffc_test_support, only: scratch_path, expect_output_matches_gfortran, &
         expect_error_contains
     implicit none
     save
@@ -40,6 +40,6 @@ subroutine case_test_session_function_result_output_item_compiler()
             'function_result_output_item')) stop 1
     if (.not. expect_error_contains(negative_source, &
             'integer identifier was not declared: ext', &
-            '/var/tmp/ert/ffc_issue581_external_output_item')) stop 1
+            scratch_path('ffc_issue581_external_output_item'))) stop 1
     print *, 'PASS: result output item accepted; external name rejected'
 end subroutine case_test_session_function_result_output_item_compiler

@@ -17,6 +17,7 @@ subroutine case_test_session_select_type_array_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -63,7 +64,7 @@ contains
         integer :: unit, exit_stat, status
 
         test_array_section = .false.
-        base = '/var/tmp/ert/ffc_select_type_array_section'
+        base = scratch_path('ffc_select_type_array_section')
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'

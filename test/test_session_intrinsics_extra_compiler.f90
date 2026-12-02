@@ -13,6 +13,7 @@ subroutine case_test_session_intrinsics_extra_compiler()
     use fortfront_compiler, only: compile_frontend_from_string, &
         compiler_frontend_options_t, compiler_frontend_result_t
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -46,8 +47,7 @@ contains
         integer :: unit, exit_stat, diff_status
 
         matches_gfortran = .false.
-        call execute_command_line('mkdir -p /var/tmp/ert')
-        base = '/var/tmp/ert/ffc_intrinsics_extra_differential'
+        base = scratch_path('ffc_intrinsics_extra_differential')
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gfortran'

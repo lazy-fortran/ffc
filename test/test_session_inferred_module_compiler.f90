@@ -16,6 +16,7 @@ subroutine case_test_session_inferred_module_compiler()
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, INPUT_MODE_LAZY
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -33,14 +34,13 @@ subroutine case_test_session_inferred_module_compiler()
         '  k = i + j'//new_line('a')// &
         '  print *, k'//new_line('a')// &
         'end program main'
-    base = '/var/tmp/ert/ffc_inferred_module_oracle'
+    base = scratch_path('ffc_inferred_module_oracle')
     src = base//'.f90'
     exe = base//'.ffc'
     reference = base//'.gfortran'
     ffc_out = base//'.ffc.out'
     reference_out = base//'.gfortran.out'
 
-    call execute_command_line('mkdir -p /var/tmp/ert')
     call execute_command_line('rm -f '//src//' '//exe//' '//reference//' '// &
         ffc_out//' '//reference_out)
     options = compiler_frontend_options_t()

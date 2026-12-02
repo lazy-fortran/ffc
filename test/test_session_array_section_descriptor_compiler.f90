@@ -17,7 +17,7 @@ subroutine case_test_session_array_section_descriptor_compiler()
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
-    use ffc_test_support, only: expect_error_contains, expect_stderr_and_exit
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_stderr_and_exit
     use session_program_lowering, only: lower_program_to_liric_exe
     use iso_c_binding, only: c_int
     implicit none
@@ -196,7 +196,7 @@ subroutine case_test_session_array_section_descriptor_compiler()
     process_id = ffc_getpid()
     call system_clock(clock_count)
     write (process_tag, '(I0,"_",I0)') process_id, clock_count
-    artifact_root = '/var/tmp/ert/ffc_array_section_descriptor_'//trim(process_tag)
+    artifact_root = scratch_path('ffc_array_section_descriptor_')//trim(process_tag)
 
     print *, '=== array-section descriptor/view compiler test ==='
     if (.not. matches_gfortran()) stop 1

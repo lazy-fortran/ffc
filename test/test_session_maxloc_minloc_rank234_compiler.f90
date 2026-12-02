@@ -13,6 +13,7 @@ subroutine case_test_session_maxloc_minloc_rank234_compiler()
     use fortfront_compiler, only: compile_frontend_from_string, &
         compiler_frontend_options_t, compiler_frontend_result_t
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -65,11 +66,11 @@ subroutine case_test_session_maxloc_minloc_rank234_compiler()
 
     print *, '=== direct session rank-2/3/4 MAXLOC/MINLOC test ==='
     all_passed = matches_gfortran(rank2_source, &
-        '/var/tmp/ert/ffc_maxloc_minloc_rank2')
+        scratch_path('ffc_maxloc_minloc_rank2'))
     all_passed = matches_gfortran(rank3_source, &
-        '/var/tmp/ert/ffc_maxloc_minloc_rank3') .and. all_passed
+        scratch_path('ffc_maxloc_minloc_rank3')) .and. all_passed
     all_passed = matches_gfortran(rank4_source, &
-        '/var/tmp/ert/ffc_maxloc_minloc_rank4') .and. all_passed
+        scratch_path('ffc_maxloc_minloc_rank4')) .and. all_passed
     if (.not. all_passed) stop 1
     print *, 'PASS: rank-2/3/4 coordinate vectors match gfortran'
 

@@ -16,6 +16,7 @@ subroutine case_test_session_read_fmod_compiler()
     use session_program_lowering, only: lower_program_to_liric_exe, &
         lower_program_to_liric_object
     use ffc_module_artefact, only: module_info_t, write_fmod, read_fmod
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -321,11 +322,12 @@ contains
         ! its dummies has a derived type that the direct backend cannot pass.
         ! The defining and consuming units are separate invocations, so this
         ! catches the function-only variant of #584's module-boundary bug.
-        character(len=*), parameter :: dir = '/var/tmp/ert/ffc_fmod584_function'
-        character(len=*), parameter :: log_path = dir//'/log'
+        character(len=:), allocatable :: dir, log_path
         integer :: status, exit_stat, cmd_stat
 
         ok = .false.
+        dir = scratch_path('ffc_fmod584_function')
+        log_path = dir//'/log'
         status = run_separate_compilation(dir, &
             'module fmod584_function'//new_line('a')// &
             '  implicit none'//new_line('a')// &

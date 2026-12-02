@@ -17,7 +17,7 @@ subroutine case_test_session_runtime_count_compiler()
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     use session_program_lowering, only: lower_program_to_liric_exe
     implicit none
     save
@@ -126,10 +126,10 @@ subroutine case_test_session_runtime_count_compiler()
     if (.not. test_rank5_refusal(rank5_source)) all_passed = .false.
     if (.not. test_refusal(dim_source, &
             'count requires exactly one logical array argument; DIM and KIND forms are not supported', &
-            '/var/tmp/ert/ffc_runtime_count_dim')) all_passed = .false.
+            scratch_path('ffc_runtime_count_dim'))) all_passed = .false.
     if (.not. test_refusal(kind_source, &
             'count requires exactly one logical array argument; DIM and KIND forms are not supported', &
-            '/var/tmp/ert/ffc_runtime_count_kind')) all_passed = .false.
+            scratch_path('ffc_runtime_count_kind'))) all_passed = .false.
     if (.not. all_passed) stop 1
     print *, 'PASS: runtime COUNT matches gfortran; unsupported ranks/forms refused'
 
@@ -145,7 +145,7 @@ contains
         integer :: unit, exit_stat, diff_status
 
         ok = .false.
-        base = '/var/tmp/ert/ffc_runtime_count'
+        base = scratch_path('ffc_runtime_count')
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gfortran'
@@ -206,14 +206,14 @@ contains
 
     logical function test_rank5_refusal(program_source) result(ok)
         character(len=*), intent(in) :: program_source
-        character(len=*), parameter :: base = &
-            '/var/tmp/ert/ffc_runtime_count_rank5_refusal'
-        character(len=*), parameter :: src = base//'.f90'
-        character(len=*), parameter :: ref = base//'.gfortran'
-        character(len=*), parameter :: exe = base//'.ffc'
+        character(len=:), allocatable :: base, src, ref, exe
         character(len=:), allocatable :: error_msg
         integer :: unit, exit_stat
 
+        base = scratch_path('ffc_runtime_count_rank5_refusal')
+        src = base//'.f90'
+        ref = base//'.gfortran'
+        exe = base//'.ffc'
         ok = .false.
         open (newunit=unit, file=src, status='replace', action='write')
         write (unit, '(A)') program_source

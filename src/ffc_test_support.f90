@@ -30,6 +30,8 @@ module ffc_test_support
     public :: expect_error_lacks
     ! Lets a test keep the emitted executable and inspect it (#565).
     public :: compile_to_exe
+    ! Tests put their artifacts under TMPDIR, which exists on every host.
+    public :: scratch_path
 
 contains
 

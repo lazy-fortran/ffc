@@ -13,7 +13,7 @@ subroutine case_test_session_logical_result_call_compiler()
     ! Regression for #576.  This is the standard-Fortran equivalent emitted
     ! from issue_2064's Lazy source: a contained logical function result is
     ! used in an assignment after a compound comparison.
-    use ffc_test_support, only: expect_output
+    use ffc_test_support, only: scratch_path, expect_output
     implicit none
     save
 
@@ -38,6 +38,6 @@ subroutine case_test_session_logical_result_call_compiler()
     if (.not. expect_output(source, &
             ' In range: T'//new_line('a')// &
             ' Out of range: F'//new_line('a'), &
-            '/var/tmp/ert/ffc_issue576_logical_result_call')) stop 1
+            scratch_path('ffc_issue576_logical_result_call'))) stop 1
     print *, 'PASS: contained logical function results lower without a crash'
 end subroutine case_test_session_logical_result_call_compiler

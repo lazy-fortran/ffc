@@ -13,7 +13,7 @@ subroutine case_test_session_nested_do_tail_compiler()
     ! Regression for #626: a statement after a nested DO in a contained
     ! procedure must remain in the procedure body and execute exactly once.
     ! The gfortran executable is the independent behavioural oracle.
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     implicit none
     save
 
@@ -40,15 +40,14 @@ subroutine case_test_session_nested_do_tail_compiler()
         'end program main'//new_line('a')
 
     character(len=:), allocatable :: error_msg, actual, reference
-    character(len=*), parameter :: exe = '/var/tmp/ert/ffc_issue626_nested_do'
-    character(len=*), parameter :: ref = '/var/tmp/ert/ffc_issue626_nested_do_gfortran'
-    character(len=*), parameter :: src = '/var/tmp/ert/ffc_issue626_nested_do.f90'
-    character(len=*), parameter :: actual_out = '/var/tmp/ert/ffc_issue626_nested_do.out'
-    character(len=*), parameter :: ref_out = '/var/tmp/ert/ffc_issue626_nested_do_gfortran.out'
+    character(len=:), allocatable :: exe, ref, src, actual_out, ref_out
     integer :: cmd_stat, exit_stat
 
-    call execute_command_line('mkdir -p /var/tmp/ert', cmdstat=cmd_stat)
-    if (cmd_stat /= 0) error stop 1
+    exe = scratch_path('ffc_issue626_nested_do')
+    ref = scratch_path('ffc_issue626_nested_do_gfortran')
+    src = scratch_path('ffc_issue626_nested_do.f90')
+    actual_out = scratch_path('ffc_issue626_nested_do.out')
+    ref_out = scratch_path('ffc_issue626_nested_do_gfortran.out')
     call write_source(src)
     call execute_command_line('gfortran -w '//src//' -o '//ref, &
         exitstat=exit_stat, cmdstat=cmd_stat)

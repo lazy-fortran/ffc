@@ -18,6 +18,7 @@ subroutine case_test_session_nested_character_substring_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -73,8 +74,7 @@ contains
         integer :: unit, exit_stat, status
 
         matches_gfortran = .false.
-        call execute_command_line('mkdir -p /var/tmp/ert')
-        base = '/var/tmp/ert/ffc_issue669_'//trim(stem)
+        base = scratch_path('ffc_issue669_')//trim(stem)
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gf'

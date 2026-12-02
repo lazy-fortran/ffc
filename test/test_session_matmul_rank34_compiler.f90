@@ -16,6 +16,7 @@ subroutine case_test_session_matmul_rank34_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -64,7 +65,7 @@ contains
             'end program main'
 
         test_rank3_actual = matches_gfortran(source, &
-            '/var/tmp/ert/ffc_session_matmul_rank3_test')
+            scratch_path('ffc_session_matmul_rank3_test'))
     end function test_rank3_actual
 
     logical function test_rank4_actual()
@@ -104,7 +105,7 @@ contains
             'end program main'
 
         test_rank4_actual = matches_gfortran(source, &
-            '/var/tmp/ert/ffc_session_matmul_rank4_test')
+            scratch_path('ffc_session_matmul_rank4_test'))
     end function test_rank4_actual
 
     logical function matches_gfortran(source, base)

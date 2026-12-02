@@ -16,7 +16,7 @@ subroutine case_test_session_runtime_norm2_compiler()
     use fortfront_compiler, only: compiler_frontend_options_t, &
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
-    use ffc_test_support, only: compile_to_exe
+    use ffc_test_support, only: scratch_path, compile_to_exe
     use session_program_lowering, only: lower_program_to_liric_exe
     implicit none
     save
@@ -98,13 +98,13 @@ subroutine case_test_session_runtime_norm2_compiler()
     all_passed = matches_gfortran(source)
     if (.not. test_refusal(rank5_source, &
         'runtime-sized array supports ranks 1 through 4 only', &
-        '/var/tmp/ert/ffc_runtime_norm2_rank5', .true.)) all_passed = .false.
+        scratch_path('ffc_runtime_norm2_rank5'), .true.)) all_passed = .false.
     if (.not. test_refusal(dim_source, &
         'norm2 supports exactly one real array argument; DIM and KIND forms are not supported', &
-        '/var/tmp/ert/ffc_runtime_norm2_dim', .true.)) all_passed = .false.
+        scratch_path('ffc_runtime_norm2_dim'), .true.)) all_passed = .false.
     if (.not. test_refusal(kind_source, &
         'norm2 supports exactly one real array argument; DIM and KIND forms are not supported', &
-        '/var/tmp/ert/ffc_runtime_norm2_kind', .false.)) all_passed = .false.
+        scratch_path('ffc_runtime_norm2_kind'), .false.)) all_passed = .false.
     if (.not. all_passed) stop 1
     print *, 'PASS: runtime NORM2 matches gfortran; rank/DIM/KIND boundaries refused'
 
@@ -120,7 +120,7 @@ contains
         integer :: unit, exit_stat, diff_status
 
         ok = .false.
-        base = '/var/tmp/ert/ffc_runtime_norm2'
+        base = scratch_path('ffc_runtime_norm2')
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gfortran'

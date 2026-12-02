@@ -14,6 +14,7 @@ subroutine case_test_session_runtime_array_section_rank34_compiler()
         compiler_frontend_result_t, compile_frontend_from_string, &
         INPUT_MODE_STANDARD
     use session_program_lowering, only: lower_program_to_liric_exe
+    use ffc_test_support, only: scratch_path
     implicit none
     save
 
@@ -59,7 +60,7 @@ contains
         integer :: unit, exit_stat, diff_status
 
         ok = .false.
-        base = '/var/tmp/ert/ffc_runtime_section_rank34'
+        base = scratch_path('ffc_runtime_section_rank34')
         src = base//'.f90'
         exe = base//'.ffc'
         ref = base//'.gfortran'

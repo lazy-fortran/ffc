@@ -10,7 +10,7 @@ module ffc_case_test_session_associate_selectors_compiler
 end module ffc_case_test_session_associate_selectors_compiler
 
 subroutine case_test_session_associate_selectors_compiler()
-    use ffc_test_support, only: expect_error_contains, expect_exit_status
+    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status
     implicit none
     save
 
@@ -203,7 +203,7 @@ contains
             'end program main'
 
         test_nested_associate_local_dummy = expect_exit_status( &
-            source, 42, '/var/tmp/ert/ffc_session_nested_associate_dummy')
+            source, 42, scratch_path('ffc_session_nested_associate_dummy'))
     end function test_nested_associate_local_dummy
 
 end subroutine case_test_session_associate_selectors_compiler
