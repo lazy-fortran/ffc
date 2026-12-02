@@ -1,4 +1,8 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_scalar_reduction_compiler, only: &
+        case_test_session_scalar_reduction_compiler
+    use ffc_case_test_session_scope_binding_negative_control_compiler, only: &
+        case_test_session_scope_binding_negative_control_compiler
     use ffc_case_test_session_scope_resolution_compiler, only: &
         case_test_session_scope_resolution_compiler
     use ffc_case_test_session_scratch_unit_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_14
         case_test_session_target_attribute_compiler
     use ffc_case_test_session_timing_intrinsics_compiler, only: &
         case_test_session_timing_intrinsics_compiler
-    use ffc_case_test_session_transfer_array_compiler, only: &
-        case_test_session_transfer_array_compiler
-    use ffc_case_test_session_transfer_compiler, only: &
-        case_test_session_transfer_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_scalar_reduction_compiler")
+            call case_test_session_scalar_reduction_compiler()
+        case ("test_session_scope_binding_negative_control_compiler")
+            call case_test_session_scope_binding_negative_control_compiler()
         case ("test_session_scope_resolution_compiler")
             call case_test_session_scope_resolution_compiler()
         case ("test_session_scratch_unit_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_target_attribute_compiler()
         case ("test_session_timing_intrinsics_compiler")
             call case_test_session_timing_intrinsics_compiler()
-        case ("test_session_transfer_array_compiler")
-            call case_test_session_transfer_array_compiler()
-        case ("test_session_transfer_compiler")
-            call case_test_session_transfer_compiler()
         case default
             matched = .false.
         end select

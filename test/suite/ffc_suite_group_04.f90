@@ -21,6 +21,8 @@ module ffc_suite_group_04
         case_test_session_cli_include_paths
     use ffc_case_test_session_close_status_compiler, only: &
         case_test_session_close_status_compiler
+    use ffc_case_test_session_collectives_compiler, only: &
+        case_test_session_collectives_compiler
     use ffc_case_test_session_command_argument_compiler, only: &
         case_test_session_command_argument_compiler
     use ffc_case_test_session_common_mixed_layout_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_04
         case_test_session_contained_call_operand_compiler
     use ffc_case_test_session_container_contained_fn_compiler, only: &
         case_test_session_container_contained_fn_compiler
-    use ffc_case_test_session_corpus_gaps_609_compiler, only: &
-        case_test_session_corpus_gaps_609_compiler
     implicit none
     private
     public :: run_group
@@ -95,6 +95,8 @@ contains
             call case_test_session_cli_include_paths()
         case ("test_session_close_status_compiler")
             call case_test_session_close_status_compiler()
+        case ("test_session_collectives_compiler")
+            call case_test_session_collectives_compiler()
         case ("test_session_command_argument_compiler")
             call case_test_session_command_argument_compiler()
         case ("test_session_common_mixed_layout_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_contained_call_operand_compiler()
         case ("test_session_container_contained_fn_compiler")
             call case_test_session_container_contained_fn_compiler()
-        case ("test_session_corpus_gaps_609_compiler")
-            call case_test_session_corpus_gaps_609_compiler()
         case default
             matched = .false.
         end select

@@ -1,4 +1,6 @@
 module ffc_suite_group_07
+    use ffc_case_test_session_forall_compiler, only: &
+        case_test_session_forall_compiler
     use ffc_case_test_session_formatted_output_compiler, only: &
         case_test_session_formatted_output_compiler
     use ffc_case_test_session_formatted_print_compiler, only: &
@@ -61,10 +63,6 @@ module ffc_suite_group_07
         case_test_session_integer8_array_reduction_compiler
     use ffc_case_test_session_integer8_function_compiler, only: &
         case_test_session_integer8_function_compiler
-    use ffc_case_test_session_integer8_loop_accumulation_compiler, only: &
-        case_test_session_integer8_loop_accumulation_compiler
-    use ffc_case_test_session_integer_call_real_operand_compiler, only: &
-        case_test_session_integer_call_real_operand_compiler
     implicit none
     private
     public :: run_group
@@ -75,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_forall_compiler")
+            call case_test_session_forall_compiler()
         case ("test_session_formatted_output_compiler")
             call case_test_session_formatted_output_compiler()
         case ("test_session_formatted_print_compiler")
@@ -137,10 +137,6 @@ contains
             call case_test_session_integer8_array_reduction_compiler()
         case ("test_session_integer8_function_compiler")
             call case_test_session_integer8_function_compiler()
-        case ("test_session_integer8_loop_accumulation_compiler")
-            call case_test_session_integer8_loop_accumulation_compiler()
-        case ("test_session_integer_call_real_operand_compiler")
-            call case_test_session_integer_call_real_operand_compiler()
         case default
             matched = .false.
         end select

@@ -1,4 +1,8 @@
 module ffc_suite_group_15
+    use ffc_case_test_session_transfer_array_compiler, only: &
+        case_test_session_transfer_array_compiler
+    use ffc_case_test_session_transfer_compiler, only: &
+        case_test_session_transfer_compiler
     use ffc_case_test_session_transfer_descriptor_compiler, only: &
         case_test_session_transfer_descriptor_compiler
     use ffc_case_test_session_type_bound_compiler, only: &
@@ -65,6 +69,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_transfer_array_compiler")
+            call case_test_session_transfer_array_compiler()
+        case ("test_session_transfer_compiler")
+            call case_test_session_transfer_compiler()
         case ("test_session_transfer_descriptor_compiler")
             call case_test_session_transfer_descriptor_compiler()
         case ("test_session_type_bound_compiler")
