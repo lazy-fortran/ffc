@@ -57,6 +57,34 @@ subroutine case_test_session_implicit_function_result_compiler()
         'end program main', &
         'implicit_real')) all_passed = .false.
 
+    ! Undeclared locals take their letter's type, not the assigned value's.
+    if (.not. matches_gfortran( &
+        'program main'//new_line('a')// &
+        '  k = 2.7'//new_line('a')// &
+        '  x = 3'//new_line('a')// &
+        '  print *, k, x'//new_line('a')// &
+        '  call s(4)'//new_line('a')// &
+        'end program main'//new_line('a')// &
+        'subroutine s(n)'//new_line('a')// &
+        '  dimension v(2)'//new_line('a')// &
+        '  y = n / 3'//new_line('a')// &
+        '  do i = 1, 2'//new_line('a')// &
+        '    v(i) = n * i / 3'//new_line('a')// &
+        '  end do'//new_line('a')// &
+        '  print *, y, v'//new_line('a')// &
+        'end subroutine s', &
+        'implicit_locals')) all_passed = .false.
+
+    ! IMPLICIT statements change the letter map.
+    if (.not. matches_gfortran( &
+        'program main'//new_line('a')// &
+        '  implicit integer (z), double precision (d)'//new_line('a')// &
+        '  z = 7.9'//new_line('a')// &
+        '  d = 1.0d0 / 3.0d0'//new_line('a')// &
+        '  print *, z, d'//new_line('a')// &
+        'end program main', &
+        'implicit_statement')) all_passed = .false.
+
     if (.not. all_passed) stop 1
     print *, 'PASS: implicitly-typed function results lower through '// &
         'direct LIRIC session'
