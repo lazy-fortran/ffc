@@ -3,10 +3,7 @@
 # Format: path # owner=ORG/REPO#N; reason=text
 any_01.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 associate_14.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
-asynchronous_01.f90 # owner=lazy-fortran/ffc#933; reason=unformatted logical kinds and ASYNCHRONOUS=, fixed after the epoch
 class_procedure_args_01.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
-data_05.f90 # owner=lazy-fortran/fortfront#3079; reason=standard implicit typing regression, fixed in the queued FortFront PR
-data_08.f90 # owner=lazy-fortran/fortfront#3079; reason=standard implicit typing regression, fixed in the queued FortFront PR
 derived_types_03.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 derived_types_103.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 derived_types_121.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
@@ -16,24 +13,15 @@ derived_types_50.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 De
 doloop_05.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 file_24.f90 # owner=lazy-fortran/ffc#932; reason=gfortran runtime error locator and backtrace compared, fixed after the epoch
 file_open_04.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-functions_10.f90 # owner=lazy-fortran/ffc#540; reason=function results are never defined; noref=undefined-runtime-value applies from the next epoch
-gpu_metal_07.f90 # owner=lazy-fortran/fortfront#3082; reason=array element typed from subscripts, fixed in the queued FortFront PR
-gpu_metal_10.f90 # owner=lazy-fortran/fortfront#3082; reason=array element typed from subscripts, fixed in the queued FortFront PR
-gpu_metal_12.f90 # owner=lazy-fortran/fortfront#3082; reason=array element typed from subscripts, fixed in the queued FortFront PR
-gpu_metal_15.f90 # owner=lazy-fortran/fortfront#3082; reason=array element typed from subscripts, fixed in the queued FortFront PR
-gpu_metal_153.f90 # owner=lazy-fortran/fortfront#3082; reason=array element typed from subscripts, fixed in the queued FortFront PR
 gpu_metal_96.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 if_04.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-implicit_interface_14.f90 # owner=lazy-fortran/fortfront#3079; reason=standard implicit typing regression, fixed in the queued FortFront PR
 integer_bin_op_dim_external_module.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 interface_05.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 intrinsics_05.f90 # owner=lazy-fortran/ffc#935; reason=real(4) libm result differs from folded gfortran value on glibc 2.36
 intrinsics_102.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 intrinsics_18.f90 # owner=lazy-fortran/ffc#935; reason=real(4) libm result differs from folded gfortran value on glibc 2.36
 intrinsics_71.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-iso_c_binding_01.f90 # owner=lazy-fortran/fortfront#3079; reason=standard implicit typing regression, fixed in the queued FortFront PR
 logical_arrays_logical_binop_01.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-logical_kind_01.f90 # owner=lazy-fortran/ffc#933; reason=unformatted logical kinds and ASYNCHRONOUS=, fixed after the epoch
 matmul_05.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 matrix_02_matmul.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 modules_24.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
@@ -46,7 +34,6 @@ read_46.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December ep
 recursion_01.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 select_rank_18.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 separate_compilation_41.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-string_06.f90 # owner=lazy-fortran/fortfront#3079; reason=standard implicit typing regression, fixed in the queued FortFront PR
 submodule_02.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 write_14.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 write_implied_do_1.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
