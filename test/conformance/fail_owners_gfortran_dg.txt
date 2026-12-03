@@ -1,30 +1,53 @@
 # Current full-epoch FAIL owners for gfortran-dg.
 # Untriaged failures remain FAIL; ownership does not reclassify them as XFAIL.
 # Format: path # owner=ORG/REPO#N; reason=text
-achar_2.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 aliasing_dummy_5.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 alloc_comp_assign_3.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+allocatable_function_6.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
+allocate_with_source_4.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+ambiguous_reference_1.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 arrayio_4.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+associate_50.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 bind_c_usage_21.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 bind_c_usage_29.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+binding_label_tests_27.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 binding_label_tests_38.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+char_array_constructor_3.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 character_assign_1.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+class_65.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
+coarray_allocate_11.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+common_3.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+conflicts_2.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+continuation_2.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+dec_exp_3.f90 # owner=lazy-fortran/ffc#932; reason=gfortran runtime error locator and backtrace compared, fixed after the epoch
 deferred_character_20.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+dependency_57.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 directive_unroll_5.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 do_check_13.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+do_check_16.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 do_check_6.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+do_iterator.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 dtio_11.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 dummy_derived_typed.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 dummy_procedure_10.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 dummy_procedure_6.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 empty_derived_type_2.f90 # owner=lazy-fortran/ffc#581; reason=enforce derived-type definition constraints
-entry_18.f90 # owner=lazy-fortran/ffc#456; reason=owns preregistration and lowering of ENTRY names and shared bodies
+fmt_error.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+fmt_read_2.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+forall_18.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+generic_6.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 hollerith.f90 # scope=legacy; reason=deleted Hollerith storage and FORMAT extension
 hollerith2.f90 # scope=legacy; reason=deleted Hollerith named-constant extension
 hollerith_to_char_parameter_2.f90 # scope=legacy; reason=deleted Hollerith named-constant extension
 host_assoc_call_3.f90 # owner=lazy-fortran/ffc#584; reason=owns host references and local shadowing of USE-associated procedures
+host_assoc_function_5.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
+implicit_13.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 inline_sum_2.f90 # owner=lazy-fortran/ffc#337; reason=capture dummy-bound extents on entry
+intent_out_13.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 intent_used_1.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+interface_14.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
+internal_readwrite_4.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
+io_constraints_9.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 iomsg_1.f90 # owner=lazy-fortran/ffc#628; reason=owns stable IOSTAT/IOMSG results for EOF, invalid unit, OPEN, and CLOSE
 linked_list_1.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 logical_comp.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
@@ -41,21 +64,27 @@ pointer_array_8.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failur
 pointer_intent_8.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr100551.f90 # owner=lazy-fortran/ffc#579; reason=INT actual to CLASS(*) dummy is misclassified as a real(4) function call
 pr102332.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+pr102597.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 pr106946.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr107821.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 pr109512.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr115260.f90 # owner=lazy-fortran/ffc#422; reason=deduplicate derived array declaration collection
+pr121627.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 pr122513-2.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+pr123952.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 pr36192.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr45337_2.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+pr56852.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 pr64925.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr66107.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 pr66979.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr67939.f90 # owner=lazy-fortran/ffc#540; reason=lower structured DATA initialization
+pr68055.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 pr69398.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr77506.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 pr79524.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 pr80752.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+pr85542.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 pr85877.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 pr93497.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 pr94030_1.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
@@ -65,20 +94,26 @@ proc_decl_10.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure p
 proc_decl_30.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 proc_decl_9.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 proc_ptr_comp_22.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+proc_ptr_comp_39.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+proc_ptr_comp_43.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 proc_ptr_comp_8.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 protected_10.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pure_initializer_2.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+recursive_check_2.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 select_6.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 select_type_32.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 select_type_40.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+spec_expr_6.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 subroutine_as_type.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 typebound_call_25.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 typebound_deferred_1.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 typebound_generic_11.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 typebound_generic_16.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 typebound_proc_22.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+typed_subroutine_1.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 unlimited_polymorphic_14.f90 # owner=lazy-fortran/ffc#419; reason=owns scalar SELECT TYPE guard dispatch and CLASS DEFAULT
+use_29.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 use_rename_11.f90 # owner=lazy-fortran/fortfront#2951; reason=validate USE exports renames and operator imports
+used_dummy_types_8.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 used_types_17.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-used_types_21.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 used_types_23.f90 # owner=lazy-fortran/fortfront#2951; reason=reject unresolved and use-before-definition symbols

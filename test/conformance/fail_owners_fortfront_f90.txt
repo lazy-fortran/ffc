@@ -1,3 +1,7 @@
 # Current full-epoch FAIL owners for fortfront-f90.
 # Untriaged failures remain FAIL; ownership does not reclassify them as XFAIL.
 # Format: path # owner=ORG/REPO#N; reason=text
+issue_1826_enum_program.f90 # owner=lazy-fortran/fortfront#3079; reason=standard implicit typing regression, fixed in the queued FortFront PR
+issue_2493_char_array_constructor.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
+issue_2836_io_keyword_unit_format.f90 # owner=lazy-fortran/ffc#932; reason=gfortran runtime error locator and backtrace compared, fixed after the epoch
+owned_array_class_is_extension_boundary.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch

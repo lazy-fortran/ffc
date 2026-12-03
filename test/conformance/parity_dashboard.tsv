@@ -1,50 +1,57 @@
 schema	1
-revision	ffc	79f0c821dba86eb88e49cd3e862150f38cf78d18
-revision	FortFront	8eced2d291a58ae3b5e4263df120345b9be10a3f
-revision	LIRIC	2d0495dd5873fc2cdfa0dbe37faad49bf7ee3fa6
+revision	ffc	37ef48e6855387a7e4cf34eec5be368a5d10d28c
+revision	FortFront	1c98a815203b80ba862b26c69efe218ed3c11d9d
+revision	LIRIC	c454b1c5d5641174a9cac43db575ad94f44b44dd
 revision	LFortran	caf87b660f803148f000046392a5da803f9fc630
 revision	GCC	395e3d8131c189cd58e8c8061cdc77d1c44e3822
-tree	FortFront	e42fe0a40f4b782749154d225acd90685182dd2f
-tree	LIRIC	932f6fbe460ddfd9f02e94d7bf6ba12c79ad5c96
+tree	FortFront	357618eab3763105d87634f10aaf4392f00c04b8
+tree	LIRIC	b541598d9e53ae5b186783926bd3aa7ba2bfb51d
 tree	LFortran	e897890bb477aa1b7d0ef895485171ee040004ac
 tree	GCC	43ca6c437d1e7063fdb7425cc3ebc3462a0a476f
-corpus-files	fortfront-f90	fd1ce622e76b49595215d82cbe93790bfc8927cf156208334053262c04a3cf60
+corpus-files	fortfront-f90	cfa28cbc531b09c3f40f47771baf496662b99999129a40aa72b7833ec3f4927a
 corpus-files	fortfront-lf	32f7031dd54a18c36a4b063b5cee20f2dc0d88775d63fee01763bd9109319e35
 corpus-files	lfortran	3ade5f5dff08cf108011fa147ef345a7e970076f76d63dba155eb7c0718ca388
 corpus-files	gfortran-dg	92c68be4f4fedb223725a1676066bd80f78e5b3b2d6766b26ddaeb1ec7faf75d
-digest	ffc-source	9369a54e9d24a3e0e5a0ea969d51d38ce2043c4efcb1c91bef92211c3d273cee
-digest	ffc-binary	22e20021de5a40d54b9bbc1fdb1198c916507a08d0784e7c0c14b4ea17226590
-digest	manifests	92f6351550165f5582cf5fed353c013c9624564f14aaf5c3356aac8ab8176739
-suite	fortfront-f90	647	378	0	0	0	36	269
-suite	fortfront-lf	267	220	47	0	0	0	0
-suite	lfortran	4280	1183	2547	1	31	31	518
-suite	gfortran-dg	5938	1550	1996	0	82	1	2310
-view	All	11132	3331	4590	1	113	68	3097
-view	Scoped	10607	3191	4497	1	113	68	2805
-excluded	Scoped	525	140	93	0	0	0	292
-owner	fortfront-f90	SKIP	corpus	scope=harness	263
+digest	ffc-source	09711084dda41899601f3ce57d5524a0fd6645a97c1e5ac6d7d5b7e0ca7b87e8
+digest	ffc-binary	5e787398fed87c75d850b6c15f407b2ecb5006407f73b7c048f191d75f87ad74
+digest	manifests	383a0ef18369eae4778c2e830cb2ae2ccd682ccc477eebad6c2f5cab504bdfc7
+suite	fortfront-f90	634	374	1	0	4	36	255
+suite	fortfront-lf	267	220	44	3	0	0	0
+suite	lfortran	4280	1164	2240	308	49	32	519
+suite	gfortran-dg	5938	1516	1887	109	116	2	2310
+view	All	11119	3274	4172	420	169	70	3084
+view	Scoped	10594	3141	4082	417	162	69	2792
+excluded	Scoped	525	133	90	3	7	1	292
+owner	fortfront-f90	FAIL	corpus	owner=lazy-fortran/ffc#932	1
+owner	fortfront-f90	FAIL	corpus	owner=lazy-fortran/ffc#934	2
+owner	fortfront-f90	FAIL	modules-scope	owner=lazy-fortran/fortfront#3079	1
+owner	fortfront-f90	SKIP	corpus	scope=harness	249
 owner	fortfront-f90	SKIP	corpus	scope=legacy	1
 owner	fortfront-f90	SKIP	corpus	scope=vendor	5
+owner	fortfront-f90	XFAIL	arrays	owner=lazy-fortran/ffc#458	1
 owner	fortfront-lf	XFAIL	arrays	owner=lazy-fortran/ffc#337	11
 owner	fortfront-lf	XFAIL	characters	owner=lazy-fortran/ffc#348	3
-owner	fortfront-lf	XFAIL	procedures	owner=lazy-fortran/ffc#437	8
+owner	fortfront-lf	XFAIL	procedures	owner=lazy-fortran/ffc#437	6
 owner	fortfront-lf	XFAIL	intrinsics	owner=lazy-fortran/ffc#453	1
 owner	fortfront-lf	XFAIL	arrays	owner=lazy-fortran/ffc#459	1
 owner	fortfront-lf	XFAIL	corpus	owner=lazy-fortran/ffc#540	10
 owner	fortfront-lf	XFAIL	procedures	owner=lazy-fortran/ffc#579	6
-owner	fortfront-lf	XFAIL	modules-scope	owner=lazy-fortran/ffc#584	6
+owner	fortfront-lf	XFAIL	modules-scope	owner=lazy-fortran/ffc#584	5
 owner	fortfront-lf	XFAIL	corpus	scope=harness	1
+owner	fortfront-lf	XPASS	procedures	owner=lazy-fortran/ffc#437	2
+owner	fortfront-lf	XPASS	modules-scope	owner=lazy-fortran/ffc#584	1
 owner	gfortran-dg	FAIL	arrays	owner=lazy-fortran/ffc#337	1
 owner	gfortran-dg	FAIL	derived-oop	owner=lazy-fortran/ffc#419	1
 owner	gfortran-dg	FAIL	derived-oop	owner=lazy-fortran/ffc#422	1
-owner	gfortran-dg	FAIL	procedures	owner=lazy-fortran/ffc#456	1
-owner	gfortran-dg	FAIL	corpus	owner=lazy-fortran/ffc#540	66
+owner	gfortran-dg	FAIL	corpus	owner=lazy-fortran/ffc#540	64
 owner	gfortran-dg	FAIL	procedures	owner=lazy-fortran/ffc#579	2
 owner	gfortran-dg	FAIL	diagnostics	owner=lazy-fortran/ffc#581	1
 owner	gfortran-dg	FAIL	modules-scope	owner=lazy-fortran/ffc#584	1
 owner	gfortran-dg	FAIL	io-runtime	owner=lazy-fortran/ffc#628	1
-owner	gfortran-dg	FAIL	intrinsics	owner=lazy-fortran/ffc#803	1
+owner	gfortran-dg	FAIL	corpus	owner=lazy-fortran/ffc#932	1
+owner	gfortran-dg	FAIL	corpus	owner=lazy-fortran/ffc#934	11
 owner	gfortran-dg	FAIL	diagnostics	owner=lazy-fortran/fortfront#2951	2
+owner	gfortran-dg	FAIL	diagnostics	owner=lazy-fortran/fortfront#3083	26
 owner	gfortran-dg	FAIL	corpus	scope=legacy	3
 owner	gfortran-dg	FAIL	corpus	scope=vendor	1
 owner	gfortran-dg	SKIP	corpus	scope=OpenACC	3
@@ -52,17 +59,17 @@ owner	gfortran-dg	SKIP	corpus	scope=OpenMP	5
 owner	gfortran-dg	SKIP	corpus	scope=coarray	200
 owner	gfortran-dg	SKIP	corpus	scope=compiler-flags	1737
 owner	gfortran-dg	SKIP	corpus	scope=harness	365
-owner	gfortran-dg	XFAIL	arrays	owner=lazy-fortran/ffc#337	321
+owner	gfortran-dg	XFAIL	arrays	owner=lazy-fortran/ffc#337	308
 owner	gfortran-dg	XFAIL	arrays	owner=lazy-fortran/ffc#339	1
-owner	gfortran-dg	XFAIL	characters	owner=lazy-fortran/ffc#348	223
+owner	gfortran-dg	XFAIL	characters	owner=lazy-fortran/ffc#348	220
 owner	gfortran-dg	XFAIL	modules-scope	owner=lazy-fortran/ffc#415	2
-owner	gfortran-dg	XFAIL	derived-oop	owner=lazy-fortran/ffc#419	35
-owner	gfortran-dg	XFAIL	derived-oop	owner=lazy-fortran/ffc#422	179
+owner	gfortran-dg	XFAIL	derived-oop	owner=lazy-fortran/ffc#419	34
+owner	gfortran-dg	XFAIL	derived-oop	owner=lazy-fortran/ffc#422	177
 owner	gfortran-dg	XFAIL	intrinsics	owner=lazy-fortran/ffc#435	4
-owner	gfortran-dg	XFAIL	derived-oop	owner=lazy-fortran/ffc#449	53
-owner	gfortran-dg	XFAIL	intrinsics	owner=lazy-fortran/ffc#453	148
-owner	gfortran-dg	XFAIL	control-flow	owner=lazy-fortran/ffc#455	9
-owner	gfortran-dg	XFAIL	procedures	owner=lazy-fortran/ffc#456	7
+owner	gfortran-dg	XFAIL	derived-oop	owner=lazy-fortran/ffc#449	49
+owner	gfortran-dg	XFAIL	intrinsics	owner=lazy-fortran/ffc#453	138
+owner	gfortran-dg	XFAIL	control-flow	owner=lazy-fortran/ffc#455	8
+owner	gfortran-dg	XFAIL	procedures	owner=lazy-fortran/ffc#456	6
 owner	gfortran-dg	XFAIL	arrays	owner=lazy-fortran/ffc#458	41
 owner	gfortran-dg	XFAIL	arrays	owner=lazy-fortran/ffc#459	8
 owner	gfortran-dg	XFAIL	io-runtime	owner=lazy-fortran/ffc#460	1
@@ -70,43 +77,79 @@ owner	gfortran-dg	XFAIL	procedures	owner=lazy-fortran/ffc#461	2
 owner	gfortran-dg	XFAIL	derived-oop	owner=lazy-fortran/ffc#462	4
 owner	gfortran-dg	XFAIL	procedures	owner=lazy-fortran/ffc#465	1
 owner	gfortran-dg	XFAIL	procedures	owner=lazy-fortran/ffc#467	2
-owner	gfortran-dg	XFAIL	corpus	owner=lazy-fortran/ffc#478	1
-owner	gfortran-dg	XFAIL	corpus	owner=lazy-fortran/ffc#540	399
-owner	gfortran-dg	XFAIL	procedures	owner=lazy-fortran/ffc#579	93
-owner	gfortran-dg	XFAIL	diagnostics	owner=lazy-fortran/ffc#581	29
-owner	gfortran-dg	XFAIL	modules-scope	owner=lazy-fortran/ffc#584	193
-owner	gfortran-dg	XFAIL	io-runtime	owner=lazy-fortran/ffc#628	188
+owner	gfortran-dg	XFAIL	corpus	owner=lazy-fortran/ffc#540	378
+owner	gfortran-dg	XFAIL	procedures	owner=lazy-fortran/ffc#579	88
+owner	gfortran-dg	XFAIL	diagnostics	owner=lazy-fortran/ffc#581	28
+owner	gfortran-dg	XFAIL	modules-scope	owner=lazy-fortran/ffc#584	185
+owner	gfortran-dg	XFAIL	io-runtime	owner=lazy-fortran/ffc#628	153
 owner	gfortran-dg	XFAIL	diagnostics	owner=lazy-fortran/fortfront#2883	3
 owner	gfortran-dg	XFAIL	diagnostics	owner=lazy-fortran/fortfront#2897	1
-owner	gfortran-dg	XFAIL	diagnostics	owner=lazy-fortran/fortfront#2951	31
+owner	gfortran-dg	XFAIL	diagnostics	owner=lazy-fortran/fortfront#2951	28
 owner	gfortran-dg	XFAIL	corpus	scope=coarray	2
 owner	gfortran-dg	XFAIL	corpus	scope=compiler-flags	2
 owner	gfortran-dg	XFAIL	corpus	scope=harness	3
 owner	gfortran-dg	XFAIL	corpus	scope=legacy	5
 owner	gfortran-dg	XFAIL	corpus	scope=vendor	5
-owner	lfortran	FAIL	corpus	owner=lazy-fortran/ffc#540	31
+owner	gfortran-dg	XPASS	arrays	owner=lazy-fortran/ffc#337	13
+owner	gfortran-dg	XPASS	characters	owner=lazy-fortran/ffc#348	3
+owner	gfortran-dg	XPASS	derived-oop	owner=lazy-fortran/ffc#419	1
+owner	gfortran-dg	XPASS	derived-oop	owner=lazy-fortran/ffc#422	2
+owner	gfortran-dg	XPASS	derived-oop	owner=lazy-fortran/ffc#449	4
+owner	gfortran-dg	XPASS	intrinsics	owner=lazy-fortran/ffc#453	10
+owner	gfortran-dg	XPASS	control-flow	owner=lazy-fortran/ffc#455	1
+owner	gfortran-dg	XPASS	procedures	owner=lazy-fortran/ffc#456	1
+owner	gfortran-dg	XPASS	corpus	owner=lazy-fortran/ffc#478	1
+owner	gfortran-dg	XPASS	corpus	owner=lazy-fortran/ffc#540	21
+owner	gfortran-dg	XPASS	procedures	owner=lazy-fortran/ffc#579	5
+owner	gfortran-dg	XPASS	diagnostics	owner=lazy-fortran/ffc#581	1
+owner	gfortran-dg	XPASS	modules-scope	owner=lazy-fortran/ffc#584	8
+owner	gfortran-dg	XPASS	io-runtime	owner=lazy-fortran/ffc#628	35
+owner	gfortran-dg	XPASS	diagnostics	owner=lazy-fortran/fortfront#2951	3
+owner	lfortran	FAIL	corpus	owner=lazy-fortran/ffc#540	23
+owner	lfortran	FAIL	corpus	owner=lazy-fortran/ffc#932	1
+owner	lfortran	FAIL	io-runtime	owner=lazy-fortran/ffc#933	2
+owner	lfortran	FAIL	corpus	owner=lazy-fortran/ffc#934	10
+owner	lfortran	FAIL	intrinsics	owner=lazy-fortran/ffc#935	2
+owner	lfortran	FAIL	modules-scope	owner=lazy-fortran/fortfront#3079	5
+owner	lfortran	FAIL	intrinsics	owner=lazy-fortran/fortfront#3082	5
+owner	lfortran	FAIL	diagnostics	owner=lazy-fortran/fortfront#3083	1
 owner	lfortran	SKIP	corpus	scope=GPU	1
 owner	lfortran	SKIP	corpus	scope=coarray	2
-owner	lfortran	SKIP	corpus	scope=harness	515
-owner	lfortran	XFAIL	arrays	owner=lazy-fortran/ffc#337	472
-owner	lfortran	XFAIL	characters	owner=lazy-fortran/ffc#348	188
-owner	lfortran	XFAIL	derived-oop	owner=lazy-fortran/ffc#419	88
-owner	lfortran	XFAIL	derived-oop	owner=lazy-fortran/ffc#422	163
+owner	lfortran	SKIP	corpus	scope=harness	516
+owner	lfortran	XFAIL	arrays	owner=lazy-fortran/ffc#337	438
+owner	lfortran	XFAIL	characters	owner=lazy-fortran/ffc#348	179
+owner	lfortran	XFAIL	derived-oop	owner=lazy-fortran/ffc#419	83
+owner	lfortran	XFAIL	derived-oop	owner=lazy-fortran/ffc#422	157
 owner	lfortran	XFAIL	intrinsics	owner=lazy-fortran/ffc#435	5
-owner	lfortran	XFAIL	derived-oop	owner=lazy-fortran/ffc#449	82
-owner	lfortran	XFAIL	intrinsics	owner=lazy-fortran/ffc#453	176
-owner	lfortran	XFAIL	control-flow	owner=lazy-fortran/ffc#455	34
-owner	lfortran	XFAIL	procedures	owner=lazy-fortran/ffc#456	7
-owner	lfortran	XFAIL	arrays	owner=lazy-fortran/ffc#458	65
-owner	lfortran	XFAIL	arrays	owner=lazy-fortran/ffc#459	15
+owner	lfortran	XFAIL	derived-oop	owner=lazy-fortran/ffc#449	68
+owner	lfortran	XFAIL	intrinsics	owner=lazy-fortran/ffc#453	164
+owner	lfortran	XFAIL	control-flow	owner=lazy-fortran/ffc#455	22
+owner	lfortran	XFAIL	procedures	owner=lazy-fortran/ffc#456	1
+owner	lfortran	XFAIL	arrays	owner=lazy-fortran/ffc#458	61
+owner	lfortran	XFAIL	arrays	owner=lazy-fortran/ffc#459	14
 owner	lfortran	XFAIL	io-runtime	owner=lazy-fortran/ffc#460	1
-owner	lfortran	XFAIL	corpus	owner=lazy-fortran/ffc#540	499
-owner	lfortran	XFAIL	procedures	owner=lazy-fortran/ffc#579	135
+owner	lfortran	XFAIL	corpus	owner=lazy-fortran/ffc#540	439
+owner	lfortran	XFAIL	procedures	owner=lazy-fortran/ffc#579	121
 owner	lfortran	XFAIL	diagnostics	owner=lazy-fortran/ffc#581	10
-owner	lfortran	XFAIL	modules-scope	owner=lazy-fortran/ffc#584	238
-owner	lfortran	XFAIL	io-runtime	owner=lazy-fortran/ffc#628	274
-owner	lfortran	XFAIL	corpus	scope=GPU	83
+owner	lfortran	XFAIL	modules-scope	owner=lazy-fortran/ffc#584	210
+owner	lfortran	XFAIL	io-runtime	owner=lazy-fortran/ffc#628	178
+owner	lfortran	XFAIL	corpus	scope=GPU	80
 owner	lfortran	XFAIL	corpus	scope=OpenMP	6
 owner	lfortran	XFAIL	corpus	scope=coarray	2
-owner	lfortran	XFAIL	corpus	scope=legacy	4
-owner	lfortran	XPASS	corpus	owner=lazy-fortran/ffc#540	1
+owner	lfortran	XFAIL	corpus	scope=legacy	1
+owner	lfortran	XPASS	arrays	owner=lazy-fortran/ffc#337	34
+owner	lfortran	XPASS	characters	owner=lazy-fortran/ffc#348	9
+owner	lfortran	XPASS	derived-oop	owner=lazy-fortran/ffc#419	5
+owner	lfortran	XPASS	derived-oop	owner=lazy-fortran/ffc#422	6
+owner	lfortran	XPASS	derived-oop	owner=lazy-fortran/ffc#449	14
+owner	lfortran	XPASS	intrinsics	owner=lazy-fortran/ffc#453	12
+owner	lfortran	XPASS	control-flow	owner=lazy-fortran/ffc#455	12
+owner	lfortran	XPASS	procedures	owner=lazy-fortran/ffc#456	6
+owner	lfortran	XPASS	arrays	owner=lazy-fortran/ffc#458	4
+owner	lfortran	XPASS	arrays	owner=lazy-fortran/ffc#459	1
+owner	lfortran	XPASS	corpus	owner=lazy-fortran/ffc#540	61
+owner	lfortran	XPASS	procedures	owner=lazy-fortran/ffc#579	14
+owner	lfortran	XPASS	modules-scope	owner=lazy-fortran/ffc#584	28
+owner	lfortran	XPASS	io-runtime	owner=lazy-fortran/ffc#628	96
+owner	lfortran	XPASS	corpus	scope=GPU	3
+owner	lfortran	XPASS	corpus	scope=legacy	3
