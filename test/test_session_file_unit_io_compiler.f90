@@ -24,6 +24,7 @@ subroutine case_test_session_file_unit_io_compiler()
     if (.not. test_variable_unit_literal_write()) all_passed = .false.
     if (.not. test_implicit_unit_connection()) all_passed = .false.
     if (.not. test_unformatted_gfortran_layout()) all_passed = .false.
+    if (.not. test_unformatted_logical_kinds()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: file-unit write/rewind/read round-trips match gfortran'
@@ -175,5 +176,40 @@ contains
         test_unformatted_gfortran_layout = expect_output_matches_gfortran( &
             source, 'file_unit_unformatted_layout')
     end function test_unformatted_gfortran_layout
+
+    ! A logical item takes the storage size of its kind, and an
+    ! ASYNCHRONOUS= transfer completes like a synchronous one.
+    logical function test_unformatted_logical_kinds()
+        character(len=:), allocatable :: source, str
+
+        str = scratch_path('ffc_fui_uf_logical.bin')
+        source = &
+            'program ul'//new_line('a')// &
+            '  implicit none'//new_line('a')// &
+            '  integer, parameter :: u = 21'//new_line('a')// &
+            '  logical(1) :: a1'//new_line('a')// &
+            '  logical(2) :: a2'//new_line('a')// &
+            '  logical(8) :: a8'//new_line('a')// &
+            '  logical :: a4'//new_line('a')// &
+            '  integer(1) :: bytes(20)'//new_line('a')// &
+            '  integer :: ios, sz'//new_line('a')// &
+            '  a1 = .true.; a2 = .true.; a4 = .false.; a8 = .true.'//new_line('a')// &
+            '  open (u, file='''//str//''', access=''stream'', form=''unformatted'', &'//new_line('a')// &
+            '        status=''replace'', asynchronous=''yes'')'//new_line('a')// &
+            '  write (u) a1, a2'//new_line('a')// &
+            '  write (u, asynchronous=''yes'') a4, a8'//new_line('a')// &
+            '  close (u)'//new_line('a')// &
+            '  inquire (file='''//str//''', size=sz)'//new_line('a')// &
+            '  print *, sz'//new_line('a')// &
+            '  open (u, file='''//str//''', access=''stream'', form=''unformatted'', status=''old'')'//new_line('a')// &
+            '  bytes = 0'//new_line('a')// &
+            '  read (u, iostat=ios) bytes'//new_line('a')// &
+            '  print ''(20i3)'', bytes(1:15)'//new_line('a')// &
+            '  close (u, status=''delete'')'//new_line('a')// &
+            'end program ul'
+
+        test_unformatted_logical_kinds = expect_output_matches_gfortran( &
+            source, 'file_unit_unformatted_logical')
+    end function test_unformatted_logical_kinds
 
 end subroutine case_test_session_file_unit_io_compiler

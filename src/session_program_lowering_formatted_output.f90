@@ -406,7 +406,9 @@ contains
             ok = .false.
             if (.not. allocated(specifiers(i)%name)) return
             select case (specifiers(i)%name)
-            case ('unit', 'iostat', 'iomsg', 'end', 'err')
+                ! ASYNCHRONOUS= permits, but does not require, a deferred
+                ! transfer (F2018 12.6.2.5).
+            case ('unit', 'iostat', 'iomsg', 'end', 'err', 'asynchronous')
             case default
                 return
             end select
@@ -1297,8 +1299,8 @@ contains
         logical, intent(in) :: input
         character(len=:), allocatable, intent(out) :: error_msg
         character(len=:), allocatable :: name
-        type(lr_operand_desc_t) :: address, value, length, args(2)
-        integer :: sym, vk, rank
+        type(lr_operand_desc_t) :: address, value, length, args(2), wide
+        integer :: sym, vk, rank, bytes
 
         call set_empty(error_msg)
         if (input) then
@@ -1356,10 +1358,40 @@ contains
                                           error_msg)
         end if
         if (len_trim(error_msg) > 0) return
-        call make_reference_argument(context, vk, value, address, error_msg)
+        bytes = value_kind_bytes(vk)
+        if (vk == VALUE_LOGICAL) bytes = logical_item_bytes(arena, item, context)
+        if (bytes == 8) then
+            ! A logical(8) value occupies eight bytes; widen it before the store.
+            if (.not. emit_liric_i32_to_i64(context%session, value, wide, &
+                                            error_msg)) return
+            call make_reference_argument(context, VALUE_I64, wide, address, &
+                                         error_msg)
+        else
+            ! logical(1) and logical(2) are the low bytes of the slot.
+            call make_reference_argument(context, vk, value, address, error_msg)
+        end if
         if (len_trim(error_msg) > 0) return
-        call emit_uf_item(context, address, value_kind_bytes(vk), error_msg)
+        call emit_uf_item(context, address, bytes, error_msg)
     end subroutine emit_unformatted_scalar_item
+
+    ! Storage size of a logical output item: the kind of a named variable,
+    ! default logical otherwise.
+    integer function logical_item_bytes(arena, item, context) result(bytes)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: item
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: name, err
+        integer :: sym
+
+        bytes = 4
+        if (.not. is_identifier(arena, item)) return
+        call get_identifier_name(arena, item, name, err)
+        if (len_trim(err) > 0) return
+        sym = find_symbol_compat(context, name)
+        if (sym <= 0) return
+        if (context%symbols(sym)%logical_kind_bytes > 0) &
+            bytes = context%symbols(sym)%logical_kind_bytes
+    end function logical_item_bytes
 
     integer function value_kind_bytes(vk) result(bytes)
         integer, intent(in) :: vk
