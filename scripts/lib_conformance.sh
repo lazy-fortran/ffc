@@ -511,8 +511,22 @@ compare_outputs() {
     if [ "$ffc_exit" != "$ref_exit" ]; then
         return 1
     fi
-    diff -q "$ffc_out" "$ref_out" > /dev/null 2>&1
-    return $?
+    if diff -q "$ffc_out" "$ref_out" > /dev/null 2>&1; then
+        return 0
+    fi
+    # Both stopped with the same error status. gfortran adds a source locator
+    # and a backtrace with run-dependent addresses to its runtime error; they
+    # are not part of the program's behaviour.
+    [ "$ffc_exit" -ne 0 ] || return 1
+    [ "$(runtime_error_text "$ffc_out")" = "$(runtime_error_text "$ref_out")" ]
+}
+
+# runtime_error_text <file>
+# The output without gfortran's "At line N of file" locator, its backtrace
+# and blank lines.
+runtime_error_text() {
+    grep -Ev '^At line [0-9]+ of file |^Error termination\. Backtrace:$|^#[0-9]+ +0x[0-9a-fA-F]+ in |^[[:space:]]*$' \
+        "$1"
 }
 
 # numeric_structure <file>

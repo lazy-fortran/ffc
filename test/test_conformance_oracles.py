@@ -143,6 +143,32 @@ class ConformanceOracleTests(unittest.TestCase):
         self.assertGreaterEqual(version, (4, 3))
         self.assertEqual(lines[1:], arguments)
 
+    def test_runtime_error_compares_without_locator_and_backtrace(self):
+        ffc = self.root / "ffc.out"
+        ref = self.root / "ref.out"
+        other = self.root / "other.out"
+        ffc.write_text(" 1\nFortran runtime error: End of file\n")
+        other.write_text(" 2\nFortran runtime error: End of file\n")
+        ref.write_text(
+            "At line 4 of file /src/p.f90 (unit = 10, file = 'fort.10')\n"
+            " 1\nFortran runtime error: End of file\n\n"
+            "Error termination. Backtrace:\n"
+            "#0  0x7f733ba27602 in ???\n#1  0x55a6f1fb9270 in main\n"
+        )
+
+        def compare(left, ffc_exit, ref_exit):
+            script = (
+                "source " + shlex.quote(str(PROJECT / "scripts/lib_conformance.sh"))
+                + "\ncompare_outputs " + shlex.quote(str(left)) + " "
+                + shlex.quote(str(ref)) + f" {ffc_exit} {ref_exit}\n"
+            )
+            return subprocess.run(["/bin/bash", "-c", script], check=False).returncode
+
+        self.assertEqual(compare(ffc, 2, 2), 0)
+        self.assertNotEqual(compare(other, 2, 2), 0)
+        self.assertNotEqual(compare(ffc, 0, 0), 0)
+        self.assertNotEqual(compare(ffc, 0, 2), 0)
+
     def test_read_statement_has_an_independent_reference(self):
         report = self.root / "report.jsonl"
         environment = dict(os.environ, TMPDIR=str(self.root))
