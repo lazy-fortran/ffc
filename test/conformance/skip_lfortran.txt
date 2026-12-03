@@ -140,6 +140,7 @@ implicit_interface_29.f90 # scope=harness; reason=ffc and gfortran reject; no po
 implicit_interface_29b.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 implicit_interface_38.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 implicit_interface_38b.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
+implicit_typing_09.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 infer_walrus_shadow_01.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 infer_walrus_shadow_02.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 infer_walrus_struct_02.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
