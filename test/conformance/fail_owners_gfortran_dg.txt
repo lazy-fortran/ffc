@@ -8,6 +8,7 @@ allocate_with_source_4.f90 # owner=lazy-fortran/fortfront#3083; reason=missing F
 ambiguous_reference_1.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 arrayio_4.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 associate_50.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+associate_53.f90 # owner=lazy-fortran/fortfront#3083; reason=type or procedure name accepted as ASSOCIATE selector without a diagnostic
 bind_c_usage_21.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 bind_c_usage_29.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
 binding_label_tests_27.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
@@ -42,6 +43,7 @@ hollerith_to_char_parameter_2.f90 # scope=legacy; reason=deleted Hollerith named
 host_assoc_call_3.f90 # owner=lazy-fortran/ffc#584; reason=owns host references and local shadowing of USE-associated procedures
 host_assoc_function_5.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 implicit_13.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
+implicit_16.f90 # owner=lazy-fortran/fortfront#3083; reason=IMPLICIT NONE () with an empty spec list does not reject implicitly typed i
 inline_sum_2.f90 # owner=lazy-fortran/ffc#337; reason=capture dummy-bound extents on entry
 intent_out_13.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 intent_used_1.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
@@ -64,10 +66,8 @@ pointer_array_8.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failur
 pointer_intent_8.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr100551.f90 # owner=lazy-fortran/ffc#579; reason=INT actual to CLASS(*) dummy is misclassified as a real(4) function call
 pr102332.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
-pr102597.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 pr106946.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr107821.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
-pr109512.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
 pr115260.f90 # owner=lazy-fortran/ffc#422; reason=deduplicate derived array declaration collection
 pr121627.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 pr122513-2.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence

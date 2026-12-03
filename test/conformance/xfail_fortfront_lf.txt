@@ -13,7 +13,6 @@ issue_1784_subroutine_wrapping.lf # owner=lazy-fortran/ffc#348; reason=centraliz
 issue_1814_nested_lazy_function.lf # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 issue_1816_multiple_return_values.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 issue_1816_multiple_returns.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-issue_2012_subroutine_local_not_inferred.lf # owner=lazy-fortran/ffc#584; reason=apply Lazy Fortran default type and intent policy
 issue_2062_nested_do_missing_var_type_mismatch.lf # owner=lazy-fortran/ffc#337; reason=infer Lazy Fortran array declarations
 issue_2063_deferred_char_function_syntax.lf # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
 issue_2066_array_function_rank_mismatch.lf # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
@@ -24,7 +23,6 @@ issue_2072_pointer_not_declared.lf # owner=lazy-fortran/ffc#540; reason=lower sc
 issue_2075_stop_keyword_collision_in_function_param.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 issue_2106_missing_intent_monomorphization.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
 issue_2110_array_param_hardcoded.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
-issue_2142_mono_wrong_return_types.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
 issue_2147_mono_name_collision_wrong_types.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
 issue_2150_reshape_variable_vs_literal_shape.lf # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
 issue_2151_array_function_broken.lf # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
@@ -42,7 +40,6 @@ issue_playtest5_nested_function_chaos.lf # owner=lazy-fortran/ffc#579; reason=lo
 issue_playtest5_reshape_allocatable_never_allocated.lf # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
 issue_playtest5_subroutine_name_collision.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 monomorphization_add_three_types.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
-monomorphization_simple.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
 test_209_mixed.lf # owner=lazy-fortran/ffc#337; reason=infer Lazy Fortran array declarations
 test_209_none.lf # owner=lazy-fortran/ffc#337; reason=infer Lazy Fortran array declarations
 test_sem_scope.lf # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity

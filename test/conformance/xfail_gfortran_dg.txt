@@ -8,7 +8,6 @@ PR100094.f90 # owner=lazy-fortran/ffc#337; reason=migrate runtime automatic arra
 PR100103.f90 # owner=lazy-fortran/ffc#422; reason=deduplicate derived array declaration collection
 PR100120.f90 # owner=lazy-fortran/ffc#337; reason=migrate pointer arrays to descriptors
 PR100132.f90 # owner=lazy-fortran/ffc#540; reason=lower the scalar data-pointer association query
-PR100245.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 PR19754_2.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 PR85868A.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 PR85868B.f90 # owner=lazy-fortran/ffc#453; reason=lower descriptor-backed RESHAPE
@@ -37,8 +36,6 @@ actual_array_substr_2.f90 # owner=lazy-fortran/ffc#348; reason=migrate character
 actual_pointer_function_1.f90 # owner=lazy-fortran/ffc#540; reason=lower scalar data-pointer association
 actual_procedure_1.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
 adjustl_1.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SPREAD
-advance_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-advance_4.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 advance_5.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 advance_6.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 aliasing_array_result_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
@@ -125,7 +122,6 @@ allocate_zerosize_2.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatt
 allocated_4.f90 # owner=lazy-fortran/ffc#337; reason=migrate allocatable arrays to descriptors
 ambiguous_specific_2.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 and_or_xor.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-anint_1.f90 # owner=lazy-fortran/ffc#453; reason=lower AINT and ANINT kind conversions
 anyallcount_1.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 append_1.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 argument_checking_1.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
@@ -193,7 +189,6 @@ arrayio_5.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMS
 arrayio_6.f90 # owner=lazy-fortran/ffc#540; reason=preserve mixed-width COMMON byte layout
 arrayio_9.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 arrayio_derived_1.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-arrayio_derived_2.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
 assign_12.f90 # owner=lazy-fortran/ffc#422; reason=pass and allocate polymorphic arrays
 assign_13.f90 # owner=lazy-fortran/ffc#449; reason=lower plain scalar derived values
 assign_9.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
@@ -296,7 +291,6 @@ backspace_10.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and I
 backspace_11.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 backspace_7.f90 # owner=lazy-fortran/ffc#628; reason=move file-unit state behind the runtime ABI
 backtrace_1.f90 # scope=vendor; reason=GNU BACKTRACE extension
-bessel_1.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 bessel_2.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
 besxy.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 bind-c-char-descr.f90 # owner=lazy-fortran/ffc#540; reason=register POINTER-statement entities
@@ -312,8 +306,6 @@ bind_c_usage_32.f90 # owner=lazy-fortran/ffc#581; reason=reject invalid interope
 binding_label_tests_18.f90 # owner=lazy-fortran/fortfront#2951; reason=reject duplicate global BIND(C) labels
 binding_label_tests_28.f90 # owner=lazy-fortran/fortfront#2951; reason=reject duplicate global BIND(C) labels
 binding_label_tests_30.f90 # owner=lazy-fortran/fortfront#2951; reason=reject duplicate global BIND(C) labels
-binding_label_tests_32.f90 # owner=lazy-fortran/ffc#628; reason=select and load the matching runtime archive
-binding_label_tests_33.f90 # owner=lazy-fortran/ffc#628; reason=select and load the matching runtime archive
 block_name_1.f90 # owner=lazy-fortran/ffc#455; reason=lower structured branch targets
 block_proc_ptr_1.f90 # owner=lazy-fortran/ffc#579; reason=pass shaped arrays through procedure pointers
 blockdata_1.f90 # owner=lazy-fortran/ffc#540; reason=lower structured DATA initialization
@@ -334,19 +326,16 @@ boz_bge.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedur
 boz_dshift_2.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 boz_iand_2.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 boz_int.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-c_assoc_3.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
 c_assoc_5.f90 # owner=lazy-fortran/ffc#584; reason=map procedure and host bindings to storage
 c_char_tests_4.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 c_f_pointer_shape_tests_5.f90 # owner=lazy-fortran/ffc#337; reason=migrate pointer arrays to descriptors
 c_f_pointer_shape_tests_6.f90 # owner=lazy-fortran/ffc#453; reason=lower ISO C pointer round-trips
 c_f_pointer_tests_4.f90 # owner=lazy-fortran/ffc#337; reason=migrate pointer arrays to descriptors
 c_f_pointer_tests_5.f90 # owner=lazy-fortran/fortfront#2951; reason=enforce BIND(C) interoperability contracts
-c_funloc_tests_10.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 c_loc_test_18.f90 # owner=lazy-fortran/ffc#540; reason=register POINTER-statement entities
 c_loc_test_20.f90 # owner=lazy-fortran/ffc#337; reason=migrate runtime automatic arrays to descriptors
 c_loc_tests_13.f90 # owner=lazy-fortran/ffc#453; reason=lower ISO C pointer round-trips
 c_loc_tests_14.f90 # owner=lazy-fortran/ffc#337; reason=migrate runtime automatic arrays to descriptors
-c_ptr_tests_17.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 c_ptr_tests_18.f90 # owner=lazy-fortran/ffc#337; reason=provide descriptor-backed runtime allocation helpers
 c_ptr_tests_19.f90 # owner=lazy-fortran/ffc#584; reason=map procedure and host bindings to storage
 c_sizeof_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
@@ -426,7 +415,6 @@ class_66.f90 # owner=lazy-fortran/ffc#337; reason=migrate allocatable arrays to 
 class_67.f90 # owner=lazy-fortran/ffc#422; reason=pass and allocate polymorphic arrays
 class_74.f90 # scope=coarray; reason=excluded coarray or image-control semantics
 class_75.f90 # scope=coarray; reason=excluded coarray or image-control semantics
-class_79.f90 # owner=lazy-fortran/ffc#348; reason=lower allocatable character components
 class_allocate_12.f90 # owner=lazy-fortran/ffc#419; reason=lower runtime SELECT TYPE guards
 class_allocate_13.f90 # owner=lazy-fortran/ffc#422; reason=track runtime type identity for class scalars
 class_allocate_21.f90 # owner=lazy-fortran/ffc#422; reason=pass and allocate polymorphic arrays
@@ -458,7 +446,6 @@ common_12.f90 # owner=lazy-fortran/ffc#540; reason=preserve mixed-width COMMON b
 common_2.f90 # owner=lazy-fortran/ffc#540; reason=preserve mixed-width COMMON byte layout
 common_pointer_1.f90 # owner=lazy-fortran/ffc#540; reason=preserve mixed-width COMMON byte layout
 complex_intrinsic_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
-complex_intrinsic_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 complex_intrinsic_5.f90 # owner=lazy-fortran/ffc#540; reason=fold typed scalar and array named constants
 complex_read.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 complex_write.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
@@ -474,9 +461,7 @@ contiguous_14.f90 # owner=lazy-fortran/ffc#337; reason=migrate runtime automatic
 contiguous_17.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
 contiguous_5.f90 # owner=lazy-fortran/ffc#337; reason=migrate runtime automatic arrays to descriptors
 contiguous_8.f90 # owner=lazy-fortran/ffc#337; reason=represent array sections as descriptor views
-continuation_12.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 convert_2.f90 # scope=vendor; reason=GNU CONVERT unformatted I/O extension
-count_mask_1.f90 # owner=lazy-fortran/ffc#540; reason=lower structured DATA initialization
 coverage.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 cshift_1.f90 # owner=lazy-fortran/ffc#453; reason=lower CSHIFT and EOSHIFT
 cshift_2.f90 # owner=lazy-fortran/ffc#453; reason=lower CSHIFT and EOSHIFT
@@ -491,7 +476,6 @@ data_namelist_conflict.f90 # owner=lazy-fortran/ffc#628; reason=move file-unit s
 data_pointer_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 data_stmt_pointer.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 data_vector_section.f90 # owner=lazy-fortran/ffc#540; reason=lower DATA initialization over array sections
-date_and_time_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 date_and_time_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 deallocate_alloc_opt_3.f90 # owner=lazy-fortran/ffc#337; reason=return allocation status and release descriptor storage
 deallocate_stat.f90 # owner=lazy-fortran/ffc#337; reason=migrate pointer arrays to descriptors
@@ -588,7 +572,6 @@ derived_comp_array_ref_7.f90 # owner=lazy-fortran/ffc#584; reason=register resol
 derived_constructor_char_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 derived_constructor_comps_1.f90 # owner=lazy-fortran/ffc#449; reason=lower plain scalar derived values
 derived_constructor_comps_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-derived_constructor_comps_4.f90 # owner=lazy-fortran/ffc#449; reason=lower plain scalar derived values
 derived_constructor_comps_5.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
 derived_constructor_comps_7.f90 # owner=lazy-fortran/ffc#337; reason=migrate runtime automatic arrays to descriptors
 derived_external_function_1.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
@@ -610,7 +593,6 @@ direct_io_6.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar exp
 direct_io_7.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 direct_io_8.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 do_check_15.f90 # owner=lazy-fortran/ffc#422; reason=track runtime type identity for class scalars
-do_check_17.f90 # owner=lazy-fortran/ffc#628; reason=move file-unit state behind the runtime ABI
 do_check_7.f90 # owner=lazy-fortran/ffc#579; reason=validate and lower the scalar procedure call
 do_concurrent_13.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 do_concurrent_14.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
@@ -690,11 +672,8 @@ entry_8.f90 # owner=lazy-fortran/ffc#456; reason=lower procedure ENTRY points
 entry_9.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 entry_array_specs_3.f90 # owner=lazy-fortran/ffc#579; reason=compile procedure-only translation units
 entry_dummy_ref_3.f90 # owner=lazy-fortran/ffc#579; reason=compile procedure-only translation units
-eof_1.f90 # owner=lazy-fortran/ffc#628; reason=read A and L fixed-width fields
 eof_3.f90 # owner=lazy-fortran/ffc#628; reason=move file-unit state behind the runtime ABI
 eof_4.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
-eof_5.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
-eor_handling_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 eor_handling_2.f90 # owner=lazy-fortran/ffc#628; reason=owns fixed-width A input and record cursor behavior
 eor_handling_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 eor_handling_4.f90 # owner=lazy-fortran/ffc#628; reason=read A and L fixed-width fields
@@ -710,7 +689,6 @@ equiv_9.f90 # owner=lazy-fortran/ffc#584; reason=resolve same-unit USE export id
 erfc_scaled_1.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 erfc_scaled_2.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 error_format_2.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
-error_recovery_5.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 execute_command_line_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 execute_command_line_2.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 execute_command_line_3.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
@@ -762,34 +740,20 @@ findloc_6.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expr
 findloc_8.f90 # owner=lazy-fortran/ffc#459; reason=lower typed array constructors
 flush_1.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 fmt_cache_3.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-fmt_colon.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-fmt_e.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 fmt_en.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
 fmt_error_6.f90 # owner=lazy-fortran/ffc#581; reason=reject malformed FORMAT descriptors
 fmt_exhaust.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 fmt_f0_1.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 fmt_f0_2.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
 fmt_f0_3.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
-fmt_float.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 fmt_g_1.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-fmt_huge.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
 fmt_nonchar_2.f90 # scope=legacy; reason=deleted non-character FORMAT value extension
-fmt_p_1.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 fmt_pf.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
-fmt_read.f90 # owner=lazy-fortran/ffc#628; reason=lower scalar formatted input
 fmt_read_3.f90 # owner=lazy-fortran/ffc#628; reason=lower scalar formatted input
-fmt_t_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-fmt_t_10.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-fmt_t_2.f90 # owner=lazy-fortran/ffc#628; reason=read A and L fixed-width fields
-fmt_t_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 fmt_t_4.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 fmt_t_5.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-fmt_t_8.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-fmt_unlimited.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 fmt_zero_digits.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
-fmt_zero_precision.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 fmt_zero_width.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
-fold_nearest.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 forall_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 forall_11.f90 # owner=lazy-fortran/ffc#581; reason=reject invalid array indexing and shape expressions
 forall_12.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
@@ -820,7 +784,6 @@ function_types_2.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scala
 gamma_1.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 generic_10.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 generic_15.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
-generic_19.f90 # owner=lazy-fortran/ffc#581; reason=reject malformed or ambiguous generic interfaces
 generic_20.f90 # owner=lazy-fortran/ffc#458; reason=migrate core array declarations
 generic_21.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 generic_24.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
@@ -837,18 +800,15 @@ generic_stmt_1.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and
 generic_stmt_4.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 getenv_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 goto_2.f90 # owner=lazy-fortran/ffc#455; reason=owns resolved GOTO labels and structured block targets
-goto_4.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 goto_5.f90 # owner=lazy-fortran/ffc#455; reason=own resolved GOTO labels and structured block targets
 hollerith4.f90 # scope=legacy; reason=deleted Hollerith storage and FORMAT extension
 hollerith6.f90 # scope=legacy; reason=deleted Hollerith storage and FORMAT extension
 hollerith_9.f90 # scope=vendor; reason=nonstandard Hollerith literal extension
 host_assoc_call_4.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 host_assoc_function_1.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-host_assoc_function_2.f90 # owner=lazy-fortran/ffc#337; reason=pass assumed-shape arrays by descriptor
 host_assoc_function_6.f90 # owner=lazy-fortran/ffc#337; reason=pass assumed-shape arrays by descriptor
 host_assoc_function_7.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 host_assoc_function_9.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
-host_assoc_types_1.f90 # owner=lazy-fortran/fortfront#2951; reason=reject local and host-associated name collisions
 host_assoc_types_2.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 host_dummy_index_1.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
 iall_iany_iparity_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
@@ -858,7 +818,6 @@ ichar_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar express
 illegal_char.f90 # owner=lazy-fortran/fortfront#2951; reason=reject invalid source and identifier characters
 implicit_10.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 implicit_12.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
-implicit_15.f90 # owner=lazy-fortran/fortfront#2951; reason=reject unresolved symbols under IMPLICIT NONE
 implicit_2.f90 # owner=lazy-fortran/ffc#449; reason=lower plain scalar derived values
 implicit_3.f90 # owner=lazy-fortran/fortfront#2951; reason=reject unresolved symbols under IMPLICIT NONE
 implicit_derived_type_1.f90 # owner=lazy-fortran/ffc#449; reason=lower plain scalar derived values
@@ -866,7 +825,6 @@ implied_do_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarat
 implied_do_3.f90 # owner=lazy-fortran/ffc#453; reason=lower descriptor-backed RESHAPE
 implied_do_alloc_comp_1.f90 # owner=lazy-fortran/ffc#337; reason=pass assumed-shape arrays by descriptor
 implied_do_io_2.f90 # owner=lazy-fortran/ffc#628; reason=read A and L fixed-width fields
-implied_do_io_7.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 implied_do_io_8.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 implied_do_io_9.f90 # owner=lazy-fortran/ffc#348; reason=lower allocatable character components
 implied_shape_4.f90 # owner=lazy-fortran/ffc#337; reason=resolve leading-dimension dummies
@@ -910,7 +868,6 @@ inquire_recl_f2018.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed sca
 inquire_size.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 inquiry_type_ref_5.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 int_2.f90 # owner=lazy-fortran/ffc#337; reason=represent array sections as descriptor views
-int_3.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
 integer_exponentiation_2.f90 # owner=lazy-fortran/ffc#540; reason=fold typed scalar and array named constants
 integer_plus.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 intent_out_14.f90 # owner=lazy-fortran/ffc#422; reason=deduplicate derived array declaration collection
@@ -942,7 +899,6 @@ interface_59.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarat
 interface_63.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 interface_9.f90 # owner=lazy-fortran/ffc#584; reason=resolve same-unit USE export identity
 interface_abstract_5.f90 # owner=lazy-fortran/ffc#581; reason=reject malformed or ambiguous generic interfaces
-interface_assignment_1.f90 # owner=lazy-fortran/ffc#449; reason=lower plain scalar derived values
 interface_assignment_2.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 interface_assignment_3.f90 # owner=lazy-fortran/ffc#462; reason=recurse through defined assignment components
 interface_assignment_4.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
@@ -967,7 +923,6 @@ intrinsic_char_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array eleme
 intrinsic_ifunction_1.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
 intrinsic_ifunction_2.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 intrinsic_intkinds_1.f90 # owner=lazy-fortran/ffc#453; reason=lower descriptor-backed RESHAPE
-intrinsic_modulo_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 intrinsic_pack_1.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SPREAD
 intrinsic_pack_4.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SPREAD
 intrinsic_pack_5.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SPREAD
@@ -981,7 +936,6 @@ intrinsic_unpack_1.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK ME
 intrinsics_kind_argument_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 io_constraints_13.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 io_real_boz.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-iostat_1.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 iostat_4.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 iostat_5.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 is_contiguous_1.f90 # owner=lazy-fortran/ffc#337; reason=lower multi-object ALLOCATE
@@ -998,16 +952,12 @@ iso_fortran_env_3.f90 # owner=lazy-fortran/ffc#584; reason=register resolved dec
 iso_fortran_env_8.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 large_recl.f90 # owner=lazy-fortran/ffc#628; reason=move file-unit state behind the runtime ABI
 large_unit_2.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
-leadz_trailz_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
-list_read_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 list_read_10.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 list_read_12.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 list_read_14.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
-list_read_3.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 list_read_4.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 list_read_5.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 list_read_7.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
-list_read_8.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 list_read_9.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 loc_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 loc_3.f90 # owner=lazy-fortran/ffc#458; reason=migrate core array declarations
@@ -1050,7 +1000,6 @@ maxval_char_2.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length
 maxval_char_3.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
 maxval_char_4.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
 maxval_parameter_1.f90 # owner=lazy-fortran/ffc#458; reason=migrate core array declarations
-merge_1.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SPREAD
 merge_bits_4.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 merge_init_expr.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SPREAD
 min_max_optional_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
@@ -1183,11 +1132,7 @@ namelist_96.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IO
 namelist_97.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 namelist_99.f90 # owner=lazy-fortran/ffc#628; reason=read scalar NAMELIST groups
 namelist_utf8.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
-nearest_4.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-nearest_6.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-negative-z-descriptor.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 negative_stride_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
-negative_unit2.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 nested_allocatables_1.f90 # owner=lazy-fortran/ffc#422; reason=deduplicate derived array declaration collection
 nested_array_constructor_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 nested_array_constructor_3.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
@@ -1253,7 +1198,6 @@ parameter_array_element_2.f90 # owner=lazy-fortran/ffc#581; reason=diagnose unsu
 parameter_array_format.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 parameter_array_init_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 parameter_array_init_4.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
-parameter_array_init_5.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 parameter_array_init_6.f90 # scope=compiler-flags; reason=diagnostic depends on compiler object-size limit
 parameter_array_init_8.f90 # owner=lazy-fortran/ffc#337; reason=resolve leading-dimension dummies
 parameter_array_ref_2.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
@@ -1333,7 +1277,6 @@ pr108420.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SP
 pr108961.f90 # owner=lazy-fortran/ffc#540; reason=register POINTER-statement entities
 pr109209.f90 # owner=lazy-fortran/ffc#337; reason=migrate allocatable arrays to descriptors
 pr109345.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
-pr109358.f90 # owner=lazy-fortran/ffc#628; reason=move file-unit state behind the runtime ABI
 pr109948.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr110224.f90 # owner=lazy-fortran/ffc#540; reason=lower scalar data-pointer association
 pr110415.f90 # owner=lazy-fortran/ffc#422; reason=track runtime type identity for class scalars
@@ -1356,9 +1299,6 @@ pr117077.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedu
 pr117730_a.f90 # owner=lazy-fortran/ffc#422; reason=track runtime type identity for class scalars
 pr117797.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr117819.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-pr117820.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-pr119502.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
-pr119836_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 pr119856.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 pr119948.f90 # owner=lazy-fortran/ffc#337; reason=provide descriptor-backed runtime allocation helpers
 pr120152_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
@@ -1385,21 +1325,17 @@ pr125391.f90 # owner=lazy-fortran/ffc#422; reason=deep-copy allocatable derived 
 pr15164.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
 pr15324.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
 pr16938.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
-pr17090.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr17285.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 pr17286.f90 # owner=lazy-fortran/ffc#540; reason=lower structured DATA initialization
 pr17612.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
 pr17615.f90 # owner=lazy-fortran/ffc#458; reason=migrate core array declarations
-pr18025.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 pr18122.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr18392.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr19467.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 pr19926.f90 # owner=lazy-fortran/ffc#579; reason=validate and lower the scalar procedure call
 pr19928-1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr19928-2.f90 # owner=lazy-fortran/ffc#337; reason=centralize array component element expressions
-pr20480.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 pr21177.f90 # owner=lazy-fortran/ffc#540; reason=register POINTER-statement entities
-pr32222.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 pr32238.f90 # owner=lazy-fortran/ffc#337; reason=pass assumed-shape arrays by descriptor
 pr33646.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr35944-1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
@@ -1415,10 +1351,7 @@ pr47574.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressio
 pr47757-1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 pr47757-2.f90 # owner=lazy-fortran/ffc#581; reason=diagnose unsupported numeric kinds without narrowing
 pr47757-3.f90 # owner=lazy-fortran/ffc#453; reason=lower CSHIFT and EOSHIFT
-pr47878.f90 # owner=lazy-fortran/ffc#628; reason=lower scalar formatted input
-pr49103.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 pr49213.f90 # owner=lazy-fortran/ffc#419; reason=lower runtime SELECT TYPE guards
-pr49540-1.f90 # owner=lazy-fortran/ffc#540; reason=lower repeated DATA initialization
 pr49698.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr50069_1.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
 pr51434.f90 # owner=lazy-fortran/ffc#422; reason=fold typed component default initializers
@@ -1432,10 +1365,8 @@ pr59706.f90 # owner=lazy-fortran/ffc#455; reason=lower structured branch targets
 pr59910.f90 # owner=lazy-fortran/ffc#453; reason=lower descriptor-backed RESHAPE
 pr60126.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 pr61454.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
-pr61765.f90 # owner=lazy-fortran/ffc#456; reason=lower procedure ENTRY points
 pr61775.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr61960.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-pr62125.f90 # owner=lazy-fortran/ffc#419; reason=lower runtime SELECT TYPE guards
 pr63797.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr63883.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr64124.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
@@ -1534,8 +1465,6 @@ pr93685_1.f90 # owner=lazy-fortran/ffc#348; reason=lower allocatable character c
 pr93814.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 pr94377.f90 # owner=lazy-fortran/ffc#422; reason=support constant integer kind and length type parameters
 pr94380.f90 # owner=lazy-fortran/ffc#419; reason=lower runtime SELECT TYPE guards
-pr95053_2.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-pr95104.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 pr95338.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 pr95500.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 pr95611.f90 # owner=lazy-fortran/ffc#581; reason=reject malformed or ambiguous generic interfaces
@@ -1549,14 +1478,11 @@ pr96486.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length chara
 pr96859.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 pr97272.f90 # owner=lazy-fortran/ffc#337; reason=represent array sections as descriptor views
 pr97768_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
-pr98016.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 pr98017.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SPREAD
 pr98408.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 pr99036.f90 # owner=lazy-fortran/ffc#581; reason=reject malformed or ambiguous generic interfaces
-pr99210.f90 # owner=lazy-fortran/ffc#628; reason=read A and L fixed-width fields
 pr99326.f90 # owner=lazy-fortran/ffc#422; reason=pass and allocate polymorphic arrays
 print_c_kinds.f90 # owner=lazy-fortran/ffc#540; reason=fold typed scalar and array named constants
-print_fmt_1.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 private_type_14.f90 # owner=lazy-fortran/ffc#422; reason=fold typed component default initializers
 proc_decl_11.f90 # owner=lazy-fortran/fortfront#2883; reason=enforce explicit-interface declaration rules
 proc_decl_12.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
@@ -1596,22 +1522,18 @@ proc_ptr_6.f90 # owner=lazy-fortran/ffc#540; reason=lower scalar data-pointer as
 proc_ptr_9.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_10.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-proc_ptr_comp_11.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar procedure-pointer lowering
 proc_ptr_comp_12.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
 proc_ptr_comp_13.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_14.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_15.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_16.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_17.f90 # owner=lazy-fortran/ffc#540; reason=register POINTER-statement entities
-proc_ptr_comp_18.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
-proc_ptr_comp_19.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 proc_ptr_comp_21.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_23.f90 # owner=lazy-fortran/ffc#337; reason=pass assumed-shape arrays by descriptor
 proc_ptr_comp_24.f90 # owner=lazy-fortran/ffc#579; reason=lower typed procedure-pointer calls
 proc_ptr_comp_27.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_28.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_29.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-proc_ptr_comp_34.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_37.f90 # owner=lazy-fortran/ffc#579; reason=preserve bodies after interface blocks
 proc_ptr_comp_4.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_comp_40.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
@@ -1621,14 +1543,12 @@ proc_ptr_comp_50.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scala
 proc_ptr_comp_53.f90 # owner=lazy-fortran/ffc#337; reason=pass assumed-shape arrays by descriptor
 proc_ptr_comp_54.f90 # owner=lazy-fortran/ffc#422; reason=track runtime type identity for class scalars
 proc_ptr_comp_6.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-proc_ptr_comp_7.f90 # owner=lazy-fortran/ffc#422; reason=lower scalar pointer components
 proc_ptr_comp_9.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar procedure-pointer lowering
 proc_ptr_comp_pass_1.f90 # owner=lazy-fortran/ffc#422; reason=track runtime type identity for class scalars
 proc_ptr_comp_pass_2.f90 # owner=lazy-fortran/ffc#422; reason=track runtime type identity for class scalars
 proc_ptr_comp_pass_3.f90 # owner=lazy-fortran/ffc#579; reason=preserve bodies after interface blocks
 proc_ptr_comp_pass_5.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_ptr_result_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-proc_ptr_result_4.f90 # owner=lazy-fortran/ffc#461; reason=return scalar procedure pointers from functions
 proc_ptr_result_6.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 proc_target_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 ptr-func-3.f90 # owner=lazy-fortran/ffc#337; reason=migrate allocatable arrays to descriptors
@@ -1644,7 +1564,6 @@ quad_3.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification expression
 random_4.f90 # owner=lazy-fortran/ffc#458; reason=migrate core array declarations
 random_init_2.f90 # owner=lazy-fortran/ffc#458; reason=migrate core array declarations
 random_seed_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-read_1.f90 # owner=lazy-fortran/ffc#628; reason=lower scalar formatted input
 read_2.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
 read_3.f90 # owner=lazy-fortran/ffc#628; reason=move file-unit state behind the runtime ABI
 read_4.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
@@ -1658,27 +1577,16 @@ read_eof_3.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-exp
 read_eof_4.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 read_eof_5.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 read_eof_7.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-read_eof_8.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 read_eof_all.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 read_float_3.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-read_list_eof_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 read_no_eor.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 read_noadvance.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 read_repeat.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 read_repeat_2.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 read_size_noadvance.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
-read_x_eof.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-read_x_eor.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 readwrite_unf_direct_eor_1.f90 # owner=lazy-fortran/ffc#628; reason=report the direct-record error boundary
-real4-10-real8-10.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
-real4-10-real8-4.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
-real4-10.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
 real4-8-real8-10.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 real4-8-real8-4.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-real4-8.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
-real8-10.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
-real8-4.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
-real_const_2.f90 # owner=lazy-fortran/ffc#540; reason=fold typed scalar and array named constants
 realloc_on_assign_10.f90 # owner=lazy-fortran/ffc#337; reason=migrate allocatable arrays to descriptors
 realloc_on_assign_11.f90 # owner=lazy-fortran/ffc#337; reason=provide descriptor-backed runtime allocation helpers
 realloc_on_assign_12.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
@@ -1691,7 +1599,6 @@ realloc_on_assign_24.f90 # owner=lazy-fortran/ffc#337; reason=centralize array e
 realloc_on_assign_28.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 realloc_on_assign_31.f90 # owner=lazy-fortran/ffc#422; reason=pass and allocate polymorphic arrays
 realloc_on_assign_32.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-realloc_on_assign_9.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 recursive_alloc_comp_5.f90 # owner=lazy-fortran/ffc#422; reason=track runtime type identity for class scalars
 recursive_reference_2.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 reduce_1.f90 # owner=lazy-fortran/ffc#453; reason=lower descriptor-backed RESHAPE
@@ -1720,13 +1627,11 @@ result_in_spec_4.f90 # owner=lazy-fortran/ffc#584; reason=resolve specification 
 ret_array_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 ret_pointer_1.f90 # owner=lazy-fortran/ffc#540; reason=lower scalar data-pointer association
 ret_pointer_2.f90 # owner=lazy-fortran/ffc#540; reason=lower scalar data-pointer association
-rrspacing_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 save_alloc_character_1.f90 # owner=lazy-fortran/ffc#584; reason=map procedure and host bindings to storage
 scalar_mask_1.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 scalar_mask_2.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 scalarize_parameter_array_1.f90 # owner=lazy-fortran/ffc#458; reason=migrate core array declarations
 scalarize_parameter_array_2.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
-scale_1.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 scan_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 scratch_1.f90 # owner=lazy-fortran/ffc#455; reason=lower structured branch targets
 select_5.f90 # owner=lazy-fortran/ffc#540; reason=own declared integer kinds and kind-preserving comparisons
@@ -1748,11 +1653,9 @@ selected_char_kind_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array e
 selected_char_kind_4.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 selected_logical_kind_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 selected_logical_kind_4.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
-set_exponent_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 shape_12.f90 # owner=lazy-fortran/ffc#337; reason=lower multi-object ALLOCATE
 shape_2.f90 # owner=lazy-fortran/ffc#337; reason=migrate runtime automatic arrays to descriptors
 shape_3.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
-shape_4.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 shape_5.f90 # owner=lazy-fortran/ffc#337; reason=migrate allocatable arrays to descriptors
 shape_6.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 shape_8.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
@@ -1760,7 +1663,6 @@ shift-alloc.f90 # owner=lazy-fortran/ffc#453; reason=lower CSHIFT and EOSHIFT
 shift-kind.f90 # owner=lazy-fortran/ffc#453; reason=lower CSHIFT and EOSHIFT
 shift-kind_2.f90 # owner=lazy-fortran/ffc#453; reason=lower CSHIFT and EOSHIFT
 shiftalr_3.f90 # owner=lazy-fortran/ffc#453; reason=centralize scalar intrinsic calls
-short_circuiting.f90 # owner=lazy-fortran/ffc#540; reason=lower logical literals and short-circuit expression operands
 simpleif_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 simplify_argN_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 simplify_cshift_1.f90 # owner=lazy-fortran/ffc#453; reason=lower CSHIFT and EOSHIFT
@@ -1774,8 +1676,6 @@ sizeof.f90 # owner=lazy-fortran/ffc#337; reason=pass assumed-shape arrays by des
 sizeof_4.f90 # owner=lazy-fortran/ffc#422; reason=pass and allocate polymorphic arrays
 sizeof_5.f90 # owner=lazy-fortran/ffc#422; reason=pass and allocate polymorphic arrays
 sizeof_6.f90 # owner=lazy-fortran/ffc#422; reason=pass and allocate polymorphic arrays
-slash_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-spec_expr_10.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 spec_expr_4.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 spec_expr_9.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 specification_type_resolution_1.f90 # owner=lazy-fortran/ffc#337; reason=pass assumed-shape arrays by descriptor
@@ -1816,10 +1716,8 @@ string_compare_2.f90 # owner=lazy-fortran/ffc#348; reason=lower character-array 
 string_compare_3.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
 string_length_1.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
 string_length_5.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-string_pad_trunc.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 structure_constructor_10.f90 # owner=lazy-fortran/ffc#449; reason=lower plain scalar derived values
 structure_constructor_14.f90 # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SPREAD
-structure_constructor_16.f90 # owner=lazy-fortran/ffc#449; reason=lower plain scalar derived values
 submodule_23.f90 # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
 submodule_38.f90 # owner=lazy-fortran/ffc#337; reason=pass assumed-shape arrays by descriptor
 subref_array_pointer_1.f90 # owner=lazy-fortran/ffc#337; reason=migrate pointer arrays to descriptors
@@ -1833,8 +1731,6 @@ substr_alloc_string_comp_1.f90 # owner=lazy-fortran/ffc#348; reason=lower alloca
 substr_simplify.f90 # owner=lazy-fortran/ffc#584; reason=map procedure and host bindings to storage
 sum_zero_array_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 temporary_1.f90 # owner=lazy-fortran/ffc#458; reason=migrate core array declarations
-tiny_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
-tiny_2.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 transfer_array_intrinsic_1.f90 # owner=lazy-fortran/ffc#435; reason=lower sized and array-valued TRANSFER
 transfer_array_intrinsic_2.f90 # owner=lazy-fortran/ffc#435; reason=lower sized and array-valued TRANSFER
 transfer_array_intrinsic_3.f90 # owner=lazy-fortran/ffc#435; reason=lower sized and array-valued TRANSFER
@@ -1881,7 +1777,6 @@ typebound_proc_35.f90 # owner=lazy-fortran/ffc#422; reason=dispatch the overridd
 ubound_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 unf_io_convert_2.f90 # scope=vendor; reason=GNU CONVERT unformatted I/O extension
 unf_read_corrupted_1.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
-unf_read_corrupted_2.f90 # owner=lazy-fortran/ffc#337; reason=represent array sections as descriptor views
 unf_short_record_1.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 unit_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 unlimited_polymorphic_12.f90 # owner=lazy-fortran/ffc#419; reason=lower runtime SELECT TYPE guards
@@ -1925,17 +1820,14 @@ use_rename_7.f90 # owner=lazy-fortran/ffc#584; reason=resolve same-unit USE expo
 use_rename_9.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 used_dummy_types_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 used_dummy_types_2.f90 # owner=lazy-fortran/ffc#422; reason=lower scalar pointer components
-used_dummy_types_3.f90 # owner=lazy-fortran/fortfront#2951; reason=reject procedure-call signature mismatches
 used_dummy_types_5.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 used_interface_ref.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 used_types_10.f90 # owner=lazy-fortran/ffc#337; reason=migrate runtime automatic arrays to descriptors
 used_types_11.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 used_types_12.f90 # owner=lazy-fortran/ffc#584; reason=resolve same-unit USE export identity
-used_types_13.f90 # owner=lazy-fortran/ffc#449; reason=lower plain scalar derived values
 used_types_15.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 used_types_16.f90 # owner=lazy-fortran/ffc#584; reason=resolve same-unit USE export identity
 used_types_20.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-used_types_22.f90 # owner=lazy-fortran/ffc#422; reason=lower scalar pointer components
 used_types_3.f90 # owner=lazy-fortran/ffc#584; reason=resolve same-unit USE export identity
 used_types_4.f90 # owner=lazy-fortran/ffc#584; reason=resolve same-unit USE export identity
 used_types_5.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
@@ -1956,13 +1848,11 @@ verify_3.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expres
 warn_unused_but_set_variable_2.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 where_1.f90 # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
 where_2.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-where_3.f90 # owner=lazy-fortran/fortfront#2951; reason=require matching construct terminators
 where_4.f90 # owner=lazy-fortran/ffc#337; reason=represent array sections as descriptor views
 where_nested_1.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 where_operator_assign_1.f90 # owner=lazy-fortran/ffc#584; reason=resolve same-unit USE export identity
 where_operator_assign_2.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 where_operator_assign_3.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
-whole_file_10.f90 # owner=lazy-fortran/ffc#455; reason=lower structured branch targets
 whole_file_11.f90 # owner=lazy-fortran/ffc#584; reason=resolve same-unit USE export identity
 whole_file_12.f90 # owner=lazy-fortran/ffc#579; reason=support OPTIONAL scalar dummies across kinds
 whole_file_23.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
@@ -1976,11 +1866,9 @@ widechar_IO_1.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length
 widechar_IO_2.f90 # owner=lazy-fortran/ffc#348; reason=migrate character arrays to contiguous descriptors
 widechar_IO_3.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
 widechar_compare_1.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
-write_0_pe_format.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 write_check3.f90 # owner=lazy-fortran/ffc#628; reason=return stable IOSTAT and IOMSG values
 write_direct_eor.f90 # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
 write_fmt_trim.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
-write_recursive.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
 write_zero_array.f90 # owner=lazy-fortran/ffc#628; reason=move scalar formatted output behind runtime calls
 zero_array_components_1.f90 # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
 zero_length_1.f90 # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
@@ -1995,4 +1883,3 @@ zero_sized_4.f90 # owner=lazy-fortran/ffc#453; reason=lower CSHIFT and EOSHIFT
 zero_sized_5.f90 # owner=lazy-fortran/ffc#453; reason=lower CSHIFT and EOSHIFT
 zero_sized_7.f90 # owner=lazy-fortran/ffc#337; reason=reallocate allocatables from runtime expressions
 zero_sized_9.f90 # owner=lazy-fortran/ffc#453; reason=lower NORM2 over descriptor arrays
-alloc_comp_class_2.f90 # owner=lazy-fortran/ffc#478; reason=load-dependent flaky under shard parallelism, manual reruns byte-exact
