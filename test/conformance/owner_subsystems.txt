@@ -26,7 +26,6 @@ owner=lazy-fortran/ffc#628 io-runtime
 owner=lazy-fortran/fortfront#2883 diagnostics
 owner=lazy-fortran/fortfront#2897 diagnostics
 owner=lazy-fortran/fortfront#2951 diagnostics
-owner=lazy-fortran/ffc#478 corpus
 owner=lazy-fortran/ffc#932 corpus
 owner=lazy-fortran/ffc#934 corpus
 owner=lazy-fortran/ffc#935 intrinsics
