@@ -949,7 +949,7 @@ gauntlet runner:
 - `compile_with_ffc`: compile through ffc, with extra `-I`/object args
 - `compile_with_gfortran`: compile with `gfortran -w`, prerequisite sources first
 - `run_capture`: run with timeout, capture stdout+stderr
-- `compare_outputs`: compare stdout files and exit statuses
+- `compare_outputs`: compare outputs and exit statuses. When both runs stop with the same nonzero status, gfortran's `At line N of file` locator, its backtrace and blank lines are ignored
 - `build_module_index`: map sibling module and submodule names to their files
 - `resolve_prerequisites`: order the sibling files a source must compile first
 
