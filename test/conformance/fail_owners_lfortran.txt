@@ -1,39 +1,39 @@
 # Current full-epoch FAIL owners for lfortran.
 # Untriaged failures remain FAIL; ownership does not reclassify them as XFAIL.
 # Format: path # owner=ORG/REPO#N; reason=text
-any_01.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-associate_14.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
-class_procedure_args_01.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
-derived_types_03.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+any_01.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
+associate_14.f90 # owner=lazy-fortran/ffc#950; reason=unsupported character pointer/target declaration: direct LIRIC session supports fixed-length character pointer/target declarations only ( 452)
+class_procedure_args_01.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
+derived_types_03.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 derived_types_103.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-derived_types_121.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-derived_types_140.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
-derived_types_141.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+derived_types_121.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
+derived_types_140.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
+derived_types_141.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 derived_types_50.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-doloop_05.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-file_24.f90 # owner=lazy-fortran/ffc#932; reason=gfortran runtime error locator and backtrace compared, fixed after the epoch
+doloop_05.f90 # owner=lazy-fortran/fortfront#3085; reason=END DO requires construct name "I_LOOP"
+file_24.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 file_open_04.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 gpu_metal_96.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-if_04.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-integer_bin_op_dim_external_module.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+if_04.f90 # owner=lazy-fortran/fortfront#3085; reason=Unrecognized statement name
+integer_bin_op_dim_external_module.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 interface_05.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 intrinsics_05.f90 # owner=lazy-fortran/ffc#935; reason=real(4) libm result differs from folded gfortran value on glibc 2.36
 intrinsics_102.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 intrinsics_18.f90 # owner=lazy-fortran/ffc#935; reason=real(4) libm result differs from folded gfortran value on glibc 2.36
-intrinsics_71.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+intrinsics_71.f90 # owner=lazy-fortran/ffc#939; reason=matmul result shape does not match the target array
 logical_arrays_logical_binop_01.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-matmul_05.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
+matmul_05.f90 # owner=lazy-fortran/ffc#954; reason=matmul vector operands have nonconforming shapes
 matrix_02_matmul.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-modules_24.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-modules_28.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-modules_29.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-modules_31.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-present_01.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-present_07.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+modules_24.f90 # owner=lazy-fortran/ffc#951; reason=scalar class pointer reassociation is not supported
+modules_28.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prerequisite module was not compiled in the single-file classification pass, so the real diagnostic is not recorded
+modules_29.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prerequisite module was not compiled in the single-file classification pass, so the real diagnostic is not recorded
+modules_31.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prerequisite module was not compiled in the single-file classification pass, so the real diagnostic is not recorded
+present_01.f90 # owner=lazy-fortran/ffc#939; reason=unsupported assumed-rank actual in foo2: pointer and alias actuals are refused
+present_07.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 read_46.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 recursion_01.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-select_rank_18.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
-separate_compilation_41.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+select_rank_18.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+separate_compilation_41.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prerequisite module was not compiled in the single-file classification pass, so the real diagnostic is not recorded
 submodule_02.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-write_14.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage
-write_implied_do_1.f90 # owner=lazy-fortran/ffc#540; reason=fresh full-epoch failure pending triage; retained as FAIL-owner evidence
+write_14.f90 # owner=lazy-fortran/ffc#944; reason=unsupported internal write: unsupported edit descriptor in compound format:
+write_implied_do_1.f90 # owner=lazy-fortran/ffc#944; reason=unsupported unformatted write: items or specifiers not supported

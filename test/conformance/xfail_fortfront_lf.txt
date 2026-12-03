@@ -1,46 +1,46 @@
 # Current full-epoch expected failures for fortfront-lf.
 # Format: path # owner=ORG/REPO#N; reason=text or path # scope=TAG; reason=text
-array_index_brackets_multi.lf # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
-array_index_brackets_simple.lf # owner=lazy-fortran/ffc#337; reason=centralize array element-expression lowering
-array_slice_basic.lf # owner=lazy-fortran/ffc#337; reason=represent array sections as descriptor views
-array_slice_empty_bounds.lf # owner=lazy-fortran/ffc#337; reason=represent array sections as descriptor views
-array_slice_stride.lf # owner=lazy-fortran/ffc#337; reason=represent array sections as descriptor views
-debug_mixed_constructs.lf # owner=lazy-fortran/ffc#584; reason=register resolved declarations once
-docs_unsigned_integers.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-intrinsic_functions.lf # owner=lazy-fortran/ffc#453; reason=lower PACK UNPACK MERGE and SPREAD
-issue_1534_multi_dimension_allocatable.lf # owner=lazy-fortran/ffc#337; reason=migrate allocatable arrays to descriptors
-issue_1784_subroutine_wrapping.lf # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
-issue_1814_nested_lazy_function.lf # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-issue_1816_multiple_return_values.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-issue_1816_multiple_returns.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-issue_2062_nested_do_missing_var_type_mismatch.lf # owner=lazy-fortran/ffc#337; reason=infer Lazy Fortran array declarations
-issue_2063_deferred_char_function_syntax.lf # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
-issue_2066_array_function_rank_mismatch.lf # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-issue_2067_implied_do_array_return_rank_mismatch.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-issue_2069_allocate_not_inferred_allocatable.lf # owner=lazy-fortran/ffc#337; reason=infer Lazy Fortran array declarations
-issue_2071_function_param_string_inferred_as_real.lf # owner=lazy-fortran/ffc#348; reason=centralize runtime-length character operations
-issue_2072_pointer_not_declared.lf # owner=lazy-fortran/ffc#540; reason=lower scalar data-pointer association
-issue_2075_stop_keyword_collision_in_function_param.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-issue_2106_missing_intent_monomorphization.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
-issue_2110_array_param_hardcoded.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
-issue_2147_mono_name_collision_wrong_types.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
-issue_2150_reshape_variable_vs_literal_shape.lf # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
-issue_2151_array_function_broken.lf # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-issue_2153_array_call_scalar_param.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
-issue_2165_undeclared_argument.lf # owner=lazy-fortran/ffc#584; reason=apply Lazy Fortran default type and intent policy
-issue_2691_implied_do_static_size_known.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-issue_2691_implied_do_static_size_unknown.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-issue_2694_strict_zero_iter_implied_do.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-issue_2694_strict_zero_sized_array_constructor.lf # owner=lazy-fortran/ffc#459; reason=lower typed array constructors
-issue_2815_ieee_arithmetic.lf # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
+array_index_brackets_multi.lf # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
+array_index_brackets_simple.lf # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
+array_slice_basic.lf # owner=lazy-fortran/ffc#939; reason=unsupported array subscript: direct LIRIC session supports scalar integer array subscripts, not ranges and slices
+array_slice_empty_bounds.lf # owner=lazy-fortran/ffc#939; reason=unsupported array subscript: direct LIRIC session supports scalar integer array subscripts, not ranges and slices
+array_slice_stride.lf # owner=lazy-fortran/ffc#939; reason=unsupported array subscript: direct LIRIC session supports scalar integer array subscripts, not ranges and slices
+debug_mixed_constructs.lf # owner=lazy-fortran/ffc#940; reason=real identifier was not declared: x
+docs_unsigned_integers.lf # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, and character scalars
+intrinsic_functions.lf # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression supports only rank-1 arrays
+issue_1534_multi_dimension_allocatable.lf # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression supports only rank-1 arrays
+issue_1784_subroutine_wrapping.lf # owner=lazy-fortran/ffc#943; reason=unsupported character expression: direct LIRIC session only supports a character variable or trim() here
+issue_1814_nested_lazy_function.lf # owner=lazy-fortran/ffc#953; reason=Error: Nested internal procedures are not supported.
+issue_1816_multiple_return_values.lf # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, and character scalars
+issue_1816_multiple_returns.lf # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, and character scalars
+issue_2062_nested_do_missing_var_type_mismatch.lf # owner=lazy-fortran/ffc#954; reason=size dim out of range for: mat
+issue_2063_deferred_char_function_syntax.lf # owner=lazy-fortran/ffc#943; reason=unsupported character length declaration: character length must be a positive integer literal
+issue_2066_array_function_rank_mismatch.lf # owner=lazy-fortran/ffc#949; reason=unsupported function result type: direct LIRIC session supports integer, real, logical, complex, deferred-length character, and derived-type contained functions
+issue_2067_implied_do_array_return_rank_mismatch.lf # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, and character scalars
+issue_2069_allocate_not_inferred_allocatable.lf # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
+issue_2071_function_param_string_inferred_as_real.lf # owner=lazy-fortran/ffc#954; reason=INTENT(IN) dummy argument 'prefix' cannot appear in a variable definition context (assignment target) at line 4, column 9
+issue_2072_pointer_not_declared.lf # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node ( 338)
+issue_2075_stop_keyword_collision_in_function_param.lf # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
+issue_2106_missing_intent_monomorphization.lf # owner=lazy-fortran/ffc#943; reason=unsupported character variable print: direct LIRIC session requires character variables to be assigned from a literal before printing
+issue_2110_array_param_hardcoded.lf # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression requires a previously allocated constant extent
+issue_2147_mono_name_collision_wrong_types.lf # owner=lazy-fortran/ffc#940; reason=assignment target was not declared: sum
+issue_2150_reshape_variable_vs_literal_shape.lf # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: n
+issue_2151_array_function_broken.lf # owner=lazy-fortran/ffc#949; reason=unsupported function result type: direct LIRIC session supports integer, real, logical, complex, deferred-length character, and derived-type contained functions
+issue_2153_array_call_scalar_param.lf # owner=lazy-fortran/ffc#939; reason=unsupported assumed-shape array: assumed-shape dummies are supported only for a dummy bound through a caller-supplied array descriptor
+issue_2165_undeclared_argument.lf # owner=lazy-fortran/ffc#940; reason=real identifier was not declared: uninitialized_var
+issue_2691_implied_do_static_size_known.lf # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports real expressions
+issue_2691_implied_do_static_size_unknown.lf # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports real expressions
+issue_2694_strict_zero_iter_implied_do.lf # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
+issue_2694_strict_zero_sized_array_constructor.lf # owner=lazy-fortran/ffc#939; reason=array constructor has no elements
+issue_2815_ieee_arithmetic.lf # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: ieee_copy_sign: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibi
 issue_2816_walrus_redeclaration.lf # scope=harness; reason=FortFront Lazy semantic rejection fixture
-issue_652_multi_var_allocatable.lf # owner=lazy-fortran/ffc#337; reason=migrate allocatable arrays to descriptors
-issue_playtest5_function_no_return_type.lf # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-issue_playtest5_nested_function_chaos.lf # owner=lazy-fortran/ffc#579; reason=lower same-unit scalar procedure calls
-issue_playtest5_reshape_allocatable_never_allocated.lf # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
-issue_playtest5_subroutine_name_collision.lf # owner=lazy-fortran/ffc#540; reason=centralize typed scalar expression lowering
-monomorphization_add_three_types.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
-test_209_mixed.lf # owner=lazy-fortran/ffc#337; reason=infer Lazy Fortran array declarations
-test_209_none.lf # owner=lazy-fortran/ffc#337; reason=infer Lazy Fortran array declarations
-test_sem_scope.lf # owner=lazy-fortran/ffc#584; reason=resolve specification expressions by binding identity
-test_subroutine_monomorphization.lf # owner=lazy-fortran/ffc#437; reason=emit one-unit Lazy procedure specializations
+issue_652_multi_var_allocatable.lf # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
+issue_playtest5_function_no_return_type.lf # owner=lazy-fortran/ffc#949; reason=unsupported scalar logical function call: direct LIRIC session only supports contained logical functions
+issue_playtest5_nested_function_chaos.lf # owner=lazy-fortran/ffc#953; reason=Error: Nested internal procedures are not supported.
+issue_playtest5_reshape_allocatable_never_allocated.lf # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: n
+issue_playtest5_subroutine_name_collision.lf # owner=lazy-fortran/ffc#946; reason=invalid integer literal for direct LIRIC lowering: "World"
+monomorphization_add_three_types.lf # owner=lazy-fortran/ffc#949; reason=unsupported scalar real function call: direct LIRIC session only supports contained real functions and supported intrinsics
+test_209_mixed.lf # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
+test_209_none.lf # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
+test_sem_scope.lf # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: j
+test_subroutine_monomorphization.lf # owner=lazy-fortran/ffc#943; reason=unsupported character variable print: direct LIRIC session requires character variables to be assigned from a literal before printing
