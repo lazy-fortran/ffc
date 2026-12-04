@@ -114,7 +114,7 @@ contains
             new_line('a')// &
             '          25          37          13          40          50'// &
             new_line('a'), &
-            '/tmp/ffc_session_vector_subscript_expression_test')
+            scratch_path('ffc_session_vector_subscript_expression_test'))
     end function test_expression_rhs
 
     logical function test_scalar_rhs()
