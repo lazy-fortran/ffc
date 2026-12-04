@@ -2,6 +2,7 @@
 # Untriaged failures remain FAIL; ownership does not reclassify them as XFAIL.
 # Format: path # owner=ORG/REPO#N; reason=text
 any_01.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
+arrays_op_25.f90 # owner=lazy-fortran/ffc#936; reason=RANDOM_NUMBER fills a rank-2 array with values outside [0, 1)
 associate_14.f90 # owner=lazy-fortran/ffc#950; reason=unsupported character pointer/target declaration: direct LIRIC session supports fixed-length character pointer/target declarations only ( 452)
 class_procedure_args_01.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 cpp_pre_05.f90 # owner=lazy-fortran/fortfront#3092; reason=C preprocessor directives are not expanded

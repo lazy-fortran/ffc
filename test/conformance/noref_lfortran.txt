@@ -3,6 +3,7 @@
 # Approved categories:
 #   reference-rejected           the reference rejects a documented extension;
 #                                ffc must build and run it.
+assign_to3.f90 # noref=undefined-runtime-value; reason=prints a variable that ASSIGN left undefined as an integer
 cpu_time_01.f90 # noref=nondeterministic-runtime-value; reason=CPU_TIME output depends on processor timing and is not byte-stable across independent runs
 functions_10.f90 # noref=undefined-runtime-value; reason=the generic MERGEGP specifics never define their function results
 functions_41.f90 # noref=reference-rejected; reason=LFortran does not label it gfortran: Unclassifiable statement
