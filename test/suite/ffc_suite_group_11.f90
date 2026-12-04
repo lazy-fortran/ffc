@@ -1,4 +1,6 @@
 module ffc_suite_group_11
+    use ffc_case_test_session_pause_compiler, only: &
+        case_test_session_pause_compiler
     use ffc_case_test_session_pdt_constant_compiler, only: &
         case_test_session_pdt_constant_compiler
     use ffc_case_test_session_pdt_inheritance_compiler, only: &
@@ -35,6 +37,8 @@ module ffc_suite_group_11
         case_test_session_print_runtime_compiler
     use ffc_case_5c140e4c93b8d4c194246fb3, only: &
         case_test_session_proc_pointer_component_associated_compiler
+    use ffc_case_test_session_proc_pointer_type_interface_compiler, only: &
+        case_test_session_proc_pointer_type_interface_compiler
     use ffc_case_test_session_proc_ptr_scalar_f32_compiler, only: &
         case_test_session_proc_ptr_scalar_f32_compiler
     use ffc_case_test_session_proc_ptr_scalar_f64_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_11
         case_test_session_read_stdin_compiler
     use ffc_case_test_session_real8_function_compiler, only: &
         case_test_session_real8_function_compiler
-    use ffc_case_test_session_real_allocatable_compiler, only: &
-        case_test_session_real_allocatable_compiler
-    use ffc_case_test_session_real_array_b1f_compiler, only: &
-        case_test_session_real_array_b1f_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_pause_compiler")
+            call case_test_session_pause_compiler()
         case ("test_session_pdt_constant_compiler")
             call case_test_session_pdt_constant_compiler()
         case ("test_session_pdt_inheritance_compiler")
@@ -109,6 +111,8 @@ contains
             call case_test_session_print_runtime_compiler()
         case ("test_session_proc_pointer_component_associated_compiler")
             call case_test_session_proc_pointer_component_associated_compiler()
+        case ("test_session_proc_pointer_type_interface_compiler")
+            call case_test_session_proc_pointer_type_interface_compiler()
         case ("test_session_proc_ptr_scalar_f32_compiler")
             call case_test_session_proc_ptr_scalar_f32_compiler()
         case ("test_session_proc_ptr_scalar_f64_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_read_stdin_compiler()
         case ("test_session_real8_function_compiler")
             call case_test_session_real8_function_compiler()
-        case ("test_session_real_allocatable_compiler")
-            call case_test_session_real_allocatable_compiler()
-        case ("test_session_real_array_b1f_compiler")
-            call case_test_session_real_array_b1f_compiler()
         case default
             matched = .false.
         end select

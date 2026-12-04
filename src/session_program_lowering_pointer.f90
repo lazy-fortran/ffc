@@ -1955,10 +1955,32 @@ contains
         type(ast_arena_t), intent(in) :: arena
         character(len=*), intent(in) :: ptr_name
         integer :: fn_index
-        integer :: n, open_paren, close_paren
+        integer :: n
         character(len=:), allocatable :: iface
 
         fn_index = 0
+        iface = proc_pointer_interface_text(arena, ptr_name)
+        if (len(iface) == 0) return
+        do n = 1, arena%size
+            if (.not. node_exists(arena, n)) cycle
+            select type (proc => arena%entries(n)%node)
+            type is (function_def_node)
+                if (same_name(proc%name, iface)) fn_index = n
+            type is (subroutine_def_node)
+                if (same_name(proc%name, iface)) fn_index = n
+            end select
+            if (fn_index > 0) return
+        end do
+    end function proc_pointer_interface_function
+
+    function proc_pointer_interface_text(arena, ptr_name) result(iface)
+        ! The text between the parentheses of procedure(...), pointer ::
+        ! ptr_name: an interface name or a declaration type spec.
+        type(ast_arena_t), intent(in) :: arena
+        character(len=*), intent(in) :: ptr_name
+        character(len=:), allocatable :: iface
+        integer :: n, open_paren, close_paren
+
         iface = ''
         do n = 1, arena%size
             if (.not. node_exists(arena, n)) cycle
@@ -1974,21 +1996,52 @@ contains
                 if (lowercase_text(trim(adjustl(decl%type_name(1:open_paren - 1)))) &
                     /= 'procedure') cycle
                 iface = trim(adjustl(decl%type_name(open_paren + 1:close_paren - 1)))
-                exit
+                return
             end select
         end do
-        if (len(iface) == 0) return
-        do n = 1, arena%size
-            if (.not. node_exists(arena, n)) cycle
-            select type (proc => arena%entries(n)%node)
-            type is (function_def_node)
-                if (same_name(proc%name, iface)) fn_index = n
-            type is (subroutine_def_node)
-                if (same_name(proc%name, iface)) fn_index = n
-            end select
-            if (fn_index > 0) return
-        end do
-    end function proc_pointer_interface_function
+    end function proc_pointer_interface_text
+
+    integer function interface_type_spec_kind(context, iface) result(value_kind)
+        ! Value kind of procedure(type-spec): a function of that type
+        ! (F2023 15.4.3.6). Zero when iface is not an intrinsic type spec.
+        type(lowering_context_t), intent(in) :: context
+        character(len=*), intent(in) :: iface
+        character(len=:), allocatable :: spec, kind_text
+        integer :: open_paren
+
+        value_kind = 0
+        spec = lowercase_text(trim(adjustl(iface)))
+        open_paren = index(spec, '(')
+        kind_text = ''
+        if (open_paren > 0) then
+            kind_text = trim(adjustl(spec(open_paren + 1:len(spec) - 1)))
+            if (index(kind_text, 'kind=') == 1) kind_text = trim(adjustl(kind_text(6:)))
+            spec = trim(spec(:open_paren - 1))
+        end if
+        select case (spec)
+        case ('real')
+            value_kind = VALUE_F32
+            if (len(kind_text) > 0) then
+                if (real_kind_is_f64(kind_text, context)) value_kind = VALUE_F64
+            else if (lazy_defaults_active(context)) then
+                value_kind = VALUE_F64
+            end if
+        case ('double precision', 'doubleprecision')
+            value_kind = VALUE_F64
+        case ('integer')
+            value_kind = VALUE_I32
+            if (kind_text == '8' .or. kind_text == 'int64') value_kind = VALUE_I64
+        case ('logical')
+            value_kind = VALUE_LOGICAL
+        case ('complex')
+            value_kind = VALUE_C4
+            if (len(kind_text) > 0) then
+                if (real_kind_is_f64(kind_text, context)) value_kind = VALUE_C8
+            end if
+        case ('double complex', 'doublecomplex')
+            value_kind = VALUE_C8
+        end select
+    end function interface_type_spec_kind
 
     module function proc_component_call_kind(arena, node, context) &
             result(value_kind)
@@ -2232,6 +2285,9 @@ contains
             end select
             return
         end if
+        value_kind = interface_type_spec_kind(context, &
+                         proc_pointer_interface_text(arena, ptr_name))
+        if (value_kind > 0) return
         call resolve_proc_pointer_callee_name(arena, ptr_name, callee_name)
         value_kind = contained_function_kind(context, callee_name)
     end function proc_pointer_result_kind

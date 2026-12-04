@@ -63,8 +63,6 @@ module ffc_suite_group_10
         case_test_session_optional_scalar_kinds_compiler
     use ffc_case_test_session_pack_unpack_compiler, only: &
         case_test_session_pack_unpack_compiler
-    use ffc_case_test_session_pause_compiler, only: &
-        case_test_session_pause_compiler
     implicit none
     private
     public :: run_group
@@ -139,8 +137,6 @@ contains
             call case_test_session_optional_scalar_kinds_compiler()
         case ("test_session_pack_unpack_compiler")
             call case_test_session_pack_unpack_compiler()
-        case ("test_session_pause_compiler")
-            call case_test_session_pause_compiler()
         case default
             matched = .false.
         end select
