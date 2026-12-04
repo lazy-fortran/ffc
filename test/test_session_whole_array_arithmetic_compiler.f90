@@ -104,7 +104,7 @@ contains
             'end program main'
         test_large_constant_shape_arrays = expect_output(source, &
             '   4.00000000       4.00000000               3'//new_line('a'), &
-            '/tmp/ffc_session_whole_array_large_test')
+            scratch_path('ffc_session_whole_array_large_test'))
     end function test_large_constant_shape_arrays
 
     logical function test_mixed_kind_print_in_procedure()

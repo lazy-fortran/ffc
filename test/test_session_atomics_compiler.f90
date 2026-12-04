@@ -13,7 +13,7 @@ subroutine case_test_session_atomics_compiler()
     ! The atomic subroutines on the single image, with positional and keyword
     ! arguments, coindexed and array element atoms, STAT= and a logical atom.
     ! Expected output from gfortran -fcoarray=single.
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: expect_output, expect_error_contains, scratch_path
     implicit none
     save
 
@@ -64,7 +64,7 @@ subroutine case_test_session_atomics_compiler()
         '          42          42           0'//nl// &
         '           0           7           9           0'//nl// &
         ' T'//nl, &
-        '/tmp/ffc_session_atomics')) all_passed = .false.
+        scratch_path('ffc_session_atomics'))) all_passed = .false.
 
     if (.not. expect_error_contains( &
         'program main'//nl// &
@@ -72,7 +72,7 @@ subroutine case_test_session_atomics_compiler()
         '  call atomic_define(a, 1.0)'//nl// &
         'end program main', &
         'ATOM must be integer(atomic_int_kind)', &
-        '/tmp/ffc_session_atomics_kind')) all_passed = .false.
+        scratch_path('ffc_session_atomics_kind'))) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: single-image atomic subroutines lower through direct LIRIC session'

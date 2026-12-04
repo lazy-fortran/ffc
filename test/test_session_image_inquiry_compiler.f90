@@ -75,7 +75,7 @@ subroutine case_test_session_image_inquiry_compiler()
         '           0           5'//nl// &
         ' lists:|'//nl// &
         ' running'//nl, &
-        '/tmp/ffc_session_image_status')) all_passed = .false.
+        scratch_path('ffc_session_image_status'))) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: single-image THIS_IMAGE and NUM_IMAGES lower through direct LIRIC session'

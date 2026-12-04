@@ -308,7 +308,7 @@ contains
         test_large_array_reductions = expect_output(source, &
             '   75001.5000       3.00000000       0.00000000    '//new_line('a')// &
             '         -55          50         -50       -9768'//new_line('a'), &
-            '/tmp/ffc_session_large_array_reductions_test')
+            scratch_path('ffc_session_large_array_reductions_test'))
     end function test_large_array_reductions
 
     logical function test_print_masked_reductions()

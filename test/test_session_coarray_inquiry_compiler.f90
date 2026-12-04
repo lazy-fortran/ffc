@@ -13,7 +13,7 @@ subroutine case_test_session_coarray_inquiry_compiler()
     ! Coindexed references, LCOBOUND, UCOBOUND, COSHAPE, THIS_IMAGE(COARRAY)
     ! and IMAGE_INDEX of explicit-coshape coarrays on the single image.
     ! Expected output from gfortran -fcoarray=single.
-    use ffc_test_support, only: expect_output, expect_error_contains
+    use ffc_test_support, only: expect_output, expect_error_contains, scratch_path
     implicit none
     save
 
@@ -48,7 +48,7 @@ subroutine case_test_session_coarray_inquiry_compiler()
         '           1           1           0'//nl// &
         '           1           0'//nl// &
         '   1.50000000    '//nl, &
-        '/tmp/ffc_session_coarray_inquiry')) all_passed = .false.
+        scratch_path('ffc_session_coarray_inquiry'))) all_passed = .false.
 
     if (.not. expect_output( &
         'program p'//nl// &
@@ -64,7 +64,7 @@ subroutine case_test_session_coarray_inquiry_compiler()
         'end program', &
         '           6           6   1.00000000       7.00000000       3.00000000    '//nl// &
         '           1           1'//nl, &
-        '/tmp/ffc_session_coarray_coindexed')) all_passed = .false.
+        scratch_path('ffc_session_coarray_coindexed'))) all_passed = .false.
 
     ! STAT= of an image selector is 0 on the single image, also inside a
     ! condition and a loop body.
@@ -95,7 +95,7 @@ subroutine case_test_session_coarray_inquiry_compiler()
         '  0.500000000      0.500000000      0.500000000               0'//nl// &
         '          13           0'//nl// &
         '          14           0'//nl, &
-        '/tmp/ffc_session_coarray_selector_stat')) all_passed = .false.
+        scratch_path('ffc_session_coarray_selector_stat'))) all_passed = .false.
 
     if (.not. expect_error_contains( &
         'program main'//nl// &
@@ -103,7 +103,7 @@ subroutine case_test_session_coarray_inquiry_compiler()
         '  print *, lcobound(x, 1)'//nl// &
         'end program main', &
         'x is not a coarray', &
-        '/tmp/ffc_session_coarray_not_coarray')) all_passed = .false.
+        scratch_path('ffc_session_coarray_not_coarray'))) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: single-image coarray inquiries lower through direct LIRIC session'
