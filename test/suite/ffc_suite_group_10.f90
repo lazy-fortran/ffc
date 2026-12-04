@@ -1,4 +1,6 @@
 module ffc_suite_group_10
+    use ffc_case_test_session_module_constant_scope_compiler, only: &
+        case_test_session_module_constant_scope_compiler
     use ffc_case_test_session_module_derived_arg_compiler, only: &
         case_test_session_module_derived_arg_compiler
     use ffc_case_test_session_module_derived_variable_compiler, only: &
@@ -73,6 +75,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_module_constant_scope_compiler")
+            call case_test_session_module_constant_scope_compiler()
         case ("test_session_module_derived_arg_compiler")
             call case_test_session_module_derived_arg_compiler()
         case ("test_session_module_derived_variable_compiler")

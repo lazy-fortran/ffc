@@ -17,6 +17,8 @@ module ffc_cli_options
         logical :: show_version = .false.
         logical :: show_help = .false.
         logical :: json_diagnostics = .false.
+        ! Lazy Fortran inference for any input, as for a .lf file.
+        logical :: infer = .false.
         integer :: backend = 1
         integer :: opt_level = 0
     end type cli_options_t
@@ -48,6 +50,8 @@ contains
                 opts%show_help = .true.
             case ('--json')
                 opts%json_diagnostics = .true.
+            case ('--infer')
+                opts%infer = .true.
             case ('-c')
                 opts%emit_object = .true.
             case ('-o')

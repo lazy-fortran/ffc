@@ -1,4 +1,6 @@
 module ffc_suite_group_02
+    use ffc_case_test_session_ambiguous_interface_compiler, only: &
+        case_test_session_ambiguous_interface_compiler
     use ffc_case_test_session_arg_count_mismatch_compiler, only: &
         case_test_session_arg_count_mismatch_compiler
     use ffc_case_test_session_array_alias_assignment_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_02
         case_test_session_assumed_rank_select_rank4_compiler
     use ffc_case_test_session_assumed_rank_select_rank_compiler, only: &
         case_test_session_assumed_rank_select_rank_compiler
-    use ffc_case_test_session_assumed_shape_compiler, only: &
-        case_test_session_assumed_shape_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_ambiguous_interface_compiler")
+            call case_test_session_ambiguous_interface_compiler()
         case ("test_session_arg_count_mismatch_compiler")
             call case_test_session_arg_count_mismatch_compiler()
         case ("test_session_array_alias_assignment_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_assumed_rank_select_rank4_compiler()
         case ("test_session_assumed_rank_select_rank_compiler")
             call case_test_session_assumed_rank_select_rank_compiler()
-        case ("test_session_assumed_shape_compiler")
-            call case_test_session_assumed_shape_compiler()
         case default
             matched = .false.
         end select

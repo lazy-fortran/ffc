@@ -1,4 +1,6 @@
 module ffc_suite_group_01
+    use ffc_case_test_self_concat_appends_literal, only: &
+        case_test_self_concat_appends_literal
     use ffc_case_test_self_concat_three_times, only: &
         case_test_self_concat_three_times
     use ffc_case_test_session_abstract_interface_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_01
         case_test_session_allocated_keyword_compiler
     use ffc_case_test_session_alternate_return_compiler, only: &
         case_test_session_alternate_return_compiler
-    use ffc_case_test_session_ambiguous_interface_compiler, only: &
-        case_test_session_ambiguous_interface_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_self_concat_appends_literal")
+            call case_test_self_concat_appends_literal()
         case ("test_self_concat_three_times")
             call case_test_self_concat_three_times()
         case ("test_session_abstract_interface_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_allocated_keyword_compiler()
         case ("test_session_alternate_return_compiler")
             call case_test_session_alternate_return_compiler()
-        case ("test_session_ambiguous_interface_compiler")
-            call case_test_session_ambiguous_interface_compiler()
         case default
             matched = .false.
         end select

@@ -1246,6 +1246,15 @@ if [ "$SUITE" != "gfortran-dg" ]; then
     build_module_index "$SUITE_ROOT" "$MODULE_INDEX"
 fi
 
+# LFortran builds tests labelled llvm_infer with --infer: they use its type
+# inference extension (`x := 1`), which ffc compiles as Lazy Fortran.
+INFER_NAMES="$TMPDIR_WORK/infer_names.txt"
+: > "$INFER_NAMES"
+if [ "$SUITE" = "lfortran" ] && [ -f "$SUITE_ROOT/CMakeLists.txt" ]; then
+    sed -nE 's/^RUN\(NAME ([A-Za-z0-9_]+) .*LABELS[^)]*llvm_infer.*/\1/p' \
+        "$SUITE_ROOT/CMakeLists.txt" > "$INFER_NAMES"
+fi
+
 echo "Running $SUITE: $FILE_COUNT files, timeout=${TIMEOUT}s, ffc=$FFC_BIN"
 
 # Process each file. The file list is read on FD 3, not stdin, so a compiled
@@ -1434,6 +1443,9 @@ run_case_loop() {
     # compile with ffc, the module is unavailable and the main file falls
     # through to its normal failure handling below.
     ffc_extra=()
+    if grep -qx "${rel_path%.f90}" "$INFER_NAMES"; then
+        ffc_extra+=(--infer)
+    fi
     ref_extra=()
     prereq_sources=()
     extra_sources=()
