@@ -47,6 +47,9 @@ contains
         call try_seed_inferred_symbol(arena, i, id_name, context, error_msg)
         if (len_trim(error_msg) > 0) return
     end do
+    if (.not. context%lazy_mode) &
+        call seed_implicit_do_variables(arena, context, &
+                                        main_program_node(arena), error_msg)
     end procedure collect_inferred_symbols
 
     logical function identifier_has_explicit_binding(arena, node_index, name) &
@@ -339,6 +342,46 @@ contains
             end select
         end do
     end function has_bare_dimension
+
+    module procedure find_or_implicit_symbol
+    ! Symbol of name, or a new one of the type name implicitly has in the
+    ! current scoping unit (F2023 8.7). Names the AST keeps as text, such as
+    ! DO variables and COMMON members, carry no FortFront type of their own.
+    ! Zero under IMPLICIT NONE or in lazy mode, whose standardizer declares
+    ! every name.
+    type(mono_type_t) :: implicit
+    integer :: scope, value_kind
+
+    call set_empty(error_msg)
+    index = find_symbol_compat(context, name)
+    if (index > 0) return
+    if (context%lazy_mode) return
+    if (.not. associated(context%arena)) return
+    scope = context%current_proc_node_index
+    if (scope <= 0) scope = main_program_node(context%arena)
+    if (scope <= 0) return
+    if (.not. implicit_type_of(context%arena, scope, name, implicit)) return
+    value_kind = inferred_type_to_value_kind(implicit, context)
+    if (value_kind <= 0) return
+    call define_symbol(context, name, value_kind, error_msg)
+    if (len_trim(error_msg) > 0) return
+    index = find_symbol_compat(context, name)
+    end procedure find_or_implicit_symbol
+
+    integer function main_program_node(arena) result(node_index)
+        type(ast_arena_t), intent(in) :: arena
+        integer :: i
+
+        node_index = 0
+        do i = 1, arena%size
+            if (.not. node_exists(arena, i)) cycle
+            select type (node => arena%entries(i)%node)
+            type is (program_node)
+                node_index = i
+                return
+            end select
+        end do
+    end function main_program_node
 
     module procedure inferred_type_to_value_kind
     ! Map a FortFront mono_type_t kind to the ffc value_kind constant.

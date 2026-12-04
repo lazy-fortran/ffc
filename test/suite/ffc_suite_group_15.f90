@@ -1,4 +1,6 @@
 module ffc_suite_group_15
+    use ffc_case_test_session_static_typebound_override_compiler, only: &
+        case_test_session_static_typebound_override_compiler
     use ffc_case_test_session_stop_code_compiler, only: &
         case_test_session_stop_code_compiler
     use ffc_case_test_session_stop_message_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_15
         case_test_session_vector_subscript_assignment_compiler
     use ffc_case_test_session_vector_subscript_compiler, only: &
         case_test_session_vector_subscript_compiler
-    use ffc_case_test_session_where_compiler, only: &
-        case_test_session_where_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_static_typebound_override_compiler")
+            call case_test_session_static_typebound_override_compiler()
         case ("test_session_stop_code_compiler")
             call case_test_session_stop_code_compiler()
         case ("test_session_stop_message_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_vector_subscript_assignment_compiler()
         case ("test_session_vector_subscript_compiler")
             call case_test_session_vector_subscript_compiler()
-        case ("test_session_where_compiler")
-            call case_test_session_where_compiler()
         case default
             matched = .false.
         end select

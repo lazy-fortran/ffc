@@ -321,7 +321,30 @@ contains
             call try_seed_inferred_symbol(arena, i, id_name, context, error_msg)
             if (len_trim(error_msg) > 0) return
         end do
+        call seed_implicit_do_variables(arena, context, &
+                                        context%current_proc_node_index, error_msg)
     end subroutine seed_implicit_locals
+
+    ! A DO variable is text in its loop node, so no identifier carries its
+    ! implicit type. Its symbol must exist before the loop body is lowered.
+    module procedure seed_implicit_do_variables
+    integer :: i, symbol_index
+
+    call set_empty(error_msg)
+    if (unit <= 0) return
+    do i = 1, arena%size
+        if (.not. node_exists(arena, i)) cycle
+        select type (node => arena%entries(i)%node)
+        type is (do_loop_node)
+            if (.not. allocated(node%var_name)) cycle
+            if (len_trim(node%var_name) == 0) cycle
+            if (enclosing_unit(arena, i) /= unit) cycle
+            symbol_index = find_or_implicit_symbol(context, node%var_name, &
+                                                   error_msg)
+            if (len_trim(error_msg) > 0) return
+        end select
+    end do
+    end procedure seed_implicit_do_variables
 
     logical function unit_references(arena, unit, name) result(found)
         type(ast_arena_t), intent(in) :: arena

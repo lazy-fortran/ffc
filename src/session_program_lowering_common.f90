@@ -509,6 +509,24 @@ contains
         end if
         call program_declaration_kind_full(arena, var_name, value_kind, &
                                           is_array, array_size, error_msg)
+        if (len_trim(error_msg) == 0) return
+        ! A COMMON member without a type declaration has its implicit type
+        ! (F2023 8.10.2.1); IMPLICIT NONE leaves the diagnostic.
+        block
+            type(mono_type_t) :: implicit
+            character(len=:), allocatable :: kind_error
+
+            if (.not. implicit_type_of(arena, node_index, var_name, implicit)) &
+                return
+            value_kind = inferred_type_to_value_kind(implicit)
+            if (value_kind <= 0) return
+            is_array = .false.
+            array_size = 0
+            call validate_common_member_kind(var_name, value_kind, is_array, &
+                                             kind_error)
+            if (len_trim(kind_error) > 0) return
+            call set_empty(error_msg)
+        end block
     end subroutine program_declaration_kind_for_common
 
     subroutine program_declaration_kind_in_scope(arena, scope_indices, &

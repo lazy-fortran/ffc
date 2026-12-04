@@ -51,6 +51,8 @@ module ffc_suite_group_07
         case_test_session_implicit_dimension_data_compiler
     use ffc_case_test_session_implicit_function_result_compiler, only: &
         case_test_session_implicit_function_result_compiler
+    use ffc_case_test_session_implicit_typing_standard_compiler, only: &
+        case_test_session_implicit_typing_standard_compiler
     use ffc_case_test_session_imported_module_kind_compiler, only: &
         case_test_session_imported_module_kind_compiler
     use ffc_case_test_session_include_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_07
         case_test_session_inferred_logical_compiler
     use ffc_case_test_session_inferred_module_compiler, only: &
         case_test_session_inferred_module_compiler
-    use ffc_case_test_session_inferred_real_compiler, only: &
-        case_test_session_inferred_real_compiler
     implicit none
     private
     public :: run_group
@@ -125,6 +125,8 @@ contains
             call case_test_session_implicit_dimension_data_compiler()
         case ("test_session_implicit_function_result_compiler")
             call case_test_session_implicit_function_result_compiler()
+        case ("test_session_implicit_typing_standard_compiler")
+            call case_test_session_implicit_typing_standard_compiler()
         case ("test_session_imported_module_kind_compiler")
             call case_test_session_imported_module_kind_compiler()
         case ("test_session_include_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_inferred_logical_compiler()
         case ("test_session_inferred_module_compiler")
             call case_test_session_inferred_module_compiler()
-        case ("test_session_inferred_real_compiler")
-            call case_test_session_inferred_real_compiler()
         case default
             matched = .false.
         end select

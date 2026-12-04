@@ -1,4 +1,6 @@
 module ffc_suite_group_09
+    use ffc_case_test_session_lazy_array_inference_compiler, only: &
+        case_test_session_lazy_array_inference_compiler
     use ffc_case_test_session_lazy_defaults_compiler, only: &
         case_test_session_lazy_defaults_compiler
     use ffc_case_test_session_lazy_derived_inference_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_09
         case_test_session_module_array_variable_compiler
     use ffc_case_test_session_module_char_result_compiler, only: &
         case_test_session_module_char_result_compiler
-    use ffc_case_test_session_module_constant_scope_compiler, only: &
-        case_test_session_module_constant_scope_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_lazy_array_inference_compiler")
+            call case_test_session_lazy_array_inference_compiler()
         case ("test_session_lazy_defaults_compiler")
             call case_test_session_lazy_defaults_compiler()
         case ("test_session_lazy_derived_inference_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_module_array_variable_compiler()
         case ("test_session_module_char_result_compiler")
             call case_test_session_module_char_result_compiler()
-        case ("test_session_module_constant_scope_compiler")
-            call case_test_session_module_constant_scope_compiler()
         case default
             matched = .false.
         end select
