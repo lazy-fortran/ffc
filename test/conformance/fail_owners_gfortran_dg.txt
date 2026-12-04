@@ -45,7 +45,6 @@ host_assoc_function_5.f90 # owner=lazy-fortran/ffc#934; reason=regression of the
 implicit_13.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 implicit_16.f90 # owner=lazy-fortran/fortfront#3083; reason=IMPLICIT NONE () with an empty spec list does not reject implicitly typed i
 inline_sum_2.f90 # owner=lazy-fortran/fortfront#3085; reason=IF construct Missing 'then' keyword (e.g., 'if x > 0' needs 'then')
-intent_out_13.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 intent_used_1.f90 # owner=lazy-fortran/fortfront#3084; reason=Symbol 'j' is declared more than once in the same scoping unit
 interface_14.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 internal_readwrite_4.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
