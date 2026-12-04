@@ -1,4 +1,6 @@
 module ffc_suite_group_06
+    use ffc_case_test_session_derived_section_assumed_shape_compiler, only: &
+        case_test_session_derived_section_assumed_shape_compiler
     use ffc_case_test_session_derived_type_compiler, only: &
         case_test_session_derived_type_compiler
     use ffc_case_test_session_derived_typed_defaults_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_06
         case_test_session_file_write_character_literal_compiler
     use ffc_case_test_session_fixed_char_function_result_compiler, only: &
         case_test_session_fixed_char_function_result_compiler
-    use ffc_case_test_session_fixed_concat_compiler, only: &
-        case_test_session_fixed_concat_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_derived_section_assumed_shape_compiler")
+            call case_test_session_derived_section_assumed_shape_compiler()
         case ("test_session_derived_type_compiler")
             call case_test_session_derived_type_compiler()
         case ("test_session_derived_typed_defaults_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_file_write_character_literal_compiler()
         case ("test_session_fixed_char_function_result_compiler")
             call case_test_session_fixed_char_function_result_compiler()
-        case ("test_session_fixed_concat_compiler")
-            call case_test_session_fixed_concat_compiler()
         case default
             matched = .false.
         end select

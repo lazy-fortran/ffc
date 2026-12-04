@@ -87,7 +87,7 @@ program ffc_main
     ! declared program. Only when the failure is an undeclared-variable signal (a
     ! bare lazy fragment in a non-.lf file) retry under lazy inference. The
     ! standard diagnostic is reported on total failure, never the lazy retry's.
-    if (is_lazy_source(opts%input_file)) then
+    if (opts%infer .or. is_lazy_source(opts%input_file)) then
         if (.not. try_compile(INPUT_MODE_LAZY, .true.)) &
             call report_failure(diag_msg)
     else if (.not. try_compile(INPUT_MODE_STANDARD, .false.)) then
@@ -342,6 +342,7 @@ contains
         print '(A)', '  <file>.o      Link input object (its directory is '// &
             'searched for .fmod)'
         print '(A)', '  --backend <b> Codegen backend: isel|llvm'
+        print '(A)', '  --infer       Compile as Lazy Fortran with type inference'
         print '(A)', '  --json        Emit diagnostics as JSON'
         print '(A)', '  --version     Print version and exit'
         print '(A)', '  --help, -h    Print this help and exit'

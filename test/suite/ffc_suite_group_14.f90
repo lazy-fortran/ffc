@@ -1,4 +1,6 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_save_attribute_compiler, only: &
+        case_test_session_save_attribute_compiler
     use ffc_case_test_session_save_module_shadow_compiler, only: &
         case_test_session_save_module_shadow_compiler
     use ffc_case_test_session_scalar_allocatable_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_14
         case_test_session_spread_compiler
     use ffc_case_test_session_statement_function_compiler, only: &
         case_test_session_statement_function_compiler
-    use ffc_case_test_session_static_typebound_override_compiler, only: &
-        case_test_session_static_typebound_override_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_save_attribute_compiler")
+            call case_test_session_save_attribute_compiler()
         case ("test_session_save_module_shadow_compiler")
             call case_test_session_save_module_shadow_compiler()
         case ("test_session_scalar_allocatable_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_spread_compiler()
         case ("test_session_statement_function_compiler")
             call case_test_session_statement_function_compiler()
-        case ("test_session_static_typebound_override_compiler")
-            call case_test_session_static_typebound_override_compiler()
         case default
             matched = .false.
         end select
