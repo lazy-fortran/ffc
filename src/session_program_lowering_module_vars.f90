@@ -1441,11 +1441,17 @@ contains
         call set_empty(error_msg)
         sym_idx = find_symbol_compat(context, var_name)
         ! Inferred symbols are provisional spelling-based slots and must not
-        ! hide the addressed module binding, including a USE rename.
+        ! hide the addressed module binding, including a USE rename. An
+        ! entity of another scope with the same spelling, such as the host
+        ! slot of a module procedure's dummy, does not hide it either.
         if (sym_idx > 0) then
-            if (context%symbols(sym_idx)%has_address .or. &
-                context%symbols(sym_idx)%has_binding .or. &
-                context%symbols(sym_idx)%is_parameter) return
+            if (.not. symbol_scope_visible(arena, context, sym_idx)) then
+                sym_idx = 0
+            else if (context%symbols(sym_idx)%has_address .or. &
+                     context%symbols(sym_idx)%has_binding .or. &
+                     context%symbols(sym_idx)%is_parameter) then
+                return
+            end if
         end if
         mangled = module_variable_global_name(arena, var_idx, module_name, &
             var_name)
@@ -1510,6 +1516,29 @@ contains
         context%symbol_count = sym_idx
         call set_empty(error_msg)
     end subroutine bind_one_module_variable
+
+    logical function symbol_scope_visible(arena, context, sym_idx) result(visible)
+        ! A bound symbol is visible in the procedure being lowered and in the
+        ! procedures it contains; unbound symbols have no scope to check.
+        type(ast_arena_t), intent(in) :: arena
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: sym_idx
+        integer :: scope
+
+        visible = .true.
+        if (.not. context%symbols(sym_idx)%has_binding) return
+        scope = context%symbols(sym_idx)%binding_scope_index
+        if (scope <= 0) return
+        if (scope == context%current_proc_node_index) return
+        if (procedure_scope_is(arena, context%current_proc_node_index, scope)) return
+        if (.not. node_exists(arena, scope)) return
+        select type (unit => arena%entries(scope)%node)
+        type is (function_def_node)
+            visible = .false.
+        type is (subroutine_def_node)
+            visible = .false.
+        end select
+    end function symbol_scope_visible
 
     subroutine bind_one_module_array_variable(arena, var_idx, value_kind, &
                                               sym_name, module_name, global_id, &
