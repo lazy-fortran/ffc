@@ -22,6 +22,11 @@
 #   --seed S     seed for --sample (default: 0)
 #   --print-sample-plan  print the per-suite allocation for --sample and exit
 #   --ref-cache DIR  cache gfortran reference outputs under DIR and reuse them
+#   --owner ISSUE  run only the XFAIL and FAIL files owned by ISSUE in the
+#                manifests, in every suite that has some. ISSUE is N or #N for
+#                an ffc issue, REPO#N for a lazy-fortran repository, or
+#                ORG/REPO#N.
+#   --reason TEXT  with --owner, keep only entries whose reason contains TEXT
 #   --require-pass-only  with --sample, draw only independently-oracled files
 #                        outside XFAIL/SKIP/NOREF manifests and require every
 #                        selected record to be a behavioral PASS
@@ -53,6 +58,9 @@ REF_CACHE_DIR=""
 NAMED_ARGS=()
 REQUIRE_PASS_ONLY=0
 STRICT_SCRATCH=""
+OWNER=""
+OWNER_REASON=""
+OWNER_SCRATCH=""
 
 # Argument parsing
 while [ $# -gt 0 ]; do
@@ -99,6 +107,16 @@ while [ $# -gt 0 ]; do
             REF_CACHE_DIR="$2"; shift 2 ;;
         --require-pass-only)
             REQUIRE_PASS_ONLY=1; shift ;;
+        --owner)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: --owner requires an issue" >&2; exit 1
+            fi
+            OWNER="$2"; shift 2 ;;
+        --reason)
+            if [ $# -lt 2 ]; then
+                echo "ERROR: --reason requires a text" >&2; exit 1
+            fi
+            OWNER_REASON="$2"; shift 2 ;;
         *)
             echo "ERROR: unknown option $1" >&2; exit 1 ;;
     esac
@@ -107,6 +125,35 @@ done
 if [ "${#NAMED_ARGS[@]}" -gt 0 ] && [ -z "$SINGLE_SUITE" ]; then
     echo "ERROR: --file and --files-from require --suite" >&2
     exit 1
+fi
+
+if [ -n "$OWNER_REASON" ] && [ -z "$OWNER" ]; then
+    echo "ERROR: --reason requires --owner" >&2
+    exit 1
+fi
+if [ -n "$OWNER" ]; then
+    if [ "${#NAMED_ARGS[@]}" -gt 0 ] || [ -n "$SAMPLE_TOTAL" ] || \
+        [ "$REQUIRE_PASS_ONLY" -eq 1 ]; then
+        echo "ERROR: --owner cannot be combined with --file, --files-from, --sample or --require-pass-only" >&2
+        exit 1
+    fi
+    case "$OWNER" in
+        */*'#'*) ;;
+        *'#'?*)
+            case "${OWNER%%#*}" in
+                "") OWNER="lazy-fortran/ffc$OWNER" ;;
+                *) OWNER="lazy-fortran/$OWNER" ;;
+            esac ;;
+        *[!0-9]*|"")
+            echo "ERROR: --owner expects N, #N, REPO#N or ORG/REPO#N" >&2
+            exit 1 ;;
+        *) OWNER="lazy-fortran/ffc#$OWNER" ;;
+    esac
+    OWNER_SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/ffc_conformance_owner_XXXXXX") || {
+        echo "ERROR: cannot create owner selection directory" >&2
+        exit 1
+    }
+    trap 'rm -rf "$OWNER_SCRATCH"' EXIT
 fi
 
 if [ "$REQUIRE_PASS_ONLY" -eq 1 ]; then
@@ -178,6 +225,50 @@ else
 fi
 
 SUITES=$(echo "$SUITES" | xargs)  # trim whitespace
+
+# owner_file_list <suite> <destination>: suite-relative XFAIL and FAIL files
+# whose manifest entry names $OWNER, filtered by $OWNER_REASON.
+owner_file_list() {
+    local suite="$1" destination="$2" safe_suite manifest
+    safe_suite=${suite//-/_}
+    : > "$destination"
+    for manifest in "$PROJECT_DIR/test/conformance/xfail_${safe_suite}.txt" \
+        "$PROJECT_DIR/test/conformance/fail_owners_${safe_suite}.txt"; do
+        [ -f "$manifest" ] || continue
+        awk -v owner="$OWNER" -v reason="$OWNER_REASON" '
+            /^[[:space:]]*#/ || !NF { next }
+            {
+                split($0, part, " # ")
+                n = split(part[2], field, "; ")
+                hit = 0; text = ""
+                for (i = 1; i <= n; i++) {
+                    if (field[i] == "owner=" owner) hit = 1
+                    if (field[i] ~ /^reason=/) text = substr(field[i], 8)
+                }
+                if (hit && index(text, reason) > 0) print part[1]
+            }' "$manifest" >> "$destination"
+    done
+    LC_ALL=C sort -u "$destination" -o "$destination"
+}
+
+if [ -n "$OWNER" ]; then
+    selected=""
+    owner_total=0
+    for s in $SUITES; do
+        owner_file_list "$s" "$OWNER_SCRATCH/$s.files"
+        count=$(wc -l < "$OWNER_SCRATCH/$s.files" | tr -d ' ')
+        if [ "$count" -gt 0 ]; then
+            selected="$selected $s"
+            owner_total=$((owner_total + count))
+            echo "OWNER: $OWNER selects $count $s file(s)"
+        fi
+    done
+    if [ "$owner_total" -eq 0 ]; then
+        echo "ERROR: no XFAIL or FAIL entry is owned by $OWNER${OWNER_REASON:+ with reason containing '$OWNER_REASON'}" >&2
+        exit 2
+    fi
+    SUITES=$(echo "$selected" | xargs)
+fi
 
 if [ -z "$SUITES" ]; then
     echo "ERROR: no suites available. Set FFC_FORTFRONT_DIR or run scripts/fetch_corpora.sh" >&2
@@ -385,6 +476,9 @@ for SUITE in $SUITES; do
     if [ "$REQUIRE_PASS_ONLY" -eq 1 ]; then
         strict_candidate_list "$SUITE" "$STRICT_SCRATCH/${SUITE}.candidates"
         gauntlet_args+=(--files-from "$STRICT_SCRATCH/${SUITE}.candidates")
+    fi
+    if [ -n "$OWNER" ]; then
+        gauntlet_args+=(--files-from "$OWNER_SCRATCH/$SUITE.files")
     fi
     gauntlet_args+=("${NAMED_ARGS[@]}")
     if bash "$GAUNTLET" "${gauntlet_args[@]}" > "$LOG" 2>&1; then
