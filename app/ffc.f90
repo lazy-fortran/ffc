@@ -84,15 +84,20 @@ program ffc_main
     !
     ! For standard sources, lower from the declared AST first. This preserves the
     ! diagnostics for genuinely unsupported constructs and compiles every
-    ! declared program. Only when the failure is an undeclared-variable signal (a
-    ! bare lazy fragment in a non-.lf file) retry under lazy inference. The
-    ! standard diagnostic is reported on total failure, never the lazy retry's.
+    ! declared program. An undeclared-variable failure is retried under lazy
+    ! inference only for a bare statement fragment without any program unit, or
+    ! when FortFront accepted the program and ffc's lowering lacks the implicit
+    ! typing it needs. A program FortFront diagnoses, such as an undeclared name
+    ! under IMPLICIT NONE, is invalid and keeps its diagnostic. The standard
+    ! diagnostic is reported on total failure, never the lazy retry's.
     if (opts%infer .or. is_lazy_source(opts%input_file)) then
         if (.not. try_compile(INPUT_MODE_LAZY, .true.)) &
             call report_failure(diag_msg)
     else if (.not. try_compile(INPUT_MODE_STANDARD, .false.)) then
         primary_diag = diag_msg
-        if (needs_inference(primary_diag)) then
+        if (needs_inference(primary_diag) .and. &
+            (.not. frontend_result%has_program_unit() .or. &
+             frontend_result%success())) then
             if (.not. try_compile(INPUT_MODE_LAZY, .true.)) &
                 call report_failure(primary_diag)
         else

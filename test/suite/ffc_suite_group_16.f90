@@ -1,4 +1,6 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_use_module_constants_compiler, only: &
+        case_test_session_use_module_constants_compiler
     use ffc_case_test_session_use_module_derived_type_compiler, only: &
         case_test_session_use_module_derived_type_compiler
     use ffc_case_test_session_use_only_compiler, only: &
@@ -35,6 +37,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_use_module_constants_compiler")
+            call case_test_session_use_module_constants_compiler()
         case ("test_session_use_module_derived_type_compiler")
             call case_test_session_use_module_derived_type_compiler()
         case ("test_session_use_only_compiler")

@@ -1,4 +1,6 @@
 module ffc_suite_group_15
+    use ffc_case_test_session_size_i64_compiler, only: &
+        case_test_session_size_i64_compiler
     use ffc_case_test_session_size_kind_compiler, only: &
         case_test_session_size_kind_compiler
     use ffc_case_test_session_spec_expression_scope_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_15
         case_test_session_use_association_valid_compiler
     use ffc_case_test_session_use_empty_module_compiler, only: &
         case_test_session_use_empty_module_compiler
-    use ffc_case_test_session_use_module_constants_compiler, only: &
-        case_test_session_use_module_constants_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_size_i64_compiler")
+            call case_test_session_size_i64_compiler()
         case ("test_session_size_kind_compiler")
             call case_test_session_size_kind_compiler()
         case ("test_session_spec_expression_scope_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_use_association_valid_compiler()
         case ("test_session_use_empty_module_compiler")
             call case_test_session_use_empty_module_compiler()
-        case ("test_session_use_module_constants_compiler")
-            call case_test_session_use_module_constants_compiler()
         case default
             matched = .false.
         end select

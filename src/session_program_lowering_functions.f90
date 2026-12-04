@@ -2013,6 +2013,10 @@ contains
                 ! An element or section reference names its host array only
                 ! through the subscripted base.
                 procedure_index = containing_procedure_node(arena, i)
+            else if (do_variable_name(arena, i, name)) then
+                ! A DO variable is text in its loop node; it may still be a
+                ! host variable (F2023 19.5.1.4).
+                procedure_index = containing_procedure_node(arena, i)
             else
                 call character_prefix_host_reference(arena, i, name, &
                                                      procedure_index)
@@ -2241,6 +2245,22 @@ contains
             binding%declaration_node_index, binding%declaration_entity_index, &
             binding%scope_node_index, index)
     end subroutine register_host_proc_pointer_global
+
+    logical function do_variable_name(arena, node_index, name) result(found)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        character(len=:), allocatable, intent(out) :: name
+
+        found = .false.
+        name = ''
+        select type (node => arena%entries(node_index)%node)
+        type is (do_loop_node)
+            if (.not. allocated(node%var_name)) return
+            if (len_trim(node%var_name) == 0) return
+            name = trim(node%var_name)
+            found = .true.
+        end select
+    end function do_variable_name
 
     logical function binding_names_dummy(arena, binding, name)
         type(ast_arena_t), intent(in) :: arena
