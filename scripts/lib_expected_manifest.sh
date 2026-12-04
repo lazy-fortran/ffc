@@ -2,11 +2,13 @@
 
 set -uo pipefail
 
+# trim_manifest_field <var> <value>: assign <value> without surrounding
+# whitespace to <var>. No subshell: validation runs once per manifest line.
 trim_manifest_field() {
-    local value="$1"
+    local -n trim_out="$1"
+    local value="$2"
     value="${value#"${value%%[![:space:]]*}"}"
-    value="${value%"${value##*[![:space:]]}"}"
-    printf '%s\n' "$value"
+    trim_out="${value%"${value##*[![:space:]]}"}"
 }
 
 manifest_error() {
@@ -49,7 +51,7 @@ validate_manifest_metadata() {
             "owner and scope cannot both appear"
         return
     fi
-    reason=$(trim_manifest_field "$reason")
+    trim_manifest_field reason "$reason"
     if [ -z "$reason" ]; then
         manifest_error "$source" "$line_number" "reason is required"
         return
@@ -82,14 +84,14 @@ validate_expected_manifest() {
     [ -f "$source" ] || return 0
     while IFS= read -r line || [ -n "$line" ]; do
         line_number=$((line_number + 1))
-        line=$(trim_manifest_field "$line")
+        trim_manifest_field line "$line"
         [ -z "$line" ] && continue
         [[ "$line" == \#* ]] && continue
         if [[ "$line" != *' # '* ]]; then
             manifest_error "$source" "$line_number" "malformed delimiter"
             return 1
         fi
-        path=$(trim_manifest_field "${line%% # *}")
+        trim_manifest_field path "${line%% # *}"
         metadata=${line#* # }
         validate_manifest_path "$source" "$line_number" "$path" || return 1
         validate_manifest_metadata "$source" "$line_number" "$metadata" || \
@@ -124,14 +126,14 @@ validate_noref_manifest() {
     [ -f "$source" ] || return 0
     while IFS= read -r line || [ -n "$line" ]; do
         line_number=$((line_number + 1))
-        line=$(trim_manifest_field "$line")
+        trim_manifest_field line "$line"
         [ -z "$line" ] && continue
         [[ "$line" == \#* ]] && continue
         if [[ "$line" != *' # '* ]]; then
             manifest_error "$source" "$line_number" "malformed delimiter"
             return 1
         fi
-        path=$(trim_manifest_field "${line%% # *}")
+        trim_manifest_field path "${line%% # *}"
         metadata=${line#* # }
         validate_manifest_path "$source" "$line_number" "$path" || return 1
         if [[ "$metadata" != noref=* || "$metadata" != *'; reason='* ]]; then
@@ -139,9 +141,9 @@ validate_noref_manifest() {
                 "noref category and reason are required"
             return 1
         fi
-        category=$(trim_manifest_field "${metadata%%; reason=*}")
+        trim_manifest_field category "${metadata%%; reason=*}"
         category=${category#noref=}
-        reason=$(trim_manifest_field "${metadata#*; reason=}")
+        trim_manifest_field reason "${metadata#*; reason=}"
         validate_noref_category "$source" "$line_number" "$category" || return 1
         if [ -z "$reason" ]; then
             manifest_error "$source" "$line_number" "reason is required"
