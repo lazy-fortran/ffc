@@ -1,4 +1,8 @@
 module ffc_suite_group_12
+    use ffc_case_test_session_read_stdin_compiler, only: &
+        case_test_session_read_stdin_compiler
+    use ffc_case_test_session_real8_function_compiler, only: &
+        case_test_session_real8_function_compiler
     use ffc_case_test_session_real_allocatable_compiler, only: &
         case_test_session_real_allocatable_compiler
     use ffc_case_test_session_real_array_b1f_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_12
         case_test_session_reject_const_01_compiler
     use ffc_case_test_session_reject_data_01_compiler, only: &
         case_test_session_reject_data_01_compiler
-    use ffc_case_test_session_reject_decl_02_compiler, only: &
-        case_test_session_reject_decl_02_compiler
-    use ffc_case_test_session_reject_derived_01_compiler, only: &
-        case_test_session_reject_derived_01_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_read_stdin_compiler")
+            call case_test_session_read_stdin_compiler()
+        case ("test_session_real8_function_compiler")
+            call case_test_session_real8_function_compiler()
         case ("test_session_real_allocatable_compiler")
             call case_test_session_real_allocatable_compiler()
         case ("test_session_real_array_b1f_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_reject_const_01_compiler()
         case ("test_session_reject_data_01_compiler")
             call case_test_session_reject_data_01_compiler()
-        case ("test_session_reject_decl_02_compiler")
-            call case_test_session_reject_decl_02_compiler()
-        case ("test_session_reject_derived_01_compiler")
-            call case_test_session_reject_derived_01_compiler()
         case default
             matched = .false.
         end select

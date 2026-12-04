@@ -1818,7 +1818,6 @@ read_37.f90 # owner=lazy-fortran/ffc#944; reason=unsupported internal read: inte
 read_38.f90 # owner=lazy-fortran/ffc#944; reason=unsupported internal read: list-directed internal read supports integer, real, logical, and character scalars only
 read_39.f90 # owner=lazy-fortran/ffc#944; reason=unsupported internal read: list-directed internal read supports integer, real, logical, and character scalars only
 read_41.f90 # owner=lazy-fortran/ffc#944; reason=unsupported internal read: list-directed internal read supports integer, real, logical, and character scalars only
-read_44.f90 # owner=lazy-fortran/ffc#954; reason=iostat target must be a default integer: istat
 read_45.f90 # owner=lazy-fortran/ffc#944; reason=unsupported internal read: internal read target must be a scalar
 read_48.f90 # owner=lazy-fortran/ffc#944; reason=unsupported read statement: direct LIRIC session does not support this read form yet
 read_51.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'msg' is not declared under IMPLICIT NONE

@@ -151,7 +151,7 @@ contains
             ', iostat=ios)'//new_line('a')// &
             'end program main'
 
-        ok = expect_error_contains(source, 'default integer', &
+        ok = expect_error_contains(source, 'integer variable', &
                                    scratch_path('ffc_iostat_badtype'))
     end function test_noninteger_iostat_is_rejected
 

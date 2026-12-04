@@ -1,4 +1,8 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_use_module_derived_type_compiler, only: &
+        case_test_session_use_module_derived_type_compiler
+    use ffc_case_test_session_use_only_compiler, only: &
+        case_test_session_use_only_compiler
     use ffc_case_test_session_vector_subscript_assignment_compiler, only: &
         case_test_session_vector_subscript_assignment_compiler
     use ffc_case_test_session_vector_subscript_compiler, only: &
@@ -31,6 +35,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_use_module_derived_type_compiler")
+            call case_test_session_use_module_derived_type_compiler()
+        case ("test_session_use_only_compiler")
+            call case_test_session_use_only_compiler()
         case ("test_session_vector_subscript_assignment_compiler")
             call case_test_session_vector_subscript_assignment_compiler()
         case ("test_session_vector_subscript_compiler")

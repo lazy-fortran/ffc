@@ -1,4 +1,8 @@
 module ffc_suite_group_10
+    use ffc_case_test_session_module_array_variable_compiler, only: &
+        case_test_session_module_array_variable_compiler
+    use ffc_case_test_session_module_char_result_compiler, only: &
+        case_test_session_module_char_result_compiler
     use ffc_case_test_session_module_constant_scope_compiler, only: &
         case_test_session_module_constant_scope_compiler
     use ffc_case_test_session_module_derived_arg_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_10
         case_test_session_operator_overload_compiler
     use ffc_case_test_session_optional_args_compiler, only: &
         case_test_session_optional_args_compiler
-    use ffc_case_test_session_optional_scalar_kinds_compiler, only: &
-        case_test_session_optional_scalar_kinds_compiler
-    use ffc_case_test_session_pack_unpack_compiler, only: &
-        case_test_session_pack_unpack_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_module_array_variable_compiler")
+            call case_test_session_module_array_variable_compiler()
+        case ("test_session_module_char_result_compiler")
+            call case_test_session_module_char_result_compiler()
         case ("test_session_module_constant_scope_compiler")
             call case_test_session_module_constant_scope_compiler()
         case ("test_session_module_derived_arg_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_operator_overload_compiler()
         case ("test_session_optional_args_compiler")
             call case_test_session_optional_args_compiler()
-        case ("test_session_optional_scalar_kinds_compiler")
-            call case_test_session_optional_scalar_kinds_compiler()
-        case ("test_session_pack_unpack_compiler")
-            call case_test_session_pack_unpack_compiler()
         case default
             matched = .false.
         end select

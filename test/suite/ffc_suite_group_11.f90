@@ -1,4 +1,8 @@
 module ffc_suite_group_11
+    use ffc_case_test_session_optional_scalar_kinds_compiler, only: &
+        case_test_session_optional_scalar_kinds_compiler
+    use ffc_case_test_session_pack_unpack_compiler, only: &
+        case_test_session_pack_unpack_compiler
     use ffc_case_test_session_pause_compiler, only: &
         case_test_session_pause_compiler
     use ffc_case_test_session_pdt_constant_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_11
         case_test_session_rank_mismatch_arg_compiler
     use ffc_case_test_session_read_fmod_compiler, only: &
         case_test_session_read_fmod_compiler
-    use ffc_case_test_session_read_stdin_compiler, only: &
-        case_test_session_read_stdin_compiler
-    use ffc_case_test_session_real8_function_compiler, only: &
-        case_test_session_real8_function_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_optional_scalar_kinds_compiler")
+            call case_test_session_optional_scalar_kinds_compiler()
+        case ("test_session_pack_unpack_compiler")
+            call case_test_session_pack_unpack_compiler()
         case ("test_session_pause_compiler")
             call case_test_session_pause_compiler()
         case ("test_session_pdt_constant_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_rank_mismatch_arg_compiler()
         case ("test_session_read_fmod_compiler")
             call case_test_session_read_fmod_compiler()
-        case ("test_session_read_stdin_compiler")
-            call case_test_session_read_stdin_compiler()
-        case ("test_session_real8_function_compiler")
-            call case_test_session_real8_function_compiler()
         case default
             matched = .false.
         end select
