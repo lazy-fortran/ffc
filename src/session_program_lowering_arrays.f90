@@ -4795,6 +4795,7 @@ contains
         integer(c_int64_t) :: b_col_base
         logical :: a_is_alloc_result, b_is_alloc_result
         logical :: a_is_array_result, b_is_array_result
+        integer :: a_kind, b_kind, product_kind
 
         select type (rhs => arena%entries(node%value_index)%node)
         type is (call_or_subscript_node)
@@ -4892,7 +4893,18 @@ contains
             b_row_base = int(context%symbols(b_index)%array_dim_lowers(1), c_int64_t)
             b_col_base = int(context%symbols(b_index)%array_dim_lowers(2), c_int64_t)
 
-            associate (vk => context%symbols(symbol_index)%value_kind)
+            ! The product has the type of a*b (F2023 16.9.135) and converts
+            ! to the target type on assignment.
+            a_kind = context%symbols(a_index)%value_kind
+            b_kind = context%symbols(b_index)%value_kind
+            if (a_kind == VALUE_F64 .or. b_kind == VALUE_F64) then
+                product_kind = VALUE_F64
+            else if (a_kind == VALUE_F32 .or. b_kind == VALUE_F32) then
+                product_kind = VALUE_F32
+            else
+                product_kind = context%symbols(symbol_index)%value_kind
+            end if
+            associate (vk => product_kind)
             do j = 0, int(target_cols) - 1
                 do i = 0, int(target_rows) - 1
                     if (vk == VALUE_F32) then
@@ -4908,10 +4920,16 @@ contains
                         b_row = b_row_base + int(k, c_int64_t)
                         b_col = b_col_base + int(j, c_int64_t)
                         call load_i32_array_element(context, a_index, a_row, &
-                                                    a_value, error_msg, a_col)
+                                                    product, error_msg, a_col)
+                        if (len_trim(error_msg) > 0) return
+                        call convert_element_kind(context, product, a_kind, vk, &
+                                                  a_value, error_msg)
                         if (len_trim(error_msg) > 0) return
                         call load_i32_array_element(context, b_index, b_row, &
-                                                    b_value, error_msg, b_col)
+                                                    product, error_msg, b_col)
+                        if (len_trim(error_msg) > 0) return
+                        call convert_element_kind(context, product, b_kind, vk, &
+                                                  b_value, error_msg)
                         if (len_trim(error_msg) > 0) return
                         if (vk == VALUE_F32) then
                             if (.not. emit_liric_f32_binary(context%session, LR_OP_FMUL, &
@@ -4937,8 +4955,12 @@ contains
                         sum = next_sum
                     end do
                     linear_index = int(i, c_int64_t) + target_rows * int(j, c_int64_t)
+                    call convert_element_kind(context, sum, vk, &
+                        context%symbols(symbol_index)%value_kind, next_sum, &
+                        error_msg)
+                    if (len_trim(error_msg) > 0) return
                     call store_array_linear_element(context, symbol_index, &
-                                                    linear_index, sum, error_msg)
+                                                    linear_index, next_sum, error_msg)
                     if (len_trim(error_msg) > 0) return
                 end do
             end do

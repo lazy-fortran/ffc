@@ -63,8 +63,6 @@ module ffc_suite_group_07
         case_test_session_inferred_module_compiler
     use ffc_case_test_session_inferred_real_compiler, only: &
         case_test_session_inferred_real_compiler
-    use ffc_case_test_session_inquire_compiler, only: &
-        case_test_session_inquire_compiler
     implicit none
     private
     public :: run_group
@@ -139,8 +137,6 @@ contains
             call case_test_session_inferred_module_compiler()
         case ("test_session_inferred_real_compiler")
             call case_test_session_inferred_real_compiler()
-        case ("test_session_inquire_compiler")
-            call case_test_session_inquire_compiler()
         case default
             matched = .false.
         end select

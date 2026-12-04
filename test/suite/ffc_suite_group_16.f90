@@ -1,4 +1,10 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_whole_array_arithmetic_compiler, only: &
+        case_test_session_whole_array_arithmetic_compiler
+    use ffc_case_test_session_whole_array_compare_compiler, only: &
+        case_test_session_whole_array_compare_compiler
+    use ffc_case_test_session_whole_array_div_pow_compiler, only: &
+        case_test_session_whole_array_div_pow_compiler
     use ffc_case_test_session_whole_array_minmax_compiler, only: &
         case_test_session_whole_array_minmax_compiler
     use ffc_case_test_session_whole_array_not_compiler, only: &
@@ -19,6 +25,12 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_whole_array_arithmetic_compiler")
+            call case_test_session_whole_array_arithmetic_compiler()
+        case ("test_session_whole_array_compare_compiler")
+            call case_test_session_whole_array_compare_compiler()
+        case ("test_session_whole_array_div_pow_compiler")
+            call case_test_session_whole_array_div_pow_compiler()
         case ("test_session_whole_array_minmax_compiler")
             call case_test_session_whole_array_minmax_compiler()
         case ("test_session_whole_array_not_compiler")
