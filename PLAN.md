@@ -1,6 +1,6 @@
 # FFC compiler goals
 
-Updated 2026-12-03. This is the compiler delivery plan; issues specify observable
+Updated 2026-12-04. This is the compiler delivery plan; issues specify observable
 success. Apply [goals and architectural freedom](https://github.com/lazy-fortran/fo/blob/main/doc/GOAL_DRIVEN_DEVELOPMENT.md).
 Choose the smallest adequate design and revise it when evidence requires.
 Internal representations, module lists and phase/extraction recipes are open.
@@ -38,61 +38,114 @@ reference, 60 s timeout, [dashboard](docs/PARITY_STATUS.md)):
 
 Every expected failure and unexpected FAIL is owned in
 `test/conformance/xfail_*.txt` and `fail_owners_*.txt` by the issue for its
-root cause. Each entry's `reason=` carries ffc's diagnostic. Work in this
-order; within a step, larger groups first:
+root cause. Each entry's `reason=` carries ffc's diagnostic. The suite is at
+100% when every evaluated program passes (4319 owned XFAIL/FAIL today) and,
+for the strict rate, every SKIP has been turned into an evaluated program
+(3084 today).
 
-1. **Regressions.** #934 (23 programs that passed in October), and
-   lazy-fortran/fortfront#3083 (93 invalid programs accepted without a
-   diagnostic).
-2. **Wrong results.** #955 (377 programs that compile but print a different
-   result or crash), #936 (two generated programs that loop), #935 (`coshf`
-   rounding on older glibc).
-3. **Frontend and compiler robustness.** lazy-fortran/fortfront#3085 (171
-   syntax errors on valid code), lazy-fortran/fortfront#3084 (188 false
-   semantic errors), #947 (172 identifier queries on expression nodes), #953
-   (31 silent or backend failures).
-4. **Lowering gaps.**
+The full suite is never run again. Progress comes from per-issue subset runs,
+and the manifests are the running record.
 
-   | Issue | Area | Programs |
-   | --- | --- | ---: |
-   | #939 | whole-array expressions, rank-2+ reads, runtime-shaped arrays | 547 |
-   | #940 | expression node and kind coverage | 338 |
-   | #941 | ALLOCATE forms, allocatable components | 312 |
-   | #942 | derived constructors, assignment, nested components | 285 |
-   | #943 | runtime-length character | 269 |
-   | #944 | unformatted, internal, namelist and positioning I/O | 234 |
-   | #946 | constant expressions with intrinsic calls | 197 |
-   | #948 | remaining intrinsics and argument forms | 153 |
-   | #945 | types and variables from modules and host scopes | 139 |
-   | #949 | calls to module, external and internal functions | 135 |
-   | #950 | POINTER/TARGET arrays and pointer assignment | 126 |
-   | #952 | COMMON kinds, ENTRY, named EXIT, saved locals | 58 |
-   | #951 | CLASS objects and SELECT TYPE | 55 |
-   | #954 | single-construct long tail | 270 |
+### Backlog
 
-5. **Language outside the corpora.** Fortran 2023 additions (#767-#797),
-   coarrays and the multi-image runtime (#799-#802), ENTRY (#456), Lazy
-   specialization (#437, #433), and the concrete bugs #628, #669, #671,
-   #673, #751, #762, #765, #766.
+Work top-down. Within a tier, larger groups go first.
 
-Loop and gate:
+**Tier 0: loop and merge path.** Everything below waits on these.
 
-- **Iteration loop:** one edited lowering file, then `fo test <case>`, takes
-  about 5 s. Corpus walkers (`test_conformance_gauntlet_smoke`, parity
-  dashboard, full FortFront corpus) run only on request.
-- **Gate:** named focused tests compared with gfortran (or the standard
-  clause) on the development machine. Merge immediately with `gh pr merge
-  --squash --admin`. GitHub runs one fast hosted job. There is no nightly.
-- **Full runs:** on sCluster with `~/code/lazy-fortran-run/run-conformance.sbatch`
-  (48 CPUs, about 30 min) at a commit on `main`, never at a branch: the
-  dashboard requires the report's ffc revision to be an ancestor of `main`,
-  and squash merges break that for branch commits. Regenerate the manifests
-  with `scripts/refresh_conformance_metadata.py`, owners by root cause.
+1. Green `main` in ffc and FortFront, so the merge queue can land work.
+   ffc's Linux CI fails to link: `session_program_lowering_derived_type_ops`
+   references `lower_i32_assigned_value`, defined in
+   `session_program_lowering.f90`, which is undefined on Linux and resolves
+   on macOS. FortFront's `test_issue_2455_argument_syntax_roundtrip` fails
+   on `main` since 3 December.
+2. Subset runs in seconds. A one-file `conformance_check.sh --files-from`
+   run takes 84 s, while walking the file takes 1 s.
+   `build_module_index` in `scripts/lib_conformance.sh` spawns about six
+   processes for each of the 4280 LFortran files and takes 43 s. It runs
+   once in the parent and once in each shard. Build the index in one `awk`
+   pass, or cache it keyed by the corpus pin, and cap `--jobs` at the number
+   of selected files. Target: a 10-file subset in under 15 s, compared with
+   134 s today.
+3. Owner selection: `--owner ORG/REPO#N [--reason TEXT]` picks the files of
+   one issue, or of one diagnostic cluster in it, from the manifests.
+4. Regression guard without a full run: every PR runs
+   `--sample 200 --require-pass-only --seed <PR number>` on top of the
+   changed issue's subset. Rotating seeds cover all 3716 PASS files in about
+   19 PRs.
+5. Dashboard from manifests. `refresh_conformance_metadata.py` already
+   rewrites only the files in a report, so a PR commits its subset report's
+   promotions. Generate `docs/PARITY_STATUS.md` counts from the manifests
+   instead of from a full epoch, and drop the rule that the report revision
+   must be an ancestor of `main`.
+
+**Tier 1: wrong behaviour.**
+#934 (23 regressions, all 10 LFortran files still fail on 4 December),
+lazy-fortran/fortfront#3083 (93 invalid programs accepted),
+#955 (375 wrong results or crashes), #936 (2 hangs), #935 (2 `coshf`
+roundings).
+
+**Tier 2: frontend and robustness.**
+lazy-fortran/fortfront#3084 (188 false semantic errors),
+lazy-fortran/fortfront#3085 (171 parse errors), #947 (172 identifier
+queries on expressions), #953 (31 silent or backend failures),
+lazy-fortran/fortfront#2951 (29 regressed valid files).
+
+**Tier 3: lowering gaps.**
+
+| Issue | Area | Programs |
+| --- | --- | ---: |
+| #939 | whole-array expressions, rank-2+ reads, runtime-shaped arrays | 547 |
+| #940 | expression node and kind coverage | 338 |
+| #941 | ALLOCATE forms, allocatable components | 312 |
+| #942 | derived constructors, assignment, nested components | 285 |
+| #943 | runtime-length character | 269 |
+| #944 | unformatted, internal, namelist and positioning I/O | 234 |
+| #946 | constant expressions with intrinsic calls | 197 |
+| #948 | remaining intrinsics and argument forms | 153 |
+| #945 | types and variables from modules and host scopes | 139 |
+| #949 | calls to module, external and internal functions | 135 |
+| #950 | POINTER/TARGET arrays and pointer assignment | 126 |
+| #952 | COMMON kinds, ENTRY, named EXIT, saved locals | 58 |
+| #951 | CLASS objects and SELECT TYPE | 55 |
+| #954 | single-construct long tail | 270 |
+
+**Tier 4: SKIP to evaluated.** Each row needs a harness oracle and an issue.
+
+| SKIP reason | Files | Oracle to add |
+| --- | ---: | --- |
+| unmodeled `dg-options` semantics | 1736 | ffc accepts the flag set, as no-op or implemented (`-std=`, `-fdefault-*`, ...) |
+| no PROGRAM or BLOCK DATA root | 428 | `ffc -c` succeeds where `gfortran -c` succeeds |
+| ffc and gfortran both reject | 333 | negative oracle: ffc must diagnose |
+| unmodeled DejaGNU directives | 281 | per directive (`dg-error`, `dg-warning`, `dg-shouldfail`, ...) |
+| `dg-additional-sources` | 74 | multi-file compilation |
+| coarray | 202 | multi-image runtime, #799-#802 |
+| OpenMP, OpenACC, GPU, vendor, legacy | 15 | stay out of scope as explicit extensions |
+
+**Tier 5: language outside the corpora.** Fortran 2023 additions
+(#767-#797), ENTRY (#456), Lazy specialization (#437, #433), and the
+concrete bugs #628, #669, #671, #673, #751, #762, #765, #766.
+
+### Iteration loop
+
+One PR per diagnostic cluster, usually 5-50 programs:
+
+1. Select the cluster with `--owner #N --reason TEXT` and reduce one program
+   to a test case.
+2. Edit, `fo build`, then `fo test <case>` (2 s warm).
+3. Rerun the cluster subset, then the sample guard.
+4. Commit code, test case and the refreshed manifest rows together. Open
+   the PR ready for review and run `gh pr merge --squash --auto`. Do not
+   wait for the queue; start the next cluster.
+
+A defect in FortFront or LIRIC is fixed there, checked against the sibling
+checkout with the same subset, and merged first. ffc builds against
+FortFront `main` by path and LIRIC `main` by `LIBRARY_PATH`, so no pin needs
+raising. The ffc PR that commits the promoted manifest rows follows.
+Corpora come from `scripts/fetch_corpora.sh`, which takes 30 s.
+
 - **Timeout:** 60 s while #936 and the 11 s DATA expansion of
   `gfortran-dg/pr49540-1.f90` remain. Return to a short timeout after them
   (#478).
-
-Unfinished branch: `arrays-r1-print-loops` (pushed, untested).
 
 ## Ownership and contracts
 
@@ -164,3 +217,4 @@ explicitly. Performance audits remain independent advisory work.
 retains prior measurements, failing names and earlier architecture assumptions.
 Generated dashboards are observations of their pinned epochs, never competing
 plans. Keep active issues/current evidence concise and update them when work moves.
+
