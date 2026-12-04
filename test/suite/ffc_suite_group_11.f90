@@ -1,4 +1,6 @@
 module ffc_suite_group_11
+    use ffc_case_test_session_operator_overload_compiler, only: &
+        case_test_session_operator_overload_compiler
     use ffc_case_test_session_optional_args_compiler, only: &
         case_test_session_optional_args_compiler
     use ffc_case_test_session_optional_scalar_kinds_compiler, only: &
@@ -63,8 +65,6 @@ module ffc_suite_group_11
         case_test_session_rank2_array_compiler
     use ffc_case_test_session_rank3_array_compiler, only: &
         case_test_session_rank3_array_compiler
-    use ffc_case_test_session_rank_mismatch_arg_compiler, only: &
-        case_test_session_rank_mismatch_arg_compiler
     implicit none
     private
     public :: run_group
@@ -75,6 +75,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_operator_overload_compiler")
+            call case_test_session_operator_overload_compiler()
         case ("test_session_optional_args_compiler")
             call case_test_session_optional_args_compiler()
         case ("test_session_optional_scalar_kinds_compiler")
@@ -139,8 +141,6 @@ contains
             call case_test_session_rank2_array_compiler()
         case ("test_session_rank3_array_compiler")
             call case_test_session_rank3_array_compiler()
-        case ("test_session_rank_mismatch_arg_compiler")
-            call case_test_session_rank_mismatch_arg_compiler()
         case default
             matched = .false.
         end select
