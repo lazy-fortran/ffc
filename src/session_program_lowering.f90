@@ -386,7 +386,7 @@ module session_program_lowering_impl
     public :: emit_call_with_optional_padding
     public :: emit_error_stop_banner, emit_stop_banner
     public :: grow_derived_types, grow_function_names, grow_module_exports
-    public :: is_logical_connective, lower_assignment
+    public :: is_logical_connective, lower_assignment, lower_i32_assigned_value
     public :: lower_character_initializer, lower_declaration
     public :: lower_error_stop, lower_function_return
     public :: lower_parameter_declaration, lower_scalar_initializer
