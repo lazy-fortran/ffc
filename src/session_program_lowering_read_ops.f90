@@ -254,8 +254,20 @@ contains
 
         call set_empty(error_msg)
         if (.not. context%symbols(sym)%has_address) return
-        if (.not. emit_i32_load(context%session, context%symbols(sym)%address, &
-                                context%symbols(sym)%value, error_msg)) return
+        select case (context%symbols(sym)%value_kind)
+        case (VALUE_I8)
+            if (.not. emit_i8_load(context%session, context%symbols(sym)%address, &
+                                   context%symbols(sym)%value, error_msg)) return
+        case (VALUE_I16)
+            if (.not. emit_i16_load(context%session, context%symbols(sym)%address, &
+                                    context%symbols(sym)%value, error_msg)) return
+        case (VALUE_I64)
+            if (.not. emit_i64_load(context%session, context%symbols(sym)%address, &
+                                    context%symbols(sym)%value, error_msg)) return
+        case default
+            if (.not. emit_i32_load(context%session, context%symbols(sym)%address, &
+                                    context%symbols(sym)%value, error_msg)) return
+        end select
     end subroutine reload_i32_symbol
 
     subroutine read_iostat_symbol(node, context, sym, error_msg)
@@ -278,11 +290,14 @@ contains
             error_msg = 'iostat target was not declared: '//trim(var_name)
             return
         end if
-        if (context%symbols(sym)%value_kind /= VALUE_I32) then
-            error_msg = 'iostat target must be a default integer: '//trim(var_name)
+        ! IOSTAT= takes a scalar integer variable of any kind (F2023 12.11.5).
+        select case (context%symbols(sym)%value_kind)
+        case (VALUE_I8, VALUE_I16, VALUE_I32, VALUE_I64)
+        case default
+            error_msg = 'iostat target must be an integer variable: '//trim(var_name)
             sym = 0
             return
-        end if
+        end select
     end subroutine read_iostat_symbol
 
     subroutine io_control_value(control_list, keyword, value)
@@ -327,15 +342,35 @@ contains
     end function lower_ascii
 
     subroutine assign_i32_to_symbol(context, sym, value, error_msg)
-        ! Set an i32 symbol's current value and write it back to memory when the
-        ! symbol is materialised, so later reads see the stored iostat.
+        ! Set an integer symbol's current value from an i32 status and write it
+        ! back to memory when the symbol is materialised, so later reads see
+        ! the stored iostat. A non-default kind converts first.
         use liric_session_memory_bindings, only: emit_i32_alloca, emit_i32_store
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: sym
         type(lr_operand_desc_t), intent(in) :: value
         character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: converted
+        logical :: ok
 
         call set_empty(error_msg)
+        select case (context%symbols(sym)%value_kind)
+        case (VALUE_I8, VALUE_I16, VALUE_I64)
+            select case (context%symbols(sym)%value_kind)
+            case (VALUE_I8)
+                ok = emit_liric_i32_to_i8(context%session, value, converted, error_msg)
+            case (VALUE_I16)
+                ok = emit_liric_i32_to_i16(context%session, value, converted, error_msg)
+            case default
+                ok = emit_liric_i32_to_i64(context%session, value, converted, error_msg)
+            end select
+            if (.not. ok) return
+            context%symbols(sym)%value = converted
+            if (context%symbols(sym)%has_address .and. &
+                context%symbols(sym)%is_reference) &
+                call store_reference_value(context, sym, converted, error_msg)
+            return
+        end select
         context%symbols(sym)%value = value
         if (.not. context%symbols(sym)%has_address) then
             if (.not. emit_i32_alloca(context%session, &

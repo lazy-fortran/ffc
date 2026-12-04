@@ -931,7 +931,7 @@ intrinsic_size_2.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an ide
 intrinsic_spread_1.f90 # owner=lazy-fortran/ffc#948; reason=unsupported whole-array intrinsic assignment: direct LIRIC session supports reshape for default-kind integer, real, and logical arrays only
 intrinsic_unpack_1.f90 # owner=lazy-fortran/ffc#948; reason=unsupported whole-array intrinsic assignment: direct LIRIC session supports reshape for default-kind integer, real, and logical arrays only
 intrinsics_kind_argument_1.f90 # owner=lazy-fortran/ffc#939; reason=count requires exactly one logical array argument, DIM and KIND forms are not supported
-io_constraints_13.f90 # owner=lazy-fortran/ffc#954; reason=iostat target must be a default integer: i
+io_constraints_13.f90 # owner=lazy-fortran/ffc#944; reason=unsupported statement node: backspace_statement
 io_real_boz.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 iostat_4.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 iostat_5.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'iostat' is not declared under IMPLICIT NONE

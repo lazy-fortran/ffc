@@ -1,4 +1,8 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_runtime_rank2_print_compiler, only: &
+        case_test_session_runtime_rank2_print_compiler
+    use ffc_case_test_session_runtime_rank2_sum_compiler, only: &
+        case_test_session_runtime_rank2_sum_compiler
     use ffc_case_test_session_runtime_rank4_array_compiler, only: &
         case_test_session_runtime_rank4_array_compiler
     use ffc_case_test_session_runtime_read_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_14
         case_test_session_shift_rank34_compiler
     use ffc_case_test_session_size_i64_compiler, only: &
         case_test_session_size_i64_compiler
-    use ffc_case_test_session_size_kind_compiler, only: &
-        case_test_session_size_kind_compiler
-    use ffc_case_test_session_spec_expression_scope_compiler, only: &
-        case_test_session_spec_expression_scope_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_runtime_rank2_print_compiler")
+            call case_test_session_runtime_rank2_print_compiler()
+        case ("test_session_runtime_rank2_sum_compiler")
+            call case_test_session_runtime_rank2_sum_compiler()
         case ("test_session_runtime_rank4_array_compiler")
             call case_test_session_runtime_rank4_array_compiler()
         case ("test_session_runtime_read_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_shift_rank34_compiler()
         case ("test_session_size_i64_compiler")
             call case_test_session_size_i64_compiler()
-        case ("test_session_size_kind_compiler")
-            call case_test_session_size_kind_compiler()
-        case ("test_session_spec_expression_scope_compiler")
-            call case_test_session_spec_expression_scope_compiler()
         case default
             matched = .false.
         end select

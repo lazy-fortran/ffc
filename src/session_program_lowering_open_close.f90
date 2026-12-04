@@ -367,10 +367,12 @@ contains
             error_msg = 'iostat target was not declared: '//trim(name)
             return
         end if
-        if (context%symbols(sym)%value_kind /= VALUE_I32) then
-            error_msg = 'iostat target must be a default integer: '//trim(name)
+        select case (context%symbols(sym)%value_kind)
+        case (VALUE_I8, VALUE_I16, VALUE_I32, VALUE_I64)
+        case default
+            error_msg = 'iostat target must be an integer variable: '//trim(name)
             return
-        end if
+        end select
         call assign_i32_to_symbol(context, sym, status_op, error_msg)
     end procedure store_iostat_value
     module procedure store_iomsg_text
