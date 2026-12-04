@@ -275,25 +275,38 @@ modules_used_in() {
 # submodule unit. Matching is case-insensitive (names already lowercased).
 build_module_index() {
     local dir="$1" index="$2"
-    : > "$index"
-    local f modname parent
-    while IFS= read -r f; do
-        [ -z "$f" ] && continue
-        while IFS= read -r modname; do
-            [ -z "$modname" ] && continue
-            printf 'mod\t%s\t%s\n' "$modname" "$(basename "$f")" >> "$index"
-        done < <(modules_defined_in "$f")
-        while IFS= read -r parent; do
-            [ -z "$parent" ] && continue
-            printf 'sub\t%s\t%s\n' "$parent" "$(basename "$f")" >> "$index"
-        done < <(submodule_parents_in "$f")
-    # Collate in C so which sibling wins a duplicate module name does not
-    # depend on the caller's LC_COLLATE. index_file_for_module takes the first
-    # match, so a locale-sensitive order silently changes which file is compiled
-    # as a prerequisite. The same defect in conformance_gauntlet.sh produced a
-    # real digest mismatch.
-    done < <(find "$dir" -maxdepth 1 \( -name '*.f90' -o -name '*.lf' \) -type f \
-        | LC_ALL=C sort)
+    # One awk pass over all files: spawning grep/sed per file made this 43 s
+    # for the 4280-file LFortran suite, paid by every subset run.
+    find "$dir" -maxdepth 1 \( -name '*.f90' -o -name '*.lf' \) -type f \
+        | LC_ALL=C sort \
+        | tr '\n' '\0' \
+        | LC_ALL=C xargs -0 awk '
+            function flush() {
+                if (nm) printf "%s", mods
+                if (ns) printf "%s", subs
+                mods = ""; subs = ""; nm = 0; ns = 0
+            }
+            FNR == 1 {
+                flush()
+                base = FILENAME
+                sub(/.*\//, "", base)
+            }
+            {
+                line = tolower($0)
+                if (line ~ /^[[:space:]]*module[[:space:]]+[a-z][a-z0-9_]*[[:space:]]*$/) {
+                    name = line
+                    sub(/^[[:space:]]*module[[:space:]]+/, "", name)
+                    sub(/[[:space:]]*$/, "", name)
+                    mods = mods "mod\t" name "\t" base "\n"; nm = 1
+                } else if (line ~ /^[[:space:]]*submodule[[:space:]]*\([[:space:]]*[a-z]/) {
+                    name = line
+                    sub(/^[[:space:]]*submodule[[:space:]]*\([[:space:]]*/, "", name)
+                    match(name, /^[a-z][a-z0-9_]*/)
+                    name = substr(name, 1, RLENGTH)
+                    subs = subs "sub\t" name "\t" base "\n"; ns = 1
+                }
+            }
+            END { flush() }' > "$index"
 }
 
 # index_file_for_module <index> <modname>
