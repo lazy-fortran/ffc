@@ -269,6 +269,33 @@ modules_used_in() {
         | awk 'NF'
 }
 
+# lfortran_run_map <CMakeLists.txt>
+# Print name<TAB>labels<TAB>gfortran-args for every RUN(...) entry, which may
+# span several lines. Text after '#' is a comment.
+lfortran_run_map() {
+    awk '
+        /^[[:space:]]*RUN\(NAME / { entry = ""; collecting = 1 }
+        collecting {
+            line = $0
+            sub(/#.*/, "", line)
+            entry = entry " " line
+        }
+        collecting && /\)/ {
+            collecting = 0
+            gsub(/[()]/, " ", entry)
+            n = split(entry, w, /[[:space:]]+/)
+            name = ""; labels = ""; gargs = ""; mode = ""
+            for (i = 1; i <= n; i++) {
+                if (w[i] == "") continue
+                if (w[i] ~ /^[A-Z][A-Z0-9_]+$/) { mode = w[i]; continue }
+                if (mode == "NAME" && name == "") name = w[i]
+                else if (mode == "LABELS") labels = labels (labels == "" ? "" : " ") w[i]
+                else if (mode == "GFORTRAN_ARGS") gargs = gargs (gargs == "" ? "" : " ") w[i]
+            }
+            if (name != "") printf "%s\t%s\t%s\n", name, labels, gargs
+        }' "$1"
+}
+
 # build_module_index <suite_dir> <index_file>
 # Write a "mod\t<modname>\t<file>" line for every module defined by a sibling
 # file in the suite directory, and a "sub\t<parent>\t<file>" line for every

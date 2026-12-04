@@ -4,17 +4,22 @@
 any_01.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 associate_14.f90 # owner=lazy-fortran/ffc#950; reason=unsupported character pointer/target declaration: direct LIRIC session supports fixed-length character pointer/target declarations only ( 452)
 class_procedure_args_01.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
+cpp_pre_05.f90 # owner=lazy-fortran/fortfront#3092; reason=C preprocessor directives are not expanded
+cpp_pre_09.f90 # owner=lazy-fortran/fortfront#3092; reason=C preprocessor directives are not expanded
+cpp_pre_11.f90 # owner=lazy-fortran/fortfront#3092; reason=C preprocessor directives are not expanded
 derived_types_03.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 derived_types_103.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 derived_types_121.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 derived_types_140.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 derived_types_141.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 derived_types_50.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
+doconcurrentloop_02.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Symbol 's' has no IMPLICIT type
 doloop_05.f90 # owner=lazy-fortran/fortfront#3085; reason=END DO requires construct name "I_LOOP"
 file_24.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 file_open_04.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 gpu_metal_96.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 if_04.f90 # owner=lazy-fortran/fortfront#3085; reason=Unrecognized statement name
+implicit_argument_casting_02.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran -fallow-argument-mismatch
 integer_bin_op_dim_external_module.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 interface_05.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 intrinsics_05.f90 # owner=lazy-fortran/ffc#935; reason=real(4) libm result differs from folded gfortran value on glibc 2.36

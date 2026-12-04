@@ -1,6 +1,28 @@
 # Current full-epoch FAIL owners for fortfront-f90.
 # Untriaged failures remain FAIL; ownership does not reclassify them as XFAIL.
 # Format: path # owner=ORG/REPO#N; reason=text
+defined_operator_ambiguous_refusal.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Ambiguous interfaces in operator interface 'amb' for 'choose_left' and 'choose_right'
+equivalence_common_block.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Symbol 'r' is already in a COMMON block
+issue_1737_generic_interface.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: INTERNAL-PROC procedure is already declared as MODULE-PROC procedure
+issue_1782_procedure_pointer.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Unexpected INTERFACE statement in CONTAINS section
+issue_1900_block_data_labels.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Duplicate statement label 123 and (2)
+issue_2011_generic_interface_mangled.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: INTERNAL-PROC procedure is already declared as MODULE-PROC procedure
+issue_2228_stray_commas.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Syntax error in CHARACTER declaration
+issue_2249_keyworded_write.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Syntax error in WRITE statement
+issue_2252_data_value_implied_do.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Syntax error in DATA statement
+issue_2291_operator_continuation.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Syntax error in expression
+issue_2347_bare_end_program.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Symbol 'result_value' already has basic type of INTEGER
+issue_2349_data_trailing_object_comma.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Syntax error in DATA statement
+issue_2349_data_trailing_value_comma.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Syntax error in DATA statement
+issue_2387_program_wrapper.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Return type mismatch of function 'add_numbers' (UNKNOWN/INTEGER(4))
+issue_2444_data_trailing_comma.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Syntax error in DATA statement
+issue_2459_missing_implicit_type.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Symbol 'i' has no IMPLICIT type
 issue_2493_char_array_constructor.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 issue_2836_io_keyword_unit_format.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
+issue_2993_implicit_none_undeclared.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Symbol 'zzz' has no IMPLICIT type
+nested_array_literal_rectangular.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Incompatible ranks 2 and 1 in assignment
+nested_array_literal_square.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Incompatible ranks 2 and 1 in assignment
 owned_array_class_is_extension_boundary.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
+procedure_callback_flow.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: 'callback' has a type, which is not consistent with the CALL
+procedure_callback_signature_query.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Explicit interface required for 'resolved_callback': optional argument
+select_rank_simple.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: The SELECT RANK selector must be an assumed rank variable

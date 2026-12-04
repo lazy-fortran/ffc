@@ -537,7 +537,8 @@ function validate_row(    key, suite, status, file_name, has_ffc, has_ref,
         if (noref_reason != "undefined-runtime-value" &&
                 noref_reason != "nondeterministic-runtime-value" &&
                 noref_reason != "missing-external-definition" &&
-                noref_reason != "compile-only") {
+                noref_reason != "compile-only" &&
+                noref_reason != "reference-rejected") {
             report_error("unapproved noref manifest category")
         }
         if (expectation == "xfail") {

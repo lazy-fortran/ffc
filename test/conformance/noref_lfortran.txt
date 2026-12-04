@@ -1,10 +1,25 @@
 # Cases with no behavioral oracle for the lfortran integration_tests suite.
 # Format: path # noref=CATEGORY; reason=text
+# Approved categories:
+#   reference-rejected           the reference rejects a documented extension;
+#                                ffc must build and run it.
+cpu_time_01.f90 # noref=nondeterministic-runtime-value; reason=CPU_TIME output depends on processor timing and is not byte-stable across independent runs
+functions_10.f90 # noref=undefined-runtime-value; reason=the generic MERGEGP specifics never define their function results
+functions_41.f90 # noref=reference-rejected; reason=LFortran does not label it gfortran: Unclassifiable statement
+infer_walrus_01.f90 # noref=reference-rejected; reason=LFortran type inference extension (x := expr), built with --infer
+infer_walrus_02.f90 # noref=reference-rejected; reason=LFortran type inference extension (x := expr), built with --infer
+infer_walrus_03.f90 # noref=reference-rejected; reason=LFortran type inference extension (x := expr), built with --infer
+infer_walrus_array_01.f90 # noref=reference-rejected; reason=LFortran type inference extension (x := expr), built with --infer
+infer_walrus_array_02.f90 # noref=reference-rejected; reason=LFortran type inference extension (x := expr), built with --infer
+infer_walrus_array_03.f90 # noref=reference-rejected; reason=LFortran type inference extension (x := expr), built with --infer
+infer_walrus_shadow_03.f90 # noref=reference-rejected; reason=LFortran type inference extension (x := expr), built with --infer
+infer_walrus_struct_01.f90 # noref=reference-rejected; reason=LFortran type inference extension (x := expr), built with --infer
+infer_walrus_struct_03.f90 # noref=reference-rejected; reason=LFortran type inference extension (x := expr), built with --infer
 max_02.f90 # noref=undefined-runtime-value; reason=MAX reads an uninitialized integer(8) variable
 min_02.f90 # noref=undefined-runtime-value; reason=MIN reads an uninitialized integer(8) variable
+minpack_01_func.f90 # noref=compile-only; reason=EXTRAFILES companion is linked into minpack_01 rather than a standalone test
 modules_15b.f90 # noref=compile-only; reason=module interface companion has no program unit
 modules_25_module.f90 # noref=compile-only; reason=module interface companion has no program unit
 modules_25_module1.f90 # noref=compile-only; reason=module interface companion has no program unit
-minpack_01_func.f90 # noref=compile-only; reason=EXTRAFILES companion is linked into minpack_01 rather than a standalone test
-cpu_time_01.f90 # noref=nondeterministic-runtime-value; reason=CPU_TIME output depends on processor timing and is not byte-stable across independent runs
-functions_10.f90 # noref=undefined-runtime-value; reason=the generic MERGEGP specifics never define their function results
+nested_call_filter_01.f90 # noref=reference-rejected; reason=nested internal procedures, an LFortran extension; not registered in the LFortran CMakeLists
+nested_external_dedup_01.f90 # noref=reference-rejected; reason=nested internal procedures, an LFortran extension; not registered in the LFortran CMakeLists
