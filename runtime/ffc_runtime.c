@@ -451,6 +451,34 @@ void _ffc_random_seed_get(int *seed) {
     seed[0] = ffc_random_seed_state;
 }
 
+/* ---- RANDOM_NUMBER ----------------------------------------- */
+
+/* random() yields 31 bits. A float keeps the top 24 and a
+ * double combines 53 bits of two draws, so a draw is exactly
+ * representable and lies in [0, 1), never rounding up to 1. */
+float _ffc_random_f32(void) {
+    return (float) (random() >> 7) * 0x1p-24f;
+}
+
+double _ffc_random_f64(void) {
+    long long hi = random() >> 4;
+    long long lo = random() >> 5;
+    return (double) ((hi << 26) | lo) * 0x1p-53;
+}
+
+/* RANDOM_NUMBER(harvest) for n contiguous elements. */
+void _ffc_random_fill_f32(float *harvest, long long n) {
+    for (long long i = 0; i < n; i++) {
+        harvest[i] = _ffc_random_f32();
+    }
+}
+
+void _ffc_random_fill_f64(double *harvest, long long n) {
+    for (long long i = 0; i < n; i++) {
+        harvest[i] = _ffc_random_f64();
+    }
+}
+
 /* RANDOM_SEED() with no arguments: reset to the processor's
  * default seed, which is glibc's own initial random() state
  * (srandom(1)). Repeatable across runs, as F2018 permits. */
