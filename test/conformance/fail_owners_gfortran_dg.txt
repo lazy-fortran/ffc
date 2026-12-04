@@ -15,7 +15,6 @@ binding_label_tests_27.f90 # owner=lazy-fortran/fortfront#3083; reason=missing F
 binding_label_tests_38.f90 # owner=lazy-fortran/ffc#954; reason=C_PTR is used before it is defined at line 51
 char_array_constructor_3.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 character_assign_1.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived array declaration: derived arrays need a positive compile-time size
-class_65.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 coarray_allocate_11.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 common_3.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 conflicts_2.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse

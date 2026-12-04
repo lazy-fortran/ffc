@@ -53,6 +53,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         integer, intent(in), optional :: self_position
         integer :: i
+        integer :: shared_symbol
         integer :: visible_count
         integer :: hidden_count
         integer :: sp
@@ -298,8 +299,11 @@ contains
                 call class_or_derived_actual(arena, arg_indices(i), context, &
                                              callee_name, &
                                              call_arg_param_pos(i, sp), &
-                                             args(i), error_msg)
+                                             args(i), error_msg, shared_symbol)
                 if (len_trim(error_msg) > 0) return
+                ! The callee may allocate through the shared descriptor:
+                ! reload the data pointer after the call.
+                if (shared_symbol > 0) copyback_indices(i) = -shared_symbol
             else if (callee_dummy_is_class_star(arena, callee_name, &
                                                 call_arg_param_pos(i, sp)) .and. &
                      callee_dummy_assumed_shape_dims(arena, callee_name, &
@@ -2194,7 +2198,8 @@ contains
     end subroutine derived_value_actual
 
     subroutine class_or_derived_actual(arena, node_index, context, callee_name, &
-                                       param_pos, address, error_msg)
+                                       param_pos, address, error_msg, &
+                                       shared_symbol)
         ! Route a derived actual by the dummy's spelling. class(t) takes the
         ! canonical scalar class descriptor (#400) so declared and dynamic type
         ! identity both reach the callee; type(t) keeps the existing bare
@@ -2206,8 +2211,35 @@ contains
         integer, intent(in) :: param_pos
         type(lr_operand_desc_t), intent(out) :: address
         character(len=:), allocatable, intent(out) :: error_msg
+        ! Symbol whose own class descriptor was passed, else 0.
+        integer, intent(out) :: shared_symbol
         character(len=:), allocatable :: id_name
         integer :: actual_index, declared_index, symbol_index
+        character(len=:), allocatable :: allocatable_class_type
+
+        ! A class allocatable or pointer dummy shares the actual's own class
+        ! descriptor, so an ALLOCATE or DEALLOCATE in the callee is the
+        ! caller's (F2023 15.5.2.6).
+        shared_symbol = 0
+        call callee_dummy_declared_derived_type(arena, callee_name, param_pos, &
+            .true., allocatable_class_type, want_allocatable=.true.)
+        if (len_trim(allocatable_class_type) > 0) then
+            call get_identifier_name(arena, node_index, id_name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            symbol_index = resolve_symbol_at_node(context, node_index, id_name)
+            if (symbol_index > 0) then
+                if (context%symbols(symbol_index)%is_polymorphic .and. &
+                    context%symbols(symbol_index)%has_dynamic_type_address) then
+                    address = context%symbols(symbol_index)%class_descriptor_address
+                    shared_symbol = symbol_index
+                    call set_empty(error_msg)
+                    return
+                end if
+            end if
+            error_msg = 'actual for the class allocatable dummy of "'// &
+                trim(callee_name)//'" must be a class allocatable variable'
+            return
+        end if
 
         call class_dummy_declared_type_index(context, arena, callee_name, &
                                              param_pos, declared_index)

@@ -9,6 +9,8 @@ module ffc_suite_group_04
         case_test_session_character_prefix_compiler
     use ffc_case_test_session_character_variable_compiler, only: &
         case_test_session_character_variable_compiler
+    use ffc_case_test_session_class_allocatable_dummy_compiler, only: &
+        case_test_session_class_allocatable_dummy_compiler
     use ffc_case_test_session_class_allocatable_source_compiler, only: &
         case_test_session_class_allocatable_source_compiler
     use ffc_case_test_session_class_pointer_dispatch_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_04
         case_test_session_compound_declarations_compiler
     use ffc_case_test_session_const_fold_compiler, only: &
         case_test_session_const_fold_compiler
-    use ffc_case_test_session_const_fold_intrinsics_compiler, only: &
-        case_test_session_const_fold_intrinsics_compiler
     implicit none
     private
     public :: run_group
@@ -83,6 +83,8 @@ contains
             call case_test_session_character_prefix_compiler()
         case ("test_session_character_variable_compiler")
             call case_test_session_character_variable_compiler()
+        case ("test_session_class_allocatable_dummy_compiler")
+            call case_test_session_class_allocatable_dummy_compiler()
         case ("test_session_class_allocatable_source_compiler")
             call case_test_session_class_allocatable_source_compiler()
         case ("test_session_class_pointer_dispatch_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_compound_declarations_compiler()
         case ("test_session_const_fold_compiler")
             call case_test_session_const_fold_compiler()
-        case ("test_session_const_fold_intrinsics_compiler")
-            call case_test_session_const_fold_intrinsics_compiler()
         case default
             matched = .false.
         end select

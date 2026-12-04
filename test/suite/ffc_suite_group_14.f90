@@ -1,4 +1,6 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_runtime_norm2_compiler, only: &
+        case_test_session_runtime_norm2_compiler
     use ffc_case_test_session_runtime_product_compiler, only: &
         case_test_session_runtime_product_compiler
     use ffc_case_test_session_runtime_rank2_print_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_14
         case_test_session_separate_generic_compiler
     use ffc_case_test_session_shift_merge_compiler, only: &
         case_test_session_shift_merge_compiler
-    use ffc_case_test_session_shift_rank34_compiler, only: &
-        case_test_session_shift_rank34_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_runtime_norm2_compiler")
+            call case_test_session_runtime_norm2_compiler()
         case ("test_session_runtime_product_compiler")
             call case_test_session_runtime_product_compiler()
         case ("test_session_runtime_rank2_print_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_separate_generic_compiler()
         case ("test_session_shift_merge_compiler")
             call case_test_session_shift_merge_compiler()
-        case ("test_session_shift_rank34_compiler")
-            call case_test_session_shift_rank34_compiler()
         case default
             matched = .false.
         end select

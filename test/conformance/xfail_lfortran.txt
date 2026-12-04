@@ -616,8 +616,6 @@ data_implied_do_07.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar f
 data_implied_do_08.f90 # owner=lazy-fortran/ffc#946; reason=invalid initializer in DATA statement at line 5
 data_implied_do_09.f90 # owner=lazy-fortran/ffc#946; reason=invalid initializer in DATA statement at line 5
 dealloc_01.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'fatal' is not declared under IMPLICIT NONE
-dealloc_03.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
-dealloc_04.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 dealloc_05.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 dealloc_06.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
 deallocate_02.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived actual argument: this derived value cannot be evaluated into a temporary
@@ -1672,7 +1670,6 @@ optional_04.f90 # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
 optional_05.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: present: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibs
 optional_06.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: present: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibs
 optional_07.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: present: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibs
-optional_08.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 optional_09.f90 # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
 optional_10.f90 # owner=lazy-fortran/ffc#941; reason=type-bound call base cannot use an allocatable component: c
 optional_12.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *

@@ -5034,12 +5034,14 @@ module session_program_lowering_impl
                                                              callee_name, &
                                                              param_pos, &
                                                              want_class, &
-                                                             type_name)
+                                                             type_name, &
+                                                             want_allocatable)
             type(ast_arena_t), intent(in) :: arena
             character(len=*), intent(in) :: callee_name
             integer, intent(in) :: param_pos
             logical, intent(in) :: want_class
             character(len=:), allocatable, intent(out) :: type_name
+            logical, intent(in), optional :: want_allocatable
         end subroutine callee_dummy_declared_derived_type
         logical module function dummy_is_array(arena, body_indices, param_name)
             type(ast_arena_t), intent(in) :: arena

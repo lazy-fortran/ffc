@@ -377,7 +377,7 @@ contains
     end function callee_dummy_is_class_star
 
     subroutine dummy_declared_derived_type(arena, body_indices, param_name, &
-                                           want_class, type_name)
+                                           want_class, type_name, want_allocatable)
         ! Declared type name of a derived dummy, empty when the dummy is not
         ! declared with the requested spelling. want_class selects class(t),
         ! the polymorphic-derived spelling the class descriptor ABI covers;
@@ -387,10 +387,13 @@ contains
         character(len=*), intent(in) :: param_name
         logical, intent(in) :: want_class
         character(len=:), allocatable, intent(out) :: type_name
+        logical, intent(in), optional :: want_allocatable
         integer :: i, k
-        logical :: matches
+        logical :: matches, allocatable_wanted
 
         type_name = ''
+        allocatable_wanted = .false.
+        if (present(want_allocatable)) allocatable_wanted = want_allocatable
         if (.not. allocated(body_indices)) return
         do i = 1, size(body_indices)
             if (.not. node_exists(arena, body_indices(i))) cycle
@@ -403,11 +406,11 @@ contains
                     if (is_class_derived_type_spec(decl%type_name)) cycle
                     if (.not. is_derived_type_spec(decl%type_name)) cycle
                 end if
-                ! An allocatable or pointer class dummy aliases the caller's
-                ! own allocatable/pointer descriptor; that ABI is unchanged
-                ! here and gains its dynamic identity with #421.
-                if (decl%is_allocatable) cycle
-                if (decl%is_pointer) cycle
+                ! An allocatable or pointer dummy aliases the caller's own
+                ! allocatable/pointer descriptor; callers ask for it apart
+                ! from the borrowed by-reference ABI of the other dummies.
+                if ((decl%is_allocatable .or. decl%is_pointer) .neqv. &
+                    allocatable_wanted) cycle
                 matches = .false.
                 if (allocated(decl%var_name)) then
                     if (trim(decl%var_name) == trim(param_name)) matches = .true.
@@ -428,15 +431,17 @@ contains
 
     subroutine callee_dummy_declared_derived_type(arena, callee_name, &
                                                   param_pos, want_class, &
-                                                  type_name)
+                                                  type_name, want_allocatable)
         ! Declared type name of the callee's param_pos-th dummy when that dummy
         ! carries the requested derived spelling (class(t) or type(t)); empty
-        ! otherwise.
+        ! otherwise. want_allocatable selects allocatable or pointer dummies
+        ! instead of the nonallocatable ones.
         type(ast_arena_t), intent(in) :: arena
         character(len=*), intent(in) :: callee_name
         integer, intent(in) :: param_pos
         logical, intent(in) :: want_class
         character(len=:), allocatable, intent(out) :: type_name
+        logical, intent(in), optional :: want_allocatable
         integer :: n
         character(len=:), allocatable :: name, name_err
         character(len=:), allocatable :: node_type
@@ -460,7 +465,8 @@ contains
                                             name, name_err)
                         if (len_trim(name_err) > 0) return
                         call dummy_declared_derived_type(arena, &
-                            sb_node%body_indices, name, want_class, type_name)
+                            sb_node%body_indices, name, want_class, type_name, &
+                            want_allocatable)
                         return
                     end if
                 end if
@@ -477,7 +483,8 @@ contains
                                             name, name_err)
                         if (len_trim(name_err) > 0) return
                         call dummy_declared_derived_type(arena, &
-                            fn_node%body_indices, name, want_class, type_name)
+                            fn_node%body_indices, name, want_class, type_name, &
+                            want_allocatable)
                         return
                     end if
                 end if
