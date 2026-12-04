@@ -17,6 +17,8 @@ module ffc_suite_group_10
         case_test_session_module_procedure_compiler
     use ffc_case_test_session_module_variable_compiler, only: &
         case_test_session_module_variable_compiler
+    use ffc_case_test_session_module_variable_dummy_shadow_compiler, only: &
+        case_test_session_module_variable_dummy_shadow_compiler
     use ffc_case_test_session_module_visibility_compiler, only: &
         case_test_session_module_visibility_compiler
     use ffc_case_test_session_multi_allocate_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_10
         case_test_session_pack_unpack_compiler
     use ffc_case_test_session_pause_compiler, only: &
         case_test_session_pause_compiler
-    use ffc_case_test_session_pdt_constant_compiler, only: &
-        case_test_session_pdt_constant_compiler
     implicit none
     private
     public :: run_group
@@ -91,6 +91,8 @@ contains
             call case_test_session_module_procedure_compiler()
         case ("test_session_module_variable_compiler")
             call case_test_session_module_variable_compiler()
+        case ("test_session_module_variable_dummy_shadow_compiler")
+            call case_test_session_module_variable_dummy_shadow_compiler()
         case ("test_session_module_visibility_compiler")
             call case_test_session_module_visibility_compiler()
         case ("test_session_multi_allocate_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_pack_unpack_compiler()
         case ("test_session_pause_compiler")
             call case_test_session_pause_compiler()
-        case ("test_session_pdt_constant_compiler")
-            call case_test_session_pdt_constant_compiler()
         case default
             matched = .false.
         end select

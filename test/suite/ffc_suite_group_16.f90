@@ -1,4 +1,6 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_where_compiler, only: &
+        case_test_session_where_compiler
     use ffc_case_test_session_whole_array_arithmetic_compiler, only: &
         case_test_session_whole_array_arithmetic_compiler
     use ffc_case_test_session_whole_array_compare_compiler, only: &
@@ -25,6 +27,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_where_compiler")
+            call case_test_session_where_compiler()
         case ("test_session_whole_array_arithmetic_compiler")
             call case_test_session_whole_array_arithmetic_compiler()
         case ("test_session_whole_array_compare_compiler")
