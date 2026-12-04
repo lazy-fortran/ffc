@@ -262,9 +262,16 @@ contains
                 context%symbols(index)%is_allocatable = .true.
                 context%symbols(index)%array_rank = 0
                 context%symbols(index)%derived_type_index = derived_type_index
+                context%symbols(index)%has_address = .true.
+                if (is_class) then
+                    ! A class allocatable dummy receives the caller's class
+                    ! descriptor; allocation status and dynamic type live
+                    ! there.
+                    call bind_class_allocatable_dummy(context, index, error_msg)
+                    return
+                end if
                 context%symbols(index)%element_address = &
                     context%symbols(index)%address
-                context%symbols(index)%has_address = .true.
                 call set_empty(error_msg)
                 return
             end if
@@ -286,6 +293,25 @@ contains
         call bind_class_allocatable_descriptor(context, index, &
                                                derived_type_index, error_msg)
     end subroutine declare_one_scalar_allocatable_derived
+
+    subroutine bind_class_allocatable_dummy(context, index, error_msg)
+        use, intrinsic :: iso_c_binding, only: c_int64_t
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: index
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: field_addr
+
+        context%symbols(index)%class_descriptor_address = &
+            context%symbols(index)%address
+        if (.not. emit_ptr_offset(context%session, &
+                context%symbols(index)%address, &
+                int(POLYMORPHIC_DESCRIPTOR_DYNAMIC_TYPE_OFFSET, c_int64_t), &
+                field_addr, error_msg)) return
+        context%symbols(index)%dynamic_type_address = field_addr
+        context%symbols(index)%has_dynamic_type_address = .true.
+        context%symbols(index)%is_polymorphic = .true.
+        call set_empty(error_msg)
+    end subroutine bind_class_allocatable_dummy
 
     subroutine lower_allocate_scalar_derived(symbol_index, context, error_msg, &
                                              dynamic_type_index)

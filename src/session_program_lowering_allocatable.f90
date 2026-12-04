@@ -4549,6 +4549,15 @@ contains
                     context%symbols(symbol_index)%deferred_data, data_ptr, &
                     error_msg)) return
         else if (context%symbols(symbol_index)%is_allocatable .and. &
+                 context%symbols(symbol_index)%array_rank == 0 .and. &
+                 context%symbols(symbol_index)%is_polymorphic .and. &
+                 context%symbols(symbol_index)%has_dynamic_type_address) then
+            ! A class allocatable keeps its data pointer in its descriptor,
+            ! which a callee may have allocated or deallocated.
+            if (.not. emit_ptr_load(context%session, &
+                    context%symbols(symbol_index)%class_descriptor_address, &
+                    data_ptr, error_msg)) return
+        else if (context%symbols(symbol_index)%is_allocatable .and. &
                  context%symbols(symbol_index)%array_rank == 0) then
             ! A scalar allocatable folds its straight-line association state,
             ! mirroring associated()'s compile-time limitation.
