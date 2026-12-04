@@ -895,6 +895,57 @@ contains
             '}'//NL
         text = text//NL
         text = text// &
+            '/* ---- RANDOM_NUMBER ----------------------------------------- */'//NL
+        text = text//NL
+        text = text// &
+            '/* random() yields 31 bits. A float keeps the top 24 and a'//NL
+        text = text// &
+            ' * double combines 53 bits of two draws, so a draw is exactly'//NL
+        text = text// &
+            ' * representable and lies in [0, 1), never rounding up to 1. */'//NL
+        text = text// &
+            'float _ffc_random_f32(void) {'//NL
+        text = text// &
+            '    return (float) (random() >> 7) * 0x1p-24f;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'double _ffc_random_f64(void) {'//NL
+        text = text// &
+            '    long long hi = random() >> 4;'//NL
+        text = text// &
+            '    long long lo = random() >> 5;'//NL
+        text = text// &
+            '    return (double) ((hi << 26) | lo) * 0x1p-53;'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            '/* RANDOM_NUMBER(harvest) for n contiguous elements. */'//NL
+        text = text// &
+            'void _ffc_random_fill_f32(float *harvest, long long n) {'//NL
+        text = text// &
+            '    for (long long i = 0; i < n; i++) {'//NL
+        text = text// &
+            '        harvest[i] = _ffc_random_f32();'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
+            'void _ffc_random_fill_f64(double *harvest, long long n) {'//NL
+        text = text// &
+            '    for (long long i = 0; i < n; i++) {'//NL
+        text = text// &
+            '        harvest[i] = _ffc_random_f64();'//NL
+        text = text// &
+            '    }'//NL
+        text = text// &
+            '}'//NL
+        text = text//NL
+        text = text// &
             '/* RANDOM_SEED() with no arguments: reset to the processor''s'//NL
         text = text// &
             ' * default seed, which is glibc''s own initial random() state'//NL

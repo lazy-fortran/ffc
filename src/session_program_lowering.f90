@@ -228,7 +228,7 @@ module session_program_lowering_impl
         emit_liric_f64_load, &
         emit_liric_f64_store
     use liric_session_timing_bindings, only: emit_cpu_time_value, &
-        emit_system_clock_value, emit_random_number_value, &
+        emit_system_clock_value, emit_random_number_value, emit_random_fill, &
         emit_random_seed_size, emit_random_seed_put, emit_random_seed_get, &
         emit_random_seed_default
     use session_lowering_ops, only: integer_compare_predicate, &
@@ -14045,6 +14045,13 @@ contains
             call lower_exit_intrinsic(arena, arg_indices, context, error_msg)
             return
         end if
+        ! GNU SLEEP(seconds) takes its argument by value; a user procedure of
+        ! that name keeps the ordinary reference call.
+        if (same_name(call_name, 'sleep') .and. &
+            .not. name_is_visible_procedure(arena, 'sleep')) then
+            call lower_sleep_intrinsic(arena, arg_indices, context, error_msg)
+            return
+        end if
         call prepare_reference_args(arena, arg_indices, context, VALUE_I32, &
             call_name, args, copyback_indices, error_msg)
         if (len_trim(error_msg) > 0) return
@@ -14083,6 +14090,29 @@ contains
             is_collective_subroutine = .false.
         end select
     end function is_collective_subroutine
+
+    subroutine lower_sleep_intrinsic(arena, arg_indices, context, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, allocatable, intent(in) :: arg_indices(:)
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: sleep_args(1)
+
+        call set_empty(error_msg)
+        if (.not. allocated(arg_indices)) then
+            error_msg = 'sleep requires one integer argument'
+            return
+        end if
+        if (size(arg_indices) /= 1) then
+            error_msg = 'sleep requires one integer argument'
+            return
+        end if
+        call lower_i32_expression(arena, arg_indices(1), context, sleep_args(1), &
+            error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_void_call(context%session, 'sleep', sleep_args, error_msg)) &
+            return
+    end subroutine lower_sleep_intrinsic
 
     subroutine lower_exit_intrinsic(arena, arg_indices, context, error_msg)
         type(ast_arena_t), intent(in) :: arena
@@ -14212,28 +14242,65 @@ contains
     end subroutine lower_system_clock
 
     subroutine lower_random_number(arena, arg_indices, context, error_msg)
-        ! random_number(harvest): harvest = a pseudo-random real in [0,1).
-        ! Only a default-real scalar argument is supported; an array harvest
-        ! or a real(8) harvest is diagnosed by intrinsic_out_scalar.
+        ! random_number(harvest): every element of harvest gets a pseudo-random
+        ! real in [0,1) (F2023 16.9.170). A real scalar or a whole real array
+        ! of static size is supported.
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: arg_indices(:)
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: value
-        type(lr_operand_desc_t) :: wide_value
         integer :: symbol_index
 
+        if (random_number_array_harvest(arena, arg_indices, context, error_msg)) &
+            return
+        if (len_trim(error_msg) > 0) return
         call intrinsic_out_scalar(arena, arg_indices, context, 'random_number', &
             VALUE_F32, symbol_index, error_msg, allow_f64=.true.)
         if (len_trim(error_msg) > 0) return
-        if (.not. emit_random_number_value(context%session, value, error_msg)) return
-        if (context%symbols(symbol_index)%value_kind == VALUE_F64) then
-            if (.not. emit_liric_f32_to_f64(context%session, value, wide_value, &
-                error_msg)) return
-            value = wide_value
-        end if
+        if (.not. emit_random_number_value(context%session, value, error_msg, &
+            real8=context%symbols(symbol_index)%value_kind == VALUE_F64)) return
         call store_intrinsic_scalar_result(context, symbol_index, value, error_msg)
     end subroutine lower_random_number
+
+    logical function random_number_array_harvest(arena, arg_indices, context, &
+                                                 error_msg) result(handled)
+        ! Fill a whole real array harvest through the runtime. False, with no
+        ! error, when the argument is not an array name.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: arg_indices(:)
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: name
+        integer :: symbol_index, count
+
+        handled = .false.
+        call set_empty(error_msg)
+        if (size(arg_indices) /= 1) return
+        if (.not. is_identifier(arena, arg_indices(1))) return
+        call get_identifier_name(arena, arg_indices(1), name, error_msg)
+        if (len_trim(error_msg) > 0) return
+        symbol_index = resolve_symbol_at_node(context, arg_indices(1), name)
+        if (symbol_index <= 0) return
+        if (context%symbols(symbol_index)%array_rank <= 0) return
+        if (context%symbols(symbol_index)%value_kind /= VALUE_F32 .and. &
+            context%symbols(symbol_index)%value_kind /= VALUE_F64) then
+            error_msg = 'random_number harvest must be real: '//trim(name)
+            return
+        end if
+        count = effective_array_extent(context, symbol_index)
+        if (count <= 0 .or. context%symbols(symbol_index)%is_allocatable) then
+            error_msg = 'unsupported random_number harvest: direct LIRIC session '// &
+                'supports real arrays of static size: '//trim(name)
+            return
+        end if
+        if (.not. emit_random_fill(context%session, &
+            context%symbols(symbol_index)%element_address, &
+            i64_immediate(context%session, int(count, c_int64_t)), &
+            context%symbols(symbol_index)%value_kind == VALUE_F64, error_msg)) &
+            return
+        handled = .true.
+    end function random_number_array_harvest
 
     subroutine lower_random_seed(arena, arg_indices, context, error_msg)
         ! random_seed([size=n] | [put=seed] | [get=seed]): control the

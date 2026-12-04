@@ -1170,7 +1170,6 @@ interface_33.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its pr
 internal_subr_assumed_size_01.f90 # owner=lazy-fortran/ffc#939; reason=real array identifier was not declared: a
 intrinsic_reduce_01.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 intrinsic_reduce_derived_type_01.f90 # owner=lazy-fortran/ffc#952; reason=direct LIRIC session DO cannot merge loop declarations
-intrinsics_01.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 intrinsics_03.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: dcos: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibset,
 intrinsics_06.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
 intrinsics_103.f90 # owner=lazy-fortran/ffc#946; reason=unsupported character parameter declaration: only character-literal initializers are supported for named constants
@@ -1456,7 +1455,6 @@ intrinsics_411.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token 
 intrinsics_412.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 intrinsics_414.f90 # owner=lazy-fortran/ffc#946; reason=invalid integer literal for direct LIRIC lowering: 'echo Hello from system intrinsic'
 intrinsics_416.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character expression: direct LIRIC session only supports a character variable or trim() here
-intrinsics_417.f90 # owner=lazy-fortran/ffc#936; reason=generated program loops: SLEEP(0) never returns or array RANDOM_NUMBER fills one element
 intrinsics_418.f90 # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression requires a previously allocated constant extent
 intrinsics_419.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: allocate target is not an allocatable array: work
 intrinsics_421.f90 # owner=lazy-fortran/fortfront#3084; reason=keyword argument in call to execute_command_line requires a visible explicit interface
@@ -1791,7 +1789,6 @@ procedure_pointer_keyword_02.f90 # owner=lazy-fortran/ffc#954; reason=Missing re
 procedure_pointer_keyword_03.f90 # owner=lazy-fortran/ffc#954; reason=Missing required actual argument in call to sub_iface
 product_01.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer(8) expressions
 product_02.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer(8) expressions
-program_01.f90 # owner=lazy-fortran/ffc#936; reason=generated program loops: SLEEP(0) never returns or array RANDOM_NUMBER fills one element
 program_03.f90 # owner=lazy-fortran/ffc#952; reason=duplicate integer declaration: y
 pure_side_effects_03.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: real: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibset,
 random_init_01.f90 # owner=lazy-fortran/fortfront#3084; reason=keyword argument in call to random_init requires a visible explicit interface

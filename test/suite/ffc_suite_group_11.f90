@@ -53,6 +53,8 @@ module ffc_suite_group_11
         case_test_session_procedure_dummy_argument_compiler
     use ffc_case_test_session_program_units_compiler, only: &
         case_test_session_program_units_compiler
+    use ffc_case_test_session_random_number_array_compiler, only: &
+        case_test_session_random_number_array_compiler
     use ffc_case_test_session_random_number_compiler, only: &
         case_test_session_random_number_compiler
     use ffc_case_test_session_random_seed_compiler, only: &
@@ -127,6 +129,8 @@ contains
             call case_test_session_procedure_dummy_argument_compiler()
         case ("test_session_program_units_compiler")
             call case_test_session_program_units_compiler()
+        case ("test_session_random_number_array_compiler")
+            call case_test_session_random_number_array_compiler()
         case ("test_session_random_number_compiler")
             call case_test_session_random_number_compiler()
         case ("test_session_random_seed_compiler")

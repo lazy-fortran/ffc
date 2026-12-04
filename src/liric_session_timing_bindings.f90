@@ -15,7 +15,7 @@ module liric_session_timing_bindings
         LR_OP_CALL, LR_OP_TRUNC, LR_OP_SITOFP, &
         LR_OP_FMUL, LR_OP_KIND_VREG, &
         LR_OP_KIND_GLOBAL, LR_OP_KIND_IMM_I64, &
-        lr_type_i32_s, lr_type_f32_s, &
+        lr_type_i32_s, lr_type_f32_s, lr_type_f64_s, &
         lr_type_i64_s, lr_type_ptr_s, lr_type_void_s, &
         lr_session_emit, lr_session_intern, &
         status_ok, clear_liric_error, set_empty, &
@@ -29,16 +29,11 @@ module liric_session_timing_bindings
 
     public :: emit_cpu_time_value
     public :: emit_system_clock_value
-    public :: emit_random_number_value
+    public :: emit_random_number_value, emit_random_fill
     public :: emit_random_seed_size
     public :: emit_random_seed_put
     public :: emit_random_seed_get
     public :: emit_random_seed_default
-
-    ! Scale from random()'s [0, 2^31-1] range into [0,1). 2**(-31) itself would
-    ! round 2^31-1 up to exactly 1.0 in f32; the next representable value below
-    ! it keeps every draw strictly less than one, as F2018 16.9.154 requires.
-    real(c_float), parameter :: RANDOM_SCALE_F32 = 4.6566126e-10_c_float
 
     interface
         function lr_session_declare(handle, name, ret, params, n, vararg, &
@@ -102,30 +97,60 @@ contains
         emit_system_clock_value = .true.
     end function emit_system_clock_value
 
-    logical function emit_random_number_value(session, result, error_msg)
-        ! result (f32) = (real) random() * RANDOM_SCALE_F32, a draw in [0,1).
-        ! glibc's random() returns a fresh value in [0, 2^31-1] on every call,
-        ! so successive draws differ within a run. The generator is left
+    logical function emit_random_number_value(session, result, error_msg, &
+                                              real8)
+        ! result = _ffc_random_f32() or _ffc_random_f64(): a draw in [0,1)
+        ! with the full precision of the kind. The generator is left
         ! unseeded, which F2018 permits: the seed is processor dependent and
         ! may repeat the same sequence across runs.
         type(liric_session_t), intent(inout) :: session
         type(lr_operand_desc_t), intent(out) :: result
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: draw_i64, draw_f32, scale
+        logical, intent(in), optional :: real8
+        type(lr_operand_desc_t) :: args(0)
+        type(c_ptr) :: ret_typ
+        character(len=:), allocatable :: name
 
         emit_random_number_value = .false.
         if (.not. require_open_session(session, error_msg)) return
-        if (.not. declare_extern(session, 'random', &
-            lr_type_i64_s(session%handle), error_msg)) return
-        if (.not. call_extern_i64(session, 'random', draw_i64, error_msg)) return
-        if (.not. emit_cast(session, LR_OP_SITOFP, draw_i64, &
-            lr_type_f32_s(session%handle), draw_f32, error_msg)) return
-        scale = liric_f32_immediate(session, RANDOM_SCALE_F32)
-        if (.not. emit_liric_f32_binary(session, LR_OP_FMUL, draw_f32, scale, &
-            result, error_msg)) return
+        name = '_ffc_random_f32'
+        ret_typ = lr_type_f32_s(session%handle)
+        if (present(real8)) then
+            if (real8) then
+                name = '_ffc_random_f64'
+                ret_typ = lr_type_f64_s(session%handle)
+            end if
+        end if
+        if (.not. declare_extern(session, name, ret_typ, error_msg)) return
+        if (.not. call_extern(session, name, args, ret_typ, 0_c_int32_t, result, &
+            error_msg)) return
         call set_empty(error_msg)
         emit_random_number_value = .true.
     end function emit_random_number_value
+
+    logical function emit_random_fill(session, address, count, real8, error_msg)
+        ! _ffc_random_fill_f32/_f64(address, count): RANDOM_NUMBER for count
+        ! contiguous elements starting at address.
+        type(liric_session_t), intent(inout) :: session
+        type(lr_operand_desc_t), intent(in) :: address, count
+        logical, intent(in) :: real8
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: args(2), ignored
+        character(len=:), allocatable :: name
+
+        emit_random_fill = .false.
+        if (.not. require_open_session(session, error_msg)) return
+        name = '_ffc_random_fill_f32'
+        if (real8) name = '_ffc_random_fill_f64'
+        if (.not. declare_extern(session, name, lr_type_void_s(session%handle), &
+            error_msg, [lr_type_ptr_s(session%handle), &
+                        lr_type_i64_s(session%handle)])) return
+        args = [address, count]
+        if (.not. call_extern(session, name, args, lr_type_void_s(session%handle), &
+            2_c_int32_t, ignored, error_msg)) return
+        call set_empty(error_msg)
+        emit_random_fill = .true.
+    end function emit_random_fill
 
     logical function emit_random_seed_size(session, result, error_msg)
         ! result (i32) = _ffc_random_seed_size(), the seed array size the
@@ -218,44 +243,44 @@ contains
         operand%global_offset = 0_c_int64_t
     end function i64_null_ptr
 
-    logical function declare_extern(session, name, ret_typ, error_msg)
-        ! Declare an external libc function taking no arguments.
+    logical function declare_extern(session, name, ret_typ, error_msg, &
+                                    param_types)
+        ! Declare an external C function, with no arguments by default.
         type(liric_session_t), intent(inout) :: session
         character(len=*), intent(in) :: name
         type(c_ptr), intent(in) :: ret_typ
         character(len=:), allocatable, intent(out) :: error_msg
+        type(c_ptr), intent(in), optional :: param_types(:)
         character(kind=c_char), allocatable :: c_name(:)
+        type(c_ptr), allocatable, target :: params(:)
+        type(c_ptr) :: params_ptr
         type(lr_error_t) :: error
         integer(c_int) :: status
 
         declare_extern = .false.
+        params_ptr = c_null_ptr
+        allocate (params(0))
+        if (present(param_types)) then
+            params = param_types
+            if (size(params) > 0) params_ptr = c_loc(params)
+        end if
         call clear_liric_error(error)
         call to_c_chars(name, c_name)
-        status = lr_session_declare(session%handle, c_name, ret_typ, c_null_ptr, &
-            0_c_int32_t, c_false, error)
+        status = lr_session_declare(session%handle, c_name, ret_typ, params_ptr, &
+            int(size(params), c_int32_t), c_false, error)
         if (.not. status_ok(status, error, error_msg)) return
         declare_extern = .true.
     end function declare_extern
 
     logical function declare_extern_ptr_arg(session, name, ret_typ, error_msg)
-        ! Declare an external libc function taking one pointer argument.
+        ! Declare an external C function taking one pointer argument.
         type(liric_session_t), intent(inout) :: session
         character(len=*), intent(in) :: name
         type(c_ptr), intent(in) :: ret_typ
         character(len=:), allocatable, intent(out) :: error_msg
-        character(kind=c_char), allocatable :: c_name(:)
-        type(c_ptr), target :: params(1)
-        type(lr_error_t) :: error
-        integer(c_int) :: status
 
-        declare_extern_ptr_arg = .false.
-        params(1) = lr_type_ptr_s(session%handle)
-        call clear_liric_error(error)
-        call to_c_chars(name, c_name)
-        status = lr_session_declare(session%handle, c_name, ret_typ, &
-            c_loc(params), 1_c_int32_t, c_false, error)
-        if (.not. status_ok(status, error, error_msg)) return
-        declare_extern_ptr_arg = .true.
+        declare_extern_ptr_arg = declare_extern(session, name, ret_typ, &
+            error_msg, [lr_type_ptr_s(session%handle)])
     end function declare_extern_ptr_arg
 
     logical function call_extern_i64(session, name, result, error_msg)
