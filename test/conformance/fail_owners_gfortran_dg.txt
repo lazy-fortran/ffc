@@ -77,7 +77,6 @@ pr64925.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted
 pr66107.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr66979.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr67939.f90 # owner=lazy-fortran/ffc#939; reason=data statement section target is not an array: x
-pr68055.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 pr69398.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr77506.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr79524.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives

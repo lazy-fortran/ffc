@@ -23,6 +23,7 @@ subroutine case_test_session_integer_function_compiler()
         '  stop x'//new_line('a')// &
         'contains'//new_line('a')// &
         '  integer function add(a, b)'//new_line('a')// &
+        '    integer, intent(in) :: a, b'//new_line('a')// &
         '    add = a + b'//new_line('a')// &
         '  end function add'//new_line('a')// &
         'end program main', 5, &

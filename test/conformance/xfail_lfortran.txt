@@ -778,7 +778,6 @@ enum_06.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 enum_07.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prerequisite module was not compiled in the single-file classification pass, so the real diagnostic is not recorded
 equivalence_01.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 equivalence_03.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'SMALL' is not declared under IMPLICIT NONE
-equivalence_04.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'LOG10' is not declared under IMPLICIT NONE
 equivalence_05.f90 # owner=lazy-fortran/ffc#954; reason=malformed EQUIVALENCE designator: OUTPUT),(RMACH
 equivalence_06.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 equivalence_07.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
