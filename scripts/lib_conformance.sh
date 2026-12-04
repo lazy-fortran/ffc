@@ -188,7 +188,7 @@ conformance_suite_files() {
 conformance_run_measured() {
     local label="$1" diagnostic_file="$2"
     local metrics_file="${CONFORMANCE_METRICS_FILE:-}" status
-    local action_timeout metadata runner
+    local action_timeout metadata runner scratch_cwd
     local -a metric_args=()
     shift 2
     [ -n "$diagnostic_file" ] || diagnostic_file=/dev/null
@@ -202,10 +202,16 @@ conformance_run_measured() {
         action_timeout=86400
     fi
     metadata=$(mktemp "${TMPDIR:-/tmp}/ffc-action-XXXXXX") || return 126
+    # An empty working directory: compilers search it for module files, so a
+    # stray m.mod in the caller's directory must not shadow the case's own.
+    scratch_cwd=$(mktemp -d "${TMPDIR:-/tmp}/ffc-action-cwd-XXXXXX") || {
+        rm -f "$metadata"
+        return 126
+    }
     if [ -n "$metrics_file" ]; then
         metric_args=(--metrics "$metrics_file" --metric-label "$label")
     fi
-    if python3 "$runner" --cwd "$PWD" --timeout "$action_timeout" \
+    if python3 "$runner" --cwd "$scratch_cwd" --timeout "$action_timeout" \
             --output "$diagnostic_file" --metadata "$metadata" \
             ${metric_args[@]+"${metric_args[@]}"} --append -- "$@"; then
         status=0
@@ -217,6 +223,7 @@ conformance_run_measured() {
             CONFORMANCE_ACTION_SIGNAL < "$metadata"
     fi
     rm -f "$metadata"
+    rm -rf "$scratch_cwd"
     return "$status"
 }
 
