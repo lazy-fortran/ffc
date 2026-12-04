@@ -122,8 +122,12 @@ contains
                 call set_empty(error_msg)
                 return
             end if
-            error_msg = 'integer identifier was not declared: '//trim(id_name)
-            return
+            symbol_index = find_or_implicit_symbol(context, id_name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (symbol_index <= 0) then
+                error_msg = 'integer identifier was not declared: '//trim(id_name)
+                return
+            end if
         end if
         if (.not. context%symbols(symbol_index)%is_array .and. &
             context%symbols(symbol_index)%value_kind == VALUE_LOGICAL) then

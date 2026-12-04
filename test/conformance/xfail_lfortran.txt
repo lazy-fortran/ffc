@@ -538,7 +538,6 @@ class_star_pointer_01.f90 # owner=lazy-fortran/ffc#950; reason=unsupported point
 cmd_02.f90 # owner=lazy-fortran/ffc#946; reason=invalid integer literal for direct LIRIC lowering: "HOME"
 cmd_03.f90 # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
 common_03.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
-common_07.f90 # owner=lazy-fortran/ffc#952; reason=COMMON variable not declared: XOLD
 common_16.f90 # owner=lazy-fortran/ffc#952; reason=COMMON variable has an unsupported kind: i1
 common_19.f90 # owner=lazy-fortran/ffc#952; reason=COMMON variable has an unsupported kind: str1
 common_28.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token after statement, at a statement starting with character

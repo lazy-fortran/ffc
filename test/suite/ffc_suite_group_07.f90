@@ -53,6 +53,8 @@ module ffc_suite_group_07
         case_test_session_implicit_dimension_data_compiler
     use ffc_case_test_session_implicit_function_result_compiler, only: &
         case_test_session_implicit_function_result_compiler
+    use ffc_case_test_session_implicit_typing_standard_compiler, only: &
+        case_test_session_implicit_typing_standard_compiler
     use ffc_case_test_session_imported_module_kind_compiler, only: &
         case_test_session_imported_module_kind_compiler
     use ffc_case_test_session_include_compiler, only: &
@@ -127,6 +129,8 @@ contains
             call case_test_session_implicit_dimension_data_compiler()
         case ("test_session_implicit_function_result_compiler")
             call case_test_session_implicit_function_result_compiler()
+        case ("test_session_implicit_typing_standard_compiler")
+            call case_test_session_implicit_typing_standard_compiler()
         case ("test_session_imported_module_kind_compiler")
             call case_test_session_imported_module_kind_compiler()
         case ("test_session_include_compiler")

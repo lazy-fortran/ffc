@@ -238,6 +238,7 @@ module session_program_lowering_impl
                                         ARRAY_EXPR_MAX_RANK
     use ffc_strings, only: set_empty
     use ast_arena_source_text, only: get_source_text
+    use fortfront_compiler, only: implicit_type_of
     use fortfront_compiler, only: query_io_statement, io_statement_query_t, &
         query_resolved_type, resolved_type_query_t, &
         IO_STATEMENT_FORMAT, IO_STATEMENT_WRITE, IO_STATEMENT_READ
@@ -2523,6 +2524,19 @@ module session_program_lowering_impl
             type(mono_type_t), intent(in) :: inferred
             type(lowering_context_t), intent(in), optional :: context
         end function inferred_type_to_value_kind
+        module subroutine seed_implicit_do_variables(arena, context, unit, &
+                                                     error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: unit
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine seed_implicit_do_variables
+        integer module function find_or_implicit_symbol(context, name, &
+                                                        error_msg) result(index)
+            type(lowering_context_t), intent(inout) :: context
+            character(len=*), intent(in) :: name
+            character(len=:), allocatable, intent(out) :: error_msg
+        end function find_or_implicit_symbol
     end interface
     interface
         module function null_ptr_operand(context) result(op)
@@ -13394,7 +13408,10 @@ contains
         call identifier_name(arena, node%target_index, name, error_msg)
         if (len_trim(error_msg) > 0) return
         symbol_index = resolve_symbol_at_node(context, node%target_index, name)
-        if (symbol_index <= 0) symbol_index = find_symbol_compat(context, name)
+        if (symbol_index <= 0) then
+            symbol_index = find_or_implicit_symbol(context, name, error_msg)
+            if (len_trim(error_msg) > 0) return
+        end if
         if (symbol_index <= 0) then
             error_msg = 'assignment target was not declared: '//trim(name)
             return

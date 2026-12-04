@@ -441,8 +441,6 @@ class_to_type_4.f90 # owner=lazy-fortran/ffc#941; reason=mold/source allocate re
 class_transformational_1.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 class_transformational_2.f90 # owner=lazy-fortran/ffc#951; reason=select type selector was not declared: aa
 cmplx_intrinsic_1.f90 # owner=lazy-fortran/ffc#939; reason=array sections support integer, logical, real(4), and real(8) arrays
-common_1.f90 # owner=lazy-fortran/ffc#952; reason=COMMON variable not declared: x
-common_12.f90 # owner=lazy-fortran/ffc#952; reason=COMMON variable not declared: z0
 common_2.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 common_pointer_1.f90 # owner=lazy-fortran/ffc#952; reason=COMMON variable not declared: p
 complex_intrinsic_1.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
@@ -808,7 +806,6 @@ host_assoc_call_4.f90 # owner=lazy-fortran/ffc#943; reason=character length must
 host_assoc_function_1.f90 # owner=lazy-fortran/ffc#954; reason=More actual than formal arguments in call to z
 host_assoc_function_6.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array argument: whole-array procedure arguments are not supported
 host_assoc_function_7.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token after statement, at a statement starting with real
-host_assoc_function_9.f90 # owner=lazy-fortran/ffc#940; reason=assignment target was not declared: y
 host_assoc_types_2.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 host_dummy_index_1.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 iall_iany_iparity_1.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
@@ -1203,7 +1200,6 @@ parameter_array_init_8.f90 # owner=lazy-fortran/ffc#939; reason=bad specificatio
 parameter_array_ref_2.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token after statement, at a statement starting with real
 parens_3.f90 # owner=lazy-fortran/ffc#939; reason=duplicate array declaration: tryyou
 parens_4.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character length declaration: character length must be a positive integer literal
-parens_7.f90 # owner=lazy-fortran/ffc#940; reason=assignment target was not declared: test4
 parent_result_ref_1.f90 # owner=lazy-fortran/fortfront#3085; reason=Unclassifiable statement, at a statement starting with end
 parent_result_ref_2.f90 # owner=lazy-fortran/fortfront#3085; reason=Unclassifiable statement, at a statement starting with end
 parent_result_ref_3.f90 # owner=lazy-fortran/fortfront#3085; reason=Unclassifiable statement, at a statement starting with end
@@ -1468,7 +1464,6 @@ pr94380.f90 # owner=lazy-fortran/ffc#942; reason=unsupported associate component
 pr95338.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
 pr95500.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
 pr95611.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
-pr95614_4.f90 # owner=lazy-fortran/ffc#952; reason=COMMON variable not declared: f
 pr95880.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr95882_1.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr95882_2.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
