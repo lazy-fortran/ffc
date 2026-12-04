@@ -1,4 +1,10 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_save_module_shadow_compiler, only: &
+        case_test_session_save_module_shadow_compiler
+    use ffc_case_test_session_scalar_allocatable_compiler, only: &
+        case_test_session_scalar_allocatable_compiler
+    use ffc_case_test_session_scalar_allocatable_derived_compiler, only: &
+        case_test_session_scalar_allocatable_derived_compiler
     use ffc_case_test_session_scalar_expression_compiler, only: &
         case_test_session_scalar_expression_compiler
     use ffc_case_test_session_scalar_finalizer_compiler, only: &
@@ -57,12 +63,6 @@ module ffc_suite_group_14
         case_test_session_statement_function_compiler
     use ffc_case_test_session_static_typebound_override_compiler, only: &
         case_test_session_static_typebound_override_compiler
-    use ffc_case_test_session_stop_code_compiler, only: &
-        case_test_session_stop_code_compiler
-    use ffc_case_test_session_stop_message_compiler, only: &
-        case_test_session_stop_message_compiler
-    use ffc_case_test_session_structured_control_compiler, only: &
-        case_test_session_structured_control_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,12 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_save_module_shadow_compiler")
+            call case_test_session_save_module_shadow_compiler()
+        case ("test_session_scalar_allocatable_compiler")
+            call case_test_session_scalar_allocatable_compiler()
+        case ("test_session_scalar_allocatable_derived_compiler")
+            call case_test_session_scalar_allocatable_derived_compiler()
         case ("test_session_scalar_expression_compiler")
             call case_test_session_scalar_expression_compiler()
         case ("test_session_scalar_finalizer_compiler")
@@ -131,12 +137,6 @@ contains
             call case_test_session_statement_function_compiler()
         case ("test_session_static_typebound_override_compiler")
             call case_test_session_static_typebound_override_compiler()
-        case ("test_session_stop_code_compiler")
-            call case_test_session_stop_code_compiler()
-        case ("test_session_stop_message_compiler")
-            call case_test_session_stop_message_compiler()
-        case ("test_session_structured_control_compiler")
-            call case_test_session_structured_control_compiler()
         case default
             matched = .false.
         end select

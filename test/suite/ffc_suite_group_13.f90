@@ -1,4 +1,8 @@
 module ffc_suite_group_13
+    use ffc_case_test_session_reject_io_01_compiler, only: &
+        case_test_session_reject_io_01_compiler
+    use ffc_case_test_session_reject_namelist_01_compiler, only: &
+        case_test_session_reject_namelist_01_compiler
     use ffc_case_test_session_reject_pointer_01_compiler, only: &
         case_test_session_reject_pointer_01_compiler
     use ffc_case_test_session_reject_purity_01_compiler, only: &
@@ -59,12 +63,6 @@ module ffc_suite_group_13
         case_test_session_runtime_read_compiler
     use ffc_case_test_session_save_attribute_compiler, only: &
         case_test_session_save_attribute_compiler
-    use ffc_case_test_session_save_module_shadow_compiler, only: &
-        case_test_session_save_module_shadow_compiler
-    use ffc_case_test_session_scalar_allocatable_compiler, only: &
-        case_test_session_scalar_allocatable_compiler
-    use ffc_case_test_session_scalar_allocatable_derived_compiler, only: &
-        case_test_session_scalar_allocatable_derived_compiler
     implicit none
     private
     public :: run_group
@@ -75,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_reject_io_01_compiler")
+            call case_test_session_reject_io_01_compiler()
+        case ("test_session_reject_namelist_01_compiler")
+            call case_test_session_reject_namelist_01_compiler()
         case ("test_session_reject_pointer_01_compiler")
             call case_test_session_reject_pointer_01_compiler()
         case ("test_session_reject_purity_01_compiler")
@@ -135,12 +137,6 @@ contains
             call case_test_session_runtime_read_compiler()
         case ("test_session_save_attribute_compiler")
             call case_test_session_save_attribute_compiler()
-        case ("test_session_save_module_shadow_compiler")
-            call case_test_session_save_module_shadow_compiler()
-        case ("test_session_scalar_allocatable_compiler")
-            call case_test_session_scalar_allocatable_compiler()
-        case ("test_session_scalar_allocatable_derived_compiler")
-            call case_test_session_scalar_allocatable_derived_compiler()
         case default
             matched = .false.
         end select

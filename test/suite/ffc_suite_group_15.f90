@@ -1,4 +1,10 @@
 module ffc_suite_group_15
+    use ffc_case_test_session_stop_code_compiler, only: &
+        case_test_session_stop_code_compiler
+    use ffc_case_test_session_stop_message_compiler, only: &
+        case_test_session_stop_message_compiler
+    use ffc_case_test_session_structured_control_compiler, only: &
+        case_test_session_structured_control_compiler
     use ffc_case_test_session_submodule_compiler, only: &
         case_test_session_submodule_compiler
     use ffc_case_test_session_subroutine_return_compiler, only: &
@@ -57,12 +63,6 @@ module ffc_suite_group_15
         case_test_session_vector_subscript_compiler
     use ffc_case_test_session_where_compiler, only: &
         case_test_session_where_compiler
-    use ffc_case_test_session_whole_array_arithmetic_compiler, only: &
-        case_test_session_whole_array_arithmetic_compiler
-    use ffc_case_test_session_whole_array_compare_compiler, only: &
-        case_test_session_whole_array_compare_compiler
-    use ffc_case_test_session_whole_array_div_pow_compiler, only: &
-        case_test_session_whole_array_div_pow_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,12 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_stop_code_compiler")
+            call case_test_session_stop_code_compiler()
+        case ("test_session_stop_message_compiler")
+            call case_test_session_stop_message_compiler()
+        case ("test_session_structured_control_compiler")
+            call case_test_session_structured_control_compiler()
         case ("test_session_submodule_compiler")
             call case_test_session_submodule_compiler()
         case ("test_session_subroutine_return_compiler")
@@ -131,12 +137,6 @@ contains
             call case_test_session_vector_subscript_compiler()
         case ("test_session_where_compiler")
             call case_test_session_where_compiler()
-        case ("test_session_whole_array_arithmetic_compiler")
-            call case_test_session_whole_array_arithmetic_compiler()
-        case ("test_session_whole_array_compare_compiler")
-            call case_test_session_whole_array_compare_compiler()
-        case ("test_session_whole_array_div_pow_compiler")
-            call case_test_session_whole_array_div_pow_compiler()
         case default
             matched = .false.
         end select

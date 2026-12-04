@@ -1,4 +1,8 @@
 module ffc_suite_group_10
+    use ffc_case_test_session_module_derived_arg_compiler, only: &
+        case_test_session_module_derived_arg_compiler
+    use ffc_case_test_session_module_derived_variable_compiler, only: &
+        case_test_session_module_derived_variable_compiler
     use ffc_case_test_session_module_exports_derived_type_compiler, only: &
         case_test_session_module_exports_derived_type_compiler
     use ffc_case_test_session_module_fixed_rank4_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_10
         case_test_session_pause_compiler
     use ffc_case_test_session_pdt_constant_compiler, only: &
         case_test_session_pdt_constant_compiler
-    use ffc_case_test_session_pdt_inheritance_compiler, only: &
-        case_test_session_pdt_inheritance_compiler
-    use ffc_case_test_session_plain_derived_value_compiler, only: &
-        case_test_session_plain_derived_value_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_module_derived_arg_compiler")
+            call case_test_session_module_derived_arg_compiler()
+        case ("test_session_module_derived_variable_compiler")
+            call case_test_session_module_derived_variable_compiler()
         case ("test_session_module_exports_derived_type_compiler")
             call case_test_session_module_exports_derived_type_compiler()
         case ("test_session_module_fixed_rank4_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_pause_compiler()
         case ("test_session_pdt_constant_compiler")
             call case_test_session_pdt_constant_compiler()
-        case ("test_session_pdt_inheritance_compiler")
-            call case_test_session_pdt_inheritance_compiler()
-        case ("test_session_plain_derived_value_compiler")
-            call case_test_session_plain_derived_value_compiler()
         case default
             matched = .false.
         end select

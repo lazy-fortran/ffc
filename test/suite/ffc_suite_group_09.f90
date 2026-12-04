@@ -1,4 +1,6 @@
 module ffc_suite_group_09
+    use ffc_case_test_session_lazy_defaults_compiler, only: &
+        case_test_session_lazy_defaults_compiler
     use ffc_case_test_session_lazy_derived_inference_compiler, only: &
         case_test_session_lazy_derived_inference_compiler
     use ffc_case_test_session_lazy_monomorph_compiler, only: &
@@ -39,6 +41,8 @@ module ffc_suite_group_09
         case_test_session_many_contained_procedures_compiler
     use ffc_case_test_session_mask_reduction_compiler, only: &
         case_test_session_mask_reduction_compiler
+    use ffc_case_test_session_matmul_mixed_kinds_compiler, only: &
+        case_test_session_matmul_mixed_kinds_compiler
     use ffc_case_test_session_matmul_rank34_compiler, only: &
         case_test_session_matmul_rank34_compiler
     use ffc_case_test_session_matmul_vector_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_09
         case_test_session_module_char_result_compiler
     use ffc_case_test_session_module_constant_scope_compiler, only: &
         case_test_session_module_constant_scope_compiler
-    use ffc_case_test_session_module_derived_arg_compiler, only: &
-        case_test_session_module_derived_arg_compiler
-    use ffc_case_test_session_module_derived_variable_compiler, only: &
-        case_test_session_module_derived_variable_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_lazy_defaults_compiler")
+            call case_test_session_lazy_defaults_compiler()
         case ("test_session_lazy_derived_inference_compiler")
             call case_test_session_lazy_derived_inference_compiler()
         case ("test_session_lazy_monomorph_compiler")
@@ -113,6 +115,8 @@ contains
             call case_test_session_many_contained_procedures_compiler()
         case ("test_session_mask_reduction_compiler")
             call case_test_session_mask_reduction_compiler()
+        case ("test_session_matmul_mixed_kinds_compiler")
+            call case_test_session_matmul_mixed_kinds_compiler()
         case ("test_session_matmul_rank34_compiler")
             call case_test_session_matmul_rank34_compiler()
         case ("test_session_matmul_vector_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_module_char_result_compiler()
         case ("test_session_module_constant_scope_compiler")
             call case_test_session_module_constant_scope_compiler()
-        case ("test_session_module_derived_arg_compiler")
-            call case_test_session_module_derived_arg_compiler()
-        case ("test_session_module_derived_variable_compiler")
-            call case_test_session_module_derived_variable_compiler()
         case default
             matched = .false.
         end select
