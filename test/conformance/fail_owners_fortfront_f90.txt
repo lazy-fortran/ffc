@@ -19,7 +19,6 @@ issue_2444_data_trailing_comma.f90 # owner=lazy-fortran/fortfront#3083; reason=i
 issue_2459_missing_implicit_type.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Symbol 'i' has no IMPLICIT type
 issue_2493_char_array_constructor.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 issue_2836_io_keyword_unit_format.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
-issue_2993_implicit_none_undeclared.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Symbol 'zzz' has no IMPLICIT type
 nested_array_literal_rectangular.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Incompatible ranks 2 and 1 in assignment
 nested_array_literal_square.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Incompatible ranks 2 and 1 in assignment
 owned_array_class_is_extension_boundary.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch

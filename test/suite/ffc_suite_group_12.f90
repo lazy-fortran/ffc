@@ -1,4 +1,6 @@
 module ffc_suite_group_12
+    use ffc_case_test_session_read_fmod_compiler, only: &
+        case_test_session_read_fmod_compiler
     use ffc_case_test_session_read_stdin_compiler, only: &
         case_test_session_read_stdin_compiler
     use ffc_case_test_session_real8_function_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_12
         case_test_session_reject_charlen_01_compiler
     use ffc_case_test_session_reject_const_01_compiler, only: &
         case_test_session_reject_const_01_compiler
-    use ffc_case_test_session_reject_data_01_compiler, only: &
-        case_test_session_reject_data_01_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_read_fmod_compiler")
+            call case_test_session_read_fmod_compiler()
         case ("test_session_read_stdin_compiler")
             call case_test_session_read_stdin_compiler()
         case ("test_session_real8_function_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_reject_charlen_01_compiler()
         case ("test_session_reject_const_01_compiler")
             call case_test_session_reject_const_01_compiler()
-        case ("test_session_reject_data_01_compiler")
-            call case_test_session_reject_data_01_compiler()
         case default
             matched = .false.
         end select

@@ -159,6 +159,7 @@ issue_2970_character_kind_function_invalid.f90 # scope=harness; reason=no PROGRA
 issue_2970_character_kind_neighbors.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 issue_2987_pdt_30.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 issue_2987_proc_ptr_comp_3.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
+issue_2993_implicit_none_undeclared.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 issue_2996_select_case_missing_continuation.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 issue_509_mixed_constructs_expected.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 issue_playtest5_array_parameter_rank_lost.f90 # scope=harness; reason=ffc and gfortran reject current fixture; no positive oracle

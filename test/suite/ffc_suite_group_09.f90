@@ -1,4 +1,6 @@
 module ffc_suite_group_09
+    use ffc_case_test_session_iso_c_binding_compiler, only: &
+        case_test_session_iso_c_binding_compiler
     use ffc_case_test_session_keyword_arguments_compiler, only: &
         case_test_session_keyword_arguments_compiler
     use ffc_case_test_session_large_symbol_count_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_09
         case_test_session_merge_reduction_oracle_compiler
     use ffc_case_test_session_mixed_kind_real_expr_compiler, only: &
         case_test_session_mixed_kind_real_expr_compiler
-    use ffc_case_test_session_module_allocatable_rank34_compiler, only: &
-        case_test_session_module_allocatable_rank34_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_iso_c_binding_compiler")
+            call case_test_session_iso_c_binding_compiler()
         case ("test_session_keyword_arguments_compiler")
             call case_test_session_keyword_arguments_compiler()
         case ("test_session_large_symbol_count_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_merge_reduction_oracle_compiler()
         case ("test_session_mixed_kind_real_expr_compiler")
             call case_test_session_mixed_kind_real_expr_compiler()
-        case ("test_session_module_allocatable_rank34_compiler")
-            call case_test_session_module_allocatable_rank34_compiler()
         case default
             matched = .false.
         end select

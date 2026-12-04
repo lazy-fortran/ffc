@@ -27,6 +27,8 @@ module ffc_suite_group_07
         case_test_session_hoisted_contained_name_compiler
     use ffc_case_test_session_host_array_compiler, only: &
         case_test_session_host_array_compiler
+    use ffc_case_test_session_host_do_variable_compiler, only: &
+        case_test_session_host_do_variable_compiler
     use ffc_case_test_session_host_dummy_compiler, only: &
         case_test_session_host_dummy_compiler
     use ffc_case_test_session_host_shadowed_dummy_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_07
         case_test_session_include_compiler
     use ffc_case_test_session_inferred_integer_compiler, only: &
         case_test_session_inferred_integer_compiler
-    use ffc_case_test_session_inferred_logical_compiler, only: &
-        case_test_session_inferred_logical_compiler
     implicit none
     private
     public :: run_group
@@ -101,6 +101,8 @@ contains
             call case_test_session_hoisted_contained_name_compiler()
         case ("test_session_host_array_compiler")
             call case_test_session_host_array_compiler()
+        case ("test_session_host_do_variable_compiler")
+            call case_test_session_host_do_variable_compiler()
         case ("test_session_host_dummy_compiler")
             call case_test_session_host_dummy_compiler()
         case ("test_session_host_shadowed_dummy_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_include_compiler()
         case ("test_session_inferred_integer_compiler")
             call case_test_session_inferred_integer_compiler()
-        case ("test_session_inferred_logical_compiler")
-            call case_test_session_inferred_logical_compiler()
         case default
             matched = .false.
         end select

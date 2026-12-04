@@ -66,6 +66,7 @@ subroutine case_test_session_save_module_shadow_compiler()
     ! reference: retain the frontend's undeclared-name diagnostic.
     if (.not. expect_error_contains( &
         'program p'//new_line('a')// &
+        '    implicit none'//new_line('a')// &
         '    call bad()'//new_line('a')// &
         'contains'//new_line('a')// &
         '    subroutine bad()'//new_line('a')// &
