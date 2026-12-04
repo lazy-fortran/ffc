@@ -125,7 +125,7 @@ def check_corrupt_locks(reports: dict[str, Path], path: Path, locked: dict) -> N
 
 def main() -> None:
     with tempfile.TemporaryDirectory(
-        prefix="ffc-epoch-lock-oracle-", dir="/var/tmp"
+        prefix="ffc-epoch-lock-oracle-", dir=os.environ.get("TMPDIR", "/var/tmp")
     ) as temporary:
         root = Path(temporary)
         reports = {suite: make_report(root / "base", suite) for suite in SUITE_FILES}
