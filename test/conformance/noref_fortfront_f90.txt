@@ -10,11 +10,18 @@
 #   nondeterministic-runtime-value
 #                                RANDOM_NUMBER may select different output
 #                                branches in independent processor streams.
-issue_104_if_condition_identifiers.f90 # noref=undefined-runtime-value; reason=branches on undefined identifiers
-issue_2349_data_implied_do.f90 # noref=undefined-runtime-value; reason=prints partially initialized DATA storage
+#   reference-rejected           the reference rejects a documented extension;
+#                                ffc must build and run it.
 control_flow_associate_construct.f90 # noref=undefined-runtime-value; reason=prints x + y of never-defined arrays
-issue_1960_pointer_assignment_if.f90 # noref=undefined-runtime-value; reason=ASSOCIATED on a pointer whose association status is undefined
-undefined_var_segfault.f90 # noref=undefined-runtime-value; reason=reads an undefined variable
 external_tool_example.f90 # noref=missing-external-definition; reason=uses FortFront modules defined outside this suite
-library_usage_ast_node_position.f90 # noref=missing-external-definition; reason=uses FortFront modules defined outside this suite
+issue_104_if_condition_identifiers.f90 # noref=undefined-runtime-value; reason=branches on undefined identifiers
 issue_1324_if_inside_do_loop.f90 # noref=nondeterministic-runtime-value; reason=RANDOM_NUMBER controls output branches and processors use independent streams
+issue_1960_pointer_assignment_if.f90 # noref=undefined-runtime-value; reason=ASSOCIATED on a pointer whose association status is undefined
+issue_2349_data_boz_literals.f90 # noref=reference-rejected; reason=nonstandard BOZ form that gfortran accepts only with -fallow-invalid-boz
+issue_2349_data_boz_postfix.f90 # noref=reference-rejected; reason=nonstandard BOZ form that gfortran accepts only with -fallow-invalid-boz
+issue_2349_data_boz_x_prefix.f90 # noref=reference-rejected; reason=nonstandard BOZ form that gfortran accepts only with -fallow-invalid-boz
+issue_2349_data_implied_do.f90 # noref=undefined-runtime-value; reason=prints partially initialized DATA storage
+issue_2809_block_data.f90 # noref=compile-only; reason=BLOCK DATA unit without a main program
+issue_2910_program_unit_query_forms.f90 # noref=missing-external-definition; reason=module dep is not part of the suite
+library_usage_ast_node_position.f90 # noref=missing-external-definition; reason=uses FortFront modules defined outside this suite
+undefined_var_segfault.f90 # noref=undefined-runtime-value; reason=reads an undefined variable

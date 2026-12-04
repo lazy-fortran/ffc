@@ -1246,13 +1246,13 @@ if [ "$SUITE" != "gfortran-dg" ]; then
     build_module_index "$SUITE_ROOT" "$MODULE_INDEX"
 fi
 
-# LFortran builds tests labelled llvm_infer with --infer: they use its type
-# inference extension (`x := 1`), which ffc compiles as Lazy Fortran.
-INFER_NAMES="$TMPDIR_WORK/infer_names.txt"
-: > "$INFER_NAMES"
+# LFortran registers each test as RUN(NAME n LABELS ... GFORTRAN_ARGS ...).
+# Tests labelled llvm_infer use its type inference extension (`x := 1`) and
+# are built with --infer, which ffc compiles as Lazy Fortran.
+RUN_MAP="$TMPDIR_WORK/lfortran_runs.tsv"
+: > "$RUN_MAP"
 if [ "$SUITE" = "lfortran" ] && [ -f "$SUITE_ROOT/CMakeLists.txt" ]; then
-    sed -nE 's/^RUN\(NAME ([A-Za-z0-9_]+) .*LABELS[^)]*llvm_infer.*/\1/p' \
-        "$SUITE_ROOT/CMakeLists.txt" > "$INFER_NAMES"
+    lfortran_run_map "$SUITE_ROOT/CMakeLists.txt" > "$RUN_MAP"
 fi
 
 echo "Running $SUITE: $FILE_COUNT files, timeout=${TIMEOUT}s, ffc=$FFC_BIN"
@@ -1302,7 +1302,8 @@ run_case_loop() {
     noref_kind=$(noref_category "$rel_path") || noref_kind=""
     NOREF_MANIFEST_CATEGORY="$noref_kind"
     if [ -n "$noref_kind" ] && [ "$noref_kind" != "undefined-runtime-value" ] && \
-        [ "$noref_kind" != "nondeterministic-runtime-value" ]; then
+        [ "$noref_kind" != "nondeterministic-runtime-value" ] && \
+        [ "$noref_kind" != "reference-rejected" ]; then
         classify_nonrunnable_noref "$rel_path" "$full_path" "$noref_kind"
         continue
     fi
@@ -1443,10 +1444,20 @@ run_case_loop() {
     # compile with ffc, the module is unavailable and the main file falls
     # through to its normal failure handling below.
     ffc_extra=()
-    if grep -qx "${rel_path%.f90}" "$INFER_NAMES"; then
-        ffc_extra+=(--infer)
-    fi
     ref_extra=()
+    case_run=$(awk -F '\t' -v n="${rel_path%.f90}" '$1 == n' "$RUN_MAP")
+    if [ -n "$case_run" ]; then
+        case " $(printf '%s' "$case_run" | cut -f2) " in
+            *" llvm_infer "*) ffc_extra+=(--infer) ;;
+        esac
+        # Flags that only let the reference accept the source form. Flags
+        # that change semantics (-fdefault-integer-8, -fopenmp) stay out.
+        for flag in $(printf '%s' "$case_run" | cut -f3); do
+            case "$flag" in
+                -cpp|-ffixed-form|-fallow-argument-mismatch) ref_extra+=("$flag") ;;
+            esac
+        done
+    fi
     prereq_sources=()
     extra_sources=()
     inc_dir=""
@@ -1457,8 +1468,8 @@ run_case_loop() {
     # same source.
     stem_include_dir="${full_path%.*}"
     if [ -d "$stem_include_dir" ]; then
-        ffc_extra=(-I "$stem_include_dir")
-        ref_extra=(-I "$stem_include_dir")
+        ffc_extra+=(-I "$stem_include_dir")
+        ref_extra+=(-I "$stem_include_dir")
     fi
     if [ -s "$MODULE_INDEX" ]; then
         prereq_list="$TMPDIR_WORK/prereq_${TOTAL_COUNT}.txt"
@@ -1738,8 +1749,27 @@ run_case_loop() {
     fi
 
     # Step 6: gfortran failed, but ffc already compiled and ran the file.
+    # The program counts as passing only when the noref manifest records why
+    # the reference rejects it; otherwise ffc accepted a program the
+    # reference diagnoses, which is usually an invalid program.
     if [ "$ref_exit" -ne 0 ]; then
-        if [ -n "$noref_kind" ]; then
+        if [ -z "$noref_kind" ]; then
+            if check_xfail "$XFAIL_LOOKUP" "$rel_path"; then
+                status="XFAIL"
+                note="gfortran rejects; ffc accepts (expected failure)"
+                XFAIL_COUNT=$((XFAIL_COUNT + 1))
+            else
+                status="FAIL"
+                note="gfortran rejects; ffc accepts an unclassified program"
+                FAIL_COUNT=$((FAIL_COUNT + 1))
+                HAS_FAIL=1
+                echo "  FAIL: $rel_path (gfortran rejects; ffc accepts)"
+            fi
+            write_result_record "$rel_path" "$status" "$ffc_exit" "$ref_exit" \
+                "$note" "$warning_expectation"
+            continue
+        fi
+        if [ "$noref_kind" != "reference-rejected" ]; then
             status="FAIL"
             note="$noref_kind reference failed to compile"
             FAIL_COUNT=$((FAIL_COUNT + 1))
@@ -1828,6 +1858,16 @@ run_case_loop() {
         fi
     fi
 
+    if [ "$noref_kind" = "reference-rejected" ]; then
+        status="FAIL"
+        note="reference builds; reference-rejected not applicable"
+        FAIL_COUNT=$((FAIL_COUNT + 1))
+        HAS_FAIL=1
+        write_result_record "$rel_path" "$status" "$ffc_exit" "$ref_exit" \
+            "$note" "$warning_expectation"
+        echo "  FAIL: $rel_path (noref category not applicable: $noref_kind)"
+        continue
+    fi
     if [ -n "$noref_kind" ]; then
         if [ "$ffc_exit" -eq 0 ] && [ "$ref_exit" -eq 0 ]; then
             status="PASS"

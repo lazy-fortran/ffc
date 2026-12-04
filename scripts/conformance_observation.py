@@ -23,9 +23,9 @@ NOREF_CATEGORIES = {
     "nondeterministic-runtime-value",
     "missing-external-definition",
     "compile-only",
+    "reference-rejected",
 }
 NOREF_REASONS = NOREF_CATEGORIES | {
-    "reference-rejected",
     "reference-runtime-failure",
 }
 HEX40 = re.compile(r"^[0-9A-Fa-f]{40}$")
