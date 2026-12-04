@@ -30,7 +30,6 @@ modules_31.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prer
 present_01.f90 # owner=lazy-fortran/ffc#939; reason=unsupported assumed-rank actual in foo2: pointer and alias actuals are refused
 present_07.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 read_46.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
-recursion_01.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 select_rank_18.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 separate_compilation_41.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prerequisite module was not compiled in the single-file classification pass, so the real diagnostic is not recorded
 submodule_02.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
