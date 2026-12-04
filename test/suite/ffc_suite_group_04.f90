@@ -57,12 +57,12 @@ module ffc_suite_group_04
         case_test_session_complex_literal_compiler
     use ffc_case_test_session_complex_real_mixed_compiler, only: &
         case_test_session_complex_real_mixed_compiler
+    use ffc_case_test_session_component_actual_reference_compiler, only: &
+        case_test_session_component_actual_reference_compiler
     use ffc_case_test_session_compound_declarations_compiler, only: &
         case_test_session_compound_declarations_compiler
     use ffc_case_test_session_const_fold_compiler, only: &
         case_test_session_const_fold_compiler
-    use ffc_case_test_session_const_fold_intrinsics_compiler, only: &
-        case_test_session_const_fold_intrinsics_compiler
     implicit none
     private
     public :: run_group
@@ -131,12 +131,12 @@ contains
             call case_test_session_complex_literal_compiler()
         case ("test_session_complex_real_mixed_compiler")
             call case_test_session_complex_real_mixed_compiler()
+        case ("test_session_component_actual_reference_compiler")
+            call case_test_session_component_actual_reference_compiler()
         case ("test_session_compound_declarations_compiler")
             call case_test_session_compound_declarations_compiler()
         case ("test_session_const_fold_compiler")
             call case_test_session_const_fold_compiler()
-        case ("test_session_const_fold_intrinsics_compiler")
-            call case_test_session_const_fold_intrinsics_compiler()
         case default
             matched = .false.
         end select

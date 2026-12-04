@@ -2502,6 +2502,34 @@ contains
         value_kind = context%external_procedures(idx)%arg_value_kinds(param_pos)
     end function external_dummy_value_kind
 
+    logical function scalar_intrinsic_component(arena, node_index, context) &
+            result(scalar)
+        ! True for a nonallocatable, nonpointer scalar numeric or logical
+        ! component designator.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(inout) :: context
+        integer :: symbol_index, type_index, component_index
+        character(len=:), allocatable :: comp_name, err
+
+        scalar = .false.
+        call resolve_component_ref(arena, node_index, context, symbol_index, &
+                                   type_index, component_index, comp_name, err)
+        if (len_trim(err) > 0) return
+        if (type_index <= 0 .or. component_index <= 0) return
+        associate (dt => context%derived_types(type_index))
+            if (dt%component_is_allocatable(component_index)) return
+            if (dt%component_is_pointer(component_index)) return
+            if (dt%component_is_alloc_array(component_index)) return
+            if (dt%component_array_size(component_index) /= 1) return
+            select case (dt%component_value_kind(component_index))
+            case (VALUE_I32, VALUE_I64, VALUE_I8, VALUE_I16, VALUE_F32, &
+                  VALUE_F64, VALUE_LOGICAL)
+                scalar = .true.
+            end select
+        end associate
+    end function scalar_intrinsic_component
+
     subroutine prepare_reference_arg(arena, node_index, context, default_kind, &
                                      arg, copyback_index, error_msg)
         type(ast_arena_t), intent(in) :: arena
@@ -2532,6 +2560,14 @@ contains
                 if (node%is_array_access) then
                     call lower_i32_array_element_address(arena, node, context, &
                                                          arg, error_msg)
+                    return
+                end if
+            type is (component_access_node)
+                ! A scalar component is a variable: pass its storage so the
+                ! callee's definitions reach it (F2023 15.5.2.4).
+                if (scalar_intrinsic_component(arena, node_index, context)) then
+                    call lower_derived_component_address(arena, node, context, &
+                        arg, error_msg, 'component actual argument')
                     return
                 end if
             end select
