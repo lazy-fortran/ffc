@@ -1,4 +1,6 @@
 module ffc_suite_group_08
+    use ffc_case_test_session_image_control_compiler, only: &
+        case_test_session_image_control_compiler
     use ffc_case_test_session_image_inquiry_compiler, only: &
         case_test_session_image_inquiry_compiler
     use ffc_case_test_session_implicit_dimension_data_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_08
         case_test_session_internal_read_list_directed_compiler
     use ffc_case_test_session_internal_write_compiler, only: &
         case_test_session_internal_write_compiler
-    use ffc_case_test_session_internal_write_compound_compiler, only: &
-        case_test_session_internal_write_compound_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_image_control_compiler")
+            call case_test_session_image_control_compiler()
         case ("test_session_image_inquiry_compiler")
             call case_test_session_image_inquiry_compiler()
         case ("test_session_implicit_dimension_data_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_internal_read_list_directed_compiler()
         case ("test_session_internal_write_compiler")
             call case_test_session_internal_write_compiler()
-        case ("test_session_internal_write_compound_compiler")
-            call case_test_session_internal_write_compound_compiler()
         case default
             matched = .false.
         end select

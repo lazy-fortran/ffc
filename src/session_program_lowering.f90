@@ -7478,6 +7478,10 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_vector_target_assignment
+        module subroutine register_array_temp(context, storage)
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(in) :: storage
+        end subroutine register_array_temp
         module subroutine materialize_array_value(arena, expr_index, context, &
                                                   symbol_index, error_msg)
             type(ast_arena_t), intent(in) :: arena

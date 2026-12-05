@@ -242,6 +242,16 @@ contains
         integer :: rank, vk, extents(ARRAY_EXPR_MAX_RANK), dims(ARRAY_MAX_RANK)
         logical :: handled
 
+        symbol_index = cached_array_expression_symbol(context, expr_index)
+        if (symbol_index > 0) then
+            call set_empty(error_msg)
+            return
+        end if
+        if (is_alloc_array_result_call(arena, expr_index, context)) then
+            call materialize_alloc_result_call(arena, expr_index, context, &
+                                               symbol_index, error_msg)
+            return
+        end if
         call array_expression_static_shape(arena, expr_index, context, rank, &
                                            extents)
         if (rank > 0 .or. is_general_section(arena, expr_index, context)) then
@@ -275,6 +285,61 @@ contains
                 'direct LIRIC session cannot evaluate this array expression', &
                 error_msg)
     end subroutine materialize_array_value
+
+    subroutine materialize_alloc_result_call(arena, expr_index, context, &
+                                             symbol_index, error_msg)
+        !! f(...) returning an allocatable array: assign it to a temporary
+        !! allocatable that is freed when the statement ends.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(out) :: symbol_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=64) :: temp_name
+        type(lr_operand_desc_t) :: data_ptr
+        integer :: n, kind, rank
+        logical :: is_alloc
+
+        symbol_index = 0
+        call set_empty(error_msg)
+        kind = 0
+        rank = 0
+        select type (call => arena%entries(expr_index)%node)
+        type is (call_or_subscript_node)
+            do n = 1, arena%size
+                if (.not. node_exists(arena, n)) cycle
+                select type (fn => arena%entries(n)%node)
+                type is (function_def_node)
+                    if (.not. allocated(fn%name)) cycle
+                    if (.not. same_name(fn%name, call%name)) cycle
+                    call alloc_array_result_info(fn, context, is_alloc, kind, rank)
+                    exit
+                end select
+            end do
+        end select
+        if (kind == 0 .or. rank < 1) then
+            call unsupported_feature_error('array expression', &
+                get_node_line(arena, expr_index), &
+                get_node_column(arena, expr_index), &
+                'direct LIRIC session cannot evaluate this array function '// &
+                'result', error_msg)
+            return
+        end if
+        write (temp_name, '("__ffc.array.result.",I0)') context%symbol_count + 1
+        call declare_allocatable(context, trim(temp_name), rank, kind, error_msg)
+        if (len_trim(error_msg) > 0) return
+        symbol_index = find_symbol_compat(context, trim(temp_name))
+        call lower_alloc_array_result_assignment(arena, expr_index, symbol_index, &
+                                                 context, error_msg)
+        if (len_trim(error_msg) > 0) return
+        ! The temporary's shape is the one its descriptor received.
+        context%symbols(symbol_index)%allocatable_static_size = 0
+        if (.not. emit_ptr_load(context%session, &
+                context%symbols(symbol_index)%allocatable_descriptor_address, &
+                data_ptr, error_msg)) return
+        call register_array_temp(context, data_ptr)
+        call cache_array_expression_symbol(context, expr_index, symbol_index)
+    end subroutine materialize_alloc_result_call
 
     recursive logical function expression_mentions_name(arena, index, name) &
             result(found)
@@ -347,6 +412,13 @@ contains
         type(lr_operand_desc_t) :: extents(ARRAY_EXPR_MAX_RANK), total, partial
 
         symbol_index = 0
+        ! A bare call with an allocatable array result is its own temporary.
+        if (is_alloc_array_result_call(arena, expr_index, context)) then
+            call materialize_alloc_result_call(arena, expr_index, context, &
+                                               symbol_index, error_msg)
+            handled = len_trim(error_msg) == 0
+            return
+        end if
         call runtime_elemental_operands(arena, expr_index, context, operands, &
                                         n_operands, handled, error_msg)
         if (.not. handled .or. len_trim(error_msg) > 0) return
@@ -414,14 +486,16 @@ contains
         n_operands = 0
         call set_empty(error_msg)
         if (.not. node_exists(arena, expr_index)) return
+        call materialize_elemental_operands(arena, expr_index, .true., context, &
+                                            error_msg)
+        if (len_trim(error_msg) > 0) return
+        ! Operand temporaries, such as an array function result, now carry
+        ! their element kinds.
         select case (array_expression_element_kind(arena, expr_index, context))
         case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
         case default
             return
         end select
-        call materialize_elemental_operands(arena, expr_index, .true., context, &
-                                            error_msg)
-        if (len_trim(error_msg) > 0) return
         n_bases = 0
         ok = .true.
         call collect_elemental_operands(arena, expr_index, context, &
@@ -459,6 +533,17 @@ contains
         if (.not. node_exists(arena, expr_index)) return
         if (.not. elemental_storage_ok(context, target_sym)) return
         rank = context%symbols(target_sym)%array_rank
+        ! a = f(...) for a nonallocatable a and a function with an allocatable
+        ! array result: copy the evaluated result.
+        if (.not. context%symbols(target_sym)%is_allocatable .and. &
+            is_alloc_array_result_call(arena, expr_index, context)) then
+            call materialize_array_value(arena, expr_index, context, sym, &
+                                         error_msg)
+            if (len_trim(error_msg) > 0) return
+            handled = .true.
+            call copy_array_elements(context, sym, target_sym, error_msg)
+            return
+        end if
         if (context%symbols(target_sym)%is_allocatable .and. rank > 4) return
         ! A bare variable keeps the copy paths, which carry its bounds over.
         if (context%symbols(target_sym)%is_allocatable .and. &
@@ -571,6 +656,15 @@ contains
                                                 context, error_msg)
         type is (call_or_subscript_node)
             if (.not. allocated(n%name)) return
+            ! A function with an allocatable array result, called with or
+            ! without arguments, is evaluated once like a constructor.
+            if (.not. is_root .and. .not. n%is_array_access) then
+                if (is_alloc_array_result_call(arena, node_index, context)) then
+                    call materialize_array_value(arena, node_index, context, sym, &
+                                                 error_msg)
+                    return
+                end if
+            end if
             if (.not. allocated(n%arg_indices)) return
             if (.not. is_root) then
                 if (pointer_view(node_index)) return

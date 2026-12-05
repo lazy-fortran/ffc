@@ -124,6 +124,8 @@ contains
             if (is_binary_op(arena, node%arg_indices(1))) then
                 ok = reduction_arg_extent(arena, node%arg_indices(1), context, &
                                           vk, extent)
+                if (.not. ok) ok = array_expression_element_kind(arena, &
+                    node%arg_indices(1), context) == vk
                 return
             end if
             if (reduction_expression_is_abs_call(arena, node%arg_indices(1))) then

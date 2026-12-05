@@ -1,4 +1,6 @@
 module ffc_suite_group_07
+    use ffc_case_test_session_external_interface_procedure_compiler, only: &
+        case_test_session_external_interface_procedure_compiler
     use ffc_case_test_session_external_only_unit_compiler, only: &
         case_test_session_external_only_unit_compiler
     use ffc_case_test_session_external_statement_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_07
         case_test_session_if_merge_derived_compiler
     use ffc_case_test_session_if_merge_fixed_array_compiler, only: &
         case_test_session_if_merge_fixed_array_compiler
-    use ffc_case_test_session_image_control_compiler, only: &
-        case_test_session_image_control_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_external_interface_procedure_compiler")
+            call case_test_session_external_interface_procedure_compiler()
         case ("test_session_external_only_unit_compiler")
             call case_test_session_external_only_unit_compiler()
         case ("test_session_external_statement_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_if_merge_derived_compiler()
         case ("test_session_if_merge_fixed_array_compiler")
             call case_test_session_if_merge_fixed_array_compiler()
-        case ("test_session_image_control_compiler")
-            call case_test_session_image_control_compiler()
         case default
             matched = .false.
         end select

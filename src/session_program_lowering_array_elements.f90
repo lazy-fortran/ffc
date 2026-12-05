@@ -2873,6 +2873,31 @@ contains
         end select
     end function is_elemental_intrinsic_reference
 
+    integer function alloc_result_element_kind(arena, expr_index, context) &
+            result(kind)
+        !! Element kind of f(...) whose result is an allocatable array.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(in) :: context
+        integer :: n, rank
+        logical :: is_alloc
+
+        kind = 0
+        select type (call => arena%entries(expr_index)%node)
+        type is (call_or_subscript_node)
+            do n = 1, arena%size
+                if (.not. node_exists(arena, n)) cycle
+                select type (fn => arena%entries(n)%node)
+                type is (function_def_node)
+                    if (.not. allocated(fn%name)) cycle
+                    if (.not. same_name(fn%name, call%name)) cycle
+                    call alloc_array_result_info(fn, context, is_alloc, kind, rank)
+                    return
+                end select
+            end do
+        end select
+    end function alloc_result_element_kind
+
     recursive integer function array_expression_element_kind(arena, expr_index, &
                                                              context) result(kind)
         !! Element type of an array expression: logical for relational and
@@ -2911,6 +2936,10 @@ contains
         end if
         if (component_access_is_derived_array(arena, expr_index, context)) then
             kind = expression_value_kind(arena, expr_index, context, 0)
+            return
+        end if
+        if (is_alloc_array_result_call(arena, expr_index, context)) then
+            kind = alloc_result_element_kind(arena, expr_index, context)
             return
         end if
         select type (node => arena%entries(expr_index)%node)

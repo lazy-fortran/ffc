@@ -3497,9 +3497,19 @@ contains
             if (n%base_expr_index > 0) return
             if (allocated(n%name)) then
                 if (is_contained_array_function(context, n%name)) return
+                if (is_alloc_array_result_call(arena, node_index, context)) return
                 if (scalar_result_intrinsic(n)) then
                     scalar = .true.
                     return
+                end if
+                ! A contained function with a scalar result that is not
+                ! ELEMENTAL is one value whatever its arguments are.
+                if (is_contained_function_reference(n, context)) then
+                    if (.not. is_elemental_user_call(arena, node_index, &
+                                                     context)) then
+                        scalar = .true.
+                        return
+                    end if
                 end if
             end if
             if (.not. allocated(n%arg_indices)) then
@@ -4285,7 +4295,8 @@ contains
         ! A section argument (sum(a(lo:hi))) reduces over the section extent
         ! rather than the whole declared array.
         if (node_exists(arena, node%arg_indices(1)) .and. &
-            .not. is_general_section(arena, node%arg_indices(1), context)) then
+            .not. is_general_section(arena, node%arg_indices(1), context) .and. &
+            .not. has_alloc_result_call(node%arg_indices(1))) then
             select type (arg => arena%entries(node%arg_indices(1))%node)
             type is (array_slice_node)
                 call lower_section_reduction(arena, arg, context, value, &
@@ -4328,20 +4339,23 @@ contains
                                     node%arg_indices(1), context, VALUE_I32)) then
                                 expr_vk = VALUE_I32
                             else
-                                error_msg = trim(reduction_name)// &
-                                    ' argument expression is not supported'
+                                expr_vk = 0
+                            end if
+                            if (expr_vk /= 0) then
+                                call lower_runtime_general_expr_reduction(arena, &
+                                    node%arg_indices(1), expr_vk, context, value, &
+                                    error_msg, reduction_name)
                                 return
                             end if
-                            call lower_runtime_general_expr_reduction(arena, &
-                                node%arg_indices(1), expr_vk, context, value, &
-                                error_msg, reduction_name)
-                            return
                         end if
                     end if
                 end if
-                call lower_general_expr_reduction(arena, node%arg_indices(1), &
-                    expr_extent, expr_vk, context, value, error_msg, reduction_name)
-                return
+                if (expr_vk /= 0) then
+                    call lower_general_expr_reduction(arena, node%arg_indices(1), &
+                        expr_extent, expr_vk, context, value, error_msg, &
+                        reduction_name)
+                    return
+                end if
             end if
         end if
 
@@ -4357,8 +4371,8 @@ contains
             end if
         else
             ! Any other array expression reduces over its temporary.
-            call materialize_array_expression(arena, node%arg_indices(1), &
-                                              context, source_index, error_msg)
+            call materialize_array_value(arena, node%arg_indices(1), context, &
+                                         source_index, error_msg)
             if (len_trim(error_msg) > 0) return
             array_name = trim(context%symbols(source_index)%name)
         end if
@@ -4703,6 +4717,23 @@ contains
         end select
 
         call set_empty(error_msg)
+
+    contains
+
+        recursive logical function has_alloc_result_call(index) result(found)
+            ! A function with an allocatable array result anywhere in the
+            ! argument: the expression is evaluated into a temporary first.
+            integer, intent(in) :: index
+            integer :: left, right, line, column
+            character(len=:), allocatable :: op, err
+
+            found = is_alloc_array_result_call(arena, index, context)
+            if (found .or. .not. is_binary_op(arena, index)) return
+            call get_binary_op_info(arena, index, op, left, right, line, column, err)
+            if (len_trim(err) > 0) return
+            if (left > 0) found = has_alloc_result_call(left)
+            if (.not. found) found = has_alloc_result_call(right)
+        end function has_alloc_result_call
     end subroutine lower_array_reduction_intrinsic
 
     subroutine lower_section_reduction(arena, slice_node, context, value, &

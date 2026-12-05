@@ -619,7 +619,7 @@ contains
         call set_empty(error_msg)
     end subroutine create_runtime_array_temp
 
-    subroutine register_array_temp(context, storage)
+    module subroutine register_array_temp(context, storage)
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(in) :: storage
         type(lr_operand_desc_t), allocatable :: grown(:)
