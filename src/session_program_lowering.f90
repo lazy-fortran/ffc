@@ -10229,7 +10229,8 @@ module session_program_lowering_impl
                                            found, &
                                            error_msg, &
                                            receiver_symbol, &
-                                           binding_slot)
+                                           binding_slot, &
+                                           receiver_type)
             type(ast_arena_t), intent(in) :: arena
             type(call_or_subscript_node), intent(in) :: node
             type(lowering_context_t), intent(in) :: context
@@ -10240,6 +10241,7 @@ module session_program_lowering_impl
             character(len=:), allocatable, intent(out) :: error_msg
             integer, intent(out), optional :: receiver_symbol
             integer, intent(out), optional :: binding_slot
+            integer, intent(out), optional :: receiver_type
         end subroutine method_call_info
         integer module function impl_pass_position(arena, &
                                                    impl_name, &

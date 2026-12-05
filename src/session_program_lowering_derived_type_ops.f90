@@ -2681,7 +2681,7 @@ contains
 
     subroutine method_call_info(arena, node, context, base_var_index, &
                                 impl_name, pass_name, found, error_msg, &
-                                receiver_symbol, binding_slot)
+                                receiver_symbol, binding_slot, receiver_type)
         ! For obj%m(args): resolve m to its bound implementation via obj's
         ! derived type, returning the base variable's node index, the
         ! implementation name, and the pass(name) dummy (empty for default pass).
@@ -2695,6 +2695,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         integer, intent(out), optional :: receiver_symbol
         integer, intent(out), optional :: binding_slot
+        integer, intent(out), optional :: receiver_type
         character(len=:), allocatable :: var_name, method_name
         integer :: symbol_index, type_index, b
         logical :: pass_arg
@@ -2703,6 +2704,7 @@ contains
         base_var_index = 0
         if (present(receiver_symbol)) receiver_symbol = 0
         if (present(binding_slot)) binding_slot = 0
+        if (present(receiver_type)) receiver_type = 0
         call set_empty(error_msg)
         call set_empty(impl_name)
         call set_empty(pass_name)
@@ -2716,13 +2718,20 @@ contains
         class default
             return
         end select
-        if (.not. is_identifier(arena, base_var_index)) return
-        call get_identifier_name(arena, base_var_index, var_name, error_msg)
-        if (len_trim(error_msg) > 0) return
-        symbol_index = find_symbol_compat(context, var_name)
-        if (symbol_index <= 0) return
-        if (.not. context%symbols(symbol_index)%is_derived) return
-        type_index = context%symbols(symbol_index)%derived_type_index
+        symbol_index = 0
+        if (is_identifier(arena, base_var_index)) then
+            call get_identifier_name(arena, base_var_index, var_name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            symbol_index = find_symbol_compat(context, var_name)
+            if (symbol_index <= 0) return
+            if (.not. context%symbols(symbol_index)%is_derived) return
+            type_index = context%symbols(symbol_index)%derived_type_index
+        else
+            ! A scalar derived component x%c receives the call; its declared
+            ! type is its dynamic type.
+            if (.not. scalar_derived_component(base_var_index)) return
+            type_index = component_base_type_index(arena, base_var_index, context)
+        end if
         if (type_index <= 0) return
         if (.not. allocated(context%derived_types(type_index)%binding_method_names)) &
             return
@@ -2735,8 +2744,8 @@ contains
                 pass_arg = .true.
                 if (allocated(context%derived_types(type_index)%binding_pass_args)) &
                     pass_arg = context%derived_types(type_index)%binding_pass_args(b)
-                if (pass_arg .and. class_receiver_dispatches_dynamically(context, &
-                        symbol_index)) then
+                if (pass_arg .and. symbol_index > 0 .and. &
+                    class_receiver_dispatches_dynamically(context, symbol_index)) then
                     call reject_unsupported_runtime_binding(context, type_index, b, &
                         error_msg)
                     if (len_trim(error_msg) > 0) return
@@ -2746,10 +2755,37 @@ contains
                 if (len_trim(error_msg) > 0) return
                 if (present(receiver_symbol)) receiver_symbol = symbol_index
                 if (present(binding_slot)) binding_slot = b
+                if (present(receiver_type)) receiver_type = type_index
                 found = .true.
                 return
             end if
         end do
+
+    contains
+
+        logical function scalar_derived_component(index) result(is_scalar)
+            ! x%c where c is a nonallocatable, nonpointer scalar of derived type.
+            integer, intent(in) :: index
+            integer :: outer, c, inner
+
+            is_scalar = .false.
+            select type (component => arena%entries(index)%node)
+            type is (component_access_node)
+                if (.not. allocated(component%component_name)) return
+                outer = component_base_type_index(arena, component%base_expr_index, &
+                                                  context)
+                if (outer <= 0) return
+                c = find_derived_component(context, outer, component%component_name)
+                if (c <= 0) return
+                inner = context%derived_types(outer)%component_type_index(c)
+                if (inner <= 0) return
+                if (component_is_allocatable(context, outer, c) .or. &
+                    component_is_pointer(context, outer, c) .or. &
+                    component_is_alloc_array(context, outer, c)) return
+                is_scalar = context%derived_types(outer)%component_array_size(c) == &
+                    total_component_slots(context, inner)
+            end select
+        end function scalar_derived_component
     end subroutine method_call_info
 
     subroutine resolve_type_bound_target(arena, type_index, binding_slot, &
@@ -3292,8 +3328,7 @@ contains
             allocate (all_args(n + 1))
             if (position > n + 1) position = 1
             if (nested_receiver) then
-                all_args(position) = receiver_addr
-                call set_empty(error_msg)
+                call nested_receiver_argument(all_args(position))
             else
                 call class_receiver_argument(context, arena, impl_name, position, &
                                              symbol_index, all_args(position), error_msg)
@@ -3326,6 +3361,26 @@ contains
         end if
         call copy_back_reference_args(context, method_args, copyback_indices, &
                                       error_msg)
+
+    contains
+
+        subroutine nested_receiver_argument(argument)
+            ! A component receiver has its declared type as dynamic type; a
+            ! class(t) passed-object dummy takes a descriptor of it.
+            type(lr_operand_desc_t), intent(out) :: argument
+            type(lr_operand_desc_t) :: dynamic_id
+            integer :: declared_index
+
+            call set_empty(error_msg)
+            argument = receiver_addr
+            call class_dummy_declared_type_index(context, arena, impl_name, &
+                                                 position, declared_index)
+            if (declared_index <= 0) return
+            call type_identity(context, type_index, dynamic_id, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call emit_class_scalar_descriptor(context, receiver_addr, &
+                declared_index, dynamic_id, argument, error_msg)
+        end subroutine nested_receiver_argument
     end subroutine lower_method_subroutine_call
 
     subroutine lower_method_call_i32(arena, node, context, value, error_msg)
@@ -3350,7 +3405,8 @@ contains
         integer, intent(in) :: value_kind
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: base_var_index, position, receiver_symbol, slot
+        integer :: base_var_index, position, receiver_symbol, slot, receiver_type
+        logical :: dispatch
         character(len=:), allocatable :: impl_name, pass_name
         logical :: found, pass_arg
         integer, allocatable :: explicit_args(:)
@@ -3365,18 +3421,16 @@ contains
             return
         end if
         call method_call_info(arena, node, context, base_var_index, impl_name, &
-                              pass_name, found, error_msg, receiver_symbol, slot)
+                              pass_name, found, error_msg, receiver_symbol, slot, &
+                              receiver_type)
         if (len_trim(error_msg) > 0) return
         if (.not. found) then
             error_msg = 'not a type-bound method call'
             return
         end if
         pass_arg = .true.
-        if (allocated(context%derived_types(context%symbols(receiver_symbol)% &
-                derived_type_index)%binding_pass_args)) then
-            pass_arg = context%derived_types(context%symbols(receiver_symbol)% &
-                derived_type_index)%binding_pass_args(slot)
-        end if
+        if (allocated(context%derived_types(receiver_type)%binding_pass_args)) &
+            pass_arg = context%derived_types(receiver_type)%binding_pass_args(slot)
         position = resolved_impl_pass_position(arena, impl_name, pass_name, &
                                                pass_arg, context)
         if (allocated(node%arg_indices)) then
@@ -3391,8 +3445,12 @@ contains
         n = size(args)
         if (position > 0) then
             allocate (all_args(n + 1))
-            call class_receiver_argument(context, arena, impl_name, position, &
-                                         receiver_symbol, receiver_arg, error_msg)
+            if (receiver_symbol > 0) then
+                call class_receiver_argument(context, arena, impl_name, position, &
+                                             receiver_symbol, receiver_arg, error_msg)
+            else
+                call component_receiver_argument(receiver_arg)
+            end if
             if (len_trim(error_msg) > 0) return
             k = 0
             do i = 1, n + 1
@@ -3407,8 +3465,11 @@ contains
             allocate (all_args(n))
             if (n > 0) all_args = args
         end if
-        if (pass_arg .and. slot > 0 .and. &
-            class_receiver_dispatches_dynamically(context, receiver_symbol)) then
+        dispatch = .false.
+        if (pass_arg .and. slot > 0 .and. receiver_symbol > 0) &
+            dispatch = class_receiver_dispatches_dynamically(context, &
+                                                             receiver_symbol)
+        if (dispatch) then
             call class_dispatch_callee(context, receiver_symbol, slot, &
                                        callee_ptr, error_msg)
             if (len_trim(error_msg) > 0) return
@@ -3438,6 +3499,31 @@ contains
             end if
         end if
         call copy_back_reference_args(context, args, copyback_indices, error_msg)
+
+    contains
+
+        subroutine component_receiver_argument(argument)
+            ! A component receiver has its declared type as dynamic type; a
+            ! class(t) passed-object dummy takes a descriptor of it.
+            type(lr_operand_desc_t), intent(out) :: argument
+            type(lr_operand_desc_t) :: dynamic_id, address
+            integer :: declared_index
+
+            select type (component => arena%entries(base_var_index)%node)
+            type is (component_access_node)
+                call lower_derived_component_address(arena, component, context, &
+                    address, error_msg, 'type-bound call receiver')
+            end select
+            if (len_trim(error_msg) > 0) return
+            argument = address
+            call class_dummy_declared_type_index(context, arena, impl_name, &
+                                                 position, declared_index)
+            if (declared_index <= 0) return
+            call type_identity(context, receiver_type, dynamic_id, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call emit_class_scalar_descriptor(context, address, declared_index, &
+                                              dynamic_id, argument, error_msg)
+        end subroutine component_receiver_argument
     end subroutine lower_method_call_value
 
     subroutine lower_derived_component_element_load(arena, node, context, value, &
