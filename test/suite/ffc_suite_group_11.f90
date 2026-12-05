@@ -53,6 +53,8 @@ module ffc_suite_group_11
         case_test_session_print_runtime_compiler
     use ffc_case_5c140e4c93b8d4c194246fb3, only: &
         case_test_session_proc_pointer_component_associated_compiler
+    use ffc_case_test_session_proc_pointer_init_compiler, only: &
+        case_test_session_proc_pointer_init_compiler
     use ffc_case_test_session_proc_pointer_type_interface_compiler, only: &
         case_test_session_proc_pointer_type_interface_compiler
     use ffc_case_test_session_proc_ptr_scalar_f32_compiler, only: &
@@ -127,6 +129,8 @@ contains
             call case_test_session_print_runtime_compiler()
         case ("test_session_proc_pointer_component_associated_compiler")
             call case_test_session_proc_pointer_component_associated_compiler()
+        case ("test_session_proc_pointer_init_compiler")
+            call case_test_session_proc_pointer_init_compiler()
         case ("test_session_proc_pointer_type_interface_compiler")
             call case_test_session_proc_pointer_type_interface_compiler()
         case ("test_session_proc_ptr_scalar_f32_compiler")

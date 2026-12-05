@@ -459,6 +459,21 @@ contains
                 if (.not. nd%is_pointer) cycle
                 if (.not. nd%has_initializer) cycle
                 if (nd%initializer_index <= 0) cycle
+                ! A procedure pointer is initialized to a procedure, which
+                ! has no TARGET attribute; C1519 instead excludes internal
+                ! and dummy procedures.
+                if (allocated(nd%type_name)) then
+                    if (index(lowercase_text(adjustl(nd%type_name)), &
+                              'procedure') == 1) then
+                        if (proc_init_target_ok(arena, n, nd%initializer_index)) &
+                            cycle
+                        write (location, '(" at line ",I0,", column ",I0)') &
+                            nd%line, nd%column
+                        error_msg = 'internal or dummy procedure is invalid in '// &
+                            'procedure pointer initialization'//trim(location)
+                        return
+                    end if
+                end if
                 if (pointer_init_target_ok(arena, nd%initializer_index)) cycle
                 write (location, '(" at line ",I0,", column ",I0)') &
                     nd%line, nd%column
@@ -468,6 +483,77 @@ contains
             end select
         end do
     end subroutine check_pointer_init_targets
+
+    logical function proc_init_target_ok(arena, decl_index, target_index) &
+            result(ok)
+        !! F2018 C1519: an initial procedure target is an external, module or
+        !! intrinsic procedure, never an internal procedure or a dummy.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: decl_index, target_index
+        character(len=:), allocatable :: wanted
+        integer :: n
+
+        ok = .true.
+        if (.not. node_exists(arena, target_index)) return
+        select type (nd => arena%entries(target_index)%node)
+        type is (identifier_node)
+            wanted = trim(lowercase_text(nd%name))
+        class default
+            return
+        end select
+        if (wanted == 'null') return
+        do n = 1, arena%size
+            if (.not. node_exists(arena, n)) cycle
+            select type (nd => arena%entries(n)%node)
+            type is (program_node)
+                if (defines_procedure(nd%body_indices)) ok = .false.
+            type is (subroutine_def_node)
+                if (defines_procedure(nd%body_indices)) ok = .false.
+                if (holds_dummy(nd%body_indices, nd%param_indices)) ok = .false.
+            type is (function_def_node)
+                if (defines_procedure(nd%body_indices)) ok = .false.
+                if (holds_dummy(nd%body_indices, nd%param_indices)) ok = .false.
+            end select
+            if (.not. ok) return
+        end do
+
+    contains
+
+        logical function defines_procedure(body) result(found)
+            integer, allocatable, intent(in) :: body(:)
+            integer :: i
+
+            found = .false.
+            if (.not. allocated(body)) return
+            do i = 1, size(body)
+                if (.not. node_exists(arena, body(i))) cycle
+                select type (b => arena%entries(body(i))%node)
+                type is (subroutine_def_node)
+                    found = trim(lowercase_text(b%name)) == wanted
+                type is (function_def_node)
+                    found = trim(lowercase_text(b%name)) == wanted
+                end select
+                if (found) return
+            end do
+        end function defines_procedure
+
+        logical function holds_dummy(body, params) result(found)
+            integer, allocatable, intent(in) :: body(:), params(:)
+            integer :: i
+
+            found = .false.
+            if (.not. allocated(body) .or. .not. allocated(params)) return
+            if (.not. any(body == decl_index)) return
+            do i = 1, size(params)
+                if (.not. node_exists(arena, params(i))) cycle
+                select type (p => arena%entries(params(i))%node)
+                type is (identifier_node)
+                    found = trim(lowercase_text(p%name)) == wanted
+                end select
+                if (found) return
+            end do
+        end function holds_dummy
+    end function proc_init_target_ok
 
     logical function pointer_init_target_ok(arena, idx) result(ok)
         type(ast_arena_t), intent(in) :: arena

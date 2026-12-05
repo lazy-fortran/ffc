@@ -2235,10 +2235,18 @@ subroutine collect_component_declaration(component_index, parent_line, &
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: type_index
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: i, added
+        integer :: i, added, default_index
 
         added = 0
         call set_empty(error_msg)
+        ! => target gives the component a default association; => null()
+        ! is the disassociated default every fresh instance gets anyway.
+        default_index = 0
+        if (component%has_initializer .and. component%initializer_index > 0) then
+            if (.not. pointer_target_is_null(context%arena, &
+                    component%initializer_index)) &
+                default_index = component%initializer_index
+        end if
         if (allocated(component%var_names)) then
             do i = 1, size(component%var_names)
                 if (is_proc_component_attribute(component%var_names(i))) cycle
@@ -2246,7 +2254,8 @@ subroutine collect_component_declaration(component_index, parent_line, &
                                            component%var_names(i), &
                                            component%line, component%column, &
                                            .false., 0_c_int64_t, 1, &
-                                           VALUE_PROC_PTR, error_msg)
+                                           VALUE_PROC_PTR, error_msg, &
+                                           default_index=default_index)
                 if (len_trim(error_msg) > 0) return
                 added = added + 1
             end do
@@ -2259,7 +2268,7 @@ subroutine collect_component_declaration(component_index, parent_line, &
         call add_derived_component(context, type_index, component%var_name, &
                                    component%line, component%column, &
                                    .false., 0_c_int64_t, 1, VALUE_PROC_PTR, &
-                                   error_msg)
+                                   error_msg, default_index=default_index)
     end subroutine collect_proc_pointer_component
 
     logical function is_proc_component_attribute(text) result(is_attribute)

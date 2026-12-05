@@ -1226,7 +1226,6 @@ pointer_function_actual_2.f90 # owner=lazy-fortran/ffc#954; reason=associated se
 pointer_function_result_1.f90 # owner=lazy-fortran/ffc#946; reason=pointer array sections require compile-time bounds
 pointer_init_12.f90 # owner=lazy-fortran/ffc#950; reason=pointer and target character lengths do not match
 pointer_init_3.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token after statement, at a statement starting with integer
-pointer_init_4.f90 # owner=lazy-fortran/fortfront#3084; reason=pointer initialization target does not have the TARGET attribute at line 29, column 1
 pointer_init_5.f90 # owner=lazy-fortran/fortfront#3084; reason=pointer initialization target does not have the TARGET attribute at line 11, column 1
 pointer_init_8.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 pointer_intent_5.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: allocate target is not an allocatable array: array
