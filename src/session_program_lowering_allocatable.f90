@@ -394,32 +394,10 @@ contains
                                                    symbol_index, context, error_msg, &
                                                    dynamic_type_index)
             end if
-        else if (context%symbols(symbol_index)%array_rank == 3) then
-            call lower_allocate_i32_3d(arena, size_index1, size_index2, &
-                                       size_index3, symbol_index, context, error_msg)
-            if (len_trim(error_msg) == 0) &
-                call record_allocatable_static_size_3d(arena, size_index1, &
-                    size_index2, size_index3, symbol_index, context)
-        else if (context%symbols(symbol_index)%array_rank == 4) then
-            call lower_allocate_i32_4d(arena, size_index1, size_index2, &
-                                       size_index3, size_index4, symbol_index, &
-                                       context, error_msg)
-            if (len_trim(error_msg) == 0) &
-                call record_allocatable_static_size_4d(arena, size_index1, &
-                    size_index2, size_index3, size_index4, symbol_index, context)
-        else if (context%symbols(symbol_index)%array_rank == 2) then
-            call lower_allocate_i32_2d(arena, size_index1, size_index2, &
-                                       symbol_index, context, error_msg)
-            if (len_trim(error_msg) == 0) &
-                call record_allocatable_static_size_2d(arena, size_index1, &
-                                                    size_index2, symbol_index, &
-                                                    context)
         else
-            call lower_allocate_i32_1d(arena, size_index1, symbol_index, &
-                                       context, error_msg)
-            if (len_trim(error_msg) == 0) &
-                call record_allocatable_static_size(arena, size_index1, &
-                                                    symbol_index, context)
+            call lower_allocate_bounds(arena, allocate_bounds(size_index1, &
+                size_index2, size_index3, size_index4), symbol_index, context, &
+                error_msg)
             if (len_trim(error_msg) == 0 .and. &
                 context%symbols(symbol_index)%value_kind == VALUE_CHARACTER) &
                 call init_allocatable_character_blanks(context, symbol_index, &
@@ -509,37 +487,13 @@ contains
         if (symbol_index <= 0) return
         if (.not. context%symbols(symbol_index)%is_allocatable) return
 
-        if (context%symbols(symbol_index)%array_rank == 3) then
-            call lower_allocate_i32_3d(arena, size_index1, size_index2, &
-                                       size_index3, symbol_index, context, error_msg)
-            if (len_trim(error_msg) == 0) &
-                call record_allocatable_static_size_3d(arena, size_index1, &
-                    size_index2, size_index3, symbol_index, context)
-        else if (context%symbols(symbol_index)%array_rank == 4) then
-            call lower_allocate_i32_4d(arena, size_index1, size_index2, &
-                                       size_index3, size_index4, symbol_index, &
-                                       context, error_msg)
-            if (len_trim(error_msg) == 0) &
-                call record_allocatable_static_size_4d(arena, size_index1, &
-                    size_index2, size_index3, size_index4, symbol_index, context)
-        else if (context%symbols(symbol_index)%array_rank == 2) then
-            call lower_allocate_i32_2d(arena, size_index1, size_index2, &
-                                       symbol_index, context, error_msg)
-            if (len_trim(error_msg) == 0) &
-                call record_allocatable_static_size_2d(arena, size_index1, &
-                                                    size_index2, symbol_index, &
-                                                    context)
-        else
-            call lower_allocate_i32_1d(arena, size_index1, symbol_index, &
-                                       context, error_msg)
-            if (len_trim(error_msg) == 0) &
-                call record_allocatable_static_size(arena, size_index1, &
-                                                    symbol_index, context)
-            if (len_trim(error_msg) == 0 .and. &
-                context%symbols(symbol_index)%value_kind == VALUE_CHARACTER) &
-                call init_allocatable_character_blanks(context, symbol_index, &
-                                                       error_msg)
-        end if
+        call lower_allocate_bounds(arena, allocate_bounds(size_index1, &
+            size_index2, size_index3, size_index4), symbol_index, context, &
+            error_msg)
+        if (len_trim(error_msg) == 0 .and. &
+            context%symbols(symbol_index)%value_kind == VALUE_CHARACTER) &
+            call init_allocatable_character_blanks(context, symbol_index, &
+                                                   error_msg)
         handled = len_trim(error_msg) == 0
     end subroutine lower_one_allocate_var
 
@@ -585,6 +539,18 @@ contains
                 size_index3 = v%arg_indices(3)
                 size_index4 = v%arg_indices(4)
             end if
+        type is (array_slice_node)
+            ! a(lo:hi, ...) parses as a section.
+            if (v%num_dimensions < 1 .or. v%num_dimensions > 4) then
+                error_msg = 'only rank-1 through rank-4 allocate is supported'
+                return
+            end if
+            call get_identifier_name(arena, v%array_index, name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            size_index1 = v%bounds_indices(1)
+            if (v%num_dimensions >= 2) size_index2 = v%bounds_indices(2)
+            if (v%num_dimensions >= 3) size_index3 = v%bounds_indices(3)
+            if (v%num_dimensions == 4) size_index4 = v%bounds_indices(4)
         class default
             error_msg = 'allocate target must be a scalar array name'
         end select
@@ -1026,8 +992,8 @@ contains
                 extent4, error_msg)
             if (len_trim(error_msg) > 0) return
 
-            call lower_allocate_i32_4d_operands(extent1, extent2, extent3, &
-                extent4, target_sym, context, error_msg)
+            call lower_allocate_i32_extents([extent1, extent2, extent3, extent4], &
+                target_sym, context, error_msg)
             if (len_trim(error_msg) > 0) return
             context%symbols(target_sym)%allocatable_static_size = 0
 
@@ -1072,7 +1038,7 @@ contains
                 extent3, error_msg)
             if (len_trim(error_msg) > 0) return
 
-            call lower_allocate_i32_3d_operands(extent1, extent2, extent3, &
+            call lower_allocate_i32_extents([extent1, extent2, extent3], &
                 target_sym, context, error_msg)
             if (len_trim(error_msg) > 0) return
             context%symbols(target_sym)%allocatable_static_size = 0
@@ -1113,8 +1079,8 @@ contains
                 extent2, error_msg)
             if (len_trim(error_msg) > 0) return
 
-            call lower_allocate_i32_2d_operands(extent1, extent2, target_sym, &
-                context, error_msg)
+            call lower_allocate_i32_extents([extent1, extent2], &
+                target_sym, context, error_msg)
             if (len_trim(error_msg) > 0) return
             context%symbols(target_sym)%allocatable_static_size = 0
 
@@ -1153,7 +1119,7 @@ contains
         end if
 
         n_i32 = i32_immediate(context%session, int(n, c_int64_t))
-        call lower_allocate_i32_1d_operand(n_i32, target_sym, context, error_msg)
+        call lower_allocate_i32_extents([n_i32], target_sym, context, error_msg)
         if (len_trim(error_msg) > 0) return
         context%symbols(target_sym)%allocatable_static_size = n
 
@@ -1213,14 +1179,14 @@ contains
         end do
 
         if (rank == 2) then
-            call lower_allocate_i32_2d_operands(extents(1), extents(2), &
+            call lower_allocate_i32_extents([extents(1), extents(2)], &
                 target_sym, context, error_msg)
         else if (rank == 3) then
-            call lower_allocate_i32_3d_operands(extents(1), extents(2), &
-                extents(3), target_sym, context, error_msg)
+            call lower_allocate_i32_extents([extents(1), extents(2), extents(3)], &
+                target_sym, context, error_msg)
         else if (rank == 4) then
-            call lower_allocate_i32_4d_operands(extents(1), extents(2), &
-                extents(3), extents(4), target_sym, context, error_msg)
+            call lower_allocate_i32_extents([extents(1), extents(2), extents(3), extents(4)], &
+                target_sym, context, error_msg)
         else
             call array_expression_static_extent(arena, source_expr, context, &
                                                 extent, known)
@@ -1229,8 +1195,7 @@ contains
                 return
             end if
             n_i32 = i32_immediate(context%session, int(extent, c_int64_t))
-            call lower_allocate_i32_1d_operand(n_i32, target_sym, context, &
-                                                error_msg)
+            call lower_allocate_i32_extents([n_i32], target_sym, context, error_msg)
         end if
         if (len_trim(error_msg) > 0) return
         context%symbols(target_sym)%allocatable_static_size = 1
@@ -1327,92 +1292,6 @@ contains
         extent = left_extent
     end subroutine array_expression_static_extent
 
-    subroutine record_allocatable_static_size(arena, size_index, symbol_index, &
-                                              context)
-        ! Remember the rank-1 allocation extent when it is a compile-time
-        ! constant; this lets whole-array print unroll without a runtime loop.
-        ! A non-constant size leaves the size unknown (0), keeping print xfail.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: size_index
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        integer(c_int64_t) :: n
-        character(len=:), allocatable :: eval_err
-
-        context%symbols(symbol_index)%allocatable_static_size = 0
-        call eval_i32_constant(arena, size_index, context, n, eval_err)
-        if (len_trim(eval_err) == 0 .and. n >= 0_c_int64_t) &
-            context%symbols(symbol_index)%allocatable_static_size = int(n)
-    end subroutine record_allocatable_static_size
-
-    subroutine record_allocatable_static_size_2d(arena, size_index1, size_index2, &
-                                                 symbol_index, context)
-        ! Remember the total rank-2 element count (M*N) when both extents are
-        ! compile-time constants, so a whole-array scalar broadcast can unroll
-        ! over the flat storage. A non-constant extent leaves the size 0.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: size_index1, size_index2
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        integer(c_int64_t) :: m, n
-        character(len=:), allocatable :: err1, err2
-
-        context%symbols(symbol_index)%allocatable_static_size = 0
-        call eval_i32_constant(arena, size_index1, context, m, err1)
-        call eval_i32_constant(arena, size_index2, context, n, err2)
-        if (len_trim(err1) == 0 .and. len_trim(err2) == 0 .and. &
-            m >= 0_c_int64_t .and. n >= 0_c_int64_t) &
-            context%symbols(symbol_index)%allocatable_static_size = int(m * n)
-    end subroutine record_allocatable_static_size_2d
-
-    subroutine record_allocatable_static_size_3d(arena, size_index1, size_index2, &
-                                                 size_index3, symbol_index, context)
-        ! Remember the total rank-3 element count when all three extents are
-        ! compile-time constants.  Runtime-shaped owners retain zero and use
-        ! their descriptor extents for SIZE and whole-copy operations.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: size_index1, size_index2, size_index3
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        integer(c_int64_t) :: m, n, p
-        character(len=:), allocatable :: err1, err2, err3
-
-        context%symbols(symbol_index)%allocatable_static_size = 0
-        call eval_i32_constant(arena, size_index1, context, m, err1)
-        call eval_i32_constant(arena, size_index2, context, n, err2)
-        call eval_i32_constant(arena, size_index3, context, p, err3)
-        if (len_trim(err1) == 0 .and. len_trim(err2) == 0 .and. &
-            len_trim(err3) == 0 .and. m >= 0_c_int64_t .and. &
-            n >= 0_c_int64_t .and. p >= 0_c_int64_t) then
-            context%symbols(symbol_index)%allocatable_static_size = int(m*n*p)
-        end if
-    end subroutine record_allocatable_static_size_3d
-
-    subroutine record_allocatable_static_size_4d(arena, size_index1, size_index2, &
-                                                 size_index3, size_index4, symbol_index, context)
-        ! Remember the total rank-4 element count when all four extents are
-        ! compile-time constants. Runtime-shaped owners retain zero and use
-        ! their descriptor extents for SIZE and whole-copy operations.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: size_index1, size_index2, size_index3, size_index4
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        integer(c_int64_t) :: m, n, p, q
-        character(len=:), allocatable :: err1, err2, err3, err4
-
-        context%symbols(symbol_index)%allocatable_static_size = 0
-        call eval_i32_constant(arena, size_index1, context, m, err1)
-        call eval_i32_constant(arena, size_index2, context, n, err2)
-        call eval_i32_constant(arena, size_index3, context, p, err3)
-        call eval_i32_constant(arena, size_index4, context, q, err4)
-        if (len_trim(err1) == 0 .and. len_trim(err2) == 0 .and. &
-            len_trim(err3) == 0 .and. len_trim(err4) == 0 .and. &
-            m >= 0_c_int64_t .and. n >= 0_c_int64_t .and. &
-            p >= 0_c_int64_t .and. q >= 0_c_int64_t) then
-            context%symbols(symbol_index)%allocatable_static_size = int(m*n*p*q)
-        end if
-    end subroutine record_allocatable_static_size_4d
-
     subroutine allocate_target(arena, node, name, size_index1, size_index2, &
                                size_index3, size_index4, error_msg)
         ! Extract the variable name and size expression(s). allocate parses
@@ -1497,22 +1376,6 @@ contains
         end select
     end subroutine allocate_target
 
-    subroutine lower_allocate_i32_1d(arena, size_index, symbol_index, context, &
-                                     error_msg)
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: size_index
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: n_i32, lower_i64
-
-        call lower_allocate_dimension(arena, size_index, context, n_i32, &
-                                      lower_i64, error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_allocate_i32_1d_operand(n_i32, symbol_index, context, &
-                                          error_msg, lower_i64)
-    end subroutine lower_allocate_i32_1d
-
     subroutine allocate_dimension_indices(arena, node_index, lower_index, &
                                            upper_index, error_msg)
         type(ast_arena_t), intent(in) :: arena
@@ -1596,318 +1459,102 @@ contains
                                        error_msg)) return
     end subroutine lower_allocate_dimension
 
-    subroutine lower_allocate_i32_2d(arena, size_index1, size_index2, &
-                                     symbol_index, context, error_msg)
-        ! data = malloc(M*N*4); descriptor: ptr, lower1=1, upper1=M,
-        !                                       lower2=1, upper2=N.
-        ! Convert M and N to i64 before arithmetic so the i32 values are
-        ! not consumed by the multiply before they are stored in the descriptor.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: size_index1, size_index2
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: m_i32, n_i32, m_i64, n_i64
-        type(lr_operand_desc_t) :: total_i64, data_ptr, descriptor
-        type(lr_operand_desc_t) :: extents_i64(2)
-
-        call lower_i32_expression(arena, size_index1, context, m_i32, error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_liric_i32_to_i64(context%session, m_i32, m_i64, error_msg)) &
-            return
-        call lower_i32_expression(arena, size_index2, context, n_i32, error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_liric_i32_to_i64(context%session, n_i32, n_i64, error_msg)) &
-            return
-
-        ! count = M * N; the element size goes to the runtime separately so
-        ! the byte product is formed and range-checked there (#428).
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, m_i64, n_i64, &
-                total_i64, error_msg)) return
-        if (.not. emit_malloc(context%session, total_i64, data_ptr, error_msg, &
-                elem_size=i64_immediate(context%session, &
-                    allocatable_elem_size( &
-                        context%symbols(symbol_index)%value_kind)))) return
-
-        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
-        if (.not. emit_ptr_store(context%session, data_ptr, descriptor, &
-                error_msg)) return
-        ! Unit lower bounds with extents M and N, plus column-major strides.
-        extents_i64(1) = m_i64
-        extents_i64(2) = n_i64
-        call emit_alloc_desc_allocate_shape(context, descriptor, &
-            context%symbols(symbol_index)%value_kind, 2, extents_i64, error_msg)
-    end subroutine lower_allocate_i32_2d
-
-    subroutine lower_allocate_i32_3d(arena, size_index1, size_index2, size_index3, &
-                                     symbol_index, context, error_msg)
-        ! data = malloc(M*N*P*element_size); descriptor carries all three
-        ! unit-lower-bound extents and contiguous column-major strides.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: size_index1, size_index2, size_index3
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: m_i32, n_i32, p_i32
-        type(lr_operand_desc_t) :: m_i64, n_i64, p_i64, total_i64
-        type(lr_operand_desc_t) :: mn_i64, data_ptr, descriptor
-        type(lr_operand_desc_t) :: extents_i64(3)
-
-        call lower_i32_expression(arena, size_index1, context, m_i32, error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_i32_expression(arena, size_index2, context, n_i32, error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_i32_expression(arena, size_index3, context, p_i32, error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_liric_i32_to_i64(context%session, m_i32, m_i64, error_msg)) &
-            return
-        if (.not. emit_liric_i32_to_i64(context%session, n_i32, n_i64, error_msg)) &
-            return
-        if (.not. emit_liric_i32_to_i64(context%session, p_i32, p_i64, error_msg)) &
-            return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, m_i64, n_i64, &
-                mn_i64, error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, mn_i64, p_i64, &
-                total_i64, error_msg)) return
-        if (.not. emit_malloc(context%session, total_i64, data_ptr, error_msg, &
-                elem_size=i64_immediate(context%session, &
-                    allocatable_elem_size(context%symbols(symbol_index)%value_kind)))) &
-            return
-
-        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
-        if (.not. emit_ptr_store(context%session, data_ptr, descriptor, error_msg)) &
-            return
-        extents_i64(1) = m_i64
-        extents_i64(2) = n_i64
-        extents_i64(3) = p_i64
-        call emit_alloc_desc_allocate_shape(context, descriptor, &
-            context%symbols(symbol_index)%value_kind, 3, extents_i64, error_msg)
-    end subroutine lower_allocate_i32_3d
-
-    subroutine lower_allocate_i32_4d(arena, size_index1, size_index2, size_index3, &
-                                     size_index4, symbol_index, context, error_msg)
-        ! data = malloc(M*N*P*Q*element_size); descriptor carries all four
-        ! unit-lower-bound extents and contiguous column-major strides.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: size_index1, size_index2, size_index3, size_index4
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: m_i32, n_i32, p_i32, q_i32
-        type(lr_operand_desc_t) :: m_i64, n_i64, p_i64, q_i64, total_i64
-        type(lr_operand_desc_t) :: mn_i64, mnp_i64, data_ptr, descriptor
-        type(lr_operand_desc_t) :: extents_i64(4)
-
-        call lower_i32_expression(arena, size_index1, context, m_i32, error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_i32_expression(arena, size_index2, context, n_i32, error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_i32_expression(arena, size_index3, context, p_i32, error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_i32_expression(arena, size_index4, context, q_i32, error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_liric_i32_to_i64(context%session, m_i32, m_i64, error_msg)) &
-            return
-        if (.not. emit_liric_i32_to_i64(context%session, n_i32, n_i64, error_msg)) &
-            return
-        if (.not. emit_liric_i32_to_i64(context%session, p_i32, p_i64, error_msg)) &
-            return
-        if (.not. emit_liric_i32_to_i64(context%session, q_i32, q_i64, error_msg)) &
-            return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, m_i64, n_i64, &
-                mn_i64, error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, mn_i64, p_i64, &
-                mnp_i64, error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, mnp_i64, q_i64, &
-                total_i64, error_msg)) return
-        if (.not. emit_malloc(context%session, total_i64, data_ptr, error_msg, &
-                elem_size=i64_immediate(context%session, &
-                    allocatable_elem_size(context%symbols(symbol_index)%value_kind)))) &
-            return
-
-        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
-        if (.not. emit_ptr_store(context%session, data_ptr, descriptor, error_msg)) &
-            return
-        extents_i64(1) = m_i64
-        extents_i64(2) = n_i64
-        extents_i64(3) = p_i64
-        extents_i64(4) = q_i64
-        call emit_alloc_desc_allocate_shape(context, descriptor, &
-            context%symbols(symbol_index)%value_kind, 4, extents_i64, error_msg)
-    end subroutine lower_allocate_i32_4d
-
     module subroutine lower_allocate_i32_extents(extents, symbol_index, context, &
                                                  error_msg)
+        !! Allocate with unit lower bounds and the given i32 extents.
         type(lr_operand_desc_t), intent(in) :: extents(:)
         integer, intent(in) :: symbol_index
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: lowers(size(extents))
 
-        select case (size(extents))
-        case (1)
-            call lower_allocate_i32_1d_operand(extents(1), symbol_index, context, &
-                                               error_msg)
-        case (2)
-            call lower_allocate_i32_2d_operands(extents(1), extents(2), &
-                                                symbol_index, context, error_msg)
-        case (3)
-            call lower_allocate_i32_3d_operands(extents(1), extents(2), &
-                                                extents(3), symbol_index, context, &
-                                                error_msg)
-        case (4)
-            call lower_allocate_i32_4d_operands(extents(1), extents(2), &
-                                                extents(3), extents(4), &
-                                                symbol_index, context, error_msg)
-        case default
-            error_msg = 'runtime allocation supports ranks 1 to 4'
-        end select
+        lowers = i64_immediate(context%session, 1_c_int64_t)
+        call lower_allocate_shape(extents, lowers, symbol_index, context, error_msg)
     end subroutine lower_allocate_i32_extents
 
-    subroutine lower_allocate_i32_1d_operand(n_i32, symbol_index, context, &
-                                            error_msg, lower_i64)
-        type(lr_operand_desc_t), intent(in) :: n_i32
+    module subroutine lower_allocate_bounds(arena, bounds, symbol_index, context, &
+                                            error_msg)
+        !! allocate(a(b1, ..., bn)) where each bound is an upper bound or
+        !! lower:upper. Constant extents are also recorded, so later whole-array
+        !! operations can use the static element count.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: bounds(:)
         integer, intent(in) :: symbol_index
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t), intent(in), optional :: lower_i64
-        type(lr_operand_desc_t) :: n_i64, data_ptr
-        type(lr_operand_desc_t) :: descriptor
-        type(lr_operand_desc_t) :: extents_i64(1), lowers_i64(1)
+        type(lr_operand_desc_t) :: extents(size(bounds)), lowers(size(bounds))
+        integer(c_int64_t) :: extent, total
+        character(len=:), allocatable :: eval_err
+        integer :: d
 
-        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
-        if (.not. emit_liric_i32_to_i64(context%session, n_i32, n_i64, error_msg)) &
+        do d = 1, size(bounds)
+            call lower_allocate_dimension(arena, bounds(d), context, extents(d), &
+                                          lowers(d), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        call lower_allocate_shape(extents, lowers, symbol_index, context, error_msg)
+        if (len_trim(error_msg) > 0) return
+        ! Only plain constant upper bounds give a static size; explicit lower
+        ! bounds keep the descriptor authoritative.
+        total = 1
+        do d = 1, size(bounds)
+            call eval_i32_constant(arena, bounds(d), context, extent, eval_err)
+            if (len_trim(eval_err) > 0 .or. extent < 0_c_int64_t) then
+                total = 0
+                exit
+            end if
+            total = total*extent
+        end do
+        context%symbols(symbol_index)%allocatable_static_size = int(total)
+    end subroutine lower_allocate_bounds
+
+    subroutine lower_allocate_shape(extents_i32, lowers_i64, symbol_index, &
+                                    context, error_msg)
+        !! data = malloc(prod(extents) elements); the descriptor gets the data
+        !! pointer, lower bounds, extents and column-major strides. The element
+        !! count and size go to the runtime separately, which forms and
+        !! range-checks the byte product (#428).
+        type(lr_operand_desc_t), intent(in) :: extents_i32(:), lowers_i64(:)
+        integer, intent(in) :: symbol_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: extents_i64(size(extents_i32)), total, product
+        type(lr_operand_desc_t) :: data_ptr, descriptor
+        integer :: d
+
+        if (size(extents_i32) < 1 .or. size(extents_i32) > 7) then
+            error_msg = 'allocation supports ranks 1 to 7'
             return
-        ! The element count and the element size go to the runtime separately,
-        ! so the product is formed and range-checked there (#428). The former
-        ! i32 multiply here silently wrapped for a large extent.
-        if (.not. emit_malloc(context%session, n_i64, data_ptr, error_msg, &
-                elem_size=i64_immediate(context%session, &
-                    int(allocatable_elem_size( &
-                        context%symbols(symbol_index)%value_kind), &
-                        c_int64_t)))) return
-
+        end if
+        do d = 1, size(extents_i32)
+            if (.not. emit_liric_i32_to_i64(context%session, extents_i32(d), &
+                    extents_i64(d), error_msg)) return
+        end do
+        total = extents_i64(1)
+        do d = 2, size(extents_i64)
+            product = total
+            if (.not. emit_i64_binary(context%session, LR_OP_MUL, product, &
+                    extents_i64(d), total, error_msg)) return
+        end do
+        if (.not. emit_malloc(context%session, total, data_ptr, error_msg, &
+                elem_size=i64_immediate(context%session, int(allocatable_elem_size( &
+                    context%symbols(symbol_index)%value_kind), c_int64_t)))) return
+        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
         if (.not. emit_ptr_store(context%session, data_ptr, descriptor, &
                 error_msg)) return
-        extents_i64(1) = n_i64
-        lowers_i64(1) = i64_immediate(context%session, 1_c_int64_t)
-        if (present(lower_i64)) lowers_i64(1) = lower_i64
         call emit_alloc_desc_allocate_shape(context, descriptor, &
-            context%symbols(symbol_index)%value_kind, 1, extents_i64, error_msg, &
-            lowers_i64=lowers_i64)
-    end subroutine lower_allocate_i32_1d_operand
+            context%symbols(symbol_index)%value_kind, size(extents_i64), &
+            extents_i64, error_msg, lowers_i64=lowers_i64)
+    end subroutine lower_allocate_shape
 
-    subroutine lower_allocate_i32_2d_operands(m_i32, n_i32, symbol_index, &
-                                              context, error_msg)
-        ! Runtime-shape counterpart of lower_allocate_i32_2d: m_i32 and n_i32
-        ! have already been read from an array descriptor, so no AST bound is
-        ! available to lower here.
-        type(lr_operand_desc_t), intent(in) :: m_i32, n_i32
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: m_i64, n_i64, total_i64
-        type(lr_operand_desc_t) :: data_ptr, descriptor
-        type(lr_operand_desc_t) :: extents_i64(2)
+    pure function allocate_bounds(b1, b2, b3, b4) result(bounds)
+        !! The bound nodes of up to four ALLOCATE dimensions, 0 for absent.
+        integer, intent(in) :: b1, b2, b3, b4
+        integer, allocatable :: bounds(:)
 
-        if (.not. emit_liric_i32_to_i64(context%session, m_i32, m_i64, &
-                error_msg)) return
-        if (.not. emit_liric_i32_to_i64(context%session, n_i32, n_i64, &
-                error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, m_i64, n_i64, &
-                total_i64, error_msg)) return
-        if (.not. emit_malloc(context%session, total_i64, data_ptr, error_msg, &
-                elem_size=i64_immediate(context%session, &
-                    allocatable_elem_size( &
-                        context%symbols(symbol_index)%value_kind)))) return
+        bounds = pack([b1, b2, b3, b4], [b1, b2, b3, b4] > 0)
+    end function allocate_bounds
 
-        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
-        if (.not. emit_ptr_store(context%session, data_ptr, descriptor, &
-                error_msg)) return
-        extents_i64(1) = m_i64
-        extents_i64(2) = n_i64
-        call emit_alloc_desc_allocate_shape(context, descriptor, &
-            context%symbols(symbol_index)%value_kind, 2, extents_i64, error_msg)
-    end subroutine lower_allocate_i32_2d_operands
-
-    subroutine lower_allocate_i32_3d_operands(m_i32, n_i32, p_i32, symbol_index, &
-                                              context, error_msg)
-        ! Runtime-shape counterpart of lower_allocate_i32_3d. The extents have
-        ! already been read from an owner descriptor, so no AST bounds exist.
-        type(lr_operand_desc_t), intent(in) :: m_i32, n_i32, p_i32
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: m_i64, n_i64, p_i64, mn_i64, total_i64
-        type(lr_operand_desc_t) :: data_ptr, descriptor
-        type(lr_operand_desc_t) :: extents_i64(3)
-
-        if (.not. emit_liric_i32_to_i64(context%session, m_i32, m_i64, &
-                error_msg)) return
-        if (.not. emit_liric_i32_to_i64(context%session, n_i32, n_i64, &
-                error_msg)) return
-        if (.not. emit_liric_i32_to_i64(context%session, p_i32, p_i64, &
-                error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, m_i64, n_i64, &
-                mn_i64, error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, mn_i64, p_i64, &
-                total_i64, error_msg)) return
-        if (.not. emit_malloc(context%session, total_i64, data_ptr, error_msg, &
-                elem_size=i64_immediate(context%session, &
-                    allocatable_elem_size(context%symbols(symbol_index)%value_kind)))) &
-            return
-
-        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
-        if (.not. emit_ptr_store(context%session, data_ptr, descriptor, error_msg)) &
-            return
-        extents_i64(1) = m_i64
-        extents_i64(2) = n_i64
-        extents_i64(3) = p_i64
-        call emit_alloc_desc_allocate_shape(context, descriptor, &
-            context%symbols(symbol_index)%value_kind, 3, extents_i64, error_msg)
-    end subroutine lower_allocate_i32_3d_operands
-
-    subroutine lower_allocate_i32_4d_operands(m_i32, n_i32, p_i32, q_i32, &
-                                              symbol_index, context, error_msg)
-        ! Runtime-shape counterpart of lower_allocate_i32_4d. The extents have
-        ! already been read from an owner descriptor, so no AST bounds exist.
-        type(lr_operand_desc_t), intent(in) :: m_i32, n_i32, p_i32, q_i32
-        integer, intent(in) :: symbol_index
-        type(lowering_context_t), intent(inout) :: context
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: m_i64, n_i64, p_i64, q_i64
-        type(lr_operand_desc_t) :: mn_i64, mnp_i64, total_i64
-        type(lr_operand_desc_t) :: data_ptr, descriptor
-        type(lr_operand_desc_t) :: extents_i64(4)
-
-        if (.not. emit_liric_i32_to_i64(context%session, m_i32, m_i64, &
-                error_msg)) return
-        if (.not. emit_liric_i32_to_i64(context%session, n_i32, n_i64, &
-                error_msg)) return
-        if (.not. emit_liric_i32_to_i64(context%session, p_i32, p_i64, &
-                error_msg)) return
-        if (.not. emit_liric_i32_to_i64(context%session, q_i32, q_i64, &
-                error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, m_i64, n_i64, &
-                mn_i64, error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, mn_i64, p_i64, &
-                mnp_i64, error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, mnp_i64, q_i64, &
-                total_i64, error_msg)) return
-        if (.not. emit_malloc(context%session, total_i64, data_ptr, error_msg, &
-                elem_size=i64_immediate(context%session, &
-                    allocatable_elem_size(context%symbols(symbol_index)%value_kind)))) &
-            return
-
-        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
-        if (.not. emit_ptr_store(context%session, data_ptr, descriptor, error_msg)) &
-            return
-        extents_i64(1) = m_i64
-        extents_i64(2) = n_i64
-        extents_i64(3) = p_i64
-        extents_i64(4) = q_i64
-        call emit_alloc_desc_allocate_shape(context, descriptor, &
-            context%symbols(symbol_index)%value_kind, 4, extents_i64, error_msg)
-    end subroutine lower_allocate_i32_4d_operands
 
     subroutine lower_allocatable_constructor_assignment(arena, ctor, symbol_index, &
                                                        context, error_msg)
@@ -2184,9 +1831,8 @@ contains
                     context%symbols(symbol_index)%allocatable_descriptor_address, &
                     target_data, error_msg)) return
             if (.not. emit_free(context%session, target_data, error_msg)) return
-            call lower_allocate_i32_1d_operand( &
-                i32_immediate(context%session, 0_c_int64_t), symbol_index, &
-                context, error_msg)
+            call lower_allocate_i32_extents([i32_immediate(context%session, 0_c_int64_t)], &
+                symbol_index, context, error_msg)
             if (len_trim(error_msg) > 0) return
             context%symbols(symbol_index)%allocatable_static_size = 0
             handled = .true.
@@ -2236,12 +1882,10 @@ contains
 
     subroutine lower_allocatable_runtime_whole_copy(arena, node, target_sym, &
                                                     context, handled, error_msg)
-        ! a = b where b is a separately allocated rank-1 intrinsic array whose
-        ! extent is present only in its descriptor. Reallocate a from b's
-        ! runtime extent, then copy b through a counted loop. Keep this path
-        ! separate from the compile-time expression machinery: it is one
-        ! concrete whole-copy form, and unsupported RHS patterns still reach
-        ! their existing diagnostics.
+        ! a = b for a separately allocated intrinsic array b whose shape is
+        ! present only in its descriptor: a is reallocated with b's bounds
+        ! (F2023 10.2.1.3) and b is copied in one loop. Other right-hand sides
+        ! keep their own paths.
         type(ast_arena_t), intent(in) :: arena
         type(assignment_node), intent(in) :: node
         integer, intent(in) :: target_sym
@@ -2249,559 +1893,83 @@ contains
         logical, intent(out) :: handled
         character(len=:), allocatable, intent(out) :: error_msg
         character(len=:), allocatable :: source_name
-        integer :: source_sym, vk
-        type(lr_operand_desc_t) :: source_extent, descriptor, data_ptr
-        type(lr_operand_desc_t) :: entry_idx, header_idx, backedge_idx
-        type(lr_operand_desc_t) :: condition, element, next_idx
-        type(lr_operand_desc_t) :: idx64, byte_offset, element_addr
-        integer(c_int32_t) :: entry_block, header_block, body_block, &
-            latch_block, exit_block, idx_vreg
+        integer :: source_sym, vk, rank, d
+        type(lr_operand_desc_t) :: extents(7), lowers(7), data_ptr, total, partial
+        type(lr_operand_desc_t) :: element
+        type(index_loop_t) :: loop
 
         handled = .false.
         call set_empty(error_msg)
         if (.not. node_exists(arena, node%value_index)) return
-        if (context%symbols(target_sym)%array_rank == 2) then
-            call lower_allocatable_runtime_rank2_copy(arena, node, target_sym, &
-                context, handled, error_msg)
-            return
+        if (is_identifier(arena, node%value_index)) then
+            call get_identifier_name(arena, node%value_index, source_name, &
+                                     error_msg)
+            if (len_trim(error_msg) > 0) return
+        else
+            select type (rhs => arena%entries(node%value_index)%node)
+            type is (call_or_subscript_node)
+                if (.not. allocated(rhs%name)) return
+                if (allocated(rhs%arg_indices)) then
+                    if (size(rhs%arg_indices) /= 0) return
+                end if
+                source_name = rhs%name
+            class default
+                return
+            end select
         end if
-        if (context%symbols(target_sym)%array_rank == 3) then
-            call lower_allocatable_runtime_rank3_copy(arena, node, target_sym, &
-                context, handled, error_msg)
-            return
-        end if
-        if (context%symbols(target_sym)%array_rank == 4) then
-            call lower_allocatable_runtime_rank4_copy(arena, node, target_sym, &
-                context, handled, error_msg)
-            return
-        end if
-        if (.not. is_identifier(arena, node%value_index)) return
-        if (context%symbols(target_sym)%array_rank /= 1) return
+        rank = context%symbols(target_sym)%array_rank
+        if (rank < 1 .or. rank > 7) return
         vk = context%symbols(target_sym)%value_kind
         if (vk /= VALUE_I32 .and. vk /= VALUE_F32 .and. vk /= VALUE_F64 .and. &
             vk /= VALUE_LOGICAL) return
-
-        call get_identifier_name(arena, node%value_index, source_name, error_msg)
-        if (len_trim(error_msg) > 0) return
         source_sym = find_symbol_compat(context, source_name)
-        if (source_sym <= 0) return
+        if (source_sym <= 0 .or. source_sym == target_sym) return
         if (.not. context%symbols(source_sym)%is_allocatable) return
-        if (context%symbols(source_sym)%array_rank /= 1) return
+        if (context%symbols(source_sym)%array_rank /= rank) return
         if (context%symbols(source_sym)%value_kind /= vk) return
         if (context%symbols(source_sym)%allocatable_static_size > 0) return
-        if (source_sym == target_sym) return
-
-        call allocatable_descriptor_extent_i32(context, source_sym, 1, &
-                                               source_extent, error_msg)
-        if (len_trim(error_msg) > 0) return
-        descriptor = context%symbols(target_sym)%allocatable_descriptor_address
-        if (.not. emit_ptr_load(context%session, descriptor, data_ptr, error_msg)) &
-            return
-        if (.not. emit_free(context%session, data_ptr, error_msg)) return
-        call lower_allocate_i32_1d_operand(source_extent, target_sym, context, &
-                                            error_msg)
-        if (len_trim(error_msg) > 0) return
-        context%symbols(target_sym)%allocatable_static_size = 0
-
-        if (.not. emit_ptr_load(context%session, descriptor, data_ptr, error_msg)) &
-            return
-        entry_idx = i32_immediate(context%session, 0_c_int64_t)
-        entry_block = context%current_block_id
-        header_block = create_liric_block(context%session)
-        body_block = create_liric_block(context%session)
-        latch_block = create_liric_block(context%session)
-        exit_block = create_liric_block(context%session)
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, header_block, error_msg)) return
-        context%current_block_id = header_block
-        context%current_block_terminated = .false.
-        idx_vreg = reserve_i32_vreg(context%session)
-        if (idx_vreg == 0_c_int32_t) idx_vreg = reserve_i32_vreg(context%session)
-        if (idx_vreg <= 0_c_int32_t) then
-            error_msg = 'LIRIC could not reserve a positive backedge vreg'
-            return
+        if (rank > 1) then
+            if (context%symbols(target_sym)%allocatable_descriptor_address%kind == &
+                LR_OP_KIND_GLOBAL) return
+            if (context%symbols(source_sym)%allocatable_descriptor_address%kind == &
+                LR_OP_KIND_GLOBAL) return
         end if
-        backedge_idx = i32_vreg(context%session, idx_vreg)
-        if (.not. emit_liric_i32_phi(context%session, entry_idx, entry_block, &
-                backedge_idx, latch_block, header_idx, error_msg)) return
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, header_idx, &
-                source_extent, condition, error_msg)) return
-        if (.not. emit_liric_condbr(context%session, condition, body_block, &
-                exit_block, error_msg)) return
 
-        if (.not. set_liric_block(context%session, body_block, error_msg)) return
-        context%current_block_id = body_block
-        context%current_block_terminated = .false.
-        call load_alloc_element_runtime(context, source_sym, vk, header_idx, &
-                                        element, error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_liric_i32_to_i64(context%session, header_idx, idx64, &
-                error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, idx64, &
-                i64_immediate(context%session, allocatable_elem_size(vk)), &
-                byte_offset, error_msg)) return
-        if (.not. emit_ptr_offset_dyn(context%session, data_ptr, byte_offset, &
-                element_addr, error_msg)) return
-        if (.not. emit_allocatable_element_store(context, vk, element, &
-                                                 element_addr, error_msg)) return
-        if (.not. emit_liric_br(context%session, latch_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, latch_block, error_msg)) return
-        context%current_block_id = latch_block
-        context%current_block_terminated = .false.
-        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, header_idx, &
-                i32_immediate(context%session, 1_c_int64_t), idx_vreg, next_idx, &
-                error_msg)) return
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, exit_block, error_msg)) return
-        context%current_block_id = exit_block
-        context%current_block_terminated = .false.
+        do d = 1, rank
+            call allocatable_descriptor_extent_i32(context, source_sym, d, &
+                                                   extents(d), error_msg)
+            if (len_trim(error_msg) > 0) return
+            call emit_alloc_desc_load_lower(context, &
+                context%symbols(source_sym)%allocatable_descriptor_address, d, &
+                lowers(d), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
         handled = .true.
-        call set_empty(error_msg)
-    end subroutine lower_allocatable_runtime_whole_copy
-
-    subroutine lower_allocatable_runtime_rank2_copy(arena, node, target_sym, &
-                                                    context, handled, error_msg)
-        ! Copy a separate rank-2 intrinsic allocatable whose two extents are
-        ! available only in the RHS descriptor. The target is resized before a
-        ! bounded column-major loop copies the source. This intentionally does
-        ! not cover global descriptors, components, aliases, or unsupported
-        ! kinds; those continue through the existing diagnostic paths.
-        type(ast_arena_t), intent(in) :: arena
-        type(assignment_node), intent(in) :: node
-        integer, intent(in) :: target_sym
-        type(lowering_context_t), intent(inout) :: context
-        logical, intent(out) :: handled
-        character(len=:), allocatable, intent(out) :: error_msg
-        character(len=:), allocatable :: source_name
-        integer :: source_sym, vk
-        type(lr_operand_desc_t) :: extent1, extent2, descriptor, data_ptr
-        type(lr_operand_desc_t) :: source_data, target_data, idx64, byte_offset
-        type(lr_operand_desc_t) :: source_addr, target_addr
-        type(lr_operand_desc_t) :: entry_j, header_j, backedge_j, next_j
-        type(lr_operand_desc_t) :: entry_i, header_i, backedge_i, next_i
-        type(lr_operand_desc_t) :: column_offset, linear_index, value, condition
-        type(lr_operand_desc_t) :: one
-        integer(c_int32_t) :: outer_entry, outer_header, outer_body, outer_latch
-        integer(c_int32_t) :: outer_exit, inner_header, inner_body
-        integer(c_int32_t) :: i_vreg, j_vreg
-
-        handled = .false.
-        call set_empty(error_msg)
-        if (.not. node_exists(arena, node%value_index)) return
-        if (is_identifier(arena, node%value_index)) then
-            call get_identifier_name(arena, node%value_index, source_name, &
-                                     error_msg)
-        else
-            select type (rhs => arena%entries(node%value_index)%node)
-            type is (call_or_subscript_node)
-                if (.not. allocated(rhs%name)) then
-                    return
-                end if
-                if (allocated(rhs%arg_indices)) then
-                    if (size(rhs%arg_indices) /= 0) then
-                        return
-                    end if
-                end if
-                source_name = rhs%name
-            class default
-                return
-            end select
-        end if
-        if (len_trim(error_msg) > 0) return
-
-        vk = context%symbols(target_sym)%value_kind
-        if (vk /= VALUE_I32 .and. vk /= VALUE_F32 .and. &
-            vk /= VALUE_F64 .and. vk /= VALUE_LOGICAL) return
-        if (context%symbols(target_sym)%allocatable_descriptor_address%kind == &
-            LR_OP_KIND_GLOBAL) return
-
-        source_sym = find_symbol_compat(context, source_name)
-        if (source_sym <= 0) return
-        if (.not. context%symbols(source_sym)%is_allocatable) return
-        if (context%symbols(source_sym)%array_rank /= 2) return
-        if (context%symbols(source_sym)%value_kind /= vk) return
-        if (context%symbols(source_sym)%allocatable_static_size > 0) return
-        if (source_sym == target_sym) return
-        if (context%symbols(source_sym)%allocatable_descriptor_address%kind == &
-            LR_OP_KIND_GLOBAL) return
-
-        call allocatable_descriptor_extent_i32(context, source_sym, 1, extent1, &
-                                               error_msg)
-        if (len_trim(error_msg) > 0) return
-        call allocatable_descriptor_extent_i32(context, source_sym, 2, extent2, &
-                                               error_msg)
-        if (len_trim(error_msg) > 0) return
-
-        descriptor = context%symbols(target_sym)%allocatable_descriptor_address
-        if (.not. emit_ptr_load(context%session, descriptor, data_ptr, error_msg)) &
-            return
-        if (.not. emit_free(context%session, data_ptr, error_msg)) return
-        call lower_allocate_i32_2d_operands(extent1, extent2, target_sym, &
-                                             context, error_msg)
-        if (len_trim(error_msg) > 0) return
-        context%symbols(target_sym)%allocatable_static_size = 0
-
-        one = i32_immediate(context%session, 1_c_int64_t)
-        entry_j = i32_immediate(context%session, 0_c_int64_t)
-        outer_entry = context%current_block_id
-        outer_header = create_liric_block(context%session)
-        outer_body = create_liric_block(context%session)
-        outer_latch = create_liric_block(context%session)
-        outer_exit = create_liric_block(context%session)
-        inner_header = create_liric_block(context%session)
-        inner_body = create_liric_block(context%session)
-        if (.not. emit_liric_br(context%session, outer_header, error_msg)) return
-
-        if (.not. enter_liric_block(context, outer_header, error_msg)) return
-        j_vreg = reserve_i32_vreg(context%session)
-        if (j_vreg <= 0_c_int32_t) then
-            error_msg = 'LIRIC could not reserve the rank-2 column loop vreg'
-            return
-        end if
-        backedge_j = i32_vreg(context%session, j_vreg)
-        if (.not. emit_liric_i32_phi(context%session, entry_j, outer_entry, &
-                backedge_j, outer_latch, header_j, error_msg)) return
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, header_j, &
-                extent2, condition, error_msg)) return
-        if (.not. emit_liric_condbr(context%session, condition, outer_body, &
-                outer_exit, error_msg)) return
-
-        if (.not. enter_liric_block(context, outer_body, error_msg)) return
-        entry_i = i32_immediate(context%session, 0_c_int64_t)
-        if (.not. emit_liric_br(context%session, inner_header, error_msg)) return
-
-        if (.not. enter_liric_block(context, inner_header, error_msg)) return
-        i_vreg = reserve_i32_vreg(context%session)
-        if (i_vreg <= 0_c_int32_t) then
-            error_msg = 'LIRIC could not reserve the rank-2 row loop vreg'
-            return
-        end if
-        backedge_i = i32_vreg(context%session, i_vreg)
-        if (.not. emit_liric_i32_phi(context%session, entry_i, outer_body, &
-                backedge_i, inner_body, header_i, error_msg)) return
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, header_i, &
-                extent1, condition, error_msg)) return
-        if (.not. emit_liric_condbr(context%session, condition, inner_body, &
-                outer_latch, error_msg)) return
-
-        if (.not. enter_liric_block(context, inner_body, error_msg)) return
-        if (.not. emit_i32_binary(context%session, LR_OP_MUL, header_j, extent1, &
-                column_offset, error_msg)) return
-        if (.not. emit_i32_binary(context%session, LR_OP_ADD, header_i, &
-                column_offset, linear_index, error_msg)) return
-        if (.not. emit_ptr_load(context%session, &
-                context%symbols(source_sym)%allocatable_descriptor_address, &
-                source_data, error_msg)) return
         if (.not. emit_ptr_load(context%session, &
                 context%symbols(target_sym)%allocatable_descriptor_address, &
-                target_data, error_msg)) return
-        if (.not. emit_liric_i32_to_i64(context%session, linear_index, idx64, &
-                error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, idx64, &
-                i64_immediate(context%session, allocatable_elem_size(vk)), &
-                byte_offset, error_msg)) return
-        if (.not. emit_ptr_offset_dyn(context%session, source_data, byte_offset, &
-                source_addr, error_msg)) return
-        if (.not. emit_allocatable_element_load(context, vk, source_addr, value, &
-                error_msg)) return
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_ptr_offset_dyn(context%session, target_data, byte_offset, &
-                target_addr, error_msg)) return
-        if (.not. emit_allocatable_element_store(context, vk, value, target_addr, &
-                error_msg)) return
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, header_i, one, &
-                i_vreg, next_i, error_msg)) return
-        if (.not. emit_liric_br(context%session, inner_header, error_msg)) return
-
-        if (.not. enter_liric_block(context, outer_latch, error_msg)) return
-        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, header_j, one, &
-                j_vreg, next_j, error_msg)) return
-        if (.not. emit_liric_br(context%session, outer_header, error_msg)) return
-
-        if (.not. enter_liric_block(context, outer_exit, error_msg)) return
-        handled = .true.
-        call set_empty(error_msg)
-    end subroutine lower_allocatable_runtime_rank2_copy
-
-    subroutine lower_allocatable_runtime_rank3_copy(arena, node, target_sym, &
-                                                    context, handled, error_msg)
-        ! Copy a separate rank-3 intrinsic allocatable whose three extents are
-        ! available only in the RHS descriptor.  The contiguous descriptor ABI
-        ! makes a single linear loop sufficient: the target receives the full
-        ! three-dimensional shape, while both owners use the same byte order.
-        ! Components, aliases, globals, derived values, and unsupported kinds
-        ! deliberately decline this path and retain their diagnostics.
-        type(ast_arena_t), intent(in) :: arena
-        type(assignment_node), intent(in) :: node
-        integer, intent(in) :: target_sym
-        type(lowering_context_t), intent(inout) :: context
-        logical, intent(out) :: handled
-        character(len=:), allocatable, intent(out) :: error_msg
-        character(len=:), allocatable :: source_name
-        integer :: source_sym, vk
-        type(lr_operand_desc_t) :: extent1, extent2, extent3, total, total12
-        type(lr_operand_desc_t) :: descriptor, data_ptr, source_data, target_data
-        type(lr_operand_desc_t) :: entry_idx, header_idx, backedge_idx, next_idx
-        type(lr_operand_desc_t) :: condition, idx64, byte_offset
-        type(lr_operand_desc_t) :: source_addr, target_addr, value
-        integer(c_int32_t) :: entry_block, header_block, body_block, latch_block
-        integer(c_int32_t) :: exit_block, idx_vreg
-
-        handled = .false.
-        call set_empty(error_msg)
-        if (.not. node_exists(arena, node%value_index)) return
-        if (is_identifier(arena, node%value_index)) then
-            call get_identifier_name(arena, node%value_index, source_name, &
-                                     error_msg)
-        else
-            select type (rhs => arena%entries(node%value_index)%node)
-            type is (call_or_subscript_node)
-                if (.not. allocated(rhs%name)) return
-                if (allocated(rhs%arg_indices)) then
-                    if (size(rhs%arg_indices) /= 0) return
-                end if
-                source_name = rhs%name
-            class default
-                return
-            end select
-        end if
-        if (len_trim(error_msg) > 0) return
-
-        vk = context%symbols(target_sym)%value_kind
-        if (vk /= VALUE_I32 .and. vk /= VALUE_F32 .and. &
-            vk /= VALUE_F64 .and. vk /= VALUE_LOGICAL) return
-        if (context%symbols(target_sym)%allocatable_descriptor_address%kind == &
-            LR_OP_KIND_GLOBAL) return
-        source_sym = find_symbol_compat(context, source_name)
-        if (source_sym <= 0) return
-        if (.not. context%symbols(source_sym)%is_allocatable) return
-        if (context%symbols(source_sym)%array_rank /= 3) return
-        if (context%symbols(source_sym)%value_kind /= vk) return
-        if (context%symbols(source_sym)%allocatable_static_size > 0) return
-        if (source_sym == target_sym) return
-        if (context%symbols(source_sym)%allocatable_descriptor_address%kind == &
-            LR_OP_KIND_GLOBAL) return
-
-        call allocatable_descriptor_extent_i32(context, source_sym, 1, extent1, &
-                                               error_msg)
-        if (len_trim(error_msg) > 0) return
-        call allocatable_descriptor_extent_i32(context, source_sym, 2, extent2, &
-                                               error_msg)
-        if (len_trim(error_msg) > 0) return
-        call allocatable_descriptor_extent_i32(context, source_sym, 3, extent3, &
-                                               error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_i32_binary(context%session, LR_OP_MUL, extent1, extent2, &
-                total12, error_msg)) return
-        if (.not. emit_i32_binary(context%session, LR_OP_MUL, total12, extent3, &
-                total, error_msg)) return
-
-        descriptor = context%symbols(target_sym)%allocatable_descriptor_address
-        if (.not. emit_ptr_load(context%session, descriptor, data_ptr, error_msg)) &
-            return
+                data_ptr, error_msg)) return
         if (.not. emit_free(context%session, data_ptr, error_msg)) return
-        call lower_allocate_i32_3d_operands(extent1, extent2, extent3, target_sym, &
-                                             context, error_msg)
+        call lower_allocate_shape(extents(1:rank), lowers(1:rank), target_sym, &
+                                  context, error_msg)
         if (len_trim(error_msg) > 0) return
         context%symbols(target_sym)%allocatable_static_size = 0
-        if (.not. emit_ptr_load(context%session, &
-                context%symbols(source_sym)%allocatable_descriptor_address, &
-                source_data, error_msg)) return
-        if (.not. emit_ptr_load(context%session, descriptor, target_data, error_msg)) &
-            return
 
-        entry_idx = i32_immediate(context%session, 0_c_int64_t)
-        entry_block = context%current_block_id
-        header_block = create_liric_block(context%session)
-        body_block = create_liric_block(context%session)
-        latch_block = create_liric_block(context%session)
-        exit_block = create_liric_block(context%session)
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-        if (.not. enter_liric_block(context, header_block, error_msg)) return
-        idx_vreg = reserve_i32_vreg(context%session)
-        if (idx_vreg <= 0_c_int32_t) then
-            error_msg = 'LIRIC could not reserve the rank-3 whole-copy loop vreg'
-            return
-        end if
-        backedge_idx = i32_vreg(context%session, idx_vreg)
-        if (.not. emit_liric_i32_phi(context%session, entry_idx, entry_block, &
-                backedge_idx, latch_block, header_idx, error_msg)) return
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, header_idx, &
-                total, condition, error_msg)) return
-        if (.not. emit_liric_condbr(context%session, condition, body_block, &
-                exit_block, error_msg)) return
-
-        if (.not. enter_liric_block(context, body_block, error_msg)) return
-        if (.not. emit_liric_i32_to_i64(context%session, header_idx, idx64, &
-                error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, idx64, &
-                i64_immediate(context%session, allocatable_elem_size(vk)), &
-                byte_offset, error_msg)) return
-        if (.not. emit_ptr_offset_dyn(context%session, source_data, byte_offset, &
-                source_addr, error_msg)) return
-        if (.not. emit_allocatable_element_load(context, vk, source_addr, value, &
-                error_msg)) return
-        if (.not. emit_ptr_offset_dyn(context%session, target_data, byte_offset, &
-                target_addr, error_msg)) return
-        if (.not. emit_allocatable_element_store(context, vk, value, target_addr, &
-                error_msg)) return
-        if (.not. emit_liric_br(context%session, latch_block, error_msg)) return
-
-        if (.not. enter_liric_block(context, latch_block, error_msg)) return
-        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, header_idx, &
-                i32_immediate(context%session, 1_c_int64_t), idx_vreg, next_idx, &
-                error_msg)) return
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-
-        if (.not. enter_liric_block(context, exit_block, error_msg)) return
-        handled = .true.
-        call set_empty(error_msg)
-    end subroutine lower_allocatable_runtime_rank3_copy
-
-    subroutine lower_allocatable_runtime_rank4_copy(arena, node, target_sym, &
-                                                    context, handled, error_msg)
-        ! Copy a separate rank-4 intrinsic allocatable whose four extents are
-        ! available only in the RHS descriptor. The contiguous descriptor ABI
-        ! makes a single linear loop sufficient: the target receives the full
-        ! four-dimensional shape, while both owners use the same byte order.
-        ! Components, aliases, globals, derived values, and unsupported kinds
-        ! deliberately decline this path and retain their diagnostics.
-        type(ast_arena_t), intent(in) :: arena
-        type(assignment_node), intent(in) :: node
-        integer, intent(in) :: target_sym
-        type(lowering_context_t), intent(inout) :: context
-        logical, intent(out) :: handled
-        character(len=:), allocatable, intent(out) :: error_msg
-        character(len=:), allocatable :: source_name
-        integer :: source_sym, vk
-        type(lr_operand_desc_t) :: extent1, extent2, extent3, extent4
-        type(lr_operand_desc_t) :: total12, total123, total
-        type(lr_operand_desc_t) :: descriptor, data_ptr, source_data, target_data
-        type(lr_operand_desc_t) :: entry_idx, header_idx, backedge_idx, next_idx
-        type(lr_operand_desc_t) :: condition, idx64, byte_offset
-        type(lr_operand_desc_t) :: source_addr, target_addr, value
-        integer(c_int32_t) :: entry_block, header_block, body_block, latch_block
-        integer(c_int32_t) :: exit_block, idx_vreg
-
-        handled = .false.
-        call set_empty(error_msg)
-        if (.not. node_exists(arena, node%value_index)) return
-        if (is_identifier(arena, node%value_index)) then
-            call get_identifier_name(arena, node%value_index, source_name, &
-                                     error_msg)
-        else
-            select type (rhs => arena%entries(node%value_index)%node)
-            type is (call_or_subscript_node)
-                if (.not. allocated(rhs%name)) return
-                if (allocated(rhs%arg_indices)) then
-                    if (size(rhs%arg_indices) /= 0) return
-                end if
-                source_name = rhs%name
-            class default
-                return
-            end select
-        end if
+        total = extents(1)
+        do d = 2, rank
+            partial = total
+            if (.not. emit_i32_binary(context%session, LR_OP_MUL, partial, &
+                    extents(d), total, error_msg)) return
+        end do
+        call begin_index_loop(context, total, loop, error_msg)
         if (len_trim(error_msg) > 0) return
-
-        vk = context%symbols(target_sym)%value_kind
-        if (vk /= VALUE_I32 .and. vk /= VALUE_F32 .and. &
-            vk /= VALUE_F64 .and. vk /= VALUE_LOGICAL) return
-        if (context%symbols(target_sym)%allocatable_descriptor_address%kind == &
-            LR_OP_KIND_GLOBAL) return
-        source_sym = find_symbol_compat(context, source_name)
-        if (source_sym <= 0) return
-        if (.not. context%symbols(source_sym)%is_allocatable) return
-        if (context%symbols(source_sym)%array_rank /= 4) return
-        if (context%symbols(source_sym)%value_kind /= vk) return
-        if (context%symbols(source_sym)%allocatable_static_size > 0) return
-        if (source_sym == target_sym) return
-        if (context%symbols(source_sym)%allocatable_descriptor_address%kind == &
-            LR_OP_KIND_GLOBAL) return
-
-        call allocatable_descriptor_extent_i32(context, source_sym, 1, extent1, &
-                                               error_msg)
+        call load_array_element_at_operand(context, source_sym, loop%index, &
+                                           element, error_msg)
         if (len_trim(error_msg) > 0) return
-        call allocatable_descriptor_extent_i32(context, source_sym, 2, extent2, &
-                                               error_msg)
+        call store_array_element_at_operand(context, target_sym, loop%index, &
+                                            element, error_msg)
         if (len_trim(error_msg) > 0) return
-        call allocatable_descriptor_extent_i32(context, source_sym, 3, extent3, &
-                                               error_msg)
-        if (len_trim(error_msg) > 0) return
-        call allocatable_descriptor_extent_i32(context, source_sym, 4, extent4, &
-                                               error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_i32_binary(context%session, LR_OP_MUL, extent1, extent2, &
-                total12, error_msg)) return
-        if (.not. emit_i32_binary(context%session, LR_OP_MUL, total12, extent3, &
-                total123, error_msg)) return
-        if (.not. emit_i32_binary(context%session, LR_OP_MUL, total123, extent4, &
-                total, error_msg)) return
-
-        descriptor = context%symbols(target_sym)%allocatable_descriptor_address
-        if (.not. emit_ptr_load(context%session, descriptor, data_ptr, error_msg)) &
-            return
-        if (.not. emit_free(context%session, data_ptr, error_msg)) return
-        call lower_allocate_i32_4d_operands(extent1, extent2, extent3, extent4, &
-                                             target_sym, context, error_msg)
-        if (len_trim(error_msg) > 0) return
-        context%symbols(target_sym)%allocatable_static_size = 0
-        if (.not. emit_ptr_load(context%session, &
-                context%symbols(source_sym)%allocatable_descriptor_address, &
-                source_data, error_msg)) return
-        if (.not. emit_ptr_load(context%session, descriptor, target_data, error_msg)) &
-            return
-
-        entry_idx = i32_immediate(context%session, 0_c_int64_t)
-        entry_block = context%current_block_id
-        header_block = create_liric_block(context%session)
-        body_block = create_liric_block(context%session)
-        latch_block = create_liric_block(context%session)
-        exit_block = create_liric_block(context%session)
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-        if (.not. enter_liric_block(context, header_block, error_msg)) return
-        idx_vreg = reserve_i32_vreg(context%session)
-        if (idx_vreg <= 0_c_int32_t) then
-            error_msg = 'LIRIC could not reserve the rank-4 whole-copy loop vreg'
-            return
-        end if
-        backedge_idx = i32_vreg(context%session, idx_vreg)
-        if (.not. emit_liric_i32_phi(context%session, entry_idx, entry_block, &
-                backedge_idx, latch_block, header_idx, error_msg)) return
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, header_idx, &
-                total, condition, error_msg)) return
-        if (.not. emit_liric_condbr(context%session, condition, body_block, &
-                exit_block, error_msg)) return
-
-        if (.not. enter_liric_block(context, body_block, error_msg)) return
-        if (.not. emit_liric_i32_to_i64(context%session, header_idx, idx64, &
-                error_msg)) return
-        if (.not. emit_i64_binary(context%session, LR_OP_MUL, idx64, &
-                i64_immediate(context%session, allocatable_elem_size(vk)), &
-                byte_offset, error_msg)) return
-        if (.not. emit_ptr_offset_dyn(context%session, source_data, byte_offset, &
-                source_addr, error_msg)) return
-        if (.not. emit_allocatable_element_load(context, vk, source_addr, value, &
-                error_msg)) return
-        if (.not. emit_ptr_offset_dyn(context%session, target_data, byte_offset, &
-                target_addr, error_msg)) return
-        if (.not. emit_allocatable_element_store(context, vk, value, target_addr, &
-                error_msg)) return
-        if (.not. emit_liric_br(context%session, latch_block, error_msg)) return
-
-        if (.not. enter_liric_block(context, latch_block, error_msg)) return
-        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, header_idx, &
-                i32_immediate(context%session, 1_c_int64_t), idx_vreg, next_idx, &
-                error_msg)) return
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-
-        if (.not. enter_liric_block(context, exit_block, error_msg)) return
-        handled = .true.
-        call set_empty(error_msg)
-    end subroutine lower_allocatable_runtime_rank4_copy
+        call end_index_loop(context, loop, error_msg)
+    end subroutine lower_allocatable_runtime_whole_copy
 
     subroutine lower_allocatable_scalar_broadcast(arena, value_index, &
                                                   symbol_index, context, error_msg)
@@ -3291,7 +2459,7 @@ contains
                 context%symbols(target_sym)%allocatable_descriptor_address, old_data, &
                 error_msg)) return
         if (.not. emit_free(context%session, old_data, error_msg)) return
-        call lower_allocate_i32_1d_operand(extent, target_sym, context, error_msg)
+        call lower_allocate_i32_extents([extent], target_sym, context, error_msg)
         if (len_trim(error_msg) > 0) return
         context%symbols(target_sym)%allocatable_static_size = result_extent
         context%symbols(target_sym)%array_size = result_extent
@@ -3502,7 +2670,7 @@ contains
             return
         if (.not. emit_free(context%session, data_ptr, error_msg)) return
         n_i32 = i32_immediate(context%session, int(n, c_int64_t))
-        call lower_allocate_i32_1d_operand(n_i32, symbol_index, context, error_msg)
+        call lower_allocate_i32_extents([n_i32], symbol_index, context, error_msg)
         if (len_trim(error_msg) > 0) return
         context%symbols(symbol_index)%allocatable_static_size = n
         call set_empty(error_msg)
@@ -4172,7 +3340,7 @@ contains
         ! Blank-fill every slot of a freshly allocated 1-D fixed-length
         ! character allocatable array, mirroring init_character_array_blanks
         ! for the fixed-size sibling. Requires a compile-time constant extent
-        ! (set by record_allocatable_static_size); a runtime-only extent
+        ! (set by lower_allocate_bounds); a runtime-only extent
         ! leaves slots as raw malloc bytes (null pointers are not guaranteed).
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: symbol_index

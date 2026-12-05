@@ -38,7 +38,6 @@ allocate_36.f90 # owner=lazy-fortran/ffc#941; reason=mold/source allocate target
 allocate_38.f90 # owner=lazy-fortran/ffc#941; reason=duplicate allocatable declaration: res
 allocate_39.f90 # owner=lazy-fortran/ffc#947; reason=real expression index does not reference an AST node
 allocate_40.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
-allocate_41.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 allocate_42.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 allocate_43.f90 # owner=lazy-fortran/ffc#954; reason=direct LIRIC session only stores numeric reference arguments
 allocate_44.f90 # owner=lazy-fortran/ffc#941; reason=mold/source allocate requires a fixed-shape source expression
@@ -1495,7 +1494,6 @@ lapack_01.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering o
 lapack_07.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 lapack_08.f90 # owner=lazy-fortran/ffc#946; reason=EQUIVALENCE subscript is not a constant expression: 1)),(x(5
 lbound_01.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
-lbound_02.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 legacy_array_sections_09.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array argument: whole-array procedure arguments are not supported
 legacy_array_sections_18.f90 # owner=lazy-fortran/ffc#954; reason=Actual argument contains too few elements in call to chunk_kernel_from_3d
 legacy_array_sections_19.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: n

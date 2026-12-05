@@ -1135,11 +1135,9 @@ contains
         context%symbols(symbol_index)%character_length = int(length_const)
 
         size_index = target%arg_indices(1)
-        call lower_allocate_i32_1d(arena, size_index, symbol_index, context, &
+        call lower_allocate_bounds(arena, [size_index], symbol_index, context, &
                                    error_msg)
         if (len_trim(error_msg) > 0) return
-        call record_allocatable_static_size(arena, size_index, symbol_index, &
-                                            context)
         call init_allocatable_character_blanks(context, symbol_index, error_msg)
         if (len_trim(error_msg) > 0) return
         handled = .true.

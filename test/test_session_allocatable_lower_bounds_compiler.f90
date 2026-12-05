@@ -27,6 +27,7 @@ subroutine case_test_session_allocatable_lower_bounds_compiler()
     if (.not. test_adjacent_empty_bounds()) passed = .false.
     if (.not. test_constructor_preserve_reset()) passed = .false.
     if (.not. test_default_bounds_control()) passed = .false.
+    if (.not. test_higher_rank_bounds()) passed = .false.
     if (.not. passed) stop 1
     print *, 'PASS: allocated rank-one bounds and assignment semantics'
 
@@ -257,5 +258,33 @@ contains
         test_default_bounds_control = expect_output_matches_gfortran(source, &
             'allocated_bounds_default_control')
     end function test_default_bounds_control
+
+    logical function test_higher_rank_bounds()
+        ! Explicit lower bounds in ALLOCATE of rank 2 and 3, in a list of
+        ! several objects, kept by reallocation on assignment, and reported
+        ! by LBOUND and UBOUND without DIM.
+        character(len=*), parameter :: source = &
+            'program higher_rank_bounds'//new_line('a')// &
+            '    implicit none'//new_line('a')// &
+            '    integer, allocatable :: a(:, :), c(:, :, :)'//new_line('a')// &
+            '    real(8), allocatable :: r(:, :), y(:, :)'//new_line('a')// &
+            '    integer :: n'//new_line('a')// &
+            '    n = 3'//new_line('a')// &
+            '    allocate(a(2:5, 5:10), r(n, 2:n))'//new_line('a')// &
+            '    allocate(c(0:1, n, -1:0))'//new_line('a')// &
+            '    a = 7'//new_line('a')// &
+            '    r = 1.5d0'//new_line('a')// &
+            '    print *, size(a), lbound(a), ubound(a), sum(a)'//new_line('a')// &
+            '    print *, shape(c), lbound(c), ubound(c)'//new_line('a')// &
+            '    y = r'//new_line('a')// &
+            '    print *, lbound(y), ubound(y), sum(y)'//new_line('a')// &
+            '    deallocate(a)'//new_line('a')// &
+            '    allocate(a(4, 0))'//new_line('a')// &
+            '    print *, size(a), shape(a), lbound(a), ubound(a)'//new_line('a')// &
+            'end program higher_rank_bounds'
+
+        test_higher_rank_bounds = expect_output_matches_gfortran(source, &
+            'allocated_bounds_higher_rank')
+    end function test_higher_rank_bounds
 
 end subroutine case_test_session_allocatable_lower_bounds_compiler

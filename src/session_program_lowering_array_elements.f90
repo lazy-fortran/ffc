@@ -1843,18 +1843,22 @@ contains
             sym = find_symbol_compat(context, name)
             if (sym <= 0) return
             if (.not. context%symbols(sym)%is_array) return
-            if (context%symbols(sym)%is_runtime_array) return
-            if (context%symbols(sym)%is_allocatable) return
             source_rank = context%symbols(sym)%array_rank
             if (source_rank < 1 .or. source_rank > ARRAY_MAX_RANK) return
-            if (context%symbols(sym)%array_size <= 0) return
+            ! The result of SHAPE, LBOUND and UBOUND has one element per
+            ! dimension, also for an array shaped at run time.
             if (same_name(call_node%name, 'shape') .or. &
                 same_name(call_node%name, 'lbound') .or. &
                 same_name(call_node%name, 'ubound')) then
                 vk = VALUE_I32
                 rank = 1
                 dims(1) = source_rank
-            else if (same_name(call_node%name, 'transpose')) then
+                return
+            end if
+            if (context%symbols(sym)%is_runtime_array) return
+            if (context%symbols(sym)%is_allocatable) return
+            if (context%symbols(sym)%array_size <= 0) return
+            if (same_name(call_node%name, 'transpose')) then
                 if (source_rank /= 2) return
                 vk = context%symbols(sym)%value_kind
                 rank = 2
