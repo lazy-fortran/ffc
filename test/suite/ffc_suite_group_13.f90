@@ -1,4 +1,8 @@
 module ffc_suite_group_13
+    use ffc_case_test_session_reject_assumed_size_order_compiler, only: &
+        case_test_session_reject_assumed_size_order_compiler
+    use ffc_case_test_session_reject_automatic_scope_compiler, only: &
+        case_test_session_reject_automatic_scope_compiler
     use ffc_case_test_session_reject_bit_intrinsic_range_compiler, only: &
         case_test_session_reject_bit_intrinsic_range_compiler
     use ffc_case_test_session_reject_boz_01_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_13
         case_test_session_runtime_array_section_multidim_compiler
     use ffc_case_test_session_runtime_array_section_rank34_compiler, only: &
         case_test_session_runtime_array_section_rank34_compiler
-    use ffc_case_test_session_runtime_bound_array_compiler, only: &
-        case_test_session_runtime_bound_array_compiler
-    use ffc_case_test_session_runtime_character_result_compiler, only: &
-        case_test_session_runtime_character_result_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_reject_assumed_size_order_compiler")
+            call case_test_session_reject_assumed_size_order_compiler()
+        case ("test_session_reject_automatic_scope_compiler")
+            call case_test_session_reject_automatic_scope_compiler()
         case ("test_session_reject_bit_intrinsic_range_compiler")
             call case_test_session_reject_bit_intrinsic_range_compiler()
         case ("test_session_reject_boz_01_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_runtime_array_section_multidim_compiler()
         case ("test_session_runtime_array_section_rank34_compiler")
             call case_test_session_runtime_array_section_rank34_compiler()
-        case ("test_session_runtime_bound_array_compiler")
-            call case_test_session_runtime_bound_array_compiler()
-        case ("test_session_runtime_character_result_compiler")
-            call case_test_session_runtime_character_result_compiler()
         case default
             matched = .false.
         end select

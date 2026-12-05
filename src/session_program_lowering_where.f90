@@ -598,20 +598,7 @@ contains
         integer(c_int), intent(out) :: predicate
         character(len=:), allocatable, intent(out) :: error_msg
 
-        call set_empty(error_msg)
-        select case (trim(source_op))
-        case ('>')
-            predicate = LR_FCMP_OGT
-        case ('>=')
-            predicate = LR_FCMP_OGE
-        case ('<')
-            predicate = LR_FCMP_OLT
-        case ('<=')
-            predicate = LR_FCMP_OLE
-        case default
-            error_msg = 'WHERE real mask supports only >, >=, <, <= comparisons'
-            predicate = LR_FCMP_OGT
-        end select
+        call real_compare_predicate(source_op, predicate, error_msg)
     end subroutine real_compare_fpred
 
     subroutine lower_elementwise_scalar_operand(arena, node_index, &

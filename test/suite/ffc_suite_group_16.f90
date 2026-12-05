@@ -1,4 +1,8 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_typed_array_parameter_compiler, only: &
+        case_test_session_typed_array_parameter_compiler
+    use ffc_case_test_session_undefined_source_oracles_compiler, only: &
+        case_test_session_undefined_source_oracles_compiler
     use ffc_case_test_session_unit_boundary_diagnostics, only: &
         case_test_session_unit_boundary_diagnostics
     use ffc_case_test_session_unit_runtime_compiler, only: &
@@ -53,6 +57,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_typed_array_parameter_compiler")
+            call case_test_session_typed_array_parameter_compiler()
+        case ("test_session_undefined_source_oracles_compiler")
+            call case_test_session_undefined_source_oracles_compiler()
         case ("test_session_unit_boundary_diagnostics")
             call case_test_session_unit_boundary_diagnostics()
         case ("test_session_unit_runtime_compiler")

@@ -1,4 +1,8 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_runtime_bound_array_compiler, only: &
+        case_test_session_runtime_bound_array_compiler
+    use ffc_case_test_session_runtime_character_result_compiler, only: &
+        case_test_session_runtime_character_result_compiler
     use ffc_case_test_session_runtime_count_compiler, only: &
         case_test_session_runtime_count_compiler
     use ffc_case_test_session_runtime_extreme_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_14
         case_test_session_select_rank_trailing_compiler
     use ffc_case_test_session_select_type_array_compiler, only: &
         case_test_session_select_type_array_compiler
-    use ffc_case_test_session_select_type_compiler, only: &
-        case_test_session_select_type_compiler
-    use ffc_case_test_session_select_type_derived_compiler, only: &
-        case_test_session_select_type_derived_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_runtime_bound_array_compiler")
+            call case_test_session_runtime_bound_array_compiler()
+        case ("test_session_runtime_character_result_compiler")
+            call case_test_session_runtime_character_result_compiler()
         case ("test_session_runtime_count_compiler")
             call case_test_session_runtime_count_compiler()
         case ("test_session_runtime_extreme_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_select_rank_trailing_compiler()
         case ("test_session_select_type_array_compiler")
             call case_test_session_select_type_array_compiler()
-        case ("test_session_select_type_compiler")
-            call case_test_session_select_type_compiler()
-        case ("test_session_select_type_derived_compiler")
-            call case_test_session_select_type_derived_compiler()
         case default
             matched = .false.
         end select

@@ -63,10 +63,6 @@ module ffc_suite_group_11
         case_test_session_proc_ptr_scalar_f32_compiler
     use ffc_case_test_session_proc_ptr_scalar_f64_compiler, only: &
         case_test_session_proc_ptr_scalar_f64_compiler
-    use ffc_case_test_session_procedure_dummy_argument_compiler, only: &
-        case_test_session_procedure_dummy_argument_compiler
-    use ffc_case_test_session_program_units_compiler, only: &
-        case_test_session_program_units_compiler
     implicit none
     private
     public :: run_group
@@ -141,10 +137,6 @@ contains
             call case_test_session_proc_ptr_scalar_f32_compiler()
         case ("test_session_proc_ptr_scalar_f64_compiler")
             call case_test_session_proc_ptr_scalar_f64_compiler()
-        case ("test_session_procedure_dummy_argument_compiler")
-            call case_test_session_procedure_dummy_argument_compiler()
-        case ("test_session_program_units_compiler")
-            call case_test_session_program_units_compiler()
         case default
             matched = .false.
         end select

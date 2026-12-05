@@ -4135,6 +4135,7 @@ contains
         integer :: i
         integer :: expr_vk, expr_extent
         integer(c_int) :: predicate
+        logical :: handled_view
 
         ! Resolve the array and optional MASK actuals (positional or keyword).
         ! Blaming the arity for MASK=/DIM= is actively misleading: a user who
@@ -4202,6 +4203,10 @@ contains
         ! A section argument (sum(a(lo:hi))) reduces over the section extent
         ! rather than the whole declared array.
         if (node_exists(arena, node%arg_indices(1))) then
+            call pointer_section_reduction(arena, node%arg_indices(1), context, &
+                                           reduction_name, value, handled_view, &
+                                           error_msg)
+            if (handled_view .or. len_trim(error_msg) > 0) return
             select type (arg => arena%entries(node%arg_indices(1))%node)
             type is (array_slice_node)
                 call lower_section_reduction(arena, arg, context, value, &
@@ -4611,6 +4616,25 @@ contains
 
         call set_empty(error_msg)
     end subroutine lower_array_reduction_intrinsic
+
+    subroutine pointer_section_reduction(arena, node_index, context, &
+                                         reduction_name, value, handled, error_msg)
+        !! A reduction over a section of a pointer reduces its pointer view.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=*), intent(in) :: reduction_name
+        type(lr_operand_desc_t), intent(out) :: value
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: view
+
+        call pointer_section_view(arena, node_index, context, view, handled, &
+                                  error_msg)
+        if (.not. handled .or. len_trim(error_msg) > 0) return
+        call lower_runtime_reduction(context, view, reduction_name, value, &
+                                     error_msg)
+    end subroutine pointer_section_reduction
 
     subroutine lower_section_reduction(arena, slice_node, context, value, &
                                        reduction_name, error_msg)

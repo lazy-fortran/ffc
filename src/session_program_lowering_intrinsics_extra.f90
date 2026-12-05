@@ -596,6 +596,12 @@ contains
         ! A section mask (count(a(lo:hi))) reduces over the section extent;
         ! the identifier lookup below only names whole declared arrays.
         if (node_exists(arena, mask_arg)) then
+            block
+                logical :: handled_view
+                call pointer_section_reduction(arena, mask_arg, context, &
+                    'count', value, handled_view, error_msg)
+                if (handled_view .or. len_trim(error_msg) > 0) return
+            end block
             select type (sarg => arena%entries(mask_arg)%node)
             type is (array_slice_node)
                 call lower_section_reduction(arena, sarg, context, value, &
@@ -785,6 +791,12 @@ contains
         ! A section mask (any(a(lo:hi))) reduces over the section extent;
         ! the identifier lookup below only names whole declared arrays.
         if (node_exists(arena, node%arg_indices(1))) then
+            block
+                logical :: handled_view
+                call pointer_section_reduction(arena, node%arg_indices(1), context, &
+                    'any', value, handled_view, error_msg)
+                if (handled_view .or. len_trim(error_msg) > 0) return
+            end block
             select type (sarg => arena%entries(node%arg_indices(1))%node)
             type is (array_slice_node)
                 call lower_section_reduction(arena, sarg, context, value, &
@@ -871,6 +883,12 @@ contains
         ! A section mask (all(a(lo:hi))) reduces over the section extent;
         ! the identifier lookup below only names whole declared arrays.
         if (node_exists(arena, node%arg_indices(1))) then
+            block
+                logical :: handled_view
+                call pointer_section_reduction(arena, node%arg_indices(1), context, &
+                    'all', value, handled_view, error_msg)
+                if (handled_view .or. len_trim(error_msg) > 0) return
+            end block
             select type (sarg => arena%entries(node%arg_indices(1))%node)
             type is (array_slice_node)
                 call lower_section_reduction(arena, sarg, context, value, &

@@ -7431,6 +7431,17 @@ module session_program_lowering_impl
             integer, intent(out) :: vk, rank
             integer, intent(out) :: dims(ARRAY_MAX_RANK)
         end subroutine array_intrinsic_result_shape
+        module subroutine pointer_section_reduction(arena, node_index, context, &
+                                                    reduction_name, value, &
+                                                    handled, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(inout) :: context
+            character(len=*), intent(in) :: reduction_name
+            type(lr_operand_desc_t), intent(out) :: value
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine pointer_section_reduction
         module subroutine pointer_section_view(arena, node_index, context, view, &
                                                is_view, error_msg)
             type(ast_arena_t), intent(in) :: arena

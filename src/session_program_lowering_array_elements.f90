@@ -2828,7 +2828,10 @@ contains
             end select
         end if
         if (component_access_is_derived_array(arena, expr_index, context)) then
-            kind = expression_value_kind(arena, expr_index, context, 0)
+            select type (component => arena%entries(expr_index)%node)
+            type is (component_access_node)
+                kind = derived_component_access_kind(arena, component, context)
+            end select
             return
         end if
         if (is_literal(arena, expr_index)) then

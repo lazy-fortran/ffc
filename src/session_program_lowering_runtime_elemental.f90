@@ -262,6 +262,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         integer :: rank, extents(ARRAY_EXPR_MAX_RANK), kind, sym, i, kw_value
         character(len=:), allocatable :: kw_name
+        logical :: is_view
 
         call set_empty(error_msg)
         if (.not. node_exists(arena, node_index)) return
@@ -287,7 +288,12 @@ contains
             if (is_root) return
             call materialize_static_operand(node_index)
         type is (array_slice_node)
-            if (is_root .or. n%is_character_substring) return
+            if (n%is_character_substring) return
+            ! A section of a pointer is a pointer view with run-time geometry.
+            call pointer_section_view(arena, node_index, context, sym, is_view, &
+                                      error_msg)
+            if (is_view .or. len_trim(error_msg) > 0) return
+            if (is_root) return
             call materialize_static_operand(node_index)
         end select
 
