@@ -442,6 +442,11 @@ contains
                                                       outer_slots, abs_slot, 2, &
                                                       error_msg)
                 if (len_trim(error_msg) > 0) return
+                call store_proc_component_default(context, symbol_index, &
+                    outer_slots, abs_slot, &
+                    context%derived_types(type_index)%component_default_index(c), &
+                    error_msg)
+                if (len_trim(error_msg) > 0) return
                 cycle
             end if
             if (.not. allocated(context%derived_types(type_index)% &
@@ -462,6 +467,27 @@ contains
             end do
         end do
     end subroutine store_type_default_slots
+
+    subroutine store_proc_component_default(context, symbol_index, outer_slots, &
+                                            base_slot, target_index, error_msg)
+        ! A procedure-pointer component declared => f starts associated with f.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: symbol_index, outer_slots, base_slot
+        integer, intent(in) :: target_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: target, slot
+
+        call set_empty(error_msg)
+        if (target_index <= 0) return
+        call proc_target_address(context%arena, target_index, context, target, &
+                                 error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_i32_array_element_addr(context%session, outer_slots, &
+                context%symbols(symbol_index)%element_address, &
+                i32_immediate(context%session, int(base_slot, c_int64_t)), &
+                slot, error_msg)) return
+        if (.not. emit_ptr_store(context%session, target, slot, error_msg)) return
+    end subroutine store_proc_component_default
 
     subroutine null_allocatable_component_slots(context, symbol_index, outer_slots, &
                                                 base_slot, n_slots, error_msg)

@@ -716,7 +716,6 @@ derived_types_77.f90 # owner=lazy-fortran/ffc#954; reason=mismatched scalar type
 derived_types_78.f90 # owner=lazy-fortran/ffc#953; reason=(no error line, exit 0)
 derived_types_79.f90 # owner=lazy-fortran/ffc#941; reason=allocatable derived array component requires an array constructor
 derived_types_80.f90 # owner=lazy-fortran/ffc#940; reason=integer expression used non-integer identifier: lbl
-derived_types_81.f90 # owner=lazy-fortran/fortfront#3084; reason=pointer initialization target does not have the TARGET attribute at line 30, column 9
 derived_types_82.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
 derived_types_83.f90 # owner=lazy-fortran/ffc#941; reason=mold/source allocate target must be a scalar array name
 derived_types_85.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
@@ -1610,7 +1609,6 @@ nested_15.f90 # owner=lazy-fortran/ffc#940; reason=integer identifier was not de
 nested_20.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 nested_22.f90 # owner=lazy-fortran/ffc#940; reason=assignment target was not declared: x
 nested_23.f90 # owner=lazy-fortran/ffc#941; reason=allocated argument was not declared: targets
-nested_24.f90 # owner=lazy-fortran/fortfront#3084; reason=pointer initialization target does not have the TARGET attribute at line 19, column 3
 nested_27.f90 # owner=lazy-fortran/ffc#954; reason=lbound: array not declared: x
 nested_array_intrinsics_01.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 nested_callback_arrays.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array assignment: runtime-sized local array assignment supports a scalar broadcast or a whole-array copy of the same kind
@@ -1740,7 +1738,6 @@ procedure_06.f90 # owner=lazy-fortran/ffc#948; reason=keyword argument in call t
 procedure_07.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar logical function call: direct LIRIC session only supports contained logical functions
 procedure_08.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array argument: whole-array procedure arguments are not supported
 procedure_09_b.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prerequisite module was not compiled in the single-file classification pass, so the real diagnostic is not recorded
-procedure_11.f90 # owner=lazy-fortran/fortfront#3084; reason=pointer initialization target does not have the TARGET attribute at line 12, column 4
 procedure_17.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 procedure_21.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 procedure_22.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
@@ -1754,7 +1751,6 @@ procedure_31.f90 # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
 procedure_33.f90 # owner=lazy-fortran/ffc#951; reason=scalar class pointer reassociation is not supported
 procedure_34.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: n
 procedure_35.f90 # owner=lazy-fortran/fortfront#3084; reason=pointer initialization target does not have the TARGET attribute at line 13, column 9
-procedure_36.f90 # owner=lazy-fortran/fortfront#3084; reason=pointer initialization target does not have the TARGET attribute at line 10, column 9
 procedure_39.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type assignment: direct LIRIC session only supports component assignment
 procedure_41.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: n
 procedure_42.f90 # owner=lazy-fortran/fortfront#3084; reason=Invalid procedure pointer assignment at line 36: 'f' is a data object, not a procedure

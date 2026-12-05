@@ -5340,6 +5340,14 @@ module session_program_lowering_impl
             integer, intent(in) :: node_index
             type(lowering_context_t), intent(in) :: context
         end function is_proc_pointer_component_access
+        module subroutine proc_target_address(arena, node_index, context, &
+                                              ptr_value, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: ptr_value
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine proc_target_address
         logical module function pointer_target_is_null(arena, node_index) result(is_null)
             type(ast_arena_t), intent(in) :: arena
             integer, intent(in) :: node_index

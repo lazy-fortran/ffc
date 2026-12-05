@@ -51,6 +51,8 @@ module ffc_suite_group_11
         case_test_session_print_runtime_compiler
     use ffc_case_5c140e4c93b8d4c194246fb3, only: &
         case_test_session_proc_pointer_component_associated_compiler
+    use ffc_case_test_session_proc_pointer_init_compiler, only: &
+        case_test_session_proc_pointer_init_compiler
     use ffc_case_test_session_proc_pointer_type_interface_compiler, only: &
         case_test_session_proc_pointer_type_interface_compiler
     use ffc_case_test_session_proc_ptr_scalar_f32_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_11
         case_test_session_procedure_dummy_argument_compiler
     use ffc_case_test_session_program_units_compiler, only: &
         case_test_session_program_units_compiler
-    use ffc_case_test_session_random_number_array_compiler, only: &
-        case_test_session_random_number_array_compiler
     implicit none
     private
     public :: run_group
@@ -125,6 +125,8 @@ contains
             call case_test_session_print_runtime_compiler()
         case ("test_session_proc_pointer_component_associated_compiler")
             call case_test_session_proc_pointer_component_associated_compiler()
+        case ("test_session_proc_pointer_init_compiler")
+            call case_test_session_proc_pointer_init_compiler()
         case ("test_session_proc_pointer_type_interface_compiler")
             call case_test_session_proc_pointer_type_interface_compiler()
         case ("test_session_proc_ptr_scalar_f32_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_procedure_dummy_argument_compiler()
         case ("test_session_program_units_compiler")
             call case_test_session_program_units_compiler()
-        case ("test_session_random_number_array_compiler")
-            call case_test_session_random_number_array_compiler()
         case default
             matched = .false.
         end select

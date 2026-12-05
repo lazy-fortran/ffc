@@ -1696,10 +1696,34 @@ contains
             end do
         else if (allocated(node%var_name)) then
             call define_proc_pointer_symbol(context, node%var_name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call initialize_proc_pointer(node, context, error_msg)
         else
             error_msg = 'procedure pointer declaration has no variable name'
         end if
     end subroutine lower_proc_pointer_declaration
+
+    subroutine initialize_proc_pointer(node, context, error_msg)
+        ! procedure(iface), pointer :: fp => f associates fp with f from the
+        ! start; => null() keeps the slot null.
+        type(declaration_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: target
+        integer :: idx
+
+        call set_empty(error_msg)
+        if (.not. node%has_initializer .or. node%initializer_index <= 0) return
+        if (pointer_target_is_null(context%arena, node%initializer_index)) return
+        idx = find_symbol_compat(context, node%var_name)
+        if (idx <= 0) return
+        call proc_target_address(context%arena, node%initializer_index, context, &
+                                 target, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_ptr_store(context%session, target, &
+                context%symbols(idx)%address, error_msg)) return
+        context%symbols(idx)%is_associated = .true.
+    end subroutine initialize_proc_pointer
 
     module subroutine lower_c_funloc(arena, arg_indices, context, value, &
                                      error_msg)
