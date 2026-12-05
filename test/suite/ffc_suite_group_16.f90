@@ -1,6 +1,8 @@
 module ffc_suite_group_16
     use ffc_case_test_session_unsupported_diagnostics, only: &
         case_test_session_unsupported_diagnostics
+    use ffc_case_test_session_unsupported_expression_node_compiler, only: &
+        case_test_session_unsupported_expression_node_compiler
     use ffc_case_test_session_unsupported_kind_rejection_compiler, only: &
         case_test_session_unsupported_kind_rejection_compiler
     use ffc_case_test_session_use_association_valid_compiler, only: &
@@ -47,6 +49,8 @@ contains
         select case (name)
         case ("test_session_unsupported_diagnostics")
             call case_test_session_unsupported_diagnostics()
+        case ("test_session_unsupported_expression_node_compiler")
+            call case_test_session_unsupported_expression_node_compiler()
         case ("test_session_unsupported_kind_rejection_compiler")
             call case_test_session_unsupported_kind_rejection_compiler()
         case ("test_session_use_association_valid_compiler")

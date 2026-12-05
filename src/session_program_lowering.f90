@@ -8528,6 +8528,13 @@ module session_program_lowering_impl
             character(len=*), intent(in) :: detail
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine unsupported_array_subscript
+        module subroutine unsupported_expression_node(arena, node_index, &
+                                                      kind_text, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            character(len=*), intent(in) :: kind_text
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine unsupported_expression_node
         module subroutine lower_bound_intrinsic_assignment(arena, &
                                                            rhs, &
                                                            symbol_index, &

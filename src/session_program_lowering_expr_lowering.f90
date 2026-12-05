@@ -842,7 +842,8 @@ contains
             end if
             call lower_derived_component_load(arena, node, context, value, error_msg)
         class default
-            error_msg = 'ffc direct-session lowering only supports real(4) expressions'
+            call unsupported_expression_node(arena, node_index, 'real(4)', &
+                                             error_msg)
         end select
     end subroutine lower_f32_expression
 
@@ -1199,7 +1200,8 @@ contains
             end if
             call lower_derived_component_load(arena, node, context, value, error_msg)
         class default
-            error_msg = 'ffc direct-session lowering only supports real expressions'
+            call unsupported_expression_node(arena, node_index, 'real(8)', &
+                                             error_msg)
         end select
     end subroutine lower_f64_expression
 
@@ -2034,7 +2036,8 @@ contains
             return
         end select
 
-        error_msg = 'ffc direct-session lowering only supports integer(8) expressions'
+        call unsupported_expression_node(arena, node_index, 'integer(8)', &
+                                         error_msg)
     end subroutine lower_i64_expression
 
     subroutine lower_i64_call(arena, node, context, value, error_msg)
@@ -2264,7 +2267,8 @@ contains
             return
         end select
 
-        error_msg = 'ffc direct-session lowering only supports integer(1) expressions'
+        call unsupported_expression_node(arena, node_index, 'integer(1)', &
+                                         error_msg)
     end subroutine lower_i8_expression
 
     subroutine lower_i8_array_element(arena, node, context, value, error_msg)
@@ -2409,7 +2413,8 @@ contains
             return
         end select
 
-        error_msg = 'ffc direct-session lowering only supports integer(2) expressions'
+        call unsupported_expression_node(arena, node_index, 'integer(2)', &
+                                         error_msg)
     end subroutine lower_i16_expression
 
     subroutine lower_i16_array_element(arena, node, context, value, error_msg)

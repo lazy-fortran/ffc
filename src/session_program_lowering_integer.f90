@@ -211,7 +211,7 @@ contains
         call unsupported_array_subscript(arena, node_index, &
             'ranges and slices', error_msg)
     class default
-        error_msg = 'ffc direct-session lowering only supports integer expressions'
+        call unsupported_expression_node(arena, node_index, 'integer', error_msg)
     end select
     end procedure lower_i32_expression
 
