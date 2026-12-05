@@ -116,7 +116,6 @@ allocate_with_source_31.f90 # owner=lazy-fortran/ffc#943; reason=unsupported cha
 allocate_with_source_32.f90 # owner=lazy-fortran/ffc#941; reason=duplicate allocatable declaration: z
 allocate_with_source_5.f90 # owner=lazy-fortran/ffc#941; reason=mold/source allocate target must be a scalar array name
 allocate_with_typespec_1.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
-allocate_zerosize_1.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 allocate_zerosize_2.f90 # owner=lazy-fortran/fortfront#3085; reason=Unrecognized statement if
 allocated_4.f90 # owner=lazy-fortran/ffc#948; reason=reshape requires a source array and a shape array
 ambiguous_specific_2.f90 # owner=lazy-fortran/ffc#954; reason=mismatched scalar type in argument to FOOFOO

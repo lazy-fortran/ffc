@@ -7084,15 +7084,6 @@ module session_program_lowering_impl
             integer, intent(out) :: extent
             logical, intent(out) :: known
         end subroutine array_expression_static_extent
-        module subroutine record_allocatable_static_size(arena, &
-                                                         size_index, &
-                                                         symbol_index, &
-                                                         context)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: size_index
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-        end subroutine record_allocatable_static_size
         module subroutine allocate_target(arena, &
                                           node, &
                                           name, &
@@ -7234,17 +7225,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine validate_allocate_status_specifiers
-        module subroutine lower_allocate_i32_1d(arena, &
-                                                size_index, &
-                                                symbol_index, &
-                                                context, &
-                                                error_msg)
-            type(ast_arena_t), intent(in) :: arena
-            integer, intent(in) :: size_index
-            integer, intent(in) :: symbol_index
-            type(lowering_context_t), intent(inout) :: context
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_allocate_i32_1d
         module subroutine lower_allocatable_constructor_assignment(arena, &
                                                                    ctor, &
                                                                    symbol_index, &
@@ -7389,6 +7369,14 @@ module session_program_lowering_impl
             type(lr_operand_desc_t), intent(out) :: extent_i32
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine alloc_runtime_extent_i32
+        module subroutine lower_allocate_bounds(arena, bounds, symbol_index, &
+                                                context, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: bounds(:)
+            integer, intent(in) :: symbol_index
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_allocate_bounds
         module subroutine lower_allocate_i32_extents(extents, symbol_index, &
                                                      context, error_msg)
             type(lr_operand_desc_t), intent(in) :: extents(:)
