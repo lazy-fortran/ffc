@@ -18,7 +18,8 @@ subroutine case_test_session_namelist_read_compiler()
     !
     ! Every expected string below is the byte-exact output of the same program
     ! compiled with gfortran, so the test is an independent oracle.
-    use ffc_test_support, only: scratch_path, expect_output
+    use ffc_test_support, only: scratch_path, expect_output, &
+        expect_output_with_stdin
     implicit none
     save
 
@@ -31,6 +32,7 @@ subroutine case_test_session_namelist_read_compiler()
     if (.not. test_unknown_group_reports_iostat()) all_passed = .false.
     if (.not. test_unknown_member_reports_iostat()) all_passed = .false.
     if (.not. test_type_mismatch_reports_iostat()) all_passed = .false.
+    if (.not. test_read_from_standard_input()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: namelist input lowers through direct LIRIC session'
@@ -142,6 +144,28 @@ contains
 
     ! Shared negative driver: the read reports a nonzero IOSTAT and leaves the
     ! member at its pre-read value.
+    ! READ(*, nml=g) reads the preconnected standard input unit.
+    logical function test_read_from_standard_input()
+        character(len=*), parameter :: source = &
+            'subroutine s(x)'//new_line('a')// &
+            '  integer, intent(inout) :: x'//new_line('a')// &
+            '  real :: y'//new_line('a')// &
+            '  namelist /n/ x, y'//new_line('a')// &
+            '  y = 0'//new_line('a')// &
+            '  read(*, n)'//new_line('a')// &
+            '  print *, x, y'//new_line('a')// &
+            'end subroutine s'//new_line('a')// &
+            'program main'//new_line('a')// &
+            '  integer :: k'//new_line('a')// &
+            '  k = 1'//new_line('a')// &
+            '  call s(k)'//new_line('a')// &
+            'end program main'
+
+        test_read_from_standard_input = expect_output_with_stdin(source, &
+            '&N x=7, Y=2.5 /', '           7   2.50000000    '//new_line('a'), &
+            scratch_path('ffc_nml_read_stdin'))
+    end function test_read_from_standard_input
+
     logical function expect_iostat_failure(fixture, exe_path) result(ok)
         character(len=*), intent(in) :: fixture
         character(len=*), intent(in) :: exe_path

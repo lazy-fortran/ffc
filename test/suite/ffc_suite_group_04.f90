@@ -17,6 +17,8 @@ module ffc_suite_group_04
         case_test_session_class_allocatable_dummy_compiler
     use ffc_case_test_session_class_allocatable_source_compiler, only: &
         case_test_session_class_allocatable_source_compiler
+    use ffc_case_test_session_class_component_unallocated_compiler, only: &
+        case_test_session_class_component_unallocated_compiler
     use ffc_case_test_session_class_pointer_dispatch_compiler, only: &
         case_test_session_class_pointer_dispatch_compiler
     use ffc_case_test_session_class_scalar_identity_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_04
         case_test_session_complex_intrinsics_compiler
     use ffc_case_test_session_complex_literal_compiler, only: &
         case_test_session_complex_literal_compiler
-    use ffc_case_test_session_complex_real_mixed_compiler, only: &
-        case_test_session_complex_real_mixed_compiler
     implicit none
     private
     public :: run_group
@@ -91,6 +91,8 @@ contains
             call case_test_session_class_allocatable_dummy_compiler()
         case ("test_session_class_allocatable_source_compiler")
             call case_test_session_class_allocatable_source_compiler()
+        case ("test_session_class_component_unallocated_compiler")
+            call case_test_session_class_component_unallocated_compiler()
         case ("test_session_class_pointer_dispatch_compiler")
             call case_test_session_class_pointer_dispatch_compiler()
         case ("test_session_class_scalar_identity_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_complex_intrinsics_compiler()
         case ("test_session_complex_literal_compiler")
             call case_test_session_complex_literal_compiler()
-        case ("test_session_complex_real_mixed_compiler")
-            call case_test_session_complex_real_mixed_compiler()
         case default
             matched = .false.
         end select

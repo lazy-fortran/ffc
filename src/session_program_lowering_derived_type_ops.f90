@@ -412,6 +412,15 @@ contains
                 if (len_trim(error_msg) > 0) return
                 cycle
             end if
+            if (component_is_polymorphic(context, type_index, c)) then
+                ! A class allocatable component is a class descriptor, not a
+                ! value of its declared type.
+                call null_allocatable_component_slots(context, symbol_index, &
+                    outer_slots, abs_slot, &
+                    component_slot_width(context, type_index, c), error_msg)
+                if (len_trim(error_msg) > 0) return
+                cycle
+            end if
             if (nested /= 0) then
                 do e = 0, nested_element_count(context, type_index, c) - 1
                     call store_type_default_slots(context, symbol_index, &
@@ -540,6 +549,7 @@ contains
                 ! (unallocated); never recurse into a derived element's defaults.
                 cycle
             end if
+            if (component_is_polymorphic(context, type_index, c)) cycle
             if (nested /= 0) then
                 do e = 0, nested_element_count(context, type_index, c) - 1
                     call fill_type_default_slots(context, nested, &

@@ -757,16 +757,20 @@ contains
                                                strides(7)
         character(len=:), allocatable, intent(out) :: error_msg
         character(len=:), allocatable :: name
-        integer :: t, d, static_rank, static_extents(ARRAY_EXPR_MAX_RANK)
-        integer(c_int64_t) :: running
 
         call set_empty(error_msg)
         if (node_exists(arena, target_index)) then
             select type (section => arena%entries(target_index)%node)
             type is (array_slice_node)
                 if (.not. section%is_character_substring) then
-                    call section_target_view(arena, section, rank, context, base, &
-                                             lowers, extents, strides, error_msg)
+                    if (is_identifier(arena, section%array_index)) then
+                        call target_base_name(arena, section%array_index, name)
+                        call require_target(name)
+                        if (len_trim(error_msg) > 0) return
+                    end if
+                    call section_target_view(arena, section%array_index, &
+                        section%bounds_indices(1:section%num_dimensions), rank, &
+                        context, base, lowers, extents, strides, error_msg)
                     return
                 end if
             end select
@@ -792,14 +796,44 @@ contains
         end if
         call get_identifier_name(arena, target_index, name, error_msg)
         if (len_trim(error_msg) > 0) return
+        call require_target(name)
+        if (len_trim(error_msg) > 0) return
+        call named_target_view(arena, name, target_index, rank, context, base, &
+                               lowers, extents, strides, error_msg)
+
+    contains
+
+        subroutine require_target(target_name)
+            character(len=*), intent(in) :: target_name
+            integer :: t
+
+            t = find_symbol_compat(context, target_name)
+            if (t <= 0) return
+            if (.not. (context%symbols(t)%is_target .or. &
+                       context%symbols(t)%is_pointer)) &
+                error_msg = 'right of => is not a target or pointer: '// &
+                            trim(target_name)
+        end subroutine require_target
+    end subroutine pointer_target_view
+
+    subroutine named_target_view(arena, name, location_index, rank, context, &
+                                 base, lowers, extents, strides, error_msg)
+        ! View of the whole named array: fixed-size, allocatable, pointer or
+        ! assumed-shape dummy.
+        type(ast_arena_t), intent(in) :: arena
+        character(len=*), intent(in) :: name
+        integer, intent(in) :: location_index, rank
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: base, lowers(7), extents(7), &
+                                               strides(7)
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: t, d, static_rank, static_extents(ARRAY_EXPR_MAX_RANK)
+        integer(c_int64_t) :: running
+
+        call set_empty(error_msg)
         t = find_symbol_compat(context, name)
         if (t <= 0) then
             error_msg = 'pointer assignment source was not declared: '//trim(name)
-            return
-        end if
-        if (.not. (context%symbols(t)%is_target .or. &
-                   context%symbols(t)%is_pointer)) then
-            error_msg = 'right of => is not a target or pointer: '//trim(name)
             return
         end if
         if (context%symbols(t)%is_allocatable) then
@@ -858,8 +892,8 @@ contains
         if (static_rank /= rank .or. context%symbols(t)%is_derived .or. &
             context%symbols(t)%has_runtime_array_stride) then
             call unsupported_feature_error('pointer assignment', &
-                get_node_line(arena, target_index), &
-                get_node_column(arena, target_index), &
+                get_node_line(arena, location_index), &
+                get_node_column(arena, location_index), &
                 'direct LIRIC session associates a pointer array only with a '// &
                 'fixed-size or allocatable array of the same rank (#950)', &
                 error_msg)
@@ -875,7 +909,8 @@ contains
             strides(d) = i64_immediate(context%session, running)
             running = running * static_extents(d)
         end do
-    end subroutine pointer_target_view
+    end subroutine named_target_view
+
 
     subroutine define_pointer_array_stub(context, name, value_kind, array_rank, &
                                          error_msg)
@@ -2246,7 +2281,8 @@ contains
         type(lr_operand_desc_t) :: base, lowers(7), extents(7), strides(7)
         character(len=:), allocatable :: name
         character(len=64) :: view_name
-        integer :: source, kept, d
+        integer :: source, kept, d, array_index
+        integer, allocatable :: bounds(:)
 
         view = 0
         is_view = .false.
@@ -2257,21 +2293,40 @@ contains
             is_view = .true.
             return
         end if
+        ! p(lo:hi) is an array_slice node in some contexts and a subscripted
+        ! reference with range arguments in others.
+        array_index = 0
         select type (section => arena%entries(node_index)%node)
         type is (array_slice_node)
             if (section%is_character_substring) return
-            call target_base_name(arena, section%array_index, name)
-            if (.not. is_identifier(arena, section%array_index)) return
-            source = find_symbol_compat(context, name)
-            if (.not. is_descriptor_pointer(context, source)) return
-            kept = 0
-            do d = 1, section%num_dimensions
-                select type (b => arena%entries(section%bounds_indices(d))%node)
-                type is (range_expression_node)
-                    kept = kept + 1
-                end select
-            end do
-            if (kept < 1) return
+            array_index = section%array_index
+            bounds = section%bounds_indices(1:section%num_dimensions)
+        type is (call_or_subscript_node)
+            if (section%base_expr_index > 0 .or. .not. allocated(section%name)) &
+                return
+            if (.not. allocated(section%arg_indices)) return
+            array_index = node_index
+            bounds = section%arg_indices
+            name = section%name
+        end select
+        if (array_index <= 0) return
+        if (array_index /= node_index) then
+            if (.not. is_identifier(arena, array_index)) return
+            call target_base_name(arena, array_index, name)
+        end if
+        source = find_symbol_compat(context, name)
+        if (.not. has_section_descriptor(source)) return
+        if (size(bounds) /= context%symbols(source)%array_rank) return
+        kept = 0
+        do d = 1, size(bounds)
+            if (.not. arena%has_node_at(bounds(d))) return
+            select type (b => arena%entries(bounds(d))%node)
+            type is (range_expression_node)
+                kept = kept + 1
+            end select
+        end do
+        if (kept < 1) return
+        block
             write (view_name, '("__ffc.pointer.view.",I0)') context%symbol_count + 1
             call declare_allocatable(context, trim(view_name), kept, &
                                      context%symbols(source)%value_kind, error_msg)
@@ -2280,8 +2335,8 @@ contains
             context%symbols(view)%is_pointer = .true.
             context%symbols(view)%allocatable_static_size = 0
             context%symbols(view)%may_view_section = .true.
-            call section_target_view(arena, section, kept, context, base, lowers, &
-                                     extents, strides, error_msg)
+            call section_target_view(arena, array_index, bounds, kept, context, &
+                                     base, lowers, extents, strides, error_msg)
             if (len_trim(error_msg) > 0) return
             if (.not. emit_ptr_store(context%session, base, &
                     context%symbols(view)%allocatable_descriptor_address, &
@@ -2294,7 +2349,23 @@ contains
             end do
             call cache_array_expression_symbol(context, node_index, view)
             is_view = .true.
-        end select
+        end block
+
+    contains
+
+        logical function has_section_descriptor(sym)
+            ! Pointers and allocatables of run-time shape keep bounds and
+            ! strides in their descriptor.
+            integer, intent(in) :: sym
+
+            has_section_descriptor = is_descriptor_pointer(context, sym)
+            if (has_section_descriptor .or. sym <= 0) return
+            associate (s => context%symbols(sym))
+                has_section_descriptor = s%is_allocatable .and. s%is_array .and. &
+                    .not. s%is_derived .and. s%allocatable_static_size <= 0 .and. &
+                    s%value_kind /= VALUE_CHARACTER
+            end associate
+        end function has_section_descriptor
     end subroutine pointer_section_view
 
     module subroutine emit_pointer_section_print_items(arena, node_index, &
@@ -2317,14 +2388,16 @@ contains
                                    count, error_msg)
     end subroutine emit_pointer_section_print_items
 
-    recursive subroutine section_target_view(arena, section, rank, context, base, &
-                                             lowers, extents, strides, error_msg)
+    recursive subroutine section_target_view(arena, array_index, bounds, rank, &
+                                             context, base, lowers, extents, &
+                                             strides, error_msg)
         ! a(lo:hi:st, j, ...) as a pointer target: every subscript moves the base
         ! by (start - lower) * stride; each triplet keeps a dimension with
         ! extent max(0, (hi - lo + st) / st), byte stride st * stride and
         ! lower bound 1 (F2018 10.2.2.3).
         type(ast_arena_t), intent(in) :: arena
-        type(array_slice_node), intent(in) :: section
+        integer, intent(in) :: array_index
+        integer, intent(in) :: bounds(:)
         integer, intent(in) :: rank
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: base, lowers(7), extents(7), &
@@ -2336,28 +2409,28 @@ contains
         character(len=:), allocatable :: name
         integer :: source_rank, d, kept, t
 
-        call target_base_name(arena, section%array_index, name)
+        call target_base_name(arena, array_index, name)
         t = find_symbol_compat(context, name)
-        if (t <= 0 .or. section%array_index <= 0) then
+        if (t <= 0 .or. array_index <= 0) then
             error_msg = 'pointer assignment source was not declared: '//trim(name)
             return
         end if
         source_rank = context%symbols(t)%array_rank
-        if (source_rank /= section%num_dimensions) then
+        if (source_rank /= size(bounds)) then
             error_msg = 'array section subscripts do not match the rank of '// &
                         trim(name)
             return
         end if
-        call pointer_target_view(arena, section%array_index, source_rank, context, &
-                                 base, src_lowers, src_extents, src_strides, &
-                                 error_msg)
+        call named_target_view(arena, name, array_index, source_rank, context, &
+                               base, src_lowers, src_extents, src_strides, &
+                               error_msg)
         if (len_trim(error_msg) > 0) return
         zero = i64_immediate(context%session, 0_c_int64_t)
         one = i64_immediate(context%session, 1_c_int64_t)
         offset = zero
         kept = 0
         do d = 1, source_rank
-            select type (b => arena%entries(section%bounds_indices(d))%node)
+            select type (b => arena%entries(bounds(d))%node)
             type is (range_expression_node)
                 lo = src_lowers(d)
                 if (b%start_index > 0) call bound_i64(b%start_index, lo)
@@ -2392,7 +2465,7 @@ contains
                         src_strides(d), strides(kept), error_msg)) return
                 lowers(kept) = one
             class default
-                call bound_i64(section%bounds_indices(d), lo)
+                call bound_i64(bounds(d), lo)
                 if (len_trim(error_msg) > 0) return
             end select
             if (.not. emit_i64_binary(context%session, LR_OP_SUB, lo, &

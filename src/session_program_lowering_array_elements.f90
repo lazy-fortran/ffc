@@ -1980,6 +1980,18 @@ contains
                             int(product(extents(1:rank)), c_int64_t)), error_msg)
                     return
                 end if
+                ! A run-time shape takes a heap temporary.
+                call materialize_runtime_elemental(arena, expr_index, context, &
+                                                   print_sym, handled, error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (handled) then
+                    call array_element_count_i32(context, print_sym, value, &
+                                                 error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    call emit_array_print_loop(context, print_sym, vk, value, &
+                                               error_msg)
+                    return
+                end if
             end select
         end if
         sym = whole_array_expr_shape_symbol(arena, expr_index, context)
@@ -2515,6 +2527,12 @@ contains
         call array_expression_static_shape(arena, expr_index, context, rank, &
                                            extents)
         element_kind = array_expression_element_kind(arena, expr_index, context)
+        if (rank < 1) then
+            ! A shape known only at run time takes a heap temporary.
+            call materialize_runtime_elemental(arena, expr_index, context, &
+                                               symbol_index, handled, error_msg)
+            if (handled .or. len_trim(error_msg) > 0) return
+        end if
         if (rank < 1 .or. element_kind == 0 .or. &
             element_kind == VALUE_CHARACTER) then
             call unsupported_feature_error('array expression', &

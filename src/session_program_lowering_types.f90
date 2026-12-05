@@ -893,6 +893,10 @@ module session_program_lowering_types
         type(lr_operand_desc_t), allocatable :: char_temp_data(:)
         type(lr_operand_desc_t), allocatable :: char_temp_storage(:)
         integer :: char_temp_count = 0
+        ! Heap storage of array expression temporaries of run-time size,
+        ! released when the statement that created them ends.
+        type(lr_operand_desc_t), allocatable :: array_temp_data(:)
+        integer :: array_temp_count = 0
         ! Whole-array expressions may contain an array-valued function call.
         ! Materialise each such call once per consuming statement, then let the
         ! elementwise evaluator load its cached array elements rather than

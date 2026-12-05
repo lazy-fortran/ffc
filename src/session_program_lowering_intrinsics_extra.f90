@@ -550,6 +550,12 @@ contains
             call reduce_logical_array(context, sym, 'count', value, error_msg)
             return
         end if
+        block
+            logical :: handled
+            call reduce_runtime_mask(arena, mask_arg, context, 'count', value, &
+                                     handled, error_msg)
+            if (handled .or. len_trim(error_msg) > 0) return
+        end block
 
         block
             logical :: handled
@@ -704,6 +710,35 @@ contains
         end function operand_ok
     end function mask_operand_kinds_supported
 
+    subroutine reduce_runtime_mask(arena, mask_index, context, reduction, value, &
+                                   handled, error_msg)
+        !! A mask expression of run-time shape is evaluated into a heap
+        !! temporary by the elemental loop and reduced.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: mask_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=*), intent(in) :: reduction
+        type(lr_operand_desc_t), intent(out) :: value
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: sym
+
+        handled = .false.
+        call set_empty(error_msg)
+        if (is_identifier(arena, mask_index)) return
+        select type (node => arena%entries(mask_index)%node)
+        type is (array_literal_node)
+            return
+        end select
+        if (array_expression_element_kind(arena, mask_index, context) /= &
+            VALUE_LOGICAL) return
+        if (.not. mask_operand_kinds_supported(arena, mask_index, context)) return
+        call materialize_runtime_elemental(arena, mask_index, context, sym, &
+                                           handled, error_msg)
+        if (.not. handled .or. len_trim(error_msg) > 0) return
+        call reduce_logical_array(context, sym, reduction, value, error_msg)
+    end subroutine reduce_runtime_mask
+
     subroutine reduce_logical_array(context, sym, reduction, value, error_msg)
         !! COUNT, ANY or ALL over the elements of a logical array.
         type(lowering_context_t), intent(inout) :: context
@@ -744,6 +779,12 @@ contains
             call reduce_logical_array(context, sym, 'any', value, error_msg)
             return
         end if
+        block
+            logical :: handled
+            call reduce_runtime_mask(arena, node%arg_indices(1), context, 'any', &
+                                     value, handled, error_msg)
+            if (handled .or. len_trim(error_msg) > 0) return
+        end block
 
         block
             logical :: handled
@@ -827,6 +868,12 @@ contains
             call reduce_logical_array(context, sym, 'all', value, error_msg)
             return
         end if
+        block
+            logical :: handled
+            call reduce_runtime_mask(arena, node%arg_indices(1), context, 'all', &
+                                     value, handled, error_msg)
+            if (handled .or. len_trim(error_msg) > 0) return
+        end block
 
         block
             logical :: handled

@@ -1032,7 +1032,7 @@ contains
         character(len=:), allocatable :: label
         integer(c_int32_t) :: label_block
         logical :: found
-        integer :: temp_mark
+        integer :: temp_mark, array_mark
 
         if (context%in_labeled_body) then
             label = get_node_stmt_label(arena, node_index)
@@ -1057,14 +1057,18 @@ contains
             end if
         end if
         temp_mark = char_temp_mark(context)
+        array_mark = context%array_temp_count
         call define_image_selector_stats(arena, node_index, context, error_msg)
         if (len_trim(error_msg) > 0) return
         call lower_statement_body(arena, node_index, context, value, error_msg)
         if (len_trim(error_msg) > 0) then
             context%char_temp_count = min(context%char_temp_count, temp_mark)
+            context%array_temp_count = min(context%array_temp_count, array_mark)
             return
         end if
         call release_char_temps_since(context, temp_mark, release_error)
+        if (len_trim(release_error) > 0) error_msg = release_error
+        call release_array_temps_since(context, array_mark, release_error)
         if (len_trim(release_error) > 0) error_msg = release_error
     end subroutine lower_statement
 

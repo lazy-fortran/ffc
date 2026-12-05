@@ -7431,6 +7431,40 @@ module session_program_lowering_impl
             integer, intent(out) :: vk, rank
             integer, intent(out) :: dims(ARRAY_MAX_RANK)
         end subroutine array_intrinsic_result_shape
+        module subroutine materialize_runtime_elemental(arena, expr_index, &
+                                                        context, symbol_index, &
+                                                        handled, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(out) :: symbol_index
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine materialize_runtime_elemental
+        module subroutine runtime_elemental_size(arena, expr_index, dim, &
+                                                 context, value, handled, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index, dim
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: value
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine runtime_elemental_size
+        module subroutine create_runtime_array_temp(context, element_kind, rank, &
+                                                    extents_i32, symbol_index, &
+                                                    error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: element_kind
+            integer, intent(in) :: rank
+            type(lr_operand_desc_t), intent(in) :: extents_i32(:)
+            integer, intent(out) :: symbol_index
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine create_runtime_array_temp
+        module subroutine release_array_temps_since(context, mark, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: mark
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine release_array_temps_since
         module subroutine pointer_section_view(arena, node_index, context, view, &
                                                is_view, error_msg)
             type(ast_arena_t), intent(in) :: arena
@@ -11698,9 +11732,6 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(inout) :: context
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine lower_namelist_read
-        logical module function namelist_read_from_file_unit(node) result(is_file)
-            type(read_statement_node), intent(in) :: node
-        end function namelist_read_from_file_unit
         module subroutine check_namelist_members(arena, error_msg)
             type(ast_arena_t), intent(in) :: arena
             character(len=:), allocatable, intent(out) :: error_msg

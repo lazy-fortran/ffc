@@ -438,13 +438,17 @@ contains
                 error_msg)
             return
         end if
-        if (.not. namelist_read_from_file_unit(node)) then
+        if (.not. allocated(node%unit_spec)) then
             call unsupported_feature_error('namelist read', node%line, &
-                node%column, 'namelist input is only supported from a file '// &
-                'unit (#436)', error_msg)
+                node%column, 'namelist read without a unit (#436)', error_msg)
             return
         end if
-        call load_read_unit_file_ptr(node%unit_spec, context, fp, error_msg)
+        ! The runtime preconnects unit 5 to standard input.
+        if (trim(node%unit_spec) == '*') then
+            call load_read_unit_file_ptr('5', context, fp, error_msg)
+        else
+            call load_read_unit_file_ptr(node%unit_spec, context, fp, error_msg)
+        end if
         if (len_trim(error_msg) > 0) then
             error_msg = ''
             call unsupported_feature_error('namelist read', node%line, &
@@ -512,18 +516,6 @@ contains
         end if
     end function namelist_write_group_name
 
-
-    logical function namelist_read_from_file_unit(node) result(is_file)
-        ! Namelist input reads from an opened numbered unit; stdin namelist
-        ! input is not lowered.
-        type(read_statement_node), intent(in) :: node
-
-        is_file = .false.
-        if (.not. allocated(node%unit_spec)) return
-        if (trim(node%unit_spec) == '*') return
-        if (trim(node%unit_spec) == '5') return
-        is_file = .true.
-    end function namelist_read_from_file_unit
 
     subroutine namelist_read_buffers(context, name_buf, val_buf, status_slot, &
                                      error_msg)
