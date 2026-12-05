@@ -1,4 +1,6 @@
 module ffc_suite_group_12
+    use ffc_case_test_session_proc_pointer_type_interface_compiler, only: &
+        case_test_session_proc_pointer_type_interface_compiler
     use ffc_case_test_session_proc_ptr_scalar_f32_compiler, only: &
         case_test_session_proc_ptr_scalar_f32_compiler
     use ffc_case_test_session_proc_ptr_scalar_f64_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_12
         case_test_session_recursive_function_compiler
     use ffc_case_test_session_reduction_expr_oracle_compiler, only: &
         case_test_session_reduction_expr_oracle_compiler
-    use ffc_case_test_session_reject_alloc_01_compiler, only: &
-        case_test_session_reject_alloc_01_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_proc_pointer_type_interface_compiler")
+            call case_test_session_proc_pointer_type_interface_compiler()
         case ("test_session_proc_ptr_scalar_f32_compiler")
             call case_test_session_proc_ptr_scalar_f32_compiler()
         case ("test_session_proc_ptr_scalar_f64_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_recursive_function_compiler()
         case ("test_session_reduction_expr_oracle_compiler")
             call case_test_session_reduction_expr_oracle_compiler()
-        case ("test_session_reject_alloc_01_compiler")
-            call case_test_session_reject_alloc_01_compiler()
         case default
             matched = .false.
         end select

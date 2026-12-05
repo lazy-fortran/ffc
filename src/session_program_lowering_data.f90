@@ -985,6 +985,7 @@ contains
         end do
         if (allocated(node%value_indices)) then
             do i = 1, size(node%value_indices)
+                if (repeated_value(i)) cycle
                 call collect_implied_do_names(arena, node%value_indices(i), bound)
             end do
         end if
@@ -997,10 +998,22 @@ contains
         end do
         if (.not. allocated(node%value_indices)) return
         do i = 1, size(node%value_indices)
+            if (repeated_value(i)) cycle
             call check_data_value_node(arena, node%value_indices(i), obj_class, &
                                        bound, error_msg)
             if (len_trim(error_msg) > 0) return
         end do
+
+    contains
+
+        logical function repeated_value(position)
+            ! A repeat factor r*c lists the node of c r times; check it once.
+            integer, intent(in) :: position
+
+            repeated_value = .false.
+            if (position > 1) repeated_value = &
+                node%value_indices(position) == node%value_indices(position - 1)
+        end function repeated_value
     end subroutine check_one_data_statement
 
     recursive subroutine collect_implied_do_names(arena, idx, bound)

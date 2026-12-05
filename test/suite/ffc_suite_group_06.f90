@@ -1,4 +1,6 @@
 module ffc_suite_group_06
+    use ffc_case_test_session_derived_element_rank234_compiler, only: &
+        case_test_session_derived_element_rank234_compiler
     use ffc_case_test_session_derived_empty_type_compiler, only: &
         case_test_session_derived_empty_type_compiler
     use ffc_case_test_session_derived_nested_array_component_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_06
         case_test_session_external_dummy_callback_compiler
     use ffc_case_test_session_external_interface_procedure_compiler, only: &
         case_test_session_external_interface_procedure_compiler
-    use ffc_case_test_session_external_only_unit_compiler, only: &
-        case_test_session_external_only_unit_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_derived_element_rank234_compiler")
+            call case_test_session_derived_element_rank234_compiler()
         case ("test_session_derived_empty_type_compiler")
             call case_test_session_derived_empty_type_compiler()
         case ("test_session_derived_nested_array_component_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_external_dummy_callback_compiler()
         case ("test_session_external_interface_procedure_compiler")
             call case_test_session_external_interface_procedure_compiler()
-        case ("test_session_external_only_unit_compiler")
-            call case_test_session_external_only_unit_compiler()
         case default
             matched = .false.
         end select

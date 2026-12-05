@@ -413,6 +413,15 @@ contains
             return
         end if
         do i = 1, array_size
+            ! A repeat factor lists one value node again; reuse its value.
+            if (i > 1) then
+                if (value_indices(i) == value_indices(i - 1)) then
+                    array_i32(i) = array_i32(i - 1)
+                    array_f32(i) = array_f32(i - 1)
+                    array_f64(i) = array_f64(i - 1)
+                    cycle
+                end if
+            end if
             call fold_saved_data_element(arena, value_indices(i), value_kind, &
                 array_i32(i), array_f32(i), array_f64(i), error_msg)
             if (len_trim(error_msg) > 0) return

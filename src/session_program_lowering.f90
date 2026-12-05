@@ -1490,6 +1490,10 @@ module session_program_lowering_impl
             logical :: ok
             character(len=1), intent(in) :: ch
         end function is_fortran_identifier_char
+        pure module function distinct_runs(indices) result(unique)
+            integer, intent(in) :: indices(:)
+            integer, allocatable :: unique(:)
+        end function distinct_runs
         module subroutine check_boz_in_array_constructors(arena, error_msg)
             type(ast_arena_t), intent(in) :: arena
             character(len=:), allocatable, intent(out) :: error_msg

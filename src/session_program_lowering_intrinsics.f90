@@ -760,38 +760,16 @@ contains
     end subroutine lower_f32_remainder_intrinsic
 
     subroutine lower_f32_sign_intrinsic(arena, node, context, value, error_msg)
-        use, intrinsic :: iso_c_binding, only: c_float
+        ! SIGN(A, B) = |A| with the sign bit of B, so a B of -0.0 gives a
+        ! negative result where signed zeros are supported (F2023 16.9.183).
         type(ast_arena_t), intent(in) :: arena
         type(call_or_subscript_node), intent(in) :: node
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: a, b, zero
-        type(lr_operand_desc_t) :: a_nonneg, neg_a, magnitude
-        type(lr_operand_desc_t) :: b_nonneg, neg_magnitude
 
-        if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) return
-        call lower_f32_intrinsic_arg(arena, node%arg_indices(1), context, a, &
-                                     error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_f32_intrinsic_arg(arena, node%arg_indices(2), context, b, &
-                                     error_msg)
-        if (len_trim(error_msg) > 0) return
-
-        zero = liric_f32_immediate(context%session, 0.0_c_float)
-        if (.not. emit_liric_f32_fcmp(context%session, LR_FCMP_OGE, a, zero, &
-                                      a_nonneg, error_msg)) return
-        if (.not. emit_liric_f32_binary(context%session, LR_OP_FSUB, zero, a, &
-                                        neg_a, error_msg)) return
-        call select_value(context, a_nonneg, a, neg_a, magnitude, error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_liric_f32_fcmp(context%session, LR_FCMP_OGE, b, zero, &
-                                      b_nonneg, error_msg)) return
-        if (.not. emit_liric_f32_binary(context%session, LR_OP_FSUB, zero, &
-                                        magnitude, neg_magnitude, error_msg)) &
-            return
-        call select_value(context, b_nonneg, magnitude, neg_magnitude, value, &
-                          error_msg)
+        call lower_f32_libm_call(arena, node, 'copysignf', 2, context, value, &
+                                  error_msg)
     end subroutine lower_f32_sign_intrinsic
 
     subroutine lower_f32_abs_intrinsic(arena, node, context, value, error_msg)
@@ -1455,39 +1433,16 @@ contains
     end subroutine lower_f64_abs_intrinsic
 
     subroutine lower_f64_sign_intrinsic(arena, node, context, value, error_msg)
+        ! SIGN(A, B) = |A| with the sign bit of B, so a B of -0.0 gives a
+        ! negative result where signed zeros are supported (F2023 16.9.183).
         type(ast_arena_t), intent(in) :: arena
         type(call_or_subscript_node), intent(in) :: node
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: a, b, zero
-        type(lr_operand_desc_t) :: a_nonneg, neg_a, magnitude
-        type(lr_operand_desc_t) :: b_nonneg, neg_magnitude
 
-        if (.not. require_intrinsic_arg_count(node, 2, 2, error_msg)) return
-        call lower_f64_intrinsic_arg(arena, node%arg_indices(1), context, a, &
-                                     error_msg)
-        if (len_trim(error_msg) > 0) return
-        call lower_f64_intrinsic_arg(arena, node%arg_indices(2), context, b, &
-                                     error_msg)
-        if (len_trim(error_msg) > 0) return
-
-        zero = liric_f64_immediate(context%session, 0.0_c_double)
-        ! magnitude = abs(a)
-        if (.not. emit_liric_f64_fcmp(context%session, LR_FCMP_OGE, a, zero, &
-                                      a_nonneg, error_msg)) return
-        if (.not. emit_liric_f64_binary(context%session, LR_OP_FSUB, zero, a, &
-                                        neg_a, error_msg)) return
-        call select_value(context, a_nonneg, a, neg_a, magnitude, error_msg)
-        if (len_trim(error_msg) > 0) return
-        ! result = (b >= 0) ? magnitude : -magnitude
-        if (.not. emit_liric_f64_fcmp(context%session, LR_FCMP_OGE, b, zero, &
-                                      b_nonneg, error_msg)) return
-        if (.not. emit_liric_f64_binary(context%session, LR_OP_FSUB, zero, &
-                                        magnitude, neg_magnitude, error_msg)) &
-            return
-        call select_value(context, b_nonneg, magnitude, neg_magnitude, value, &
-                          error_msg)
+        call lower_f64_libm_call(arena, node, 'copysign', 2, context, value, &
+                                  error_msg)
     end subroutine lower_f64_sign_intrinsic
 
     subroutine lower_int_mod_intrinsic(arena, node, ikind, context, value, error_msg)

@@ -1,4 +1,6 @@
 module ffc_suite_group_15
+    use ffc_case_test_session_scratch_unit_compiler, only: &
+        case_test_session_scratch_unit_compiler
     use ffc_case_test_session_select_case_compiler, only: &
         case_test_session_select_case_compiler
     use ffc_case_test_session_select_rank_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_15
         case_test_session_transfer_compiler
     use ffc_case_test_session_transfer_descriptor_compiler, only: &
         case_test_session_transfer_descriptor_compiler
-    use ffc_case_test_session_transfer_scalar_compiler, only: &
-        case_test_session_transfer_scalar_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_scratch_unit_compiler")
+            call case_test_session_scratch_unit_compiler()
         case ("test_session_select_case_compiler")
             call case_test_session_select_case_compiler()
         case ("test_session_select_rank_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_transfer_compiler()
         case ("test_session_transfer_descriptor_compiler")
             call case_test_session_transfer_descriptor_compiler()
-        case ("test_session_transfer_scalar_compiler")
-            call case_test_session_transfer_scalar_compiler()
         case default
             matched = .false.
         end select

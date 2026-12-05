@@ -21,6 +21,8 @@ module ffc_suite_group_05
         case_test_session_cycle_branch_values_compiler
     use ffc_case_test_session_data_implied_do_zero_compiler, only: &
         case_test_session_data_implied_do_zero_compiler
+    use ffc_case_test_session_data_repeat_factor_compiler, only: &
+        case_test_session_data_repeat_factor_compiler
     use ffc_case_test_session_data_statement_compiler, only: &
         case_test_session_data_statement_compiler
     use ffc_case_test_session_declaration_collection_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_05
         case_test_session_derived_component_section_rank34_compiler
     use ffc_case_test_session_derived_constructor_compiler, only: &
         case_test_session_derived_constructor_compiler
-    use ffc_case_test_session_derived_element_rank234_compiler, only: &
-        case_test_session_derived_element_rank234_compiler
     implicit none
     private
     public :: run_group
@@ -95,6 +95,8 @@ contains
             call case_test_session_cycle_branch_values_compiler()
         case ("test_session_data_implied_do_zero_compiler")
             call case_test_session_data_implied_do_zero_compiler()
+        case ("test_session_data_repeat_factor_compiler")
+            call case_test_session_data_repeat_factor_compiler()
         case ("test_session_data_statement_compiler")
             call case_test_session_data_statement_compiler()
         case ("test_session_declaration_collection_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_derived_component_section_rank34_compiler()
         case ("test_session_derived_constructor_compiler")
             call case_test_session_derived_constructor_compiler()
-        case ("test_session_derived_element_rank234_compiler")
-            call case_test_session_derived_element_rank234_compiler()
         case default
             matched = .false.
         end select

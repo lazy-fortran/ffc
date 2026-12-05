@@ -232,8 +232,11 @@ module session_program_lowering_types
         character(len=:), allocatable :: init_text
         logical :: is_array = .false.
         integer :: array_size = 0
+        ! Per element, the position of its initializer in array_init_texts,
+        ! or 0; a repeat factor shares one text instead of a copy per element.
         integer, allocatable :: array_init_indices(:)
-        character(len=:), allocatable :: array_init_values(:)
+        character(len=256), allocatable :: array_init_texts(:)
+        integer :: array_init_text_count = 0
     end type common_slot_t
 
     ! One member of an EQUIVALENCE group (#370). `byte_offset` is the storage

@@ -1,4 +1,6 @@
 module ffc_suite_group_09
+    use ffc_case_test_session_intrinsic_dispatch_compiler, only: &
+        case_test_session_intrinsic_dispatch_compiler
     use ffc_case_test_session_intrinsics_extra_compiler, only: &
         case_test_session_intrinsics_extra_compiler
     use ffc_case_test_session_io_char_spec_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_09
         case_test_session_many_contained_procedures_compiler
     use ffc_case_test_session_mask_reduction_compiler, only: &
         case_test_session_mask_reduction_compiler
-    use ffc_case_test_session_matmul_mixed_kinds_compiler, only: &
-        case_test_session_matmul_mixed_kinds_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_intrinsic_dispatch_compiler")
+            call case_test_session_intrinsic_dispatch_compiler()
         case ("test_session_intrinsics_extra_compiler")
             call case_test_session_intrinsics_extra_compiler()
         case ("test_session_io_char_spec_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_many_contained_procedures_compiler()
         case ("test_session_mask_reduction_compiler")
             call case_test_session_mask_reduction_compiler()
-        case ("test_session_matmul_mixed_kinds_compiler")
-            call case_test_session_matmul_mixed_kinds_compiler()
         case default
             matched = .false.
         end select

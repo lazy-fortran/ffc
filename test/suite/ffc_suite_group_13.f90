@@ -1,4 +1,6 @@
 module ffc_suite_group_13
+    use ffc_case_test_session_reject_alloc_01_compiler, only: &
+        case_test_session_reject_alloc_01_compiler
     use ffc_case_test_session_reject_alloc_02_compiler, only: &
         case_test_session_reject_alloc_02_compiler
     use ffc_case_test_session_reject_array_01_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_13
         case_test_session_runtime_any_all_compiler
     use ffc_case_test_session_runtime_archive_compiler, only: &
         case_test_session_runtime_archive_compiler
-    use ffc_case_test_session_runtime_array_io_compiler, only: &
-        case_test_session_runtime_array_io_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_reject_alloc_01_compiler")
+            call case_test_session_reject_alloc_01_compiler()
         case ("test_session_reject_alloc_02_compiler")
             call case_test_session_reject_alloc_02_compiler()
         case ("test_session_reject_array_01_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_runtime_any_all_compiler()
         case ("test_session_runtime_archive_compiler")
             call case_test_session_runtime_archive_compiler()
-        case ("test_session_runtime_array_io_compiler")
-            call case_test_session_runtime_array_io_compiler()
         case default
             matched = .false.
         end select

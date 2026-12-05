@@ -1,4 +1,6 @@
 module ffc_suite_group_11
+    use ffc_case_test_session_non_integer_procedure_compiler, only: &
+        case_test_session_non_integer_procedure_compiler
     use ffc_case_test_session_norm2_compiler, only: &
         case_test_session_norm2_compiler
     use ffc_case_test_session_open_close_file_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_11
         case_test_session_proc_pointer_component_associated_compiler
     use ffc_case_test_session_proc_pointer_init_compiler, only: &
         case_test_session_proc_pointer_init_compiler
-    use ffc_case_test_session_proc_pointer_type_interface_compiler, only: &
-        case_test_session_proc_pointer_type_interface_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_non_integer_procedure_compiler")
+            call case_test_session_non_integer_procedure_compiler()
         case ("test_session_norm2_compiler")
             call case_test_session_norm2_compiler()
         case ("test_session_open_close_file_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_proc_pointer_component_associated_compiler()
         case ("test_session_proc_pointer_init_compiler")
             call case_test_session_proc_pointer_init_compiler()
-        case ("test_session_proc_pointer_type_interface_compiler")
-            call case_test_session_proc_pointer_type_interface_compiler()
         case default
             matched = .false.
         end select

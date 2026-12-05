@@ -596,7 +596,8 @@ contains
             select type (nd => arena%entries(n)%node)
             type is (array_literal_node)
                 if (.not. allocated(nd%element_indices)) cycle
-                call check_boz_ctor_elements(arena, nd%element_indices, &
+                call check_boz_ctor_elements(arena, &
+                    distinct_runs(nd%element_indices), &
                     error_msg)
                 if (len_trim(error_msg) > 0) return
             end select
