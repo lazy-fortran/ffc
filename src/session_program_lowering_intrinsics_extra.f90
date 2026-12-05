@@ -461,7 +461,8 @@ contains
         case ('==', '=', '.eq.')
             predicate = LR_FCMP_OEQ
         case ('/=', '!=', '.ne.')
-            predicate = LR_FCMP_ONE
+            ! Fortran /= is true when either operand is a NaN.
+            predicate = LR_FCMP_UNE
         case ('>', '.gt.')
             predicate = LR_FCMP_OGT
         case ('>=', '.ge.')

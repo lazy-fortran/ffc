@@ -41,6 +41,8 @@ module ffc_suite_group_12
         case_test_session_real_literal_print_compiler
     use ffc_case_test_session_real_loop_accumulation_compiler, only: &
         case_test_session_real_loop_accumulation_compiler
+    use ffc_case_test_session_real_nan_compare_compiler, only: &
+        case_test_session_real_nan_compare_compiler
     use ffc_case_test_session_real_parameter_compiler, only: &
         case_test_session_real_parameter_compiler
     use ffc_case_test_session_real_pow_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_12
         case_test_session_reject_alloc_01_compiler
     use ffc_case_test_session_reject_alloc_02_compiler, only: &
         case_test_session_reject_alloc_02_compiler
-    use ffc_case_test_session_reject_array_01_compiler, only: &
-        case_test_session_reject_array_01_compiler
     implicit none
     private
     public :: run_group
@@ -115,6 +115,8 @@ contains
             call case_test_session_real_literal_print_compiler()
         case ("test_session_real_loop_accumulation_compiler")
             call case_test_session_real_loop_accumulation_compiler()
+        case ("test_session_real_nan_compare_compiler")
+            call case_test_session_real_nan_compare_compiler()
         case ("test_session_real_parameter_compiler")
             call case_test_session_real_parameter_compiler()
         case ("test_session_real_pow_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_reject_alloc_01_compiler()
         case ("test_session_reject_alloc_02_compiler")
             call case_test_session_reject_alloc_02_compiler()
-        case ("test_session_reject_array_01_compiler")
-            call case_test_session_reject_array_01_compiler()
         case default
             matched = .false.
         end select
