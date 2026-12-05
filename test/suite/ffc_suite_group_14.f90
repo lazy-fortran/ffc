@@ -1,4 +1,6 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_runtime_array_section_multidim_compiler, only: &
+        case_test_session_runtime_array_section_multidim_compiler
     use ffc_case_test_session_runtime_array_section_rank34_compiler, only: &
         case_test_session_runtime_array_section_rank34_compiler
     use ffc_case_test_session_runtime_bound_array_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_14
         case_test_session_scratch_unit_compiler
     use ffc_case_test_session_select_case_compiler, only: &
         case_test_session_select_case_compiler
-    use ffc_case_test_session_select_rank_compiler, only: &
-        case_test_session_select_rank_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_runtime_array_section_multidim_compiler")
+            call case_test_session_runtime_array_section_multidim_compiler()
         case ("test_session_runtime_array_section_rank34_compiler")
             call case_test_session_runtime_array_section_rank34_compiler()
         case ("test_session_runtime_bound_array_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_scratch_unit_compiler()
         case ("test_session_select_case_compiler")
             call case_test_session_select_case_compiler()
-        case ("test_session_select_rank_compiler")
-            call case_test_session_select_rank_compiler()
         case default
             matched = .false.
         end select
