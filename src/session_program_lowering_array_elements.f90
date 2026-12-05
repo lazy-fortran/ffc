@@ -1933,6 +1933,7 @@ contains
         integer :: print_sym
         integer :: constructor_extent
         integer :: vk
+        integer :: rank, extents(ARRAY_EXPR_MAX_RANK)
         integer(c_int64_t) :: k, n
         logical :: logical_expr
         logical :: gather_gated
@@ -1952,6 +1953,26 @@ contains
             call materialize_fixed_rank1_vector_gather(arena, expr_index, &
                                                        context, error_msg)
             if (len_trim(error_msg) > 0) return
+        end if
+        if (.not. gather_gated) then
+            ! An expression of static shape is evaluated once into storage
+            ! and printed from there.
+            call array_expression_static_shape(arena, expr_index, context, &
+                                               rank, extents)
+            vk = array_expression_element_kind(arena, expr_index, context)
+            select case (vk)
+            case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
+                if (rank > 0) then
+                    handled = .true.
+                    call materialize_array_expression(arena, expr_index, &
+                                                      context, print_sym, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    call emit_array_print_loop(context, print_sym, vk, &
+                        i32_immediate(context%session, &
+                            int(product(extents(1:rank)), c_int64_t)), error_msg)
+                    return
+                end if
+            end select
         end if
         sym = whole_array_expr_shape_symbol(arena, expr_index, context)
         if (gather_gated) sym = cached_array_expression_symbol(context, expr_index)
@@ -2341,6 +2362,24 @@ contains
         end do
     end function cached_array_expression_symbol
 
+    subroutine drop_stale_array_expression_cache(context, max_symbol)
+        !! Forget temporaries above max_symbol, whose slots are reused.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: max_symbol
+        integer :: i, kept
+
+        kept = 0
+        do i = 1, context%array_expression_cache_count
+            if (context%array_expression_cache_symbols(i) > max_symbol) cycle
+            kept = kept + 1
+            context%array_expression_cache_nodes(kept) = &
+                context%array_expression_cache_nodes(i)
+            context%array_expression_cache_symbols(kept) = &
+                context%array_expression_cache_symbols(i)
+        end do
+        context%array_expression_cache_count = kept
+    end subroutine drop_stale_array_expression_cache
+
     subroutine cache_array_expression_symbol(context, expr_index, symbol_index)
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: expr_index
@@ -2427,6 +2466,12 @@ contains
             if (.not. emit_f64_array_alloca(context%session, array_size, &
                     context%symbols(symbol_index)%element_address, error_msg)) then
                 error_msg = 'array expression real(8) temporary: '//error_msg
+                return
+            end if
+        case (VALUE_I64)
+            if (.not. emit_i64_array_alloca(context%session, array_size, &
+                    context%symbols(symbol_index)%element_address, error_msg)) then
+                error_msg = 'array expression integer(8) temporary: '//error_msg
                 return
             end if
         case default
@@ -2569,10 +2614,13 @@ contains
                                                extents)
             call array_expression_static_shape(arena, right, context, &
                                                inner_rank, inner)
-            ! An operand shaped at run time fixes the shape at run time too.
-            if ((rank == 0 .and. array_expression_rank(arena, left, context) > 0) &
-                .or. (inner_rank == 0 .and. &
-                      array_expression_rank(arena, right, context) > 0)) then
+            ! An operand without a static shape must be a known scalar; an
+            ! array shaped at run time, or not recognised here, leaves the
+            ! whole expression without a static shape.
+            if ((rank == 0 .and. left > 0 .and. &
+                 .not. is_scalar_broadcast_rhs(arena, left, context)) .or. &
+                (inner_rank == 0 .and. &
+                 .not. is_scalar_broadcast_rhs(arena, right, context))) then
                 rank = 0
                 extents = 0
                 return
@@ -2602,7 +2650,8 @@ contains
                                                    inner_rank, inner)
                 if (inner_rank > 0) then
                     extents(1) = extents(1) + product(inner(1:inner_rank))
-                else if (array_expression_rank(arena, flat(i), context) > 0) then
+                else if (.not. is_scalar_broadcast_rhs(arena, flat(i), context)) &
+                    then
                     extents(1) = 0
                     return
                 else
@@ -2650,8 +2699,24 @@ contains
             do i = 1, size(node%arg_indices)
                 call array_expression_static_shape(arena, &
                     keyword_argument_value(arena, node%arg_indices(i)), context, &
-                    rank, extents)
-                if (rank > 0) return
+                    inner_rank, inner)
+                if (inner_rank == 0) then
+                    if (is_scalar_broadcast_rhs(arena, &
+                            keyword_argument_value(arena, node%arg_indices(i)), &
+                            context)) cycle
+                    rank = 0
+                    extents = 0
+                    return
+                end if
+                if (rank == 0) then
+                    rank = inner_rank
+                    extents = inner
+                else if (inner_rank /= rank .or. &
+                         any(inner(1:rank) /= extents(1:rank))) then
+                    rank = 0
+                    extents = 0
+                    return
+                end if
             end do
         end select
     end subroutine array_expression_static_shape
@@ -2688,13 +2753,27 @@ contains
         integer, intent(in) :: expr_index
         type(lowering_context_t), intent(in) :: context
 
-        is_elementwise = conversion_intrinsic_argument(arena, expr_index) > 0 &
+        is_elementwise = is_elemental_intrinsic_reference(arena, expr_index) &
+            .or. conversion_intrinsic_argument(arena, expr_index) > 0 &
             .or. is_elemental_real_call(arena, expr_index) &
             .or. is_elemental_minmax_call(arena, expr_index) &
             .or. is_merge_call(arena, expr_index, context) &
             .or. is_contained_elemental_array_call(arena, expr_index, context) &
             .or. is_elemental_user_call(arena, expr_index, context)
     end function is_elementwise_call
+
+    logical function is_elemental_intrinsic_reference(arena, expr_index) &
+            result(is_elemental)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+
+        is_elemental = .false.
+        select type (node => arena%entries(expr_index)%node)
+        type is (call_or_subscript_node)
+            if (node%is_array_access .or. .not. allocated(node%name)) return
+            is_elemental = is_elemental_intrinsic_name(node%name)
+        end select
+    end function is_elemental_intrinsic_reference
 
     recursive integer function array_expression_element_kind(arena, expr_index, &
                                                              context) result(kind)
@@ -2739,6 +2818,9 @@ contains
                 kind = VALUE_LOGICAL
                 return
             end if
+            ! Kind-suffixed literals such as 11_8 or 1.0_dp.
+            kind = expression_value_kind(arena, expr_index, context, 0)
+            return
         end if
         select type (node => arena%entries(expr_index)%node)
         type is (array_literal_node)
@@ -2782,6 +2864,26 @@ contains
             end if
         end select
         kind = elementwise_natural_kind(arena, expr_index, context)
+        if (kind /= 0) return
+        ! Other elemental intrinsics keep the type of their first argument,
+        ! except the bit tests (logical) and bit counts (default integer).
+        if (.not. is_elemental_intrinsic_reference(arena, expr_index)) return
+        select type (node => arena%entries(expr_index)%node)
+        type is (call_or_subscript_node)
+            select case (lowercase_text(trim(node%name)))
+            case ('btest', 'bge', 'bgt', 'ble', 'blt')
+                kind = VALUE_LOGICAL
+                return
+            case ('exponent', 'popcnt', 'poppar', 'leadz', 'trailz')
+                kind = VALUE_I32
+                return
+            end select
+            if (allocated(node%arg_indices)) then
+                if (size(node%arg_indices) >= 1) kind = &
+                    array_expression_element_kind(arena, &
+                        keyword_argument_value(arena, node%arg_indices(1)), context)
+            end if
+        end select
     end function array_expression_element_kind
 
     recursive subroutine materialize_array_expression_calls(arena, expr_index, &
@@ -5121,123 +5223,85 @@ contains
 
     subroutine store_array_element_at_operand(context, symbol_index, &
                                               index_value, value, error_msg)
-        ! Store an element at a runtime i32 index into a fixed-size array. Used
-        ! by pack/unpack where the destination position is a loop cursor.
+        ! Store an element at a run-time zero-based linear index.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: symbol_index
         type(lr_operand_desc_t), intent(in) :: index_value
         type(lr_operand_desc_t), intent(in) :: value
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: addr
-        integer :: vk
 
-        vk = context%symbols(symbol_index)%value_kind
-        if (context%symbols(symbol_index)%is_allocatable .or. &
-                context%symbols(symbol_index)%has_runtime_dim_size(1)) then
-            call lower_runtime_descriptor_array_element_address(context, &
-                symbol_index, index_value, addr, error_msg)
-            if (len_trim(error_msg) > 0) return
-            call emit_array_value_store(context, vk, value, addr, error_msg)
-            return
-        end if
-        if (vk == VALUE_F32) then
-            if (.not. emit_f32_array_element_addr(context%session, &
-                    context%symbols(symbol_index)%array_size, &
-                    context%symbols(symbol_index)%element_address, &
-                    index_value, addr, error_msg)) return
-            if (.not. emit_liric_f32_store(context%session, value, addr, &
-                                           error_msg)) return
-        else if (vk == VALUE_F64) then
-            if (.not. emit_f64_array_element_addr(context%session, &
-                    context%symbols(symbol_index)%array_size, &
-                    context%symbols(symbol_index)%element_address, &
-                    index_value, addr, error_msg)) return
-            if (.not. emit_liric_f64_store(context%session, value, addr, &
-                                           error_msg)) return
-        else
-            if (.not. emit_i32_array_element_addr(context%session, &
-                    context%symbols(symbol_index)%array_size, &
-                    context%symbols(symbol_index)%element_address, &
-                    index_value, addr, error_msg)) return
-            if (.not. emit_i32_store(context%session, value, addr, error_msg)) &
-                return
-        end if
-        call set_empty(error_msg)
+        call array_element_address_at_operand(context, symbol_index, &
+                                              index_value, addr, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call emit_array_value_store(context, &
+            context%symbols(symbol_index)%value_kind, value, addr, error_msg)
     end subroutine store_array_element_at_operand
 
     subroutine load_array_element_at_operand(context, symbol_index, &
                                              index_value, value, error_msg)
-        ! Load an element at a runtime i32 index from a fixed-size array.
+        ! Load an element at a run-time zero-based linear index.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: symbol_index
         type(lr_operand_desc_t), intent(in) :: index_value
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: addr
-        integer :: vk
 
-        vk = context%symbols(symbol_index)%value_kind
-        if (context%symbols(symbol_index)%is_allocatable .or. &
-            context%symbols(symbol_index)%has_runtime_descriptor .or. &
-            context%symbols(symbol_index)%has_runtime_dim_size(1)) then
-            call lower_runtime_descriptor_array_element_address(context, &
-                symbol_index, index_value, addr, error_msg)
-            if (len_trim(error_msg) > 0) return
-            call emit_array_value_load(context, vk, addr, value, error_msg)
-            return
-        end if
-        if (context%symbols(symbol_index)%has_runtime_array_stride) then
-            call lower_runtime_strided_array_element_address(context, &
-                symbol_index, index_value, addr, error_msg)
-            if (len_trim(error_msg) > 0) return
-            call emit_array_value_load(context, vk, addr, value, error_msg)
-            return
-        end if
-        if (vk == VALUE_F32) then
-            if (.not. emit_f32_array_element_addr(context%session, &
-                    context%symbols(symbol_index)%array_size, &
-                    context%symbols(symbol_index)%element_address, &
-                    index_value, addr, error_msg)) return
-            if (.not. emit_liric_f32_load(context%session, addr, value, &
-                                          error_msg)) return
-        else if (vk == VALUE_F64) then
-            if (.not. emit_f64_array_element_addr(context%session, &
-                    context%symbols(symbol_index)%array_size, &
-                    context%symbols(symbol_index)%element_address, &
-                    index_value, addr, error_msg)) return
-            if (.not. emit_liric_f64_load(context%session, addr, value, &
-                                          error_msg)) return
-        else if (vk == VALUE_I64) then
-            if (.not. emit_i64_array_element_addr(context%session, &
-                    context%symbols(symbol_index)%array_size, &
-                    context%symbols(symbol_index)%element_address, &
-                    index_value, addr, error_msg)) return
-            if (.not. emit_i64_load(context%session, addr, value, error_msg)) &
-                return
-        else if (vk == VALUE_I8) then
-            if (.not. emit_i8_array_element_addr(context%session, &
-                    context%symbols(symbol_index)%array_size, &
-                    context%symbols(symbol_index)%element_address, &
-                    index_value, addr, error_msg)) return
-            if (.not. emit_i8_load(context%session, addr, value, error_msg)) &
-                return
-        else if (vk == VALUE_I16) then
-            if (.not. emit_i16_array_element_addr(context%session, &
-                    context%symbols(symbol_index)%array_size, &
-                    context%symbols(symbol_index)%element_address, &
-                    index_value, addr, error_msg)) return
-            if (.not. emit_i16_load(context%session, addr, value, error_msg)) &
-                return
-        else
-            if (.not. emit_i32_array_element_addr(context%session, &
-                    context%symbols(symbol_index)%array_size, &
-                    context%symbols(symbol_index)%element_address, &
-                    index_value, addr, error_msg)) return
-            if (.not. emit_i32_load(context%session, addr, value, error_msg)) &
-                return
-        end if
-        call set_empty(error_msg)
+        call array_element_address_at_operand(context, symbol_index, &
+                                              index_value, addr, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call emit_array_value_load(context, &
+            context%symbols(symbol_index)%value_kind, addr, value, error_msg)
     end subroutine load_array_element_at_operand
+
+    subroutine array_element_address_at_operand(context, symbol_index, &
+                                                index_value, addr, error_msg)
+        ! Address of the element at a run-time zero-based linear index, from
+        ! the descriptor, a run-time stride or contiguous fixed storage.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: symbol_index
+        type(lr_operand_desc_t), intent(in) :: index_value
+        type(lr_operand_desc_t), intent(out) :: addr
+        character(len=:), allocatable, intent(out) :: error_msg
+        logical :: ok
+
+        associate (s => context%symbols(symbol_index))
+            if (s%is_allocatable .or. s%has_runtime_descriptor .or. &
+                s%has_runtime_dim_size(1)) then
+                call lower_runtime_descriptor_array_element_address(context, &
+                    symbol_index, index_value, addr, error_msg)
+                return
+            end if
+            if (s%has_runtime_array_stride) then
+                call lower_runtime_strided_array_element_address(context, &
+                    symbol_index, index_value, addr, error_msg)
+                return
+            end if
+            select case (s%value_kind)
+            case (VALUE_F32)
+                ok = emit_f32_array_element_addr(context%session, s%array_size, &
+                    s%element_address, index_value, addr, error_msg)
+            case (VALUE_F64)
+                ok = emit_f64_array_element_addr(context%session, s%array_size, &
+                    s%element_address, index_value, addr, error_msg)
+            case (VALUE_I64)
+                ok = emit_i64_array_element_addr(context%session, s%array_size, &
+                    s%element_address, index_value, addr, error_msg)
+            case (VALUE_I8)
+                ok = emit_i8_array_element_addr(context%session, s%array_size, &
+                    s%element_address, index_value, addr, error_msg)
+            case (VALUE_I16)
+                ok = emit_i16_array_element_addr(context%session, s%array_size, &
+                    s%element_address, index_value, addr, error_msg)
+            case default
+                ok = emit_i32_array_element_addr(context%session, s%array_size, &
+                    s%element_address, index_value, addr, error_msg)
+            end select
+        end associate
+        if (.not. ok) return
+        call set_empty(error_msg)
+    end subroutine array_element_address_at_operand
 
     subroutine load_i32_array_element(context, symbol_index, index1, value, error_msg, &
                                       index2, index3, index4)

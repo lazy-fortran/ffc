@@ -658,12 +658,51 @@ contains
 
         is_static = .false.
         if (is_identifier(arena, mask_index)) return
+        select type (node => arena%entries(mask_index)%node)
+        type is (array_literal_node)
+            return
+        end select
         if (array_expression_element_kind(arena, mask_index, context) /= &
             VALUE_LOGICAL) return
+        if (.not. mask_operand_kinds_supported(arena, mask_index, context)) return
         call array_expression_static_shape(arena, mask_index, context, rank, &
                                            extents)
         is_static = rank > 0
     end function is_static_mask_expression
+
+    recursive logical function mask_operand_kinds_supported(arena, node_index, &
+            context) result(supported)
+        !! The compared operands of a mask have integer, real or logical
+        !! elements, which the whole-array evaluator stores.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: op, err
+        integer :: left, right, line, column
+
+        supported = .true.
+        if (.not. is_binary_op(arena, node_index)) return
+        call get_binary_op_info(arena, node_index, op, left, right, line, &
+                                column, err)
+        if (len_trim(err) > 0) return
+        supported = operand_ok(left) .and. operand_ok(right)
+
+    contains
+
+        logical function operand_ok(index)
+            integer, intent(in) :: index
+
+            operand_ok = .true.
+            if (index <= 0) return
+            select case (array_expression_element_kind(arena, index, context))
+            case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64)
+            case (VALUE_LOGICAL)
+                operand_ok = mask_operand_kinds_supported(arena, index, context)
+            case default
+                operand_ok = .false.
+            end select
+        end function operand_ok
+    end function mask_operand_kinds_supported
 
     subroutine reduce_logical_array(context, sym, reduction, value, error_msg)
         !! COUNT, ANY or ALL over the elements of a logical array.

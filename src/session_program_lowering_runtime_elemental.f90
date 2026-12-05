@@ -52,6 +52,9 @@ contains
         if (context%symbols(target_sym)%is_allocatable .and. &
             is_identifier(arena, expr_index)) return
 
+        call materialize_elemental_operands(arena, expr_index, .true., context, &
+                                            error_msg)
+        if (len_trim(error_msg) > 0) return
         n_operands = 0
         n_bases = 0
         ok = .true.
@@ -106,6 +109,107 @@ contains
             operands(1:n_operands), total, context, error_msg)
     end subroutine try_lower_elemental_loop
 
+    recursive subroutine materialize_elemental_operands(arena, node_index, &
+                                                        is_root, context, error_msg)
+        !! Constructors and sections inside an elementwise expression are not
+        !! a function of the current element alone; evaluate each with a
+        !! static shape once into a temporary before the loop. The root is
+        !! left alone, so a bare constructor still takes its own path.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        logical, intent(in) :: is_root
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: rank, extents(ARRAY_EXPR_MAX_RANK), kind, sym, i, kw_value
+        character(len=:), allocatable :: kw_name
+
+        call set_empty(error_msg)
+        if (.not. node_exists(arena, node_index)) return
+        select type (n => arena%entries(node_index)%node)
+        type is (binary_op_node)
+            call materialize_elemental_operands(arena, n%left_index, .false., &
+                                                context, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call materialize_elemental_operands(arena, n%right_index, .false., &
+                                                context, error_msg)
+        type is (call_or_subscript_node)
+            if (n%is_array_access .or. .not. allocated(n%name)) return
+            if (.not. allocated(n%arg_indices)) return
+            if (.not. is_elemental_intrinsic_name(n%name)) return
+            do i = 1, size(n%arg_indices)
+                call reshape_keyword_arg(arena, n%arg_indices(i), kw_name, kw_value)
+                if (kw_name == 'kind') cycle
+                call materialize_elemental_operands(arena, kw_value, .false., &
+                                                    context, error_msg)
+                if (len_trim(error_msg) > 0) return
+            end do
+        type is (array_literal_node)
+            if (is_root) return
+            call materialize_static_operand(node_index)
+        type is (array_slice_node)
+            if (is_root .or. n%is_character_substring) return
+            call materialize_static_operand(node_index)
+        end select
+
+    contains
+
+        subroutine materialize_static_operand(index)
+            integer, intent(in) :: index
+
+            if (cached_array_expression_symbol(context, index) > 0) return
+            call array_expression_static_shape(arena, index, context, rank, &
+                                               extents)
+            kind = array_expression_element_kind(arena, index, context)
+            if (rank < 1) return
+            select case (kind)
+            case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
+                call materialize_array_expression(arena, index, context, sym, &
+                                                  error_msg)
+            end select
+        end subroutine materialize_static_operand
+    end subroutine materialize_elemental_operands
+
+    module function bound_cached_kind(context, node_index) result(kind)
+        !! Element kind of a cached operand while an elemental loop has it
+        !! rebound to its current element, 0 otherwise.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: node_index
+        integer :: kind
+        integer :: sym
+
+        kind = 0
+        sym = cached_array_expression_symbol(context, node_index)
+        if (sym <= 0) return
+        if (context%symbols(sym)%is_array) return
+        kind = context%symbols(sym)%value_kind
+    end function bound_cached_kind
+
+    module function bound_cached_element(context, node_index, kind, value, &
+                                         error_msg) result(found)
+        !! Inside an elemental loop a cached operand is rebound to its current
+        !! element; scalar lowering then reads that element.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: node_index
+        integer, intent(in) :: kind
+        type(lr_operand_desc_t), intent(inout) :: value
+        character(len=:), allocatable, intent(inout) :: error_msg
+        logical :: found
+        integer :: sym
+
+        found = .false.
+        sym = cached_array_expression_symbol(context, node_index)
+        if (sym <= 0) return
+        if (context%symbols(sym)%is_array) return
+        found = .true.
+        if (context%symbols(sym)%value_kind == kind) then
+            value = context%symbols(sym)%value
+            call set_empty(error_msg)
+            return
+        end if
+        call convert_element_kind(context, context%symbols(sym)%value, &
+            context%symbols(sym)%value_kind, kind, value, error_msg)
+    end function bound_cached_element
+
     logical function elemental_storage_ok(context, sym) result(ok)
         !! Element storage this path can address by a zero-based linear index.
         type(lowering_context_t), intent(in) :: context
@@ -122,11 +226,8 @@ contains
             if (s%array_rank > ARRAY_EXPR_MAX_RANK) return
             vk = s%value_kind
             select case (vk)
-            case (VALUE_I32, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
+            case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
                 ok = .true.
-            case (VALUE_I64)
-                ! The constant-shape element path stores four-byte slots.
-                ok = s%is_allocatable .or. is_runtime_shaped(context, sym)
             end select
             if (vk == VALUE_LOGICAL .and. s%logical_kind_bytes /= 0 .and. &
                 s%logical_kind_bytes /= 4) ok = .false.
@@ -165,6 +266,19 @@ contains
         if (node_index <= 0) return
         if (.not. node_exists(arena, node_index)) then
             ok = .false.
+            return
+        end if
+        ! A constructor or section evaluated before the loop is an operand
+        ! like a named array.
+        sym = cached_array_expression_symbol(context, node_index)
+        if (sym > 0) then
+            if (any(operands(1:n_operands) == sym)) return
+            if (n_operands >= size(operands)) then
+                ok = .false.
+                return
+            end if
+            n_operands = n_operands + 1
+            operands(n_operands) = sym
             return
         end if
         select type (n => arena%entries(node_index)%node)
@@ -267,8 +381,9 @@ contains
         element_bases(n_bases) = sym
     end subroutine collect_element_reference
 
-    logical function is_elemental_intrinsic_name(name) result(elemental)
+    module function is_elemental_intrinsic_name(name) result(elemental)
         character(len=*), intent(in) :: name
+        logical :: elemental
 
         select case (lowercase_text(trim(name)))
         case ('abs', 'iabs', 'dabs', 'sqrt', 'dsqrt', 'exp', 'dexp', 'log', &
@@ -280,7 +395,12 @@ contains
                 'floor', 'ceiling', 'mod', 'amod', 'dmod', 'modulo', 'min', 'max', &
                 'min0', 'max0', 'amin1', 'amax1', 'dmin1', 'dmax1', 'sign', &
                 'isign', 'dsign', 'dim', 'idim', 'ddim', 'merge', 'iand', 'ior', &
-                'ieor', 'not', 'ishft', 'ibset', 'ibclr', 'btest', 'ibits')
+                'ieor', 'not', 'ishft', 'ibset', 'ibclr', 'btest', 'ibits', &
+                'ishftc', 'shiftl', 'shiftr', 'shifta', 'maskl', 'maskr', &
+                'popcnt', 'poppar', 'leadz', 'trailz', 'scale', 'fraction', &
+                'exponent', 'set_exponent', 'spacing', 'rrspacing', 'nearest', &
+                'erf', 'erfc', 'gamma', 'log_gamma', 'hypot', 'bge', 'bgt', &
+                'ble', 'blt')
             elemental = .true.
         case default
             elemental = .false.

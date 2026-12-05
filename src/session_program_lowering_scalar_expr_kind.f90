@@ -13,6 +13,12 @@ contains
 
         vk = SCALAR_REAL_NONE
         if (.not. node_exists(arena, node_index)) return
+        symbol_index = bound_cached_kind(context, node_index)
+        if (symbol_index /= 0) then
+            if (symbol_index == VALUE_F32 .or. symbol_index == VALUE_F64) &
+                vk = symbol_index
+            return
+        end if
 
         if (is_binary_op(arena, node_index)) then
             call get_binary_op_info(arena, node_index, bin_op, bin_left, &

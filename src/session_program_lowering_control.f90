@@ -108,6 +108,11 @@ contains
         context%symbol_count = saved_symbol_count
         deallocate(saved_symbols)
 
+        ! Array temporaries of one branch are dead after it and must not make
+        ! the branches' symbol tables disagree.
+        call drop_branch_temporaries(then_result, saved_symbol_count)
+        call drop_branch_temporaries(else_result, saved_symbol_count)
+
         if (then_result%terminated .and. else_result%terminated) then
             context%current_block_terminated = .true.
             call set_empty(error_msg)
@@ -118,6 +123,7 @@ contains
         context%current_block_id = merge_block
         context%current_block_terminated = .false.
 
+        call drop_stale_array_expression_cache(context, saved_symbol_count)
         if (.not. then_result%terminated .and. .not. else_result%terminated) then
             call merge_branch_symbols(context, then_result, else_result, error_msg)
         else if (.not. then_result%terminated) then
@@ -134,6 +140,17 @@ contains
             call set_empty(error_msg)
         end if
     end procedure lower_if_arm
+
+    subroutine drop_branch_temporaries(result, base_count)
+        type(branch_result_t), intent(inout) :: result
+        integer, intent(in) :: base_count
+
+        do while (result%symbol_count > base_count)
+            if (index(result%symbols(result%symbol_count)%name, &
+                      '__ffc.array.expr.') /= 1) exit
+            result%symbol_count = result%symbol_count - 1
+        end do
+    end subroutine drop_branch_temporaries
 
     module procedure snapshot_branch_result
         integer :: i

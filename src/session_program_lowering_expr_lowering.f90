@@ -83,6 +83,8 @@ contains
             error_msg = 'logical expression index does not reference an AST node'
             return
         end if
+        if (bound_cached_element(context, node_index, VALUE_LOGICAL, value, &
+                                 error_msg)) return
 
         ! Lazy/LFortran permits the scalar integer-to-logical conversion used by
         ! its typed array and assignment examples. Keep the conversion at this
@@ -295,9 +297,6 @@ contains
                 call try_alloc_component_mask_reduction(arena, node, context, &
                     same_name(call_name, 'all'), handled, value, error_msg)
                 if (handled .or. len_trim(error_msg) > 0) return
-                call try_array_mask_reduction(arena, node, context, &
-                    same_name(call_name, 'all'), handled, value, error_msg)
-                if (handled .or. len_trim(error_msg) > 0) return
             end block
             if (same_name(call_name, 'all')) then
                 call lower_logical_array_all_intrinsic(arena, node, context, &
@@ -471,6 +470,14 @@ contains
 
         kind = 0
         if (.not. node_exists(arena, node_index)) return
+        left_kind = bound_cached_kind(context, node_index)
+        if (left_kind /= 0) then
+            select case (left_kind)
+            case (VALUE_I32, VALUE_I64, VALUE_I8, VALUE_I16)
+                kind = left_kind
+            end select
+            return
+        end if
 
         if (is_literal(arena, node_index)) then
             if (is_real_literal(arena, node_index) .or. &
@@ -730,6 +737,8 @@ contains
             error_msg = 'real expression index does not reference an AST node'
             return
         end if
+        if (bound_cached_element(context, node_index, VALUE_F32, value, &
+                                 error_msg)) return
 
         if (is_statement_function_call(arena, node_index, context)) then
             call lower_statement_function_call(arena, node_index, VALUE_F32, &
@@ -1090,6 +1099,8 @@ contains
             error_msg = 'real expression index does not reference an AST node'
             return
         end if
+        if (bound_cached_element(context, node_index, VALUE_F64, value, &
+                                 error_msg)) return
 
         if (is_statement_function_call(arena, node_index, context)) then
             call lower_statement_function_call(arena, node_index, VALUE_F64, &
@@ -1852,6 +1863,8 @@ contains
             error_msg = 'expression index does not reference an AST node'
             return
         end if
+        if (bound_cached_element(context, node_index, VALUE_I64, value, &
+                                 error_msg)) return
 
         if (is_statement_function_call(arena, node_index, context)) then
             call lower_statement_function_call(arena, node_index, VALUE_I64, &
@@ -2185,6 +2198,8 @@ contains
             error_msg = 'expression index does not reference an AST node'
             return
         end if
+        if (bound_cached_element(context, node_index, VALUE_I8, value, &
+                                 error_msg)) return
 
         if (is_literal(arena, node_index)) then
             call get_literal_info(arena, node_index, lit_value, lit_type, error_msg)
@@ -2331,6 +2346,8 @@ contains
             error_msg = 'expression index does not reference an AST node'
             return
         end if
+        if (bound_cached_element(context, node_index, VALUE_I16, value, &
+                                 error_msg)) return
 
         if (is_literal(arena, node_index)) then
             call get_literal_info(arena, node_index, lit_value, lit_type, error_msg)

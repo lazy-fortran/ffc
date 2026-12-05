@@ -722,12 +722,10 @@ contains
                       is_contained_f64_function(context, n%name) .or. &
                       is_contained_i32_function(context, n%name)
             if (.not. is_call) return
-            ! One dummy keeps the historical path (a contained scalar function
-            ! applied element-wise). More than one dummy is only elementwise
-            ! when the callee really is ELEMENTAL (#405).
-            if (size(n%arg_indices) > 1) &
-                is_call = elemental_multi_arg_callee(arena, n%name, &
-                                                     size(n%arg_indices))
+            ! Only an ELEMENTAL function applies element by element; a
+            ! non-elemental one receives the whole array (F2018 15.8).
+            is_call = elemental_multi_arg_callee(arena, n%name, &
+                                                 size(n%arg_indices))
         end select
     end function is_elemental_user_call
 
