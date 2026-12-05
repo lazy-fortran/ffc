@@ -20,6 +20,8 @@ contains
         error_msg = 'expression index does not reference an AST node'
         return
     end if
+    if (bound_cached_element(context, node_index, VALUE_I32, value, error_msg)) &
+        return
 
     if (is_statement_function_call(arena, node_index, context)) then
         call lower_statement_function_call(arena, node_index, VALUE_I32, &

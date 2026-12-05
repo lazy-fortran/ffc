@@ -32,7 +32,73 @@ contains
         call check_zero_sized_format(arena, error_msg)
         if (len_trim(error_msg) > 0) return
         call check_pointer_init_targets(arena, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call check_zero_mod_divisor(arena, error_msg)
     end subroutine check_array_shape_expressions
+
+    ! F2018 16.9.135/16.9.136: the P argument of MOD and MODULO shall not be
+    ! zero; a constant zero is rejected, as gfortran does.
+    subroutine check_zero_mod_divisor(arena, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=64) :: location
+        integer :: n, p_index
+
+        call set_empty(error_msg)
+        do n = 1, arena%size
+            if (.not. node_exists(arena, n)) cycle
+            select type (nd => arena%entries(n)%node)
+            type is (call_or_subscript_node)
+                if (nd%is_array_access .or. .not. allocated(nd%name)) cycle
+                if (.not. (same_name(nd%name, 'mod') .or. &
+                           same_name(nd%name, 'modulo'))) cycle
+                if (.not. allocated(nd%arg_indices)) cycle
+                if (size(nd%arg_indices) /= 2) cycle
+                p_index = nd%arg_indices(2)
+                if (node_exists(arena, p_index)) then
+                    select type (actual => arena%entries(p_index)%node)
+                    type is (assignment_node)
+                        if (actual%is_keyword_argument) p_index = actual%value_index
+                    end select
+                end if
+                if (.not. is_constant_zero(arena, p_index)) cycle
+                write (location, '(" at line ",I0,", column ",I0)') nd%line, &
+                    nd%column
+                error_msg = 'Argument P of '//trim(lowercase_text(nd%name))// &
+                            trim(location)//' shall not be zero'
+                return
+            end select
+        end do
+    end subroutine check_zero_mod_divisor
+
+    logical function is_constant_zero(arena, idx) result(is_zero)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: idx
+        character(len=:), allocatable :: text, kind_text, err
+        integer(c_int64_t) :: value
+        real(c_double) :: real_value
+        integer :: suffix, ios
+        logical :: ok
+
+        is_zero = .false.
+        if (.not. node_exists(arena, idx)) return
+        call try_const_int64(arena, idx, value, ok)
+        if (.not. ok) call try_named_constant_int64(arena, idx, value, ok)
+        if (ok) then
+            is_zero = value == 0_c_int64_t
+            return
+        end if
+        if (.not. is_real_literal(arena, idx)) return
+        call get_literal_info(arena, idx, text, kind_text, err)
+        if (len_trim(err) > 0) return
+        suffix = index(text, '_')
+        if (suffix > 0) text = text(:suffix - 1)
+        text = lowercase_text(text)
+        suffix = index(text, 'd')
+        if (suffix > 0) text(suffix:suffix) = 'e'
+        read (text, *, iostat=ios) real_value
+        is_zero = ios == 0 .and. real_value == 0.0_c_double
+    end function is_constant_zero
 
     ! A section subscript triplet stride whose constant value is zero is
     ! invalid: the section would have no defined extent.

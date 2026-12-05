@@ -35,6 +35,8 @@ module ffc_suite_group_06
         case_test_session_e_descriptor_compiler
     use ffc_case_test_session_elemental_class_compiler, only: &
         case_test_session_elemental_class_compiler
+    use ffc_case_test_session_elemental_operands_compiler, only: &
+        case_test_session_elemental_operands_compiler
     use ffc_case_test_session_elemental_procedure_compiler, only: &
         case_test_session_elemental_procedure_compiler
     use ffc_case_test_session_elseif_chain_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_06
         case_test_session_external_only_unit_compiler
     use ffc_case_test_session_external_statement_compiler, only: &
         case_test_session_external_statement_compiler
-    use ffc_case_test_session_f32_call_f64_function_compiler, only: &
-        case_test_session_f32_call_f64_function_compiler
     implicit none
     private
     public :: run_group
@@ -109,6 +109,8 @@ contains
             call case_test_session_e_descriptor_compiler()
         case ("test_session_elemental_class_compiler")
             call case_test_session_elemental_class_compiler()
+        case ("test_session_elemental_operands_compiler")
+            call case_test_session_elemental_operands_compiler()
         case ("test_session_elemental_procedure_compiler")
             call case_test_session_elemental_procedure_compiler()
         case ("test_session_elseif_chain_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_external_only_unit_compiler()
         case ("test_session_external_statement_compiler")
             call case_test_session_external_statement_compiler()
-        case ("test_session_f32_call_f64_function_compiler")
-            call case_test_session_f32_call_f64_function_compiler()
         case default
             matched = .false.
         end select

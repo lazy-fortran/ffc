@@ -7407,6 +7407,24 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine try_lower_elemental_loop
+        logical module function bound_cached_element(context, node_index, &
+                                                     kind, value, error_msg) &
+                result(found)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: node_index
+            integer, intent(in) :: kind
+            type(lr_operand_desc_t), intent(inout) :: value
+            character(len=:), allocatable, intent(inout) :: error_msg
+        end function bound_cached_element
+        integer module function bound_cached_kind(context, node_index) &
+                result(kind)
+            type(lowering_context_t), intent(in) :: context
+            integer, intent(in) :: node_index
+        end function bound_cached_kind
+        logical module function is_elemental_intrinsic_name(name) &
+                result(elemental)
+            character(len=*), intent(in) :: name
+        end function is_elemental_intrinsic_name
         module subroutine begin_index_loop(context, count, loop, error_msg)
             type(lowering_context_t), intent(inout) :: context
             type(lr_operand_desc_t), intent(in) :: count
@@ -8181,6 +8199,10 @@ module session_program_lowering_impl
             type(lowering_context_t), intent(in) :: context
             integer, intent(in) :: expr_index
         end function cached_array_expression_symbol
+        module subroutine drop_stale_array_expression_cache(context, max_symbol)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: max_symbol
+        end subroutine drop_stale_array_expression_cache
         module subroutine cache_array_expression_symbol(context, expr_index, symbol_index)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: expr_index
@@ -14713,6 +14735,15 @@ contains
         integer :: compare_kind
         if (.not. node_exists(arena, node_index)) then
             error_msg = 'condition index does not reference an AST node'
+            return
+        end if
+        if (bound_cached_kind(context, node_index) == VALUE_LOGICAL) then
+            ! The current element of a mask operand inside an elemental loop.
+            if (.not. bound_cached_element(context, node_index, VALUE_LOGICAL, &
+                    lhs, error_msg)) return
+            if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, lhs, &
+                    i32_immediate(context%session, 0_c_int64_t), value, &
+                    error_msg)) return
             return
         end if
         if (is_binary_op(arena, node_index)) then

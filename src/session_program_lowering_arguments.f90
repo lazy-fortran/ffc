@@ -2738,6 +2738,10 @@ recursive integer function expression_value_kind(arena, node_index, context, &
 
         value_kind = default_kind
         if (.not. node_exists(arena, node_index)) return
+        if (bound_cached_kind(context, node_index) /= 0) then
+            value_kind = bound_cached_kind(context, node_index)
+            return
+        end if
 
         ! Generic resolution compares this kind with the specific's dummy, so
         ! a character actual must not report the integer default.

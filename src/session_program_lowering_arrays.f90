@@ -2455,15 +2455,13 @@ contains
                         call emit_array_expression_assignment(context%arena, &
                             expression_plan, context, error_msg)
                     else
-                        call broadcast_scalar_initializer(context, index, &
-                                                          node%initializer_index, &
-                                                          array_size, error_msg)
+                        call lower_array_initializer_expression(context, index, &
+                            node%initializer_index, array_size, error_msg)
                     end if
                     if (len_trim(error_msg) > 0) return
                 class default
-                    call broadcast_scalar_initializer(context, index, &
-                                                      node%initializer_index, &
-                                                      array_size, error_msg)
+                    call lower_array_initializer_expression(context, index, &
+                        node%initializer_index, array_size, error_msg)
                     if (len_trim(error_msg) > 0) return
                 end select
             end if
@@ -2599,6 +2597,33 @@ contains
         end do
         call set_empty(error_msg)
     end subroutine lower_parameter_transpose_initializer
+
+    subroutine lower_array_initializer_expression(context, symbol_index, &
+                                                  value_index, array_size, error_msg)
+        !! An array initializer is either an array-valued expression, assigned
+        !! element by element, or a scalar broadcast to every element.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: symbol_index
+        integer, intent(in) :: value_index
+        integer, intent(in) :: array_size
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(array_expr_plan_t) :: plan
+        logical :: handled
+
+        if (array_expression_rank(context%arena, value_index, context) < 1) then
+            call broadcast_scalar_initializer(context, symbol_index, value_index, &
+                                              array_size, error_msg)
+            return
+        end if
+        call try_lower_elemental_loop(context%arena, value_index, symbol_index, &
+                                      context, handled, error_msg)
+        if (handled .or. len_trim(error_msg) > 0) return
+        call build_array_expression(context, symbol_index, value_index, plan, &
+                                    error_msg)
+        if (len_trim(error_msg) > 0) return
+        call emit_array_expression_assignment(context%arena, plan, context, &
+                                              error_msg)
+    end subroutine lower_array_initializer_expression
 
     subroutine broadcast_scalar_initializer(context, symbol_index, value_index, &
                                             array_size, error_msg)
