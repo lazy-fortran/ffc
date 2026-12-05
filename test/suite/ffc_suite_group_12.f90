@@ -63,8 +63,6 @@ module ffc_suite_group_12
         case_test_session_reduction_expr_oracle_compiler
     use ffc_case_test_session_reject_alloc_01_compiler, only: &
         case_test_session_reject_alloc_01_compiler
-    use ffc_case_test_session_reject_alloc_02_compiler, only: &
-        case_test_session_reject_alloc_02_compiler
     implicit none
     private
     public :: run_group
@@ -139,8 +137,6 @@ contains
             call case_test_session_reduction_expr_oracle_compiler()
         case ("test_session_reject_alloc_01_compiler")
             call case_test_session_reject_alloc_01_compiler()
-        case ("test_session_reject_alloc_02_compiler")
-            call case_test_session_reject_alloc_02_compiler()
         case default
             matched = .false.
         end select

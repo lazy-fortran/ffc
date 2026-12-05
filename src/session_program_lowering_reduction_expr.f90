@@ -203,6 +203,13 @@ contains
         has_array = .false.
         call set_empty(error_msg)
         if (.not. node_exists(arena, node_index)) return
+        sym = cached_array_expression_symbol(context, node_index)
+        if (sym > 0) then
+            if (.not. context%symbols(sym)%is_array) return
+            call array_element_count_i32(context, sym, extent, error_msg)
+            has_array = len_trim(error_msg) == 0
+            return
+        end if
         if (is_identifier(arena, node_index)) then
             call get_identifier_name(arena, node_index, name, error_msg)
             if (len_trim(error_msg) > 0) return
@@ -293,6 +300,18 @@ contains
         if (.not. node_exists(arena, node_index)) then
             error_msg = 'runtime reduction expression index is invalid'
             return
+        end if
+        sym = cached_array_expression_symbol(context, node_index)
+        if (sym > 0) then
+            if (context%symbols(sym)%is_array) then
+                call load_array_element_at_operand(context, sym, linear_index, &
+                                                   value, error_msg)
+                if (len_trim(error_msg) > 0) return
+                call coerce_reduction_operand(context, value, &
+                    context%symbols(sym)%value_kind, vk, promoted, error_msg)
+                value = promoted
+                return
+            end if
         end if
         if (is_identifier(arena, node_index)) then
             call get_identifier_name(arena, node_index, name, error_msg)

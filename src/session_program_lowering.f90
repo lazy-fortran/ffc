@@ -7431,6 +7431,78 @@ module session_program_lowering_impl
             integer, intent(out) :: vk, rank
             integer, intent(out) :: dims(ARRAY_MAX_RANK)
         end subroutine array_intrinsic_result_shape
+        module subroutine named_target_view(arena, name, location_index, rank, &
+                                            context, base, lowers, extents, &
+                                            strides, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            character(len=*), intent(in) :: name
+            integer, intent(in) :: location_index, rank
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(out) :: base, lowers(7), extents(7), &
+                                                   strides(7)
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine named_target_view
+        module subroutine emit_array_value_store(context, value_kind, value, addr, &
+                                                 error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: value_kind
+            type(lr_operand_desc_t), intent(in) :: value
+            type(lr_operand_desc_t), intent(in) :: addr
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine emit_array_value_store
+        logical module function is_general_section(arena, node_index, context)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(in) :: context
+        end function is_general_section
+        module subroutine materialize_general_section(arena, node_index, context, &
+                                                      symbol_index, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(out) :: symbol_index
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine materialize_general_section
+        module subroutine check_vector_assignment(arena, node, context, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(assignment_node), intent(in) :: node
+            type(lowering_context_t), intent(in) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine check_vector_assignment
+        module subroutine lower_general_section_assignment(arena, node, context, &
+                                                           error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(assignment_node), intent(in) :: node
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_general_section_assignment
+        module subroutine lower_vector_target_assignment(arena, node, target, &
+                                                         context, handled, &
+                                                         error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(assignment_node), intent(in) :: node
+            type(call_or_subscript_node), intent(in) :: target
+            type(lowering_context_t), intent(inout) :: context
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_vector_target_assignment
+        module subroutine materialize_array_value(arena, expr_index, context, &
+                                                  symbol_index, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(out) :: symbol_index
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine materialize_array_value
+        module subroutine materialize_reshape(arena, expr_index, context, &
+                                              symbol_index, handled, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(out) :: symbol_index
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine materialize_reshape
         module subroutine materialize_runtime_elemental(arena, expr_index, &
                                                         context, symbol_index, &
                                                         handled, error_msg)

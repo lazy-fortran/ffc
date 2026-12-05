@@ -179,8 +179,6 @@ arrays_62.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expre
 arrays_63.f90 # owner=lazy-fortran/ffc#948; reason=sum requires a non-empty section
 arrays_65.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 arrays_66.f90 # owner=lazy-fortran/ffc#939; reason=runtime array section assignment requires a known positive RHS extent
-arrays_69.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
-arrays_70.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 arrays_71.f90 # owner=lazy-fortran/ffc#939; reason=array constructor element count does not match the declared size of y
 arrays_72.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports real(4) expressions
 arrays_73.f90 # owner=lazy-fortran/ffc#939; reason=runtime array section assignment requires a known positive RHS extent
@@ -1143,7 +1141,6 @@ interface_09.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its pr
 interface_11.f90 # owner=lazy-fortran/ffc#951; reason=select type supports type is (integer|real|logical)
 interface_12a.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 interface_14.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array expression: direct LIRIC session does not support reading array elements
-interface_16.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 interface_18.f90 # owner=lazy-fortran/fortfront#3084; reason=Dummy argument 'x' of 'calfun' has an incompatible type
 interface_19.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array argument: whole-array procedure arguments are not supported
 interface_30.f90 # owner=lazy-fortran/fortfront#3084; reason=pointer initialization target does not have the TARGET attribute at line 28, column 4
@@ -1473,7 +1470,6 @@ intrinsics_67.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrin
 intrinsics_68.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: dsign: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibset
 intrinsics_72.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: datan2: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibse
 intrinsics_74.f90 # owner=lazy-fortran/ffc#948; reason=random_number argument must be a scalar variable
-intrinsics_75.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports real expressions
 intrinsics_83.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 intrinsics_84.f90 # owner=lazy-fortran/ffc#948; reason=huge argument is not a literal or named entity
 intrinsics_85.f90 # owner=lazy-fortran/ffc#948; reason=huge argument is not a literal or named entity
@@ -1639,7 +1635,6 @@ parameter_13.f90 # owner=lazy-fortran/ffc#939; reason=implied-do constructor pro
 parsing_01.f90 # owner=lazy-fortran/fortfront#3085; reason=internal could not locate the end of this associate construct, refusing to drop the statements that follow
 parsing_02.f90 # owner=lazy-fortran/ffc#954; reason=Unexpected ELSE statement at line 45, column 7
 pass_array_by_data_07.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
-pass_array_by_data_09.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 pass_array_by_data_10.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'x' is not declared under IMPLICIT NONE
 pass_array_by_data_11.f90 # owner=lazy-fortran/ffc#939; reason=runtime array section assignment requires a known positive RHS extent
 pass_array_by_data_13.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array argument: whole-array procedure arguments are not supported

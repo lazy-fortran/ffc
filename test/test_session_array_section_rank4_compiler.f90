@@ -10,7 +10,7 @@ module ffc_case_test_session_array_section_rank4_compiler
 end module ffc_case_test_session_array_section_rank4_compiler
 
 subroutine case_test_session_array_section_rank4_compiler()
-    use ffc_test_support, only: scratch_path, expect_error_contains, expect_output, &
+    use ffc_test_support, only: scratch_path, expect_output, &
                                 expect_output_matches_gfortran
     implicit none
     save
@@ -22,7 +22,7 @@ subroutine case_test_session_array_section_rank4_compiler()
     all_passed = .true.
     if (.not. test_rank4_scalar_broadcast_expected()) all_passed = .false.
     if (.not. test_rank4_conformable_copy_matches_gfortran()) all_passed = .false.
-    if (.not. test_rank5_section_rejected()) all_passed = .false.
+    if (.not. test_rank5_section_matches_gfortran()) all_passed = .false.
 
     if (.not. all_passed) stop 1
 
@@ -64,16 +64,19 @@ contains
             expect_output_matches_gfortran(source, 'array_section_fixed_rank4')
     end function test_rank4_conformable_copy_matches_gfortran
 
-    logical function test_rank5_section_rejected()
+    logical function test_rank5_section_matches_gfortran()
+        ! Sections of rank 5 take the same section view as lower ranks.
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
-            '  integer :: a(1, 1, 1, 1, 1)'//new_line('a')// &
-            '  a(:, :, :, :, :) = 1'//new_line('a')// &
+            '  integer :: a(2, 1, 2, 1, 2)'//new_line('a')// &
+            '  a = 0'//new_line('a')// &
+            '  a(:, :, 2:2, :, :) = 5'//new_line('a')// &
+            '  a(1, 1, :, 1, 2:2) = 3'//new_line('a')// &
+            '  print *, sum(a), a'//new_line('a')// &
             'end program main'
 
-        test_rank5_section_rejected = expect_error_contains( &
-            source, 'most rank-4 array sections', &
-            scratch_path('ffc_session_array_section_rank5_test'))
-    end function test_rank5_section_rejected
+        test_rank5_section_matches_gfortran = &
+            expect_output_matches_gfortran(source, 'array_section_fixed_rank5')
+    end function test_rank5_section_matches_gfortran
 
 end subroutine case_test_session_array_section_rank4_compiler

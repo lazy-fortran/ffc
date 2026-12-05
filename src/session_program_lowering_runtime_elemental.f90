@@ -35,20 +35,54 @@ contains
         integer, intent(in) :: target_sym
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: value
+        type(lr_operand_desc_t) :: value, scalar
         type(assignment_node) :: temp_assignment
         integer :: sym, vk, rank
         integer :: dims(ARRAY_MAX_RANK), extents(ARRAY_EXPR_MAX_RANK)
         logical :: handled
+        character(len=:), allocatable :: base_name
 
         call set_empty(error_msg)
         if (is_scalar_broadcast_rhs(arena, node%value_index, context)) then
-            call lower_expression_by_kind(arena, node%value_index, context, &
-                context%symbols(target_sym)%value_kind, value, error_msg)
+            vk = expression_value_kind(arena, node%value_index, context, &
+                                       context%symbols(target_sym)%value_kind)
+            call lower_expression_by_kind(arena, node%value_index, context, vk, &
+                                          scalar, error_msg)
             if (len_trim(error_msg) > 0) return
+            value = scalar
+            if (vk /= context%symbols(target_sym)%value_kind) then
+                call convert_element_kind(context, scalar, vk, &
+                    context%symbols(target_sym)%value_kind, value, error_msg)
+                if (len_trim(error_msg) > 0) return
+            end if
             call emit_fill_loop(context, target_sym, value, handled, error_msg)
             if (handled .or. len_trim(error_msg) > 0) return
         else
+            call target_base_name(arena, node%target_index, base_name)
+            if (len(base_name) > 0) then
+                if (expression_mentions_name(arena, node%value_index, &
+                                             base_name)) then
+                    ! A section of the target array on the right is read
+                    ! before any element of the left is written.
+                    call array_expression_static_shape(arena, node%value_index, &
+                                                       context, rank, extents)
+                    if (rank > 0) then
+                        call materialize_array_expression(arena, &
+                            node%value_index, context, sym, error_msg)
+                    else
+                        call materialize_runtime_elemental(arena, &
+                            node%value_index, context, sym, handled, error_msg)
+                        if (len_trim(error_msg) == 0 .and. .not. handled) &
+                            sym = 0
+                    end if
+                    if (len_trim(error_msg) > 0) return
+                    if (sym > 0) then
+                        call copy_array_elements(context, sym, target_sym, &
+                                                 error_msg)
+                        return
+                    end if
+                end if
+            end if
             select type (rhs => arena%entries(node%value_index)%node)
             type is (array_literal_node)
                 call materialize_array_expression(arena, node%value_index, &
@@ -101,6 +135,65 @@ contains
             'a scalar or an array expression of static shape', error_msg)
     end subroutine lower_pointer_array_whole_assignment
 
+    module subroutine materialize_reshape(arena, expr_index, context, &
+                                          symbol_index, handled, error_msg)
+        !! RESHAPE(source, shape) without ORDER and PAD keeps the source's
+        !! element order: a linear copy into a temporary of the new shape.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(out) :: symbol_index
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: keyword
+        integer :: i, value_index, source_index, source_sym, rank, kind
+        integer :: extents(ARRAY_EXPR_MAX_RANK)
+
+        handled = .false.
+        symbol_index = 0
+        call set_empty(error_msg)
+        select type (call_node => arena%entries(expr_index)%node)
+        type is (call_or_subscript_node)
+            if (.not. allocated(call_node%name)) return
+            if (.not. same_name(call_node%name, 'reshape')) return
+            if (.not. allocated(call_node%arg_indices)) return
+            if (size(call_node%arg_indices) /= 2) return
+            source_index = 0
+            do i = 1, 2
+                call reshape_keyword_arg(arena, call_node%arg_indices(i), keyword, &
+                                         value_index)
+                if (keyword == 'order' .or. keyword == 'pad') return
+                if (keyword == 'source' .or. (keyword == '' .and. i == 1)) &
+                    source_index = value_index
+            end do
+        class default
+            return
+        end select
+        if (source_index <= 0) return
+        call array_expression_static_shape(arena, expr_index, context, rank, &
+                                           extents)
+        if (rank < 1) return
+        kind = array_expression_element_kind(arena, source_index, context)
+        select case (kind)
+        case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
+        case default
+            return
+        end select
+        call materialize_array_value(arena, source_index, context, source_sym, &
+                                     error_msg)
+        if (len_trim(error_msg) > 0) return
+        handled = .true.
+        call create_array_expression_temp(context, kind, &
+            product(extents(1:rank)), 0, symbol_index, error_msg)
+        if (len_trim(error_msg) > 0) return
+        context%symbols(symbol_index)%array_rank = rank
+        context%symbols(symbol_index)%array_dim_sizes(1:rank) = extents(1:rank)
+        context%symbols(symbol_index)%array_dim_lowers(1:rank) = 1
+        call copy_array_elements(context, source_sym, symbol_index, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call cache_array_expression_symbol(context, expr_index, symbol_index)
+    end subroutine materialize_reshape
+
     integer function plain_reshape_source(arena, expr_index, context) result(sym)
         !! The named source array of reshape(source, shape), or 0.
         type(ast_arena_t), intent(in) :: arena
@@ -134,6 +227,80 @@ contains
             if (.not. elemental_storage_ok(context, sym)) sym = 0
         end select
     end function plain_reshape_source
+
+    module subroutine materialize_array_value(arena, expr_index, context, &
+                                              symbol_index, error_msg)
+        !! Evaluate an array-valued right-hand side into a temporary: an
+        !! expression of static shape, an array intrinsic such as RESHAPE, or
+        !! an elementwise expression shaped at run time.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(out) :: symbol_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(assignment_node) :: temp_assignment
+        integer :: rank, vk, extents(ARRAY_EXPR_MAX_RANK), dims(ARRAY_MAX_RANK)
+        logical :: handled
+
+        call array_expression_static_shape(arena, expr_index, context, rank, &
+                                           extents)
+        if (rank > 0 .or. is_general_section(arena, expr_index, context)) then
+            call materialize_array_expression(arena, expr_index, context, &
+                                              symbol_index, error_msg)
+            return
+        end if
+        call array_intrinsic_result_shape(arena, expr_index, context, vk, rank, &
+                                          dims)
+        if (rank > 0) then
+            call create_array_expression_temp(context, vk, product(dims(1:rank)), &
+                                              0, symbol_index, error_msg)
+            if (len_trim(error_msg) > 0) return
+            context%symbols(symbol_index)%array_rank = rank
+            context%symbols(symbol_index)%array_dim_sizes(1:rank) = dims(1:rank)
+            context%symbols(symbol_index)%array_dim_lowers(1:rank) = 1
+            temp_assignment%target_index = 0
+            temp_assignment%value_index = expr_index
+            temp_assignment%line = get_node_line(arena, expr_index)
+            temp_assignment%column = get_node_column(arena, expr_index)
+            call lower_array_whole_assignment(arena, temp_assignment, &
+                                              symbol_index, context, error_msg)
+            return
+        end if
+        call materialize_runtime_elemental(arena, expr_index, context, &
+                                           symbol_index, handled, error_msg)
+        if (len_trim(error_msg) == 0 .and. .not. handled) &
+            call unsupported_feature_error('array expression', &
+                get_node_line(arena, expr_index), &
+                get_node_column(arena, expr_index), &
+                'direct LIRIC session cannot evaluate this array expression', &
+                error_msg)
+    end subroutine materialize_array_value
+
+    recursive logical function expression_mentions_name(arena, index, name) &
+            result(found)
+        !! True when the expression names the variable anywhere.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: index
+        character(len=*), intent(in) :: name
+        integer, allocatable :: children(:)
+        integer :: k
+
+        found = .false.
+        if (.not. node_exists(arena, index)) return
+        select type (n => arena%entries(index)%node)
+        type is (identifier_node)
+            if (allocated(n%name)) found = same_name(n%name, name)
+            return
+        type is (call_or_subscript_node)
+            if (allocated(n%name)) found = same_name(n%name, name)
+            if (found) return
+        end select
+        children = arena%get_children(index)
+        do k = 1, size(children)
+            found = expression_mentions_name(arena, children(k), name)
+            if (found) return
+        end do
+    end function expression_mentions_name
 
     subroutine copy_array_elements(context, source, target, error_msg)
         !! target = source element by element, converting the element kind.
@@ -283,7 +450,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         integer :: operands(MAX_ELEMENTAL_OPERANDS)
         integer :: element_bases(MAX_ELEMENTAL_OPERANDS)
-        integer :: n_operands, n_bases, rank, k, d
+        integer :: n_operands, n_bases, rank, k, d, sym
         logical :: ok, any_runtime, target_is_operand
         type(lr_operand_desc_t) :: extents(ARRAY_EXPR_MAX_RANK), total, partial
 
@@ -306,6 +473,18 @@ contains
         call collect_elemental_operands(arena, expr_index, context, &
             operands, n_operands, element_bases, n_bases, ok)
         if (.not. ok .or. n_operands == 0) return
+        if (any(element_bases(1:n_bases) == target_sym) .or. &
+            any([(any(operands(1:n_operands) == element_bases(k)), &
+                  k = 1, n_bases)])) then
+            call hoist_element_references(arena, expr_index, &
+                [operands(1:n_operands), target_sym], context, error_msg)
+            if (len_trim(error_msg) > 0) return
+            n_operands = 0
+            n_bases = 0
+            call collect_elemental_operands(arena, expr_index, context, &
+                operands, n_operands, element_bases, n_bases, ok)
+            if (.not. ok .or. n_operands == 0) return
+        end if
         any_runtime = is_runtime_shaped(context, target_sym)
         target_is_operand = .false.
         do k = 1, n_operands
@@ -325,13 +504,22 @@ contains
                     context%symbols(target_sym)%array_size) return
             end do
         end if
-        ! An element reference into the destination would observe partially
-        ! assigned values, and one into a rebound operand would see the
-        ! scalar element view instead of the array.
+        ! An element reference into a rebound operand would see the scalar
+        ! element view instead of the array.
         do k = 1, n_bases
-            if (element_bases(k) == target_sym) return
             if (any(operands(1:n_operands) == element_bases(k))) return
         end do
+        ! An element reference into the destination would observe partially
+        ! assigned values: evaluate into a temporary, then copy.
+        if (any(element_bases(1:n_bases) == target_sym)) then
+            ! An allocatable target may need reallocation to the new shape.
+            if (context%symbols(target_sym)%is_allocatable) return
+            call materialize_array_value(arena, expr_index, context, sym, error_msg)
+            if (len_trim(error_msg) > 0) return
+            handled = .true.
+            call copy_array_elements(context, sym, target_sym, error_msg)
+            return
+        end if
 
         handled = .true.
         do d = 1, rank
@@ -374,6 +562,8 @@ contains
         if (.not. node_exists(arena, node_index)) return
         select type (n => arena%entries(node_index)%node)
         type is (binary_op_node)
+            call check_operands_conform(arena, n, context, error_msg)
+            if (len_trim(error_msg) > 0) return
             call materialize_elemental_operands(arena, n%left_index, .false., &
                                                 context, error_msg)
             if (len_trim(error_msg) > 0) return
@@ -385,8 +575,30 @@ contains
             if (.not. is_root) then
                 if (pointer_view(node_index)) return
             end if
-            if (n%is_array_access) return
-            if (.not. is_elemental_intrinsic_name(n%name)) return
+            if (n%is_array_access) then
+                if (is_general_section(arena, node_index, context) .or. &
+                    is_fixed_rank1_vector_gather_candidate(arena, node_index, &
+                                                           context)) then
+                    call materialize_array_expression(arena, node_index, &
+                                                      context, sym, error_msg)
+                    return
+                end if
+                ! Vector subscripts are operands; the reference itself is
+                ! evaluated per element.
+                do i = 1, size(n%arg_indices)
+                    call materialize_elemental_operands(arena, n%arg_indices(i), &
+                                                        .false., context, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                end do
+                return
+            end if
+            if (.not. is_elemental_intrinsic_name(n%name)) then
+                ! An array-valued call of static shape, such as RESHAPE, is
+                ! evaluated once like a constructor.
+                if (.not. is_root .and. same_name(n%name, 'reshape')) &
+                    call materialize_static_operand(node_index)
+                return
+            end if
             do i = 1, size(n%arg_indices)
                 call reshape_keyword_arg(arena, n%arg_indices(i), kw_name, kw_value)
                 if (kw_name == 'kind') cycle
@@ -398,7 +610,13 @@ contains
             if (is_root) return
             call materialize_static_operand(node_index)
         type is (array_slice_node)
-            if (is_root .or. n%is_character_substring) return
+            if (n%is_character_substring) return
+            if (is_general_section(arena, node_index, context)) then
+                call materialize_general_section(arena, node_index, context, sym, &
+                                                 error_msg)
+                return
+            end if
+            if (is_root) return
             if (.not. pointer_view(node_index)) &
                 call materialize_static_operand(node_index)
         end select
@@ -430,6 +648,114 @@ contains
             end select
         end subroutine materialize_static_operand
     end subroutine materialize_elemental_operands
+
+    subroutine check_operands_conform(arena, op, context, error_msg)
+        !! Array operands of an elemental operator must have the same shape
+        !! (F2023 10.1.5); shapes known at compile time are checked here.
+        type(ast_arena_t), intent(in) :: arena
+        type(binary_op_node), intent(in) :: op
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: left_rank, right_rank
+        integer :: left(ARRAY_EXPR_MAX_RANK), right(ARRAY_EXPR_MAX_RANK)
+        character(len=64) :: location
+
+        call set_empty(error_msg)
+        if (op%left_index <= 0) return
+        call compile_time_shape(arena, op%left_index, context, left_rank, left)
+        if (left_rank < 1) return
+        call compile_time_shape(arena, op%right_index, context, right_rank, right)
+        if (right_rank < 1) return
+        if (left_rank == right_rank) then
+            if (all(left(1:left_rank) == right(1:right_rank))) return
+        end if
+        write (location, '(" at line ",I0,", column ",I0)') op%line, op%column
+        error_msg = 'operands of '//trim(op%operator)//' are not conformable'// &
+            trim(location)
+    end subroutine check_operands_conform
+
+    subroutine compile_time_shape(arena, index, context, rank, extents)
+        !! Static shape, extended to sections whose bounds differ by a
+        !! constant, such as a(n+1:n+5).
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: index
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(out) :: rank, extents(ARRAY_EXPR_MAX_RANK)
+        integer :: d, extent
+
+        call array_expression_static_shape(arena, index, context, rank, extents)
+        if (rank > 0) return
+        if (.not. node_exists(arena, index)) return
+        select type (n => arena%entries(index)%node)
+        type is (array_slice_node)
+            if (n%is_character_substring) return
+            do d = 1, n%num_dimensions
+                if (.not. node_exists(arena, n%bounds_indices(d))) then
+                    rank = 0
+                    return
+                end if
+                select type (b => arena%entries(n%bounds_indices(d))%node)
+                type is (range_expression_node)
+                    extent = symbolic_extent(b)
+                    if (extent < 0 .or. rank >= ARRAY_EXPR_MAX_RANK) then
+                        rank = 0
+                        return
+                    end if
+                    rank = rank + 1
+                    extents(rank) = extent
+                end select
+            end do
+        end select
+
+    contains
+
+        integer function symbolic_extent(range) result(extent)
+            ! Extent of lo:hi[:s] when hi - lo folds to a constant; -1 if not.
+            type(range_expression_node), intent(in) :: range
+            integer(c_int64_t) :: lo_offset, hi_offset, stride
+            character(len=:), allocatable :: lo_name, hi_name, err
+
+            extent = -1
+            if (range%start_index <= 0 .or. range%end_index <= 0) return
+            stride = 1
+            if (range%stride_index > 0) then
+                call eval_i32_constant(arena, range%stride_index, context, &
+                                       stride, err)
+                if (len_trim(err) > 0 .or. stride == 0) return
+            end if
+            call split_offset(range%start_index, lo_name, lo_offset)
+            call split_offset(range%end_index, hi_name, hi_offset)
+            if (len(lo_name) == 0 .or. .not. same_name(lo_name, hi_name)) return
+            extent = int(max(0_c_int64_t, (hi_offset - lo_offset + stride)/stride))
+        end function symbolic_extent
+
+        subroutine split_offset(expr, name, offset)
+            ! expr as name + offset, for a name or a name plus or minus a
+            ! constant; name is empty otherwise.
+            integer, intent(in) :: expr
+            character(len=:), allocatable, intent(out) :: name
+            integer(c_int64_t), intent(out) :: offset
+            character(len=:), allocatable :: err
+
+            name = ''
+            offset = 0
+            if (is_identifier(arena, expr)) then
+                call get_identifier_name(arena, expr, name, err)
+                if (len_trim(err) > 0) name = ''
+                return
+            end if
+            select type (e => arena%entries(expr)%node)
+            type is (binary_op_node)
+                if (trim(e%operator) /= '+' .and. trim(e%operator) /= '-') return
+                if (.not. is_identifier(arena, e%left_index)) return
+                call eval_i32_constant(arena, e%right_index, context, offset, err)
+                if (len_trim(err) > 0) return
+                if (trim(e%operator) == '-') offset = -offset
+                call get_identifier_name(arena, e%left_index, name, err)
+                if (len_trim(err) > 0) name = ''
+            end select
+        end subroutine split_offset
+    end subroutine compile_time_shape
 
     module function bound_cached_kind(context, node_index) result(kind)
         !! Element kind of a cached operand while an elemental loop has it
@@ -536,6 +862,8 @@ contains
         ! like a named array.
         sym = cached_array_expression_symbol(context, node_index)
         if (sym > 0) then
+            ! A hoisted element reference is one value for every element.
+            if (.not. context%symbols(sym)%is_array) return
             if (any(operands(1:n_operands) == sym)) return
             if (n_operands >= size(operands)) then
                 ok = .false.
@@ -581,7 +909,7 @@ contains
             if (sym > 0) then
                 if (is_elementwise_array_operand(context, sym)) then
                     call collect_element_reference(arena, n, sym, context, &
-                        element_bases, n_bases, ok)
+                        operands, n_operands, element_bases, n_bases, ok)
                     return
                 end if
             end if
@@ -608,16 +936,72 @@ contains
         end select
     end subroutine collect_elemental_operands
 
-    subroutine collect_element_reference(arena, n, sym, context, element_bases, &
-                                         n_bases, ok)
-        !! a(i, j) with scalar subscripts is one value for every element.
+    recursive subroutine hoist_element_references(arena, node_index, arrays, &
+                                                  context, error_msg)
+        !! a(i, j) with scalar subscripts into an array the loop rebinds or
+        !! writes is the same value for every element: evaluate it once before
+        !! the loop, which is also the value before the assignment.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        integer, intent(in) :: arrays(:)
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: value
+        type(symbol_t) :: declared
+        integer :: sym, i, temp, kw_value
+        character(len=:), allocatable :: kw_name
+
+        call set_empty(error_msg)
+        if (.not. node_exists(arena, node_index)) return
+        if (cached_array_expression_symbol(context, node_index) > 0) return
+        select type (n => arena%entries(node_index)%node)
+        type is (binary_op_node)
+            call hoist_element_references(arena, n%left_index, arrays, context, &
+                                          error_msg)
+            if (len_trim(error_msg) > 0) return
+            call hoist_element_references(arena, n%right_index, arrays, context, &
+                                          error_msg)
+        type is (call_or_subscript_node)
+            if (.not. allocated(n%name) .or. .not. allocated(n%arg_indices)) return
+            sym = find_symbol_compat(context, n%name)
+            if (sym > 0) then
+                if (any(arrays == sym) .and. &
+                    is_scalar_broadcast_rhs(arena, node_index, context)) then
+                    call lower_expression_by_kind(arena, node_index, context, &
+                        context%symbols(sym)%value_kind, value, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    call create_array_expression_temp(context, &
+                        context%symbols(sym)%value_kind, 1, 0, temp, error_msg)
+                    if (len_trim(error_msg) > 0) return
+                    declared = context%symbols(temp)
+                    call bind_element_value(context%symbols(temp), declared, value)
+                    call cache_array_expression_symbol(context, node_index, temp)
+                    return
+                end if
+                if (is_elementwise_array_operand(context, sym)) return
+            end if
+            do i = 1, size(n%arg_indices)
+                call reshape_keyword_arg(arena, n%arg_indices(i), kw_name, kw_value)
+                call hoist_element_references(arena, kw_value, arrays, context, &
+                                              error_msg)
+                if (len_trim(error_msg) > 0) return
+            end do
+        end select
+    end subroutine hoist_element_references
+
+    subroutine collect_element_reference(arena, n, sym, context, operands, &
+                                         n_operands, element_bases, n_bases, ok)
+        !! a(i, j) with scalar subscripts is one value for every element. One
+        !! subscript may be a vector whose current element selects a(v(k), j).
         type(ast_arena_t), intent(in) :: arena
         type(call_or_subscript_node), intent(in) :: n
         integer, intent(in) :: sym
         type(lowering_context_t), intent(in) :: context
+        integer, intent(inout) :: operands(:), n_operands
         integer, intent(inout) :: element_bases(:), n_bases
         logical, intent(inout) :: ok
-        integer :: scalar_operands(MAX_ELEMENTAL_OPERANDS), n_scalar, i
+        integer :: subscript_operands(MAX_ELEMENTAL_OPERANDS), n_subscript, i
+        integer :: n_vectors, k
 
         if (.not. allocated(n%arg_indices)) then
             ok = .false.
@@ -627,15 +1011,28 @@ contains
             ok = .false.
             return
         end if
-        n_scalar = 0
+        n_vectors = 0
         do i = 1, size(n%arg_indices)
+            n_subscript = 0
             call collect_elemental_operands(arena, n%arg_indices(i), context, &
-                scalar_operands, n_scalar, element_bases, n_bases, ok)
+                subscript_operands, n_subscript, element_bases, n_bases, ok)
             if (.not. ok) return
-            if (n_scalar > 0) then
+            if (n_subscript == 0) cycle
+            ! Two vector subscripts select an outer product, not a zip.
+            n_vectors = n_vectors + 1
+            if (n_vectors > 1) then
                 ok = .false.
                 return
             end if
+            do k = 1, n_subscript
+                if (any(operands(1:n_operands) == subscript_operands(k))) cycle
+                if (n_operands >= size(operands)) then
+                    ok = .false.
+                    return
+                end if
+                n_operands = n_operands + 1
+                operands(n_operands) = subscript_operands(k)
+            end do
         end do
         if (n_bases >= size(element_bases)) then
             ok = .false.
@@ -741,6 +1138,100 @@ contains
         if (len_trim(error_msg) > 0) return
         context%symbols(sym)%allocatable_static_size = 0
     end subroutine reallocate_to_extents
+
+    module subroutine lower_vector_target_assignment(arena, node, target, &
+                                                     context, handled, error_msg)
+        !! a(..., v, ...) = rhs with one vector subscript: one loop over v that
+        !! stores rhs(k) into a(..., v(k), ...). A non-scalar rhs is evaluated
+        !! into a temporary first, so it never observes the partial update.
+        type(ast_arena_t), intent(in) :: arena
+        type(assignment_node), intent(in) :: node
+        type(call_or_subscript_node), intent(in) :: target
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: operands(MAX_ELEMENTAL_OPERANDS), n_operands
+        integer :: element_bases(MAX_ELEMENTAL_OPERANDS), n_bases
+        integer :: target_sym, rhs_sym
+        integer :: k, vk
+        logical :: ok
+        type(lr_operand_desc_t) :: total, elements(MAX_ELEMENTAL_OPERANDS)
+        type(lr_operand_desc_t) :: value, linear
+        type(symbol_t) :: saved(MAX_ELEMENTAL_OPERANDS)
+        type(index_loop_t) :: loop
+
+        handled = .false.
+        call check_vector_assignment(arena, node, context, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (is_general_section(arena, node%target_index, context)) then
+            handled = .true.
+            call lower_general_section_assignment(arena, node, context, error_msg)
+            return
+        end if
+        if (.not. allocated(target%name) .or. target%base_expr_index > 0) return
+        target_sym = find_symbol_compat(context, target%name)
+        if (target_sym <= 0) return
+        if (.not. elemental_storage_ok(context, target_sym)) return
+        vk = context%symbols(target_sym)%value_kind
+        do k = 1, size(target%arg_indices)
+            call materialize_elemental_operands(arena, target%arg_indices(k), &
+                                                .false., context, error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        n_operands = 0
+        n_bases = 0
+        ok = .true.
+        call collect_element_reference(arena, target, target_sym, context, &
+            operands, n_operands, element_bases, n_bases, ok)
+        if (.not. ok .or. n_operands == 0) return
+        do k = 1, n_operands
+            if (.not. elemental_storage_ok(context, operands(k))) return
+            if (context%symbols(operands(k))%array_rank /= 1) return
+        end do
+        ! An element reference into a rebound operand would see its scalar
+        ! element view.
+        do k = 1, n_bases
+            if (any(operands(1:n_operands) == element_bases(k))) return
+        end do
+        if (.not. is_scalar_broadcast_rhs(arena, node%value_index, context)) then
+            call materialize_array_value(arena, node%value_index, context, &
+                                         rhs_sym, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (context%symbols(rhs_sym)%array_rank /= 1) return
+            if (n_operands >= size(operands)) return
+            n_operands = n_operands + 1
+            operands(n_operands) = rhs_sym
+        end if
+
+        handled = .true.
+        call array_element_count_i32(context, operands(1), total, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call begin_index_loop(context, total, loop, error_msg)
+        if (len_trim(error_msg) > 0) return
+        do k = 1, n_operands
+            call load_array_element_at_operand(context, operands(k), loop%index, &
+                                               elements(k), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        do k = 1, n_operands
+            saved(k) = context%symbols(operands(k))
+            call bind_element_value(context%symbols(operands(k)), saved(k), &
+                                    elements(k))
+        end do
+        call lower_element_value(arena, node%value_index, vk, context, value, &
+                                 error_msg)
+        if (len_trim(error_msg) == 0) &
+            call lower_array_element_linear_index(arena, target, context, &
+                target_sym, linear, error_msg, 'vector subscript assignment')
+        do k = n_operands, 1, -1
+            context%symbols(operands(k)) = saved(k)
+        end do
+        if (len_trim(error_msg) > 0) return
+        call store_array_element_at_operand(context, target_sym, linear, value, &
+                                            error_msg)
+        if (len_trim(error_msg) > 0) return
+        call end_index_loop(context, loop, error_msg)
+    end subroutine lower_vector_target_assignment
 
     subroutine emit_elemental_loop(arena, expr_index, target_sym, operands, total, &
                                    context, error_msg)
