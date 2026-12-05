@@ -206,10 +206,224 @@ contains
                                         error_msg)
                 if (len_trim(error_msg) > 0) return
             end if
+            call merge_runtime_state(context, then_result, else_result, i, &
+                                     error_msg)
+            if (len_trim(error_msg) > 0) return
         end do
 
         call set_empty(error_msg)
     end procedure merge_branch_symbols
+
+    subroutine merge_runtime_state(context, then_result, else_result, index, &
+                                   error_msg)
+        !! Allocation and association are run-time state. A static extent the
+        !! branches disagree on is dropped so that uses read the descriptor.
+        !! A scalar pointer associated in both branches selects its target
+        !! address by a phi; other diverging associations have no run-time
+        !! representation yet (#950) and are refused rather than resolved to
+        !! one branch.
+        type(lowering_context_t), intent(inout) :: context
+        type(branch_result_t), intent(in) :: then_result, else_result
+        integer, intent(in) :: index
+        character(len=:), allocatable, intent(out) :: error_msg
+
+        call set_empty(error_msg)
+        associate (then_symbol => then_result%symbols(index), &
+                   else_symbol => else_result%symbols(index), &
+                   merged => context%symbols(index))
+            if (merged%is_allocatable .and. &
+                then_symbol%allocatable_static_size /= &
+                else_symbol%allocatable_static_size) &
+                merged%allocatable_static_size = 0
+            if (.not. is_data_pointer(merged)) return
+            if (same_association(then_symbol, else_symbol)) return
+            if (.not. merged%is_array .and. .not. merged%is_derived .and. &
+                merged%value_kind /= VALUE_CHARACTER .and. &
+                then_symbol%is_associated .and. else_symbol%is_associated .and. &
+                then_symbol%has_address .and. else_symbol%has_address .and. &
+                same_operand(then_symbol%element_address, &
+                             else_symbol%element_address)) then
+                if (.not. emit_liric_phi(context%session, then_symbol%address, &
+                        then_result%predecessor_block_id, else_symbol%address, &
+                        else_result%predecessor_block_id, merged%address, &
+                        error_msg)) return
+                return
+            end if
+            call unsupported_feature_error('pointer association', 0, 0, &
+                'direct LIRIC session cannot associate pointer '// &
+                trim(merged%name)//' differently in IF branches (#950)', &
+                error_msg)
+        end associate
+    end subroutine merge_runtime_state
+
+    logical function is_data_pointer(symbol)
+        type(symbol_t), intent(in) :: symbol
+
+        is_data_pointer = symbol%is_pointer .and. .not. symbol%is_proc_pointer &
+            .and. .not. symbol%is_allocatable
+    end function is_data_pointer
+
+    logical function same_association(left, right)
+        !! Two compile-time pointer states designate the same target.
+        type(symbol_t), intent(in) :: left, right
+
+        same_association = (left%is_associated .eqv. right%is_associated) .and. &
+            (left%has_address .eqv. right%has_address) .and. &
+            same_operand(left%address, right%address) .and. &
+            same_operand(left%element_address, right%element_address)
+    end function same_association
+
+    module procedure enter_loop_state
+    !! Symbols whose allocation or association the loop body may change.
+    !! Their static extents are dropped before the body is lowered, since
+    !! each iteration starts from the state the previous one left.
+    integer :: n, i, sym
+    character(len=64), allocatable :: names(:)
+
+    allocate (names(8))
+    n = 0
+    call collect_state_targets(arena, body_indices, names, n)
+    allocate (targets(0), entry_symbols(0))
+    do i = 1, n
+        sym = find_symbol_compat(context, trim(names(i)))
+        if (sym <= 0) cycle
+        if (any(targets == sym)) cycle
+        targets = [targets, sym]
+        entry_symbols = [entry_symbols, context%symbols(sym)]
+        if (context%symbols(sym)%is_allocatable) &
+            context%symbols(sym)%allocatable_static_size = 0
+    end do
+    end procedure enter_loop_state
+
+    module procedure leave_loop_state
+    !! After the loop the state is that of the last iteration, or the
+    !! entry state when the body never ran.
+    integer :: i, sym
+
+    call set_empty(error_msg)
+    do i = 1, size(targets)
+        sym = targets(i)
+        if (sym > context%symbol_count) cycle
+        if (context%symbols(sym)%is_allocatable) &
+            context%symbols(sym)%allocatable_static_size = 0
+        if (.not. is_data_pointer(context%symbols(sym))) cycle
+        if (same_association(entry_symbols(i), context%symbols(sym))) cycle
+        call unsupported_feature_error('pointer association', 0, 0, &
+            'direct LIRIC session cannot change the association of '// &
+            'pointer '//trim(context%symbols(sym)%name)// &
+            ' inside a loop (#950)', error_msg)
+        return
+    end do
+    end procedure leave_loop_state
+
+    recursive subroutine collect_state_targets(arena, indices, names, n)
+        !! Names a statement list allocates, deallocates, assigns, associates,
+        !! nullifies or passes to a subroutine, including nested constructs.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: indices(:)
+        character(len=64), allocatable, intent(inout) :: names(:)
+        integer, intent(inout) :: n
+        integer, allocatable :: args(:)
+        character(len=:), allocatable :: err
+        integer :: i, j
+
+        do i = 1, size(indices)
+            if (.not. node_exists(arena, indices(i))) cycle
+            if (is_subroutine_call_statement(arena, indices(i))) then
+                call get_subroutine_call_arg_indices(arena, indices(i), args, err)
+                if (len_trim(err) == 0 .and. allocated(args)) &
+                    call add_targets(args, whole_only=.true.)
+                cycle
+            end if
+            select type (node => arena%entries(indices(i))%node)
+            type is (allocate_statement_node)
+                if (allocated(node%var_indices)) &
+                    call add_targets(node%var_indices)
+            type is (deallocate_statement_node)
+                if (allocated(node%var_indices)) &
+                    call add_targets(node%var_indices)
+            type is (nullify_node)
+                if (allocated(node%pointer_indices)) &
+                    call add_targets(node%pointer_indices)
+            type is (pointer_assignment_node)
+                call add_targets([node%pointer_index])
+            type is (assignment_node)
+                call add_targets([node%target_index], whole_only=.true.)
+            type is (if_node)
+                if (allocated(node%then_body_indices)) call &
+                    collect_state_targets(arena, node%then_body_indices, names, n)
+                if (allocated(node%elseif_blocks)) then
+                    do j = 1, size(node%elseif_blocks)
+                        if (allocated(node%elseif_blocks(j)%body_indices)) call &
+                            collect_state_targets(arena, &
+                            node%elseif_blocks(j)%body_indices, names, n)
+                    end do
+                end if
+                if (allocated(node%else_body_indices)) call &
+                    collect_state_targets(arena, node%else_body_indices, names, n)
+            type is (do_loop_node)
+                if (allocated(node%body_indices)) call &
+                    collect_state_targets(arena, node%body_indices, names, n)
+            type is (do_while_node)
+                if (allocated(node%body_indices)) call &
+                    collect_state_targets(arena, node%body_indices, names, n)
+            type is (block_construct_node)
+                if (allocated(node%body_indices)) call &
+                    collect_state_targets(arena, node%body_indices, names, n)
+            type is (associate_node)
+                if (allocated(node%body_indices)) call &
+                    collect_state_targets(arena, node%body_indices, names, n)
+            type is (case_block_node)
+                if (allocated(node%body_indices)) call &
+                    collect_state_targets(arena, node%body_indices, names, n)
+            type is (case_default_node)
+                if (allocated(node%body_indices)) call &
+                    collect_state_targets(arena, node%body_indices, names, n)
+            type is (select_case_node)
+                if (allocated(node%case_indices)) call &
+                    collect_state_targets(arena, node%case_indices, names, n)
+                if (node%default_index > 0) call &
+                    collect_state_targets(arena, [node%default_index], names, n)
+            end select
+        end do
+
+    contains
+
+        subroutine add_targets(target_indices, whole_only)
+            !! whole_only: only a whole variable can be reallocated by an
+            !! assignment or a call, not an element or a section of it.
+            integer, intent(in) :: target_indices(:)
+            logical, intent(in), optional :: whole_only
+            character(len=:), allocatable :: root
+            character(len=64), allocatable :: grown(:)
+            integer :: k, value_index
+
+            do k = 1, size(target_indices)
+                value_index = target_indices(k)
+                ! A keyword actual (call f(x=a)) wraps its value.
+                if (node_exists(arena, value_index)) then
+                    select type (actual => arena%entries(value_index)%node)
+                    type is (assignment_node)
+                        if (actual%is_keyword_argument) &
+                            value_index = actual%value_index
+                    end select
+                end if
+                if (present(whole_only)) then
+                    if (whole_only .and. .not. is_identifier(arena, value_index)) &
+                        cycle
+                end if
+                call target_base_name(arena, value_index, root)
+                if (len_trim(root) == 0) cycle
+                if (n == size(names)) then
+                    allocate (grown(2*n))
+                    grown(1:n) = names(1:n)
+                    call move_alloc(grown, names)
+                end if
+                n = n + 1
+                names(n) = trim(root)
+            end do
+        end subroutine add_targets
+    end subroutine collect_state_targets
 
     module procedure merge_symbol_value
 
