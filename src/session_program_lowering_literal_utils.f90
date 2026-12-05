@@ -586,4 +586,21 @@ contains
                     trim(text)
     end procedure parse_f64_literal
 
+    module procedure distinct_runs
+    !! The indices with consecutive repeats collapsed: a DATA repeat factor
+    !! r*c lists the node of c r times, and per-node checks need it once.
+    integer :: k, n
+
+    allocate (unique(size(indices)))
+    n = 0
+    do k = 1, size(indices)
+        if (n > 0) then
+            if (unique(n) == indices(k)) cycle
+        end if
+        n = n + 1
+        unique(n) = indices(k)
+    end do
+    unique = unique(1:n)
+    end procedure distinct_runs
+
 end submodule session_program_lowering_literal_utils

@@ -126,7 +126,11 @@ contains
         real(c_double) :: init_f64
         real(c_float) :: c4_re, c4_im
         real(c_double) :: c8_re, c8_im
-        integer :: k, elem_bytes, off, io_stat
+        integer :: k, elem_bytes, off, io_stat, t, n_texts
+        integer(c_int32_t), allocatable :: text_i32(:)
+        real(c_float), allocatable :: text_f32(:)
+        real(c_double), allocatable :: text_f64(:)
+        logical, allocatable :: text_zero(:)
 
         call set_empty(error_msg)
         if (slot%value_kind == VALUE_C4 .or. slot%value_kind == VALUE_C8) then
@@ -144,39 +148,66 @@ contains
             return
         end if
         if (slot%is_array) then
-            if (.not. allocated(slot%array_init_values)) return
+            if (.not. allocated(slot%array_init_indices)) return
             elem_bytes = common_kind_bytes(slot%value_kind)
-            do k = 1, size(slot%array_init_values)
-                if (len_trim(slot%array_init_values(k)) == 0) cycle
-                off = slot%byte_offset + (k - 1)*elem_bytes
+            ! Fold each distinct initializer once, then place it per element.
+            n_texts = slot%array_init_text_count
+            allocate (text_i32(n_texts), text_f32(n_texts), text_f64(n_texts))
+            allocate (text_zero(n_texts))
+            text_i32 = 0
+            text_f32 = 0
+            text_f64 = 0
+            do t = 1, n_texts
                 select case (slot%value_kind)
                 case (VALUE_I32)
-                    call fold_array_element_i32(slot%array_init_values(k), &
-                                                init_i32, error_msg)
+                    call fold_array_element_i32(slot%array_init_texts(t), &
+                                                text_i32(t), error_msg)
                     if (len_trim(error_msg) > 0) return
-                    call put_common_i32(buffer, off, init_i32)
                 case (VALUE_LOGICAL)
-                    init_i32 = logical_literal_to_i32(slot%array_init_values(k))
-                    call put_common_i32(buffer, off, init_i32)
+                    text_i32(t) = logical_literal_to_i32(slot%array_init_texts(t))
                 case (VALUE_F32)
-                    read (slot%array_init_values(k), *, iostat=io_stat) init_f32
+                    read (slot%array_init_texts(t), *, iostat=io_stat) text_f32(t)
                     if (io_stat /= 0) then
                         error_msg = 'malformed real initializer: '// &
-                                    slot%array_init_values(k)
+                                    trim(slot%array_init_texts(t))
                         return
                     end if
-                    call put_common_f32(buffer, off, init_f32)
                 case (VALUE_F64)
-                    read (slot%array_init_values(k), *, iostat=io_stat) init_f64
+                    read (slot%array_init_texts(t), *, iostat=io_stat) text_f64(t)
                     if (io_stat /= 0) then
                         error_msg = 'malformed double initializer: '// &
-                                    slot%array_init_values(k)
+                                    trim(slot%array_init_texts(t))
                         return
                     end if
-                    call put_common_f64(buffer, off, init_f64)
                 case default
                     error_msg = 'unsupported array COMMON variable kind'
                     return
+                end select
+            end do
+            ! The buffer starts zeroed, so values with all bits zero are
+            ! already in place.
+            do t = 1, n_texts
+                select case (slot%value_kind)
+                case (VALUE_F32)
+                    text_zero(t) = transfer(text_f32(t), 0_c_int32_t) == 0
+                case (VALUE_F64)
+                    text_zero(t) = transfer(text_f64(t), 0_c_int64_t) == 0
+                case default
+                    text_zero(t) = text_i32(t) == 0
+                end select
+            end do
+            do k = 1, size(slot%array_init_indices)
+                t = slot%array_init_indices(k)
+                if (t == 0) cycle
+                if (text_zero(t)) cycle
+                off = slot%byte_offset + (k - 1)*elem_bytes
+                select case (slot%value_kind)
+                case (VALUE_I32, VALUE_LOGICAL)
+                    call put_common_i32(buffer, off, text_i32(t))
+                case (VALUE_F32)
+                    call put_common_f32(buffer, off, text_f32(t))
+                case (VALUE_F64)
+                    call put_common_f64(buffer, off, text_f64(t))
                 end select
             end do
             return
@@ -312,18 +343,14 @@ contains
         if (.not. allocated(src%array_init_indices)) return
         if (.not. allocated(dest%array_init_indices)) then
             allocate (dest%array_init_indices(max(dest%array_size, 1)))
-            allocate (character(len=256) :: &
-                      dest%array_init_values(max(dest%array_size, 1)))
             dest%array_init_indices = 0
-            dest%array_init_values = ''
         end if
         do idx = 1, min(size(src%array_init_indices), &
                         size(dest%array_init_indices))
             if (src%array_init_indices(idx) /= 0 .and. &
-                dest%array_init_indices(idx) == 0) then
-                dest%array_init_indices(idx) = src%array_init_indices(idx)
-                dest%array_init_values(idx) = src%array_init_values(idx)
-            end if
+                dest%array_init_indices(idx) == 0) &
+                dest%array_init_indices(idx) = init_text_position(dest, &
+                    trim(src%array_init_texts(src%array_init_indices(idx))))
         end do
     end subroutine merge_common_slot_init
 
@@ -841,7 +868,10 @@ contains
         integer :: i, s, k, value_cursor
         integer :: lo, hi, st, e
         logical :: is_section
+        integer :: cached_index, run
+        character(len=:), allocatable :: cached_text
 
+        cached_index = 0
         call set_empty(error_msg)
         if (.not. node_exists(arena, idx)) return
         select type (data => arena%entries(idx)%node)
@@ -875,7 +905,7 @@ contains
                                         'match variable count'
                             return
                         end if
-                        call data_value_literal_text(arena, &
+                        call cached_value_text(arena, &
                             data%value_indices(value_cursor), value_text, &
                             error_msg)
                         if (len_trim(error_msg) > 0) return
@@ -898,19 +928,35 @@ contains
                     s = find_common_slot(slots, slot_count, name)
                 end if
                 if (s > 0 .and. slots(s)%is_array) then
-                    do k = 1, slots(s)%array_size
+                    k = 1
+                    do while (k <= slots(s)%array_size)
                         value_cursor = value_cursor + 1
                         if (value_cursor > size(data%value_indices)) then
                             error_msg = 'BLOCK DATA value count does not '// &
                                         'match variable count'
                             return
                         end if
-                        call data_value_literal_text(arena, &
+                        call cached_value_text(arena, &
                                 data%value_indices(value_cursor), value_text, error_msg)
                         if (len_trim(error_msg) > 0) return
                         call add_array_element_init(slots(s), k, value_text, &
                                                     error_msg)
                         if (len_trim(error_msg) > 0) return
+                        ! A repeat factor lists one value node r times; the
+                        ! following elements of the run share its entry.
+                        run = 0
+                        do while (k + run < slots(s)%array_size .and. &
+                                  value_cursor + run < size(data%value_indices))
+                            if (data%value_indices(value_cursor + run + 1) /= &
+                                data%value_indices(value_cursor)) exit
+                            run = run + 1
+                        end do
+                        if (run > 0) then
+                            slots(s)%array_init_indices(k + 1:k + run) = &
+                                slots(s)%array_init_indices(k)
+                            value_cursor = value_cursor + run
+                        end if
+                        k = k + run + 1
                     end do
                 else
                     value_cursor = value_cursor + 1
@@ -919,7 +965,7 @@ contains
                                     'match variable count'
                         return
                     end if
-                    call data_value_literal_text(arena, &
+                    call cached_value_text(arena, &
                                 data%value_indices(value_cursor), value_text, error_msg)
                     if (len_trim(error_msg) > 0) return
                     call store_data_initialization(slots, slot_count, name, &
@@ -931,6 +977,25 @@ contains
                 error_msg = 'BLOCK DATA value count does not match variable count'
             end if
         end select
+
+    contains
+
+        subroutine cached_value_text(arena, value_index, text, error_msg)
+            ! A repeat factor repeats one value node; its text is computed once.
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: value_index
+            character(len=:), allocatable, intent(out) :: text
+            character(len=:), allocatable, intent(out) :: error_msg
+
+            call set_empty(error_msg)
+            if (value_index /= cached_index .or. .not. allocated(cached_text)) then
+                call data_value_literal_text(arena, value_index, cached_text, &
+                                             error_msg)
+                if (len_trim(error_msg) > 0) return
+                cached_index = value_index
+            end if
+            text = cached_text
+        end subroutine cached_value_text
     end subroutine apply_block_data_statement
 
     subroutine block_data_section_range(arena, idx, base_name, lo, hi, st, &
@@ -1141,7 +1206,7 @@ contains
     end subroutine store_data_initialization
 
     subroutine add_array_element_init(slot, elem_idx, value_text, error_msg)
-        ! Add an array element initialization to a slot's init arrays.
+        ! Record the initializer of one array element.
         type(common_slot_t), intent(inout) :: slot
         integer, intent(in) :: elem_idx
         character(len=*), intent(in) :: value_text
@@ -1154,13 +1219,36 @@ contains
         end if
         if (.not. allocated(slot%array_init_indices)) then
             allocate (slot%array_init_indices(slot%array_size))
-            allocate (character(len=256) :: slot%array_init_values(slot%array_size))
             slot%array_init_indices = 0
-            slot%array_init_values = ''
         end if
-        slot%array_init_indices(elem_idx) = elem_idx
-        slot%array_init_values(elem_idx) = trim(value_text)
+        slot%array_init_indices(elem_idx) = init_text_position(slot, value_text)
     end subroutine add_array_element_init
+
+    integer function init_text_position(slot, value_text) result(position)
+        ! Position of value_text in the slot's text table. Consecutive equal
+        ! texts, as from a repeat factor, share the last entry.
+        type(common_slot_t), intent(inout) :: slot
+        character(len=*), intent(in) :: value_text
+        character(len=256), allocatable :: grown(:)
+
+        if (slot%array_init_text_count > 0) then
+            if (slot%array_init_texts(slot%array_init_text_count) == value_text) then
+                position = slot%array_init_text_count
+                return
+            end if
+        end if
+        if (.not. allocated(slot%array_init_texts)) then
+            allocate (slot%array_init_texts(8))
+        else if (slot%array_init_text_count == size(slot%array_init_texts)) then
+            allocate (grown(2*size(slot%array_init_texts)))
+            grown(1:slot%array_init_text_count) = &
+                slot%array_init_texts(1:slot%array_init_text_count)
+            call move_alloc(grown, slot%array_init_texts)
+        end if
+        slot%array_init_text_count = slot%array_init_text_count + 1
+        position = slot%array_init_text_count
+        slot%array_init_texts(position) = value_text
+    end function init_text_position
 
     subroutine data_value_literal_text(arena, idx, value_text, error_msg)
         ! Source text of a scalar DATA value literal, used as the slot's static
@@ -1183,6 +1271,16 @@ contains
             value_text = trim(val%value)
         type is (complex_literal_node)
             call complex_literal_text(arena, val, value_text, error_msg)
+        type is (binary_op_node)
+            ! A signed constant, -1 or -0.0, is a unary minus on a literal.
+            if (val%is_unary_minus .and. node_exists(arena, val%right_index)) then
+                select type (operand => arena%entries(val%right_index)%node)
+                type is (literal_node)
+                    value_text = '-'//trim(operand%value)
+                    return
+                end select
+            end if
+            error_msg = 'unsupported BLOCK DATA value expression'
         class default
             error_msg = 'unsupported BLOCK DATA value expression'
         end select

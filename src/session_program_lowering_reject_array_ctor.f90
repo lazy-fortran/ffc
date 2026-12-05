@@ -66,12 +66,14 @@ contains
                     if (len_trim(nd%type_spec) > 0) cycle
                 end if
                 if (.not. allocated(nd%element_indices)) cycle
-                call check_ctor_elements_agree(arena, nd%element_indices, &
+                call check_ctor_elements_agree(arena, &
+                                               distinct_runs(nd%element_indices), &
                                                is_lazy, nd%line, nd%column, &
                                                error_msg)
                 if (len_trim(error_msg) > 0) return
                 if (.not. is_lazy) then
-                    call check_ctor_char_lengths(arena, nd%element_indices, &
+                    call check_ctor_char_lengths(arena, &
+                        distinct_runs(nd%element_indices), &
                                                  nd%line, nd%column, error_msg)
                     if (len_trim(error_msg) > 0) return
                 end if
