@@ -1,4 +1,8 @@
 module ffc_suite_group_07
+    use ffc_case_test_session_file_unit_read_character_compiler, only: &
+        case_test_session_file_unit_read_character_compiler
+    use ffc_case_test_session_file_write_character_literal_compiler, only: &
+        case_test_session_file_write_character_literal_compiler
     use ffc_case_test_session_fixed_char_function_result_compiler, only: &
         case_test_session_fixed_char_function_result_compiler
     use ffc_case_test_session_fixed_concat_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_07
         case_test_session_implicit_function_result_compiler
     use ffc_case_test_session_implicit_typing_standard_compiler, only: &
         case_test_session_implicit_typing_standard_compiler
-    use ffc_case_test_session_imported_module_kind_compiler, only: &
-        case_test_session_imported_module_kind_compiler
-    use ffc_case_test_session_include_compiler, only: &
-        case_test_session_include_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_file_unit_read_character_compiler")
+            call case_test_session_file_unit_read_character_compiler()
+        case ("test_session_file_write_character_literal_compiler")
+            call case_test_session_file_write_character_literal_compiler()
         case ("test_session_fixed_char_function_result_compiler")
             call case_test_session_fixed_char_function_result_compiler()
         case ("test_session_fixed_concat_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_implicit_function_result_compiler()
         case ("test_session_implicit_typing_standard_compiler")
             call case_test_session_implicit_typing_standard_compiler()
-        case ("test_session_imported_module_kind_compiler")
-            call case_test_session_imported_module_kind_compiler()
-        case ("test_session_include_compiler")
-            call case_test_session_include_compiler()
         case default
             matched = .false.
         end select

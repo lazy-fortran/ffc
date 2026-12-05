@@ -2440,6 +2440,342 @@ contains
         context%symbol_count = symbol_index
     end subroutine create_array_expression_temp
 
+    subroutine materialize_array_expression(arena, expr_index, context, &
+                                            symbol_index, error_msg)
+        !! Evaluate an array-valued expression of static shape once into a
+        !! contiguous temporary, so consumers that need array storage accept
+        !! any expression and not only a named array.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(out) :: symbol_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(array_expr_plan_t) :: plan
+        integer :: rank, extents(ARRAY_EXPR_MAX_RANK), element_kind, d
+        integer :: saved_count
+        integer, allocatable :: saved_nodes(:), saved_symbols(:)
+
+        call set_empty(error_msg)
+        symbol_index = cached_array_expression_symbol(context, expr_index)
+        if (symbol_index > 0) return
+        call array_expression_static_shape(arena, expr_index, context, rank, &
+                                           extents)
+        element_kind = array_expression_element_kind(arena, expr_index, context)
+        if (rank < 1 .or. element_kind == 0 .or. &
+            element_kind == VALUE_CHARACTER) then
+            call unsupported_feature_error('array expression', &
+                get_node_line(arena, expr_index), &
+                get_node_column(arena, expr_index), &
+                'direct LIRIC session evaluates array expressions only with a '// &
+                'static shape and a numeric or logical element type', error_msg)
+            return
+        end if
+        call create_array_expression_temp(context, element_kind, &
+            product(extents(1:rank)), 0, symbol_index, error_msg)
+        if (len_trim(error_msg) > 0) return
+        context%symbols(symbol_index)%array_rank = rank
+        do d = 1, rank
+            context%symbols(symbol_index)%array_dim_lowers(d) = 1
+            context%symbols(symbol_index)%array_dim_sizes(d) = extents(d)
+        end do
+        call build_array_expression(context, symbol_index, expr_index, plan, &
+                                    error_msg)
+        if (len_trim(error_msg) > 0) return
+        ! The assignment restarts the expression cache; the temporaries of an
+        ! enclosing expression stay valid and are kept.
+        saved_count = context%array_expression_cache_count
+        if (saved_count > 0) then
+            saved_nodes = context%array_expression_cache_nodes(1:saved_count)
+            saved_symbols = context%array_expression_cache_symbols(1:saved_count)
+        end if
+        call emit_array_expression_assignment(arena, plan, context, error_msg)
+        if (len_trim(error_msg) > 0) return
+        do d = 1, saved_count
+            call cache_array_expression_symbol(context, saved_nodes(d), &
+                                               saved_symbols(d))
+        end do
+        call cache_array_expression_symbol(context, expr_index, symbol_index)
+    end subroutine materialize_array_expression
+
+    subroutine symbol_static_shape(context, symbol_index, rank, extents)
+        !! Shape of a named array whose extents are fixed at compile time;
+        !! rank 0 for scalars and for arrays shaped at run time.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: symbol_index
+        integer, intent(out) :: rank
+        integer, intent(out) :: extents(ARRAY_EXPR_MAX_RANK)
+        integer :: r
+
+        rank = 0
+        extents = 0
+        associate (s => context%symbols(symbol_index))
+            if (.not. s%is_array) return
+            if (s%is_allocatable .or. s%is_pointer .or. s%is_runtime_array .or. &
+                s%has_runtime_descriptor .or. s%has_runtime_array_stride .or. &
+                any(s%has_runtime_dim_size)) return
+            r = s%array_rank
+            if (r < 1 .or. r > ARRAY_EXPR_MAX_RANK) return
+            if (any(s%array_dim_sizes(1:r) <= 0)) return
+            rank = r
+            extents(1:r) = s%array_dim_sizes(1:r)
+        end associate
+    end subroutine symbol_static_shape
+
+    recursive subroutine array_expression_static_shape(arena, expr_index, &
+                                                       context, rank, extents)
+        !! Shape of an array-valued expression when it is fixed at compile
+        !! time: named arrays, constructors, sections with constant bounds,
+        !! SHAPE, and elementwise operators and elemental calls over them.
+        !! Rank 0 means scalar or not known statically.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(out) :: rank
+        integer, intent(out) :: extents(ARRAY_EXPR_MAX_RANK)
+        character(len=:), allocatable :: name, op, err
+        type(array_section_info_t) :: info
+        integer :: sym, left, right, line, column, i, inner_rank
+        integer :: inner(ARRAY_EXPR_MAX_RANK), element_kind, character_length
+        integer, allocatable :: flat(:)
+
+        rank = 0
+        extents = 0
+        if (.not. node_exists(arena, expr_index)) return
+        sym = cached_array_expression_symbol(context, expr_index)
+        if (sym > 0) then
+            call symbol_static_shape(context, sym, rank, extents)
+            return
+        end if
+        if (is_identifier(arena, expr_index)) then
+            call get_identifier_name(arena, expr_index, name, err)
+            if (len_trim(err) > 0) return
+            sym = find_symbol_compat(context, name)
+            if (sym > 0) call symbol_static_shape(context, sym, rank, extents)
+            return
+        end if
+        if (is_binary_op(arena, expr_index)) then
+            call get_binary_op_info(arena, expr_index, op, left, right, line, &
+                                    column, err)
+            if (len_trim(err) > 0) return
+            call array_expression_static_shape(arena, left, context, rank, &
+                                               extents)
+            call array_expression_static_shape(arena, right, context, &
+                                               inner_rank, inner)
+            ! An operand shaped at run time fixes the shape at run time too.
+            if ((rank == 0 .and. array_expression_rank(arena, left, context) > 0) &
+                .or. (inner_rank == 0 .and. &
+                      array_expression_rank(arena, right, context) > 0)) then
+                rank = 0
+                extents = 0
+                return
+            end if
+            if (rank == 0) then
+                rank = inner_rank
+                extents = inner
+            else if (inner_rank > 0) then
+                if (inner_rank /= rank .or. &
+                    any(inner(1:rank) /= extents(1:rank))) then
+                    rank = 0
+                    extents = 0
+                end if
+            end if
+            return
+        end if
+        select type (node => arena%entries(expr_index)%node)
+        type is (array_literal_node)
+            if (.not. allocated(node%element_indices)) return
+            allocate (flat(0))
+            call flatten_constructor_elements(arena, node%element_indices, flat, &
+                                              err)
+            if (len_trim(err) > 0) return
+            ! An array-valued item contributes all of its elements.
+            do i = 1, size(flat)
+                call array_expression_static_shape(arena, flat(i), context, &
+                                                   inner_rank, inner)
+                if (inner_rank > 0) then
+                    extents(1) = extents(1) + product(inner(1:inner_rank))
+                else if (array_expression_rank(arena, flat(i), context) > 0) then
+                    extents(1) = 0
+                    return
+                else
+                    extents(1) = extents(1) + 1
+                end if
+            end do
+            if (extents(1) > 0) rank = 1
+        type is (array_slice_node)
+            if (node%is_character_substring) return
+            call describe_array_section(arena, node, context, info, err)
+            if (len_trim(err) > 0 .or. info%has_runtime_bounds) return
+            if (info%result_rank < 1) return
+            do i = 1, info%result_rank
+                extents(i) = int(info%section_extents(info%kept_dims(i)))
+            end do
+            if (any(extents(1:info%result_rank) <= 0)) then
+                extents = 0
+                return
+            end if
+            rank = info%result_rank
+        type is (call_or_subscript_node)
+            if (.not. allocated(node%name)) return
+            if (node%is_array_access) return
+            if (.not. allocated(node%arg_indices)) return
+            if (size(node%arg_indices) < 1) return
+            if (same_name(node%name, 'shape')) then
+                inner_rank = array_expression_rank(arena, node%arg_indices(1), &
+                                                   context)
+                if (inner_rank < 1) return
+                rank = 1
+                extents(1) = inner_rank
+                return
+            end if
+            if (is_array_result_call(arena, expr_index, context)) then
+                call contained_array_result_info(arena, context, node%name, &
+                    element_kind, extents(1), err, character_length)
+                if (len_trim(err) == 0 .and. extents(1) > 0) then
+                    rank = 1
+                else
+                    extents = 0
+                end if
+                return
+            end if
+            if (.not. is_elementwise_call(arena, expr_index, context)) return
+            do i = 1, size(node%arg_indices)
+                call array_expression_static_shape(arena, &
+                    keyword_argument_value(arena, node%arg_indices(i)), context, &
+                    rank, extents)
+                if (rank > 0) return
+            end do
+        end select
+    end subroutine array_expression_static_shape
+
+    recursive integer function array_expression_rank(arena, expr_index, &
+                                                     context) result(rank)
+        !! Rank of an array expression; a named array has its declared rank
+        !! even when its extents are only known at run time.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: name, err
+        integer :: sym, extents(ARRAY_EXPR_MAX_RANK)
+
+        rank = 0
+        if (is_identifier(arena, expr_index)) then
+            call get_identifier_name(arena, expr_index, name, err)
+            if (len_trim(err) > 0) return
+            sym = find_symbol_compat(context, name)
+            if (sym <= 0) return
+            if (context%symbols(sym)%is_array) &
+                rank = context%symbols(sym)%array_rank
+            return
+        end if
+        call array_expression_static_shape(arena, expr_index, context, rank, &
+                                           extents)
+    end function array_expression_rank
+
+    logical function is_elementwise_call(arena, expr_index, context) &
+            result(is_elementwise)
+        !! Calls whose elements `lower_array_elementwise_value` produces one by
+        !! one, so their shape is that of their array arguments.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(in) :: context
+
+        is_elementwise = conversion_intrinsic_argument(arena, expr_index) > 0 &
+            .or. is_elemental_real_call(arena, expr_index) &
+            .or. is_elemental_minmax_call(arena, expr_index) &
+            .or. is_merge_call(arena, expr_index, context) &
+            .or. is_contained_elemental_array_call(arena, expr_index, context) &
+            .or. is_elemental_user_call(arena, expr_index, context)
+    end function is_elementwise_call
+
+    recursive integer function array_expression_element_kind(arena, expr_index, &
+                                                             context) result(kind)
+        !! Element type of an array expression: logical for relational and
+        !! logical operators, the promoted element type of a constructor,
+        !! default integer for SHAPE, and the natural numeric kind otherwise.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: op, value_text, literal_type, err
+        integer :: sym, left, right, line, column, i
+
+        kind = 0
+        if (.not. node_exists(arena, expr_index)) return
+        sym = cached_array_expression_symbol(context, expr_index)
+        if (sym > 0) then
+            kind = context%symbols(sym)%value_kind
+            return
+        end if
+        if (is_binary_op(arena, expr_index)) then
+            call get_binary_op_info(arena, expr_index, op, left, right, line, &
+                                    column, err)
+            if (len_trim(err) > 0) return
+            op = trim(adjustl(lowercase_text(op)))
+            if (is_comparison_operator(op) .or. is_logical_connective(op) .or. &
+                op == '.not.' .or. op == 'not') then
+                kind = VALUE_LOGICAL
+                return
+            end if
+            select case (op)
+            case ('+', '-', '*', '/', '**')
+                kind = array_expression_element_kind(arena, right, context)
+                if (left > 0) kind = promoted_numeric_kind(kind, &
+                    array_expression_element_kind(arena, left, context))
+                return
+            end select
+        end if
+        if (is_literal(arena, expr_index)) then
+            call get_literal_info(arena, expr_index, value_text, literal_type, err)
+            if (len_trim(err) == 0 .and. &
+                same_name(literal_type, 'logical')) then
+                kind = VALUE_LOGICAL
+                return
+            end if
+        end if
+        select type (node => arena%entries(expr_index)%node)
+        type is (array_literal_node)
+            if (.not. allocated(node%element_indices)) return
+            do i = 1, size(node%element_indices)
+                if (kind == 0) then
+                    kind = array_expression_element_kind(arena, &
+                        node%element_indices(i), context)
+                else if (kind /= VALUE_LOGICAL) then
+                    kind = promoted_numeric_kind(kind, &
+                        array_expression_element_kind(arena, &
+                            node%element_indices(i), context))
+                end if
+            end do
+            return
+        type is (call_or_subscript_node)
+            if (allocated(node%name)) then
+                if (same_name(node%name, 'shape')) then
+                    kind = VALUE_I32
+                    return
+                end if
+                if (.not. node%is_array_access .and. &
+                    (is_contained_elemental_array_call(arena, expr_index, &
+                                                       context) .or. &
+                     is_elemental_user_call(arena, expr_index, context))) then
+                    kind = contained_function_kind(context, node%name)
+                    return
+                end if
+                if (.not. node%is_array_access .and. &
+                    allocated(node%arg_indices)) then
+                    if (size(node%arg_indices) >= 1 .and. &
+                        (is_elemental_real_call(arena, expr_index) .or. &
+                         is_elemental_minmax_call(arena, expr_index) .or. &
+                         is_merge_call(arena, expr_index, context))) then
+                        kind = array_expression_element_kind(arena, &
+                            keyword_argument_value(arena, node%arg_indices(1)), &
+                            context)
+                        return
+                    end if
+                end if
+            end if
+        end select
+        kind = elementwise_natural_kind(arena, expr_index, context)
+    end function array_expression_element_kind
+
     recursive subroutine materialize_array_expression_calls(arena, expr_index, &
                                                              context, error_msg)
         type(ast_arena_t), intent(in) :: arena
@@ -2490,6 +2826,16 @@ contains
             call get_binary_op_info(arena, expr_index, op, left_index, &
                 right_index, line, column, error_msg)
             if (len_trim(error_msg) > 0) return
+            if (is_comparison_operator(trim(adjustl(lowercase_text(op))))) then
+                ! Comparison elements load only named or cached arrays, so
+                ! array-valued operands are evaluated into storage first.
+                call materialize_comparison_operand(arena, left_index, context, &
+                                                    error_msg)
+                if (len_trim(error_msg) > 0) return
+                call materialize_comparison_operand(arena, right_index, context, &
+                                                    error_msg)
+                return
+            end if
             call materialize_array_expression_calls(arena, left_index, context, &
                                                     error_msg)
             if (len_trim(error_msg) > 0) return
@@ -2509,6 +2855,29 @@ contains
             end if
         end select
     end subroutine materialize_array_expression_calls
+
+    recursive subroutine materialize_comparison_operand(arena, operand_index, &
+                                                        context, error_msg)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: operand_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: rank, extents(ARRAY_EXPR_MAX_RANK), element_kind, sym
+
+        call set_empty(error_msg)
+        if (is_identifier(arena, operand_index)) return
+        call array_expression_static_shape(arena, operand_index, context, rank, &
+                                           extents)
+        element_kind = array_expression_element_kind(arena, operand_index, context)
+        if (rank < 1 .or. element_kind == 0 .or. &
+            element_kind == VALUE_CHARACTER) then
+            call materialize_array_expression_calls(arena, operand_index, &
+                                                    context, error_msg)
+            return
+        end if
+        call materialize_array_expression(arena, operand_index, context, sym, &
+                                          error_msg)
+    end subroutine materialize_comparison_operand
 
     subroutine describe_fixed_rank1_vector_gather(arena, node_index, context, &
                                                   source_index, index_vector_index, &
@@ -3196,6 +3565,15 @@ contains
             return
         end if
 
+        ! A user procedure shadows the intrinsic of the same name.
+        if (is_contained_elemental_array_call(arena, node_index, context) .or. &
+            is_elemental_user_call(arena, node_index, context)) then
+            call lower_elementwise_user_call(arena, node_index, &
+                                             target_symbol_index, linear_index, &
+                                             context, value, error_msg)
+            return
+        end if
+
         if (is_elemental_minmax_call(arena, node_index)) then
             call lower_elementwise_minmax_call(arena, node_index, &
                                                target_symbol_index, linear_index, &
@@ -3258,14 +3636,6 @@ contains
                 return
             end if
         end select
-
-        if (is_contained_elemental_array_call(arena, node_index, context) .or. &
-            is_elemental_user_call(arena, node_index, context)) then
-            call lower_elementwise_user_call(arena, node_index, &
-                                             target_symbol_index, linear_index, &
-                                             context, value, error_msg)
-            return
-        end if
 
         if (is_binary_op(arena, node_index)) then
             call get_binary_op_info(arena, node_index, bin_op, bin_left, &
@@ -3634,7 +4004,8 @@ contains
 
         call set_empty(error_msg)
         if (whole_array_expr_shape_symbol(arena, node_index, context) <= 0 .and. &
-            whole_array_expr_constructor_extent(arena, node_index) <= 0) then
+            whole_array_expr_constructor_extent(arena, node_index) <= 0 .and. &
+            .not. has_cached_operand(arena, node_index, context)) then
             call lower_i1_condition(arena, node_index, context, cond, error_msg)
             if (len_trim(error_msg) > 0) return
             if (.not. emit_liric_i1_to_i32(context%session, cond, value, &
@@ -3648,6 +4019,24 @@ contains
         false_val = i32_immediate(context%session, 0_c_int64_t)
         call select_value(context, cond, true_val, false_val, value, error_msg)
     end subroutine lower_array_compare_element
+
+    logical function has_cached_operand(arena, node_index, context) result(cached)
+        !! True when an operand of a binary operator was evaluated into an
+        !! array temporary before the element loop.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: op, err
+        integer :: left, right, line, column
+
+        cached = .false.
+        if (.not. is_binary_op(arena, node_index)) return
+        call get_binary_op_info(arena, node_index, op, left, right, line, &
+                                column, err)
+        if (len_trim(err) > 0) return
+        cached = cached_array_expression_symbol(context, left) > 0 .or. &
+                 cached_array_expression_symbol(context, right) > 0
+    end function has_cached_operand
 
     subroutine lower_array_not_element(arena, operand_index, &
                                        target_symbol_index, linear_index, &

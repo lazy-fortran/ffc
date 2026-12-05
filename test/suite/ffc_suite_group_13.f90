@@ -1,4 +1,10 @@
 module ffc_suite_group_13
+    use ffc_case_test_session_reject_boz_array_constructor_compiler, only: &
+        case_test_session_reject_boz_array_constructor_compiler
+    use ffc_case_test_session_reject_c_pointer_01_compiler, only: &
+        case_test_session_reject_c_pointer_01_compiler
+    use ffc_case_test_session_reject_charlen_01_compiler, only: &
+        case_test_session_reject_charlen_01_compiler
     use ffc_case_test_session_reject_const_01_compiler, only: &
         case_test_session_reject_const_01_compiler
     use ffc_case_test_session_reject_data_01_compiler, only: &
@@ -57,12 +63,6 @@ module ffc_suite_group_13
         case_test_session_runtime_extreme_compiler
     use ffc_case_test_session_runtime_fixed_character_compiler, only: &
         case_test_session_runtime_fixed_character_compiler
-    use ffc_case_test_session_runtime_format_compiler, only: &
-        case_test_session_runtime_format_compiler
-    use ffc_case_7f5152b0a55651ce7b58b5e4, only: &
-        case_7f5152b0a55651ce7b58b5e4
-    use ffc_case_test_session_runtime_local_array_compiler, only: &
-        case_test_session_runtime_local_array_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,12 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_reject_boz_array_constructor_compiler")
+            call case_test_session_reject_boz_array_constructor_compiler()
+        case ("test_session_reject_c_pointer_01_compiler")
+            call case_test_session_reject_c_pointer_01_compiler()
+        case ("test_session_reject_charlen_01_compiler")
+            call case_test_session_reject_charlen_01_compiler()
         case ("test_session_reject_const_01_compiler")
             call case_test_session_reject_const_01_compiler()
         case ("test_session_reject_data_01_compiler")
@@ -131,12 +137,6 @@ contains
             call case_test_session_runtime_extreme_compiler()
         case ("test_session_runtime_fixed_character_compiler")
             call case_test_session_runtime_fixed_character_compiler()
-        case ("test_session_runtime_format_compiler")
-            call case_test_session_runtime_format_compiler()
-        case ("test_session_runtime_length_expression_character_result_compiler")
-            call case_7f5152b0a55651ce7b58b5e4()
-        case ("test_session_runtime_local_array_compiler")
-            call case_test_session_runtime_local_array_compiler()
         case default
             matched = .false.
         end select

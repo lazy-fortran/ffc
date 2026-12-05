@@ -3767,6 +3767,11 @@ contains
                                                  context, value, handled, error_msg)
             if (handled .or. len_trim(error_msg) > 0) return
         end block
+        if (.not. is_identifier(arena, array_index)) then
+            call lower_expression_size(arena, array_index, dim_index, context, &
+                                       value, error_msg)
+            return
+        end if
         call get_identifier_name(arena, array_index, array_name, error_msg)
         if (len_trim(error_msg) > 0) return
         source_index = find_symbol_compat(context, array_name)
@@ -3931,6 +3936,45 @@ contains
                         c_int64_t))
         call set_empty(error_msg)
     end subroutine lower_array_size_intrinsic
+
+    subroutine lower_expression_size(arena, expr_index, dim_index, context, &
+                                     value, error_msg)
+        !! SIZE of an array expression is a property of its shape alone, so
+        !! the expression is not evaluated.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        integer, intent(in) :: dim_index
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: rank, extents(ARRAY_EXPR_MAX_RANK)
+        integer(c_int64_t) :: dim_val
+
+        call array_expression_static_shape(arena, expr_index, context, rank, &
+                                           extents)
+        if (rank < 1) then
+            call unsupported_feature_error('size', get_node_line(arena, expr_index), &
+                get_node_column(arena, expr_index), &
+                'direct LIRIC session supports size of an array expression '// &
+                'only with a static shape', error_msg)
+            return
+        end if
+        if (dim_index <= 0) then
+            value = i32_immediate(context%session, &
+                                  int(product(extents(1:rank)), c_int64_t))
+            call set_empty(error_msg)
+            return
+        end if
+        call eval_i32_constant(arena, dim_index, context, dim_val, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (dim_val < 1_c_int64_t .or. dim_val > int(rank, c_int64_t)) then
+            error_msg = 'size dim out of range for an array expression'
+            return
+        end if
+        value = i32_immediate(context%session, &
+                              int(extents(int(dim_val)), c_int64_t))
+        call set_empty(error_msg)
+    end subroutine lower_expression_size
 
     subroutine call_actual_keyword(arena, arg_index, keyword, value_index)
         !! A keyword actual (mask=m, dim=1) is an assignment node whose target

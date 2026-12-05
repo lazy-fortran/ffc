@@ -506,7 +506,7 @@ contains
         integer, intent(out) :: value_kind
         integer, intent(out) :: array_symbol
         character(len=:), allocatable, intent(out) :: error_msg
-        integer :: sym
+        integer :: sym, promoted
 
         call set_empty(error_msg)
         value_kind = VALUE_I32
@@ -521,6 +521,12 @@ contains
         end if
         array_symbol = sym
         value_kind = context%symbols(sym)%value_kind
+        ! Mixed numeric operands compare in their promoted kind, so an
+        ! integer array against 2.5 compares as real.
+        promoted = promoted_numeric_kind( &
+            array_expression_element_kind(arena, left, context), &
+            array_expression_element_kind(arena, right, context))
+        if (promoted /= 0) value_kind = promoted
     end subroutine where_mask_operand_kind
 
     integer function where_array_operand_symbol(arena, node_index, context) &
@@ -556,14 +562,24 @@ contains
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: raw
         integer :: sym
 
         call set_empty(error_msg)
         sym = where_array_operand_symbol(arena, node_index, context)
         if (sym > 0) then
             call load_array_linear_element(context, sym, &
-                                           int(linear_index, c_int64_t), value, &
+                                           int(linear_index, c_int64_t), raw, &
                                            error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (promoted_numeric_kind(context%symbols(sym)%value_kind, &
+                                      value_kind) == value_kind .and. &
+                context%symbols(sym)%value_kind /= value_kind) then
+                call convert_element_kind(context, raw, &
+                    context%symbols(sym)%value_kind, value_kind, value, error_msg)
+            else
+                value = raw
+            end if
             return
         end if
         ! Scalar operand: lower in the comparison's kind.

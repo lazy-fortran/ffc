@@ -1,4 +1,8 @@
 module ffc_suite_group_08
+    use ffc_case_test_session_imported_module_kind_compiler, only: &
+        case_test_session_imported_module_kind_compiler
+    use ffc_case_test_session_include_compiler, only: &
+        case_test_session_include_compiler
     use ffc_case_test_session_inferred_integer_compiler, only: &
         case_test_session_inferred_integer_compiler
     use ffc_case_test_session_inferred_logical_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_08
         case_test_session_io_char_spec_compiler
     use ffc_case_test_session_io_implied_do_print_compiler, only: &
         case_test_session_io_implied_do_print_compiler
-    use ffc_case_test_session_iostat_compiler, only: &
-        case_test_session_iostat_compiler
-    use ffc_case_test_session_iostat_integer_kinds_compiler, only: &
-        case_test_session_iostat_integer_kinds_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_imported_module_kind_compiler")
+            call case_test_session_imported_module_kind_compiler()
+        case ("test_session_include_compiler")
+            call case_test_session_include_compiler()
         case ("test_session_inferred_integer_compiler")
             call case_test_session_inferred_integer_compiler()
         case ("test_session_inferred_logical_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_io_char_spec_compiler()
         case ("test_session_io_implied_do_print_compiler")
             call case_test_session_io_implied_do_print_compiler()
-        case ("test_session_iostat_compiler")
-            call case_test_session_iostat_compiler()
-        case ("test_session_iostat_integer_kinds_compiler")
-            call case_test_session_iostat_integer_kinds_compiler()
         case default
             matched = .false.
         end select

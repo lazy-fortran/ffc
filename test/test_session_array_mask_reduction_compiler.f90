@@ -167,8 +167,8 @@ contains
             '    end function abs'//new_line('a')// &
             'end program main'
 
-        test_user_elemental_abs_mask = expect_error_contains( &
-            source, 'AST node is not an identifier', scratch_path('ffc_mask_user_abs'))
+        test_user_elemental_abs_mask = expect_output( &
+            source, ' ok'//new_line('a'), scratch_path('ffc_mask_user_abs'))
     end function test_user_elemental_abs_mask
 
     logical function test_runtime_comparison_mask()

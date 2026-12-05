@@ -1,4 +1,8 @@
 module ffc_suite_group_05
+    use ffc_case_test_session_compound_declarations_compiler, only: &
+        case_test_session_compound_declarations_compiler
+    use ffc_case_test_session_const_fold_compiler, only: &
+        case_test_session_const_fold_compiler
     use ffc_case_test_session_const_fold_intrinsics_compiler, only: &
         case_test_session_const_fold_intrinsics_compiler
     use ffc_case_test_session_construct_name_branches_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_05
         case_test_session_derived_empty_type_compiler
     use ffc_case_test_session_derived_nested_array_component_compiler, only: &
         case_test_session_derived_nested_array_component_compiler
-    use ffc_case_test_session_derived_pointer_component_compiler, only: &
-        case_test_session_derived_pointer_component_compiler
-    use ffc_case_test_session_derived_real_component_compiler, only: &
-        case_test_session_derived_real_component_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_compound_declarations_compiler")
+            call case_test_session_compound_declarations_compiler()
+        case ("test_session_const_fold_compiler")
+            call case_test_session_const_fold_compiler()
         case ("test_session_const_fold_intrinsics_compiler")
             call case_test_session_const_fold_intrinsics_compiler()
         case ("test_session_construct_name_branches_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_derived_empty_type_compiler()
         case ("test_session_derived_nested_array_component_compiler")
             call case_test_session_derived_nested_array_component_compiler()
-        case ("test_session_derived_pointer_component_compiler")
-            call case_test_session_derived_pointer_component_compiler()
-        case ("test_session_derived_real_component_compiler")
-            call case_test_session_derived_real_component_compiler()
         case default
             matched = .false.
         end select

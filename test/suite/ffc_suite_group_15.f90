@@ -1,4 +1,10 @@
 module ffc_suite_group_15
+    use ffc_case_test_session_separate_compilation_compiler, only: &
+        case_test_session_separate_compilation_compiler
+    use ffc_case_test_session_separate_generic_compiler, only: &
+        case_test_session_separate_generic_compiler
+    use ffc_case_test_session_shift_merge_compiler, only: &
+        case_test_session_shift_merge_compiler
     use ffc_case_test_session_shift_rank34_compiler, only: &
         case_test_session_shift_rank34_compiler
     use ffc_case_test_session_size_i64_compiler, only: &
@@ -57,12 +63,6 @@ module ffc_suite_group_15
         case_test_session_unit_runtime_compiler
     use ffc_case_test_session_unlinked_external_reference_compiler, only: &
         case_test_session_unlinked_external_reference_compiler
-    use ffc_case_test_session_unsupported_diagnostics, only: &
-        case_test_session_unsupported_diagnostics
-    use ffc_case_test_session_unsupported_kind_rejection_compiler, only: &
-        case_test_session_unsupported_kind_rejection_compiler
-    use ffc_case_test_session_use_association_valid_compiler, only: &
-        case_test_session_use_association_valid_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,12 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_separate_compilation_compiler")
+            call case_test_session_separate_compilation_compiler()
+        case ("test_session_separate_generic_compiler")
+            call case_test_session_separate_generic_compiler()
+        case ("test_session_shift_merge_compiler")
+            call case_test_session_shift_merge_compiler()
         case ("test_session_shift_rank34_compiler")
             call case_test_session_shift_rank34_compiler()
         case ("test_session_size_i64_compiler")
@@ -131,12 +137,6 @@ contains
             call case_test_session_unit_runtime_compiler()
         case ("test_session_unlinked_external_reference_compiler")
             call case_test_session_unlinked_external_reference_compiler()
-        case ("test_session_unsupported_diagnostics")
-            call case_test_session_unsupported_diagnostics()
-        case ("test_session_unsupported_kind_rejection_compiler")
-            call case_test_session_unsupported_kind_rejection_compiler()
-        case ("test_session_use_association_valid_compiler")
-            call case_test_session_use_association_valid_compiler()
         case default
             matched = .false.
         end select

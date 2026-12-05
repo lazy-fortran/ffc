@@ -1,4 +1,8 @@
 module ffc_suite_group_06
+    use ffc_case_test_session_derived_pointer_component_compiler, only: &
+        case_test_session_derived_pointer_component_compiler
+    use ffc_case_test_session_derived_real_component_compiler, only: &
+        case_test_session_derived_real_component_compiler
     use ffc_case_test_session_derived_scalar_initializer_compiler, only: &
         case_test_session_derived_scalar_initializer_compiler
     use ffc_case_test_session_derived_section_assumed_shape_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_06
         case_test_session_f32_call_f64_function_compiler
     use ffc_case_test_session_file_unit_io_compiler, only: &
         case_test_session_file_unit_io_compiler
-    use ffc_case_test_session_file_unit_read_character_compiler, only: &
-        case_test_session_file_unit_read_character_compiler
-    use ffc_case_test_session_file_write_character_literal_compiler, only: &
-        case_test_session_file_write_character_literal_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_derived_pointer_component_compiler")
+            call case_test_session_derived_pointer_component_compiler()
+        case ("test_session_derived_real_component_compiler")
+            call case_test_session_derived_real_component_compiler()
         case ("test_session_derived_scalar_initializer_compiler")
             call case_test_session_derived_scalar_initializer_compiler()
         case ("test_session_derived_section_assumed_shape_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_f32_call_f64_function_compiler()
         case ("test_session_file_unit_io_compiler")
             call case_test_session_file_unit_io_compiler()
-        case ("test_session_file_unit_read_character_compiler")
-            call case_test_session_file_unit_read_character_compiler()
-        case ("test_session_file_write_character_literal_compiler")
-            call case_test_session_file_write_character_literal_compiler()
         case default
             matched = .false.
         end select
