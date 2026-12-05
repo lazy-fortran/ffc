@@ -164,6 +164,113 @@ contains
         call end_index_loop(context, loop, error_msg)
     end subroutine copy_array_elements
 
+    module subroutine materialize_runtime_elemental(arena, expr_index, context, &
+                                                    symbol_index, handled, &
+                                                    error_msg)
+        !! An elementwise expression over arrays of run-time shape, evaluated
+        !! into a heap temporary of the shape of its first array operand.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(out) :: symbol_index
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: operands(MAX_ELEMENTAL_OPERANDS)
+        integer :: n_operands, rank, d, element_kind
+        type(lr_operand_desc_t) :: extents(ARRAY_EXPR_MAX_RANK), total, partial
+
+        symbol_index = 0
+        call runtime_elemental_operands(arena, expr_index, context, operands, &
+                                        n_operands, handled, error_msg)
+        if (.not. handled .or. len_trim(error_msg) > 0) return
+        element_kind = array_expression_element_kind(arena, expr_index, context)
+        rank = context%symbols(operands(1))%array_rank
+        do d = 1, rank
+            call symbol_extent_i32(context, operands(1), d, extents(d), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        call create_runtime_array_temp(context, element_kind, rank, &
+                                       extents(1:rank), symbol_index, error_msg)
+        if (len_trim(error_msg) > 0) return
+        total = extents(1)
+        do d = 2, rank
+            partial = total
+            if (.not. emit_i32_binary(context%session, LR_OP_MUL, partial, &
+                    extents(d), total, error_msg)) return
+        end do
+        call emit_elemental_loop(arena, expr_index, symbol_index, &
+            operands(1:n_operands), total, context, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call cache_array_expression_symbol(context, expr_index, symbol_index)
+    end subroutine materialize_runtime_elemental
+
+    module subroutine runtime_elemental_size(arena, expr_index, dim, context, &
+                                             value, handled, error_msg)
+        !! SIZE of an elementwise expression of run-time shape: the size of
+        !! its first array operand along DIM, or its element count for DIM 0.
+        !! The expression itself is not evaluated.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index, dim
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: operands(MAX_ELEMENTAL_OPERANDS), n_operands
+
+        call runtime_elemental_operands(arena, expr_index, context, operands, &
+                                        n_operands, handled, error_msg)
+        if (.not. handled .or. len_trim(error_msg) > 0) return
+        if (dim <= 0) then
+            call array_element_count_i32(context, operands(1), value, error_msg)
+        else if (dim > context%symbols(operands(1))%array_rank) then
+            error_msg = 'size dim out of range for an array expression'
+        else
+            call symbol_extent_i32(context, operands(1), dim, value, error_msg)
+        end if
+    end subroutine runtime_elemental_size
+
+    subroutine runtime_elemental_operands(arena, expr_index, context, operands, &
+                                          n_operands, handled, error_msg)
+        !! Array operands of an elementwise expression the element loop can
+        !! evaluate; all share the rank of the first.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(out) :: operands(MAX_ELEMENTAL_OPERANDS), n_operands
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: element_bases(MAX_ELEMENTAL_OPERANDS)
+        integer :: n_bases, rank, k
+        logical :: ok
+
+        handled = .false.
+        n_operands = 0
+        call set_empty(error_msg)
+        if (.not. node_exists(arena, expr_index)) return
+        select case (array_expression_element_kind(arena, expr_index, context))
+        case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
+        case default
+            return
+        end select
+        call materialize_elemental_operands(arena, expr_index, .true., context, &
+                                            error_msg)
+        if (len_trim(error_msg) > 0) return
+        n_bases = 0
+        ok = .true.
+        call collect_elemental_operands(arena, expr_index, context, &
+            operands, n_operands, element_bases, n_bases, ok)
+        if (.not. ok .or. n_operands == 0) return
+        rank = context%symbols(operands(1))%array_rank
+        do k = 1, n_operands
+            if (.not. elemental_storage_ok(context, operands(k))) return
+            if (context%symbols(operands(k))%array_rank /= rank) return
+        end do
+        do k = 1, n_bases
+            if (any(operands(1:n_operands) == element_bases(k))) return
+        end do
+        handled = .true.
+    end subroutine runtime_elemental_operands
+
     module subroutine try_lower_elemental_loop(arena, expr_index, target_sym, &
             context, handled, error_msg)
         !! target = expr as one loop over the elements, when expr is an
@@ -273,8 +380,12 @@ contains
             call materialize_elemental_operands(arena, n%right_index, .false., &
                                                 context, error_msg)
         type is (call_or_subscript_node)
-            if (n%is_array_access .or. .not. allocated(n%name)) return
+            if (.not. allocated(n%name)) return
             if (.not. allocated(n%arg_indices)) return
+            if (.not. is_root) then
+                if (pointer_view(node_index)) return
+            end if
+            if (n%is_array_access) return
             if (.not. is_elemental_intrinsic_name(n%name)) return
             do i = 1, size(n%arg_indices)
                 call reshape_keyword_arg(arena, n%arg_indices(i), kw_name, kw_value)
@@ -288,10 +399,21 @@ contains
             call materialize_static_operand(node_index)
         type is (array_slice_node)
             if (is_root .or. n%is_character_substring) return
-            call materialize_static_operand(node_index)
+            if (.not. pointer_view(node_index)) &
+                call materialize_static_operand(node_index)
         end select
 
     contains
+
+        logical function pointer_view(index)
+            ! A pointer section has run-time extents; its view is the operand.
+            integer, intent(in) :: index
+            integer :: view
+
+            call pointer_section_view(arena, index, context, view, &
+                                      pointer_view, error_msg)
+            if (len_trim(error_msg) > 0) pointer_view = .true.
+        end function pointer_view
 
         subroutine materialize_static_operand(index)
             integer, intent(in) :: index

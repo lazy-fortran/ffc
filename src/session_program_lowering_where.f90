@@ -430,7 +430,7 @@ contains
         end if
 
         if (value_kind == VALUE_F32 .or. value_kind == VALUE_F64) then
-            call real_compare_fpred(bin_op, fpred, error_msg)
+            call real_compare_predicate(bin_op, fpred, error_msg)
             if (len_trim(error_msg) > 0) return
             if (value_kind == VALUE_F32) then
                 if (.not. emit_liric_f32_fcmp(context%session, fpred, lhs, rhs, &
@@ -592,27 +592,6 @@ contains
             call lower_i32_expression(arena, node_index, context, value, error_msg)
         end select
     end subroutine lower_where_operand_element
-
-    subroutine real_compare_fpred(source_op, predicate, error_msg)
-        character(len=*), intent(in) :: source_op
-        integer(c_int), intent(out) :: predicate
-        character(len=:), allocatable, intent(out) :: error_msg
-
-        call set_empty(error_msg)
-        select case (trim(source_op))
-        case ('>')
-            predicate = LR_FCMP_OGT
-        case ('>=')
-            predicate = LR_FCMP_OGE
-        case ('<')
-            predicate = LR_FCMP_OLT
-        case ('<=')
-            predicate = LR_FCMP_OLE
-        case default
-            error_msg = 'WHERE real mask supports only >, >=, <, <= comparisons'
-            predicate = LR_FCMP_OGT
-        end select
-    end subroutine real_compare_fpred
 
     subroutine lower_elementwise_scalar_operand(arena, node_index, &
                                                 target_symbol_index, context, &

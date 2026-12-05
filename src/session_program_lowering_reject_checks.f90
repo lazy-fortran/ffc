@@ -1129,6 +1129,11 @@ contains
             nonneg(2) = 3
             nonneg(3) = 5
             nn = 3
+        case ('maskl', 'maskr')
+            if (nargs < 1 .or. nargs > 2) return
+            if (arena_proc_param_count(arena, lname) >= 0) return
+            call check_mask_width(arg_indices(1), mask_bits())
+            return
         case default
             return
         end select
@@ -1144,6 +1149,59 @@ contains
                 return
             end if
         end do
+
+    contains
+
+        integer function mask_bits()
+            ! BIT_SIZE of the result kind, or 0 when KIND is not a constant.
+            integer(c_int64_t) :: kind_value
+            logical :: kind_ok
+
+            mask_bits = 32
+            if (nargs < 2) return
+            call try_const_int64(arena, keyword_value(arg_indices(2)), &
+                                 kind_value, kind_ok)
+            mask_bits = 0
+            if (kind_ok) mask_bits = 8*int(kind_value)
+        end function mask_bits
+
+        recursive subroutine check_mask_width(arg, bits)
+            ! MASKL/MASKR(I) need 0 <= I <= BIT_SIZE (F2018 16.9.126).
+            integer, intent(in) :: arg, bits
+            integer :: e
+
+            if (.not. node_exists(arena, arg)) return
+            select type (nd => arena%entries(keyword_value(arg))%node)
+            type is (array_literal_node)
+                if (.not. allocated(nd%element_indices)) return
+                do e = 1, size(nd%element_indices)
+                    call check_mask_width(nd%element_indices(e), bits)
+                    if (len_trim(error_msg) > 0) return
+                end do
+                return
+            end select
+            call try_const_int64(arena, keyword_value(arg), val, ok)
+            if (.not. ok) return
+            write (location, '(" at line ",I0,", column ",I0)') line, col
+            if (val < 0_c_int64_t) then
+                error_msg = 'argument of '//lname//' must be nonnegative'// &
+                            trim(location)
+            else if (bits > 0 .and. val > int(bits, c_int64_t)) then
+                error_msg = 'argument of '//lname//' must be less than or '// &
+                            'equal to BIT_SIZE'//trim(location)
+            end if
+        end subroutine check_mask_width
+
+        integer function keyword_value(arg)
+            integer, intent(in) :: arg
+
+            keyword_value = arg
+            if (.not. node_exists(arena, arg)) return
+            select type (nd => arena%entries(arg)%node)
+            type is (assignment_node)
+                keyword_value = nd%value_index
+            end select
+        end function keyword_value
     end procedure check_bit_intrinsic_call
 
     ! Fold an argument expression to a compile-time i64 value when it is built

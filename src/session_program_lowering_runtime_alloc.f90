@@ -561,6 +561,101 @@ contains
                  + field
     end function runtime_descriptor_dim_offset
 
+    module subroutine create_runtime_array_temp(context, element_kind, rank, &
+                                                extents_i32, symbol_index, &
+                                                error_msg)
+        ! A temporary of run-time shape: heap storage with a canonical
+        ! descriptor, addressed like an automatic array and released when the
+        ! creating statement ends.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: element_kind
+        integer, intent(in) :: rank
+        type(lr_operand_desc_t), intent(in) :: extents_i32(:)
+        integer, intent(out) :: symbol_index
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: count_i64, extent_i64, product_i64, storage, &
+                                   descriptor
+        integer :: lowers(ARRAY_MAX_RANK), d
+        character(len=64) :: name
+
+        symbol_index = 0
+        if (.not. emit_liric_i32_to_i64(context%session, extents_i32(1), &
+                count_i64, error_msg)) return
+        do d = 2, rank
+            if (.not. emit_liric_i32_to_i64(context%session, extents_i32(d), &
+                    extent_i64, error_msg)) return
+            if (.not. emit_i64_binary(context%session, LR_OP_MUL, count_i64, &
+                    extent_i64, product_i64, error_msg)) return
+            count_i64 = product_i64
+        end do
+        if (.not. emit_malloc(context%session, count_i64, storage, error_msg, &
+                i64_immediate(context%session, allocatable_elem_size(element_kind)))) &
+            return
+        call register_array_temp(context, storage)
+        lowers = 1
+        call emit_runtime_array_descriptor(context, storage, rank, lowers, &
+                                           extents_i32, element_kind, descriptor, &
+                                           error_msg)
+        if (len_trim(error_msg) > 0) return
+        call grow_symbols(context)
+        symbol_index = context%symbol_count + 1
+        context%symbols(symbol_index) = symbol_t()
+        write (name, '("__ffc.array.expr.",I0)') symbol_index
+        context%symbols(symbol_index)%name = trim(name)
+        context%symbols(symbol_index)%value_kind = element_kind
+        context%symbols(symbol_index)%is_array = .true.
+        context%symbols(symbol_index)%is_runtime_array = .true.
+        context%symbols(symbol_index)%has_runtime_descriptor = .true.
+        context%symbols(symbol_index)%runtime_descriptor_address = descriptor
+        context%symbols(symbol_index)%array_rank = rank
+        context%symbols(symbol_index)%array_lower_bound = 1
+        context%symbols(symbol_index)%element_address = storage
+        do d = 1, rank
+            context%symbols(symbol_index)%array_dim_lowers(d) = 1
+            context%symbols(symbol_index)%has_runtime_dim_size(d) = .true.
+            context%symbols(symbol_index)%runtime_dim_size(d) = extents_i32(d)
+        end do
+        context%symbol_count = symbol_index
+        call set_empty(error_msg)
+    end subroutine create_runtime_array_temp
+
+    subroutine register_array_temp(context, storage)
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(in) :: storage
+        type(lr_operand_desc_t), allocatable :: grown(:)
+
+        if (.not. allocated(context%array_temp_data)) &
+            allocate (context%array_temp_data(8))
+        if (context%array_temp_count >= size(context%array_temp_data)) then
+            allocate (grown(2 * size(context%array_temp_data)))
+            grown(1:context%array_temp_count) = &
+                context%array_temp_data(1:context%array_temp_count)
+            call move_alloc(grown, context%array_temp_data)
+        end if
+        context%array_temp_count = context%array_temp_count + 1
+        context%array_temp_data(context%array_temp_count) = storage
+    end subroutine register_array_temp
+
+    module subroutine release_array_temps_since(context, mark, error_msg)
+        ! Free the array temporaries registered since mark. A terminated block
+        ! takes no instructions; that path leaves the frame anyway.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: mark
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: i
+
+        call set_empty(error_msg)
+        if (context%array_temp_count <= mark) return
+        if (.not. context%current_block_terminated) then
+            do i = context%array_temp_count, mark + 1, -1
+                if (.not. emit_free(context%session, context%array_temp_data(i), &
+                        error_msg)) return
+            end do
+        end if
+        context%array_temp_count = mark
+        call drop_stale_array_expression_cache(context, context%symbol_count)
+    end subroutine release_array_temps_since
+
     subroutine emit_runtime_array_descriptor(context, base, rank, lowers, &
                                              extents_i32, value_kind, &
                                              descriptor, error_msg)

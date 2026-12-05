@@ -1,4 +1,12 @@
 module ffc_suite_group_15
+    use ffc_case_test_session_select_rank_trailing_compiler, only: &
+        case_test_session_select_rank_trailing_compiler
+    use ffc_case_test_session_select_type_array_compiler, only: &
+        case_test_session_select_type_array_compiler
+    use ffc_case_test_session_select_type_compiler, only: &
+        case_test_session_select_type_compiler
+    use ffc_case_test_session_select_type_derived_compiler, only: &
+        case_test_session_select_type_derived_compiler
     use ffc_case_test_session_select_type_runtime_compiler, only: &
         case_test_session_select_type_runtime_compiler
     use ffc_case_test_session_select_type_trailing_compiler, only: &
@@ -55,14 +63,6 @@ module ffc_suite_group_15
         case_test_session_type_extends_compiler
     use ffc_case_test_session_type_info_compiler, only: &
         case_test_session_type_info_compiler
-    use ffc_case_test_session_type_intrinsic_spec_compiler, only: &
-        case_test_session_type_intrinsic_spec_compiler
-    use ffc_case_test_session_typebound_override_dispatch_compiler, only: &
-        case_test_session_typebound_override_dispatch_compiler
-    use ffc_case_test_session_typed_array_parameter_compiler, only: &
-        case_test_session_typed_array_parameter_compiler
-    use ffc_case_test_session_undefined_source_oracles_compiler, only: &
-        case_test_session_undefined_source_oracles_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,14 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_select_rank_trailing_compiler")
+            call case_test_session_select_rank_trailing_compiler()
+        case ("test_session_select_type_array_compiler")
+            call case_test_session_select_type_array_compiler()
+        case ("test_session_select_type_compiler")
+            call case_test_session_select_type_compiler()
+        case ("test_session_select_type_derived_compiler")
+            call case_test_session_select_type_derived_compiler()
         case ("test_session_select_type_runtime_compiler")
             call case_test_session_select_type_runtime_compiler()
         case ("test_session_select_type_trailing_compiler")
@@ -129,14 +137,6 @@ contains
             call case_test_session_type_extends_compiler()
         case ("test_session_type_info_compiler")
             call case_test_session_type_info_compiler()
-        case ("test_session_type_intrinsic_spec_compiler")
-            call case_test_session_type_intrinsic_spec_compiler()
-        case ("test_session_typebound_override_dispatch_compiler")
-            call case_test_session_typebound_override_dispatch_compiler()
-        case ("test_session_typed_array_parameter_compiler")
-            call case_test_session_typed_array_parameter_compiler()
-        case ("test_session_undefined_source_oracles_compiler")
-            call case_test_session_undefined_source_oracles_compiler()
         case default
             matched = .false.
         end select

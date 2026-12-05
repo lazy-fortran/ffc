@@ -23,6 +23,9 @@ subroutine case_test_session_reject_bit_intrinsic_range_compiler()
     if (.not. test_ibits_negative_len_rejected()) all_passed = .false.
     if (.not. test_mvbits_negative_frompos_rejected()) all_passed = .false.
     if (.not. test_valid_bit_intrinsics_accepted()) all_passed = .false.
+    if (.not. test_mask_width_too_large_rejected()) all_passed = .false.
+    if (.not. test_mask_width_negative_rejected()) all_passed = .false.
+    if (.not. test_mask_width_full_accepted()) all_passed = .false.
 
     if (.not. all_passed) stop 1
     print *, 'PASS: negative bit-position/length constants rejected, ' // &
@@ -85,5 +88,38 @@ contains
         test_valid_bit_intrinsics_accepted = expect_no_error( &
             source, scratch_path('ffc_session_bit_intrinsic_accept'))
     end function test_valid_bit_intrinsics_accepted
+
+    logical function test_mask_width_too_large_rejected()
+        ! MASKL/MASKR need I <= BIT_SIZE of the result kind (gfortran: "must
+        ! be less than or equal to the BIT_SIZE"), also inside a constructor.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  print *, maskl([33], kind=4)'//new_line('a')// &
+            'end program main'
+
+        test_mask_width_too_large_rejected = expect_error_contains(source, &
+            'must be less than or equal', scratch_path('ffc_session_maskl_wide'))
+    end function test_mask_width_too_large_rejected
+
+    logical function test_mask_width_negative_rejected()
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  print *, maskr([-1])'//new_line('a')// &
+            'end program main'
+
+        test_mask_width_negative_rejected = expect_error_contains(source, &
+            'must be nonnegative', scratch_path('ffc_session_maskr_negative'))
+    end function test_mask_width_negative_rejected
+
+    logical function test_mask_width_full_accepted()
+        ! I = BIT_SIZE is valid for the default and an explicit KIND.
+        character(len=*), parameter :: source = &
+            'program main'//new_line('a')// &
+            '  print *, maskl([32]), maskr(64, kind=8)'//new_line('a')// &
+            'end program main'
+
+        test_mask_width_full_accepted = expect_no_error(source, &
+            scratch_path('ffc_session_mask_full'))
+    end function test_mask_width_full_accepted
 
 end subroutine case_test_session_reject_bit_intrinsic_range_compiler

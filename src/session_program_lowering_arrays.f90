@@ -4006,6 +4006,18 @@ contains
         call array_expression_static_shape(arena, expr_index, context, rank, &
                                            extents)
         if (rank < 1) then
+            block
+                logical :: handled
+                dim_val = 0_c_int64_t
+                if (dim_index > 0) then
+                    call eval_i32_constant(arena, dim_index, context, dim_val, &
+                                           error_msg)
+                    if (len_trim(error_msg) > 0) return
+                end if
+                call runtime_elemental_size(arena, expr_index, int(dim_val), &
+                                            context, value, handled, error_msg)
+                if (handled .or. len_trim(error_msg) > 0) return
+            end block
             call unsupported_feature_error('size', get_node_line(arena, expr_index), &
                 get_node_column(arena, expr_index), &
                 'direct LIRIC session supports size of an array expression '// &
