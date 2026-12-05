@@ -143,6 +143,27 @@ class ConformanceOracleTests(unittest.TestCase):
         self.assertGreaterEqual(version, (4, 3))
         self.assertEqual(lines[1:], arguments)
 
+    def test_refresh_moves_a_skipped_failure_out_of_fail_owners(self):
+        manifests = self.root / "manifests"
+        epoch = self.root / "epoch"
+        manifests.mkdir()
+        epoch.mkdir()
+        (manifests / "fail_owners_lfortran.txt").write_text(
+            "a.f90 # owner=lazy-fortran/ffc#1; reason=old\n"
+        )
+        (epoch / "lfortran.jsonl").write_text(
+            json.dumps({"file": "a.f90", "status": "SKIP",
+                        "note": "ffc and gfortran reject"}) + "\n"
+        )
+        subprocess.run(
+            ["python3", str(PROJECT / "scripts/refresh_conformance_metadata.py"),
+             "--epoch-dir", str(epoch), "--manifest-dir", str(manifests)],
+            check=True, capture_output=True,
+        )
+        self.assertNotIn("a.f90", (manifests / "fail_owners_lfortran.txt").read_text())
+        self.assertIn("a.f90 # scope=harness",
+                      (manifests / "skip_lfortran.txt").read_text())
+
     def test_runtime_error_compares_without_locator_and_backtrace(self):
         ffc = self.root / "ffc.out"
         ref = self.root / "ref.out"

@@ -1437,7 +1437,6 @@ intrinsics_439.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character as
 intrinsics_44.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 intrinsics_440.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
 intrinsics_441.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
-intrinsics_442.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'ascii_' is not declared under IMPLICIT NONE
 intrinsics_443.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character array declaration: direct LIRIC session does not support character array initializers
 intrinsics_446.f90 # owner=lazy-fortran/ffc#939; reason=spread requires identifier source array arguments
 intrinsics_447.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *

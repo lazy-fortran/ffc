@@ -96,6 +96,7 @@ do_concurrent_07.f90 # scope=harness; reason=ffc and gfortran reject; no positiv
 do_concurrent_08.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 do_concurrent_09.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 do_concurrent_10.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
+doconcurrentloop_02.f90 # scope=harness; reason=ffc and gfortran reject; no positive executable oracle
 enum_02_module.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 enum_06_module.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable
 enum_07_module.f90 # scope=harness; reason=no PROGRAM or BLOCK DATA root; standalone executable is not applicable

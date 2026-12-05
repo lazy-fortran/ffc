@@ -63,6 +63,9 @@ def main():
                 xfe.setdefault(f, 'owner=lazy-fortran/ffc#540; reason=pending triage')
                 n['xfail']+=1
             elif s=='SKIP':
+                # A skipped file is no expected failure any more.
+                for d in (fo,xfe):
+                    if f in d: del d[f]
                 note=j.get('note') or 'skipped by walker'
                 ske.setdefault(f, f"scope=harness; reason={note}")
                 n['skip']+=1
