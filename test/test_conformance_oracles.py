@@ -154,6 +154,8 @@ class ConformanceOracleTests(unittest.TestCase):
             " 1\nFortran runtime error: End of file\n\n"
             "Error termination. Backtrace:\n"
             "#0  0x7f733ba27602 in ???\n#1  0x55a6f1fb9270 in main\n"
+            # macOS frames carry no "in" part.
+            "#2  0x102f63323\n"
         )
 
         def compare(left, ffc_exit, ref_exit):

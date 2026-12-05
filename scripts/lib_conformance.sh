@@ -572,7 +572,8 @@ compare_outputs() {
 # The output without gfortran's "At line N of file" locator, its backtrace
 # and blank lines.
 runtime_error_text() {
-    grep -Ev '^At line [0-9]+ of file |^Error termination\. Backtrace:$|^#[0-9]+ +0x[0-9a-fA-F]+ in |^[[:space:]]*$' \
+    # Frames read "#0  0x... in fn" on Linux and "#0  0x..." on macOS.
+    grep -Ev '^At line [0-9]+ of file |^Error termination\. Backtrace:$|^#[0-9]+ +0x[0-9a-fA-F]+( in |$)|^[[:space:]]*$' \
         "$1"
 }
 

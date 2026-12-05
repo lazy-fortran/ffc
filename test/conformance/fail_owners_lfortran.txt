@@ -15,7 +15,6 @@ derived_types_141.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar ty
 derived_types_50.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 doconcurrentloop_02.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives: Symbol 's' has no IMPLICIT type
 doloop_05.f90 # owner=lazy-fortran/fortfront#3085; reason=END DO requires construct name "I_LOOP"
-file_24.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 file_open_04.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 gpu_metal_96.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 if_04.f90 # owner=lazy-fortran/fortfront#3085; reason=Unrecognized statement name
