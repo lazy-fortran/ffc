@@ -503,7 +503,7 @@ contains
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        character(len=:), allocatable :: mask_name, source_op, keyword
+        character(len=:), allocatable :: source_op, keyword
         integer :: sym, array_size, i, scalar_index, mask_arg, arg_value
         logical :: array_on_left
         type(lr_operand_desc_t) :: elem, total, next_total
@@ -541,6 +541,13 @@ contains
         end do
         if (mask_arg == 0) then
             error_msg = 'count requires a mask argument'
+            return
+        end if
+        if (is_static_mask_expression(arena, mask_arg, context)) then
+            call resolve_logical_mask_array(arena, mask_arg, context, 'count', &
+                                            sym, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call reduce_logical_array(context, sym, 'count', value, error_msg)
             return
         end if
 
@@ -596,40 +603,110 @@ contains
                 return
             end select
         end if
-        call get_identifier_name(arena, mask_arg, mask_name, error_msg)
+        call resolve_logical_mask_array(arena, mask_arg, context, 'count', sym, &
+                                        error_msg)
         if (len_trim(error_msg) > 0) return
-        sym = find_symbol_compat(context, mask_name)
-        if (sym <= 0) then
-            error_msg = 'count: array not declared: '//trim(mask_name)
-            return
+        call reduce_logical_array(context, sym, 'count', value, error_msg)
+    end subroutine lower_logical_array_count_intrinsic
+
+    subroutine resolve_logical_mask_array(arena, mask_index, context, &
+                                          intrinsic_name, sym, error_msg)
+        !! Logical array storage of a mask argument: the named array itself,
+        !! or the mask expression evaluated once into a temporary.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: mask_index
+        type(lowering_context_t), intent(inout) :: context
+        character(len=*), intent(in) :: intrinsic_name
+        integer, intent(out) :: sym
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: mask_name
+
+        sym = 0
+        if (.not. is_identifier(arena, mask_index)) then
+            call materialize_array_expression(arena, mask_index, context, sym, &
+                                              error_msg)
+            if (len_trim(error_msg) > 0) return
+            mask_name = 'mask expression'
+        else
+            call get_identifier_name(arena, mask_index, mask_name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            sym = find_symbol_compat(context, mask_name)
+            if (sym <= 0) then
+                error_msg = intrinsic_name//': array not declared: '//trim(mask_name)
+                return
+            end if
         end if
         if (.not. context%symbols(sym)%is_array) then
-            error_msg = 'count requires an array argument: '//trim(mask_name)
+            error_msg = intrinsic_name//' requires an array argument: '// &
+                        trim(mask_name)
             return
         end if
         if (context%symbols(sym)%value_kind /= VALUE_LOGICAL) then
-            error_msg = 'count requires a logical mask: '//trim(mask_name)
+            error_msg = intrinsic_name//' requires a logical mask: '//trim(mask_name)
             return
         end if
-        ! Runtime-shaped logical automatic arrays and assumed-shape dummies use
-        ! the same descriptor-aware counted loop as numeric reductions.
-        if (context%symbols(sym)%has_runtime_dim_size(1)) then
-            call lower_runtime_reduction(context, sym, 'count', value, error_msg)
-            return
-        end if
-        array_size = context%symbols(sym)%array_size
-        total = i32_immediate(context%session, 0_c_int64_t)
-        do i = 0, array_size - 1
-            call load_array_linear_element(context, sym, int(i, c_int64_t), &
-                elem, error_msg)
-            if (len_trim(error_msg) > 0) return
-            if (.not. emit_i32_binary(context%session, LR_OP_ADD, total, elem, &
-                next_total, error_msg)) return
-            total = next_total
-        end do
-        value = total
+    end subroutine resolve_logical_mask_array
+
+    logical function is_static_mask_expression(arena, mask_index, context) &
+            result(is_static)
+        !! A mask expression, not a name, whose shape is known at compile time
+        !! and which the whole-array evaluator can store as a logical array.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: mask_index
+        type(lowering_context_t), intent(in) :: context
+        integer :: rank, extents(ARRAY_EXPR_MAX_RANK)
+
+        is_static = .false.
+        if (is_identifier(arena, mask_index)) return
+        if (array_expression_element_kind(arena, mask_index, context) /= &
+            VALUE_LOGICAL) return
+        call array_expression_static_shape(arena, mask_index, context, rank, &
+                                           extents)
+        is_static = rank > 0
+    end function is_static_mask_expression
+
+    subroutine reduce_logical_array(context, sym, reduction, value, error_msg)
+        !! COUNT, ANY or ALL over the elements of a logical array.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym
+        character(len=*), intent(in) :: reduction
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: elem, cond, next
+        integer :: i, opcode
+
         call set_empty(error_msg)
-    end subroutine lower_logical_array_count_intrinsic
+        if (context%symbols(sym)%has_runtime_dim_size(1)) then
+            call lower_runtime_reduction(context, sym, reduction, value, error_msg)
+            return
+        end if
+        select case (reduction)
+        case ('count')
+            opcode = LR_OP_ADD
+            value = i32_immediate(context%session, 0_c_int64_t)
+        case ('any')
+            opcode = LR_OP_OR
+            value = i32_immediate(context%session, 0_c_int64_t)
+        case default
+            opcode = LR_OP_AND
+            value = i32_immediate(context%session, 1_c_int64_t)
+        end select
+        do i = 0, context%symbols(sym)%array_size - 1
+            call load_array_linear_element(context, sym, int(i, c_int64_t), &
+                                           elem, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (reduction == 'all') then
+                ! Normalise to 0/1 so AND of any nonzero .true. is 1.
+                if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, elem, &
+                        i32_immediate(context%session, 0_c_int64_t), cond, &
+                        error_msg)) return
+                elem = cond
+            end if
+            if (.not. emit_i32_binary(context%session, opcode, value, elem, &
+                                      next, error_msg)) return
+            value = next
+        end do
+    end subroutine reduce_logical_array
 
     ! any(mask): 1 if any element nonzero, else 0.
     subroutine lower_logical_array_any_intrinsic(arena, node, context, value, &
@@ -639,7 +716,7 @@ contains
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        character(len=:), allocatable :: mask_name, source_op
+        character(len=:), allocatable :: source_op
         integer :: sym, array_size, i, scalar_index
         logical :: array_on_left
         type(lr_operand_desc_t) :: elem, acc, next_acc
@@ -650,6 +727,14 @@ contains
         end if
         if (size(node%arg_indices) /= 1) then
             error_msg = 'any requires exactly one logical array argument; DIM and MASK forms are not supported'
+            return
+        end if
+
+        if (is_static_mask_expression(arena, node%arg_indices(1), context)) then
+            call resolve_logical_mask_array(arena, node%arg_indices(1), context, &
+                                            'any', sym, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call reduce_logical_array(context, sym, 'any', value, error_msg)
             return
         end if
 
@@ -700,37 +785,10 @@ contains
                 return
             end select
         end if
-        call get_identifier_name(arena, node%arg_indices(1), mask_name, error_msg)
+        call resolve_logical_mask_array(arena, node%arg_indices(1), context, 'any', sym, &
+                                        error_msg)
         if (len_trim(error_msg) > 0) return
-        sym = find_symbol_compat(context, mask_name)
-        if (sym <= 0) then
-            error_msg = 'any: array not declared: '//trim(mask_name)
-            return
-        end if
-        if (.not. context%symbols(sym)%is_array) then
-            error_msg = 'any requires an array argument: '//trim(mask_name)
-            return
-        end if
-        if (context%symbols(sym)%value_kind /= VALUE_LOGICAL) then
-            error_msg = 'any requires a logical mask: '//trim(mask_name)
-            return
-        end if
-        if (context%symbols(sym)%has_runtime_dim_size(1)) then
-            call lower_runtime_reduction(context, sym, 'any', value, error_msg)
-            return
-        end if
-        array_size = context%symbols(sym)%array_size
-        acc = i32_immediate(context%session, 0_c_int64_t)
-        do i = 0, array_size - 1
-            call load_array_linear_element(context, sym, int(i, c_int64_t), &
-                elem, error_msg)
-            if (len_trim(error_msg) > 0) return
-            if (.not. emit_i32_binary(context%session, LR_OP_OR, acc, elem, &
-                next_acc, error_msg)) return
-            acc = next_acc
-        end do
-        value = acc
-        call set_empty(error_msg)
+        call reduce_logical_array(context, sym, 'any', value, error_msg)
     end subroutine lower_logical_array_any_intrinsic
 
     ! all(mask): 1 if all elements nonzero, else 0.
@@ -741,7 +799,7 @@ contains
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        character(len=:), allocatable :: mask_name, source_op
+        character(len=:), allocatable :: source_op
         integer :: sym, array_size, i, scalar_index
         logical :: array_on_left
         type(lr_operand_desc_t) :: elem, acc, next_acc, cond
@@ -752,6 +810,14 @@ contains
         end if
         if (size(node%arg_indices) /= 1) then
             error_msg = 'all requires exactly one logical array argument; DIM and MASK forms are not supported'
+            return
+        end if
+
+        if (is_static_mask_expression(arena, node%arg_indices(1), context)) then
+            call resolve_logical_mask_array(arena, node%arg_indices(1), context, &
+                                            'all', sym, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call reduce_logical_array(context, sym, 'all', value, error_msg)
             return
         end if
 
@@ -805,41 +871,10 @@ contains
                 return
             end select
         end if
-        call get_identifier_name(arena, node%arg_indices(1), mask_name, error_msg)
+        call resolve_logical_mask_array(arena, node%arg_indices(1), context, 'all', sym, &
+                                        error_msg)
         if (len_trim(error_msg) > 0) return
-        sym = find_symbol_compat(context, mask_name)
-        if (sym <= 0) then
-            error_msg = 'all: array not declared: '//trim(mask_name)
-            return
-        end if
-        if (.not. context%symbols(sym)%is_array) then
-            error_msg = 'all requires an array argument: '//trim(mask_name)
-            return
-        end if
-        if (context%symbols(sym)%value_kind /= VALUE_LOGICAL) then
-            error_msg = 'all requires a logical mask: '//trim(mask_name)
-            return
-        end if
-        if (context%symbols(sym)%has_runtime_dim_size(1)) then
-            call lower_runtime_reduction(context, sym, 'all', value, error_msg)
-            return
-        end if
-        ! Normalise each element to 0/1 via (elem /= 0), AND them.
-        array_size = context%symbols(sym)%array_size
-        acc = i32_immediate(context%session, 1_c_int64_t)
-        do i = 0, array_size - 1
-            call load_array_linear_element(context, sym, int(i, c_int64_t), &
-                elem, error_msg)
-            if (len_trim(error_msg) > 0) return
-            if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, elem, &
-                i32_immediate(context%session, 0_c_int64_t), cond, &
-                error_msg)) return
-            if (.not. emit_i32_binary(context%session, LR_OP_AND, acc, cond, &
-                next_acc, error_msg)) return
-            acc = next_acc
-        end do
-        value = acc
-        call set_empty(error_msg)
+        call reduce_logical_array(context, sym, 'all', value, error_msg)
     end subroutine lower_logical_array_all_intrinsic
 
     subroutine try_alloc_component_mask_reduction(arena, node, context, is_all, &

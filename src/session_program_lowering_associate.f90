@@ -52,15 +52,12 @@ contains
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
         integer :: value_kind, idx, src_idx, i
-        integer :: expression_symbol, expression_source, expression_extent
-        integer :: expression_rank, expression_dim1, expression_dim2
-        integer :: expression_dim3, expression_dim4
+        integer :: expression_symbol
         character(len=:), allocatable :: sel_name, name_err
         type(lr_operand_desc_t) :: value, buffer, imag_address
         type(lr_operand_desc_t), allocatable :: user_args(:), all_args(:)
         integer, allocatable :: copyback_indices(:)
         integer(c_int64_t) :: nbytes, im_offset
-        type(array_expr_plan_t) :: expression_plan
         type(declaration_binding_t) :: binding
 
         call set_empty(error_msg)
@@ -175,74 +172,8 @@ contains
         ! the expression once into ordinary array storage so all later uses of
         ! the associate name share that value.
         if (associate_selector_is_array(arena, assoc%expr_index, context)) then
-            expression_source = associate_selector_array_symbol(arena, &
-                assoc%expr_index, context)
-            if (expression_source <= 0) then
-                error_msg = 'associate array selector has no resolvable array source'
-                return
-            end if
-            expression_rank = context%symbols(expression_source)%array_rank
-            if (expression_rank < 1 .or. expression_rank > 4) then
-                call unsupported_feature_error('associate array selector', &
-                    get_node_line(arena, assoc%expr_index), &
-                    get_node_column(arena, assoc%expr_index), &
-                    'ffc direct-session associate expression storage supports '// &
-                    'rank-1 through rank-4 arrays only', error_msg)
-                return
-            end if
-            if (expression_rank == 1) then
-                expression_dim1 = context%symbols(expression_source)%array_dim_sizes(1)
-                if (expression_dim1 <= 0) expression_dim1 = &
-                    context%symbols(expression_source)%array_size
-                expression_extent = expression_dim1
-            else if (expression_rank == 2) then
-                expression_dim1 = context%symbols(expression_source)%array_dim_sizes(1)
-                expression_dim2 = context%symbols(expression_source)%array_dim_sizes(2)
-                expression_extent = expression_dim1 * expression_dim2
-            else if (expression_rank == 3) then
-                expression_dim1 = context%symbols(expression_source)%array_dim_sizes(1)
-                expression_dim2 = context%symbols(expression_source)%array_dim_sizes(2)
-                expression_dim3 = context%symbols(expression_source)%array_dim_sizes(3)
-                expression_extent = expression_dim1 * expression_dim2 * expression_dim3
-            else
-                expression_dim1 = context%symbols(expression_source)%array_dim_sizes(1)
-                expression_dim2 = context%symbols(expression_source)%array_dim_sizes(2)
-                expression_dim3 = context%symbols(expression_source)%array_dim_sizes(3)
-                expression_dim4 = context%symbols(expression_source)%array_dim_sizes(4)
-                expression_extent = expression_dim1 * expression_dim2 * expression_dim3 * &
-                    expression_dim4
-            end if
-            if (expression_extent <= 0) then
-                error_msg = 'associate array selector has no static extent'
-                return
-            end if
-            value_kind = context%symbols(expression_source)%value_kind
-            call create_array_expression_temp(context, value_kind, expression_extent, &
-                0, expression_symbol, error_msg)
-            if (len_trim(error_msg) > 0) return
-            context%symbols(expression_symbol)%array_rank = expression_rank
-            context%symbols(expression_symbol)%array_dim_sizes(1) = expression_dim1
-            if (expression_rank == 2) then
-                context%symbols(expression_symbol)%array_dim_lowers(2) = 1
-                context%symbols(expression_symbol)%array_dim_sizes(2) = expression_dim2
-            else if (expression_rank == 3) then
-                context%symbols(expression_symbol)%array_dim_lowers(2) = 1
-                context%symbols(expression_symbol)%array_dim_sizes(2) = expression_dim2
-                context%symbols(expression_symbol)%array_dim_lowers(3) = 1
-                context%symbols(expression_symbol)%array_dim_sizes(3) = expression_dim3
-            else
-                context%symbols(expression_symbol)%array_dim_lowers(2) = 1
-                context%symbols(expression_symbol)%array_dim_sizes(2) = expression_dim2
-                context%symbols(expression_symbol)%array_dim_lowers(3) = 1
-                context%symbols(expression_symbol)%array_dim_sizes(3) = expression_dim3
-                context%symbols(expression_symbol)%array_dim_lowers(4) = 1
-                context%symbols(expression_symbol)%array_dim_sizes(4) = expression_dim4
-            end if
-            call build_array_expression(context, expression_symbol, assoc%expr_index, &
-                expression_plan, error_msg)
-            if (len_trim(error_msg) > 0) return
-            call emit_array_expression_assignment(arena, expression_plan, context, &
-                error_msg)
+            call materialize_array_expression(arena, assoc%expr_index, context, &
+                                              expression_symbol, error_msg)
             if (len_trim(error_msg) > 0) return
             idx = associate_symbol_slot(context, binding)
             context%symbols(idx) = context%symbols(expression_symbol)
@@ -358,47 +289,6 @@ contains
             if (sym > 0) is_arr = context%symbols(sym)%is_array
         end if
     end function associate_selector_is_array
-
-    recursive integer function associate_selector_array_symbol(arena, node_index, &
-                                                               context) result(sym)
-        ! Find an array operand whose shape and element kind govern an
-        ! elementwise associate expression. Binary and elemental-call trees
-        ! recurse until they reach a declared array identifier.
-        type(ast_arena_t), intent(in) :: arena
-        integer, intent(in) :: node_index
-        type(lowering_context_t), intent(in) :: context
-        character(len=:), allocatable :: id_name, id_err, bin_op, bin_err
-        integer :: left_index, right_index, line, column, i
-
-        sym = 0
-        if (.not. node_exists(arena, node_index)) return
-        if (is_identifier(arena, node_index)) then
-            call get_identifier_name(arena, node_index, id_name, id_err)
-            if (len_trim(id_err) > 0) return
-            sym = resolve_symbol_at_node(context, node_index, id_name)
-            if (sym <= 0) return
-            if (.not. context%symbols(sym)%is_array) sym = 0
-            return
-        end if
-        if (is_binary_op(arena, node_index)) then
-            call get_binary_op_info(arena, node_index, bin_op, left_index, &
-                right_index, line, column, bin_err)
-            if (len_trim(bin_err) > 0) return
-            sym = associate_selector_array_symbol(arena, left_index, context)
-            if (sym <= 0) sym = associate_selector_array_symbol(arena, right_index, &
-                context)
-            return
-        end if
-        select type (call_node => arena%entries(node_index)%node)
-        type is (call_or_subscript_node)
-            if (.not. allocated(call_node%arg_indices)) return
-            do i = 1, size(call_node%arg_indices)
-                sym = associate_selector_array_symbol(arena, &
-                    call_node%arg_indices(i), context)
-                if (sym > 0) return
-            end do
-        end select
-    end function associate_selector_array_symbol
 
     integer function associate_symbol_slot(context, binding) result(idx)
         ! Find an existing symbol slot for an associate binding, or append a

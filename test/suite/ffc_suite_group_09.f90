@@ -1,4 +1,8 @@
 module ffc_suite_group_09
+    use ffc_case_test_session_iostat_compiler, only: &
+        case_test_session_iostat_compiler
+    use ffc_case_test_session_iostat_integer_kinds_compiler, only: &
+        case_test_session_iostat_integer_kinds_compiler
     use ffc_case_test_session_iostat_iomsg_compiler, only: &
         case_test_session_iostat_iomsg_compiler
     use ffc_case_test_session_iso_c_binding_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_09
         case_test_session_matmul_vector_compiler
     use ffc_case_test_session_maxloc_minloc_rank234_compiler, only: &
         case_test_session_maxloc_minloc_rank234_compiler
-    use ffc_case_test_session_merge_character_compiler, only: &
-        case_test_session_merge_character_compiler
-    use ffc_case_test_session_merge_reduction_oracle_compiler, only: &
-        case_test_session_merge_reduction_oracle_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_iostat_compiler")
+            call case_test_session_iostat_compiler()
+        case ("test_session_iostat_integer_kinds_compiler")
+            call case_test_session_iostat_integer_kinds_compiler()
         case ("test_session_iostat_iomsg_compiler")
             call case_test_session_iostat_iomsg_compiler()
         case ("test_session_iso_c_binding_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_matmul_vector_compiler()
         case ("test_session_maxloc_minloc_rank234_compiler")
             call case_test_session_maxloc_minloc_rank234_compiler()
-        case ("test_session_merge_character_compiler")
-            call case_test_session_merge_character_compiler()
-        case ("test_session_merge_reduction_oracle_compiler")
-            call case_test_session_merge_reduction_oracle_compiler()
         case default
             matched = .false.
         end select

@@ -1,4 +1,10 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_runtime_format_compiler, only: &
+        case_test_session_runtime_format_compiler
+    use ffc_case_7f5152b0a55651ce7b58b5e4, only: &
+        case_7f5152b0a55651ce7b58b5e4
+    use ffc_case_test_session_runtime_local_array_compiler, only: &
+        case_test_session_runtime_local_array_compiler
     use ffc_case_test_session_runtime_norm2_compiler, only: &
         case_test_session_runtime_norm2_compiler
     use ffc_case_test_session_runtime_product_compiler, only: &
@@ -57,12 +63,6 @@ module ffc_suite_group_14
         case_test_session_select_type_trailing_compiler
     use ffc_case_test_session_selected_kind_compiler, only: &
         case_test_session_selected_kind_compiler
-    use ffc_case_test_session_separate_compilation_compiler, only: &
-        case_test_session_separate_compilation_compiler
-    use ffc_case_test_session_separate_generic_compiler, only: &
-        case_test_session_separate_generic_compiler
-    use ffc_case_test_session_shift_merge_compiler, only: &
-        case_test_session_shift_merge_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,12 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_runtime_format_compiler")
+            call case_test_session_runtime_format_compiler()
+        case ("test_session_runtime_length_expression_character_result_compiler")
+            call case_7f5152b0a55651ce7b58b5e4()
+        case ("test_session_runtime_local_array_compiler")
+            call case_test_session_runtime_local_array_compiler()
         case ("test_session_runtime_norm2_compiler")
             call case_test_session_runtime_norm2_compiler()
         case ("test_session_runtime_product_compiler")
@@ -131,12 +137,6 @@ contains
             call case_test_session_select_type_trailing_compiler()
         case ("test_session_selected_kind_compiler")
             call case_test_session_selected_kind_compiler()
-        case ("test_session_separate_compilation_compiler")
-            call case_test_session_separate_compilation_compiler()
-        case ("test_session_separate_generic_compiler")
-            call case_test_session_separate_generic_compiler()
-        case ("test_session_shift_merge_compiler")
-            call case_test_session_shift_merge_compiler()
         case default
             matched = .false.
         end select

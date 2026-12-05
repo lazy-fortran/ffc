@@ -1,4 +1,8 @@
 module ffc_suite_group_11
+    use ffc_case_test_session_open_positional_unit_compiler, only: &
+        case_test_session_open_positional_unit_compiler
+    use ffc_case_test_session_open_status_variable_compiler, only: &
+        case_test_session_open_status_variable_compiler
     use ffc_case_test_session_operator_overload_compiler, only: &
         case_test_session_operator_overload_compiler
     use ffc_case_test_session_optional_args_compiler, only: &
@@ -59,12 +63,6 @@ module ffc_suite_group_11
         case_test_session_random_number_array_compiler
     use ffc_case_test_session_random_number_compiler, only: &
         case_test_session_random_number_compiler
-    use ffc_case_test_session_random_seed_compiler, only: &
-        case_test_session_random_seed_compiler
-    use ffc_case_test_session_rank2_array_compiler, only: &
-        case_test_session_rank2_array_compiler
-    use ffc_case_test_session_rank3_array_compiler, only: &
-        case_test_session_rank3_array_compiler
     implicit none
     private
     public :: run_group
@@ -75,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_open_positional_unit_compiler")
+            call case_test_session_open_positional_unit_compiler()
+        case ("test_session_open_status_variable_compiler")
+            call case_test_session_open_status_variable_compiler()
         case ("test_session_operator_overload_compiler")
             call case_test_session_operator_overload_compiler()
         case ("test_session_optional_args_compiler")
@@ -135,12 +137,6 @@ contains
             call case_test_session_random_number_array_compiler()
         case ("test_session_random_number_compiler")
             call case_test_session_random_number_compiler()
-        case ("test_session_random_seed_compiler")
-            call case_test_session_random_seed_compiler()
-        case ("test_session_rank2_array_compiler")
-            call case_test_session_rank2_array_compiler()
-        case ("test_session_rank3_array_compiler")
-            call case_test_session_rank3_array_compiler()
         case default
             matched = .false.
         end select

@@ -20,7 +20,7 @@ allocate_10.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statem
 allocate_11.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 allocate_12.f90 # owner=lazy-fortran/ffc#941; reason=duplicate allocatable declaration: ds
 allocate_14.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
-allocate_15.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+allocate_15.f90 # owner=lazy-fortran/ffc#954; reason=unsupported size: direct LIRIC session supports size of an array expression only with a static shape
 allocate_17.f90 # owner=lazy-fortran/ffc#941; reason=mold/source allocate target must be a scalar array name
 allocate_18.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocatable declaration: direct LIRIC session supports scalar integer, real, and logical allocatables only
 allocate_19.f90 # owner=lazy-fortran/ffc#941; reason=mold/source allocate target must be a scalar array name
@@ -79,8 +79,8 @@ array_07_transfer.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lo
 array_08_transfer.f90 # owner=lazy-fortran/ffc#939; reason=array sections support integer, logical, real(4), and real(8) arrays
 array_bound_6.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocatable declaration: direct LIRIC session supports rank-1 character allocatable arrays only
 array_bound_7.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: lb1
-array_concat.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
-array_constructor_04.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+array_concat.f90 # owner=lazy-fortran/ffc#947; reason=array constructor operand is shorter than the target array
+array_constructor_04.f90 # owner=lazy-fortran/ffc#954; reason=unsupported size: direct LIRIC session supports size of an array expression only with a static shape
 array_constructor_05.f90 # owner=lazy-fortran/ffc#939; reason=array constructor element count does not match the declared size of arr
 array_constructor_06.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports real(4) expressions
 array_constructor_07.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array expression: array reads require exactly one subscript
@@ -91,16 +91,14 @@ array_indices_array_item_assignment_3.f90 # owner=lazy-fortran/ffc#942; reason=u
 array_indices_array_item_assignment_4.f90 # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression supports only rank-1 arrays
 array_indices_array_section.f90 # owner=lazy-fortran/ffc#948; reason=reshape requires source and target arrays of equal size
 array_init.f90 # owner=lazy-fortran/ffc#940; reason=real(4) expression used non-f32 identifier: v1
-array_neg_extent_01.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+array_neg_extent_01.f90 # owner=lazy-fortran/ffc#954; reason=unsupported size: direct LIRIC session supports size of an array expression only with a static shape
 array_op_04.f90 # owner=lazy-fortran/ffc#953; reason=(no error line, exit 0)
-array_op_05.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 array_op_06.f90 # owner=lazy-fortran/ffc#954; reason=cannot assign to named constant: n
 array_op_07.f90 # owner=lazy-fortran/ffc#939; reason=unsupported where mask: WHERE mask must reference at least one array operand
 array_op_08.f90 # owner=lazy-fortran/ffc#939; reason=unsupported where mask: WHERE mask must reference at least one array operand
 array_op_12.f90 # owner=lazy-fortran/ffc#939; reason=array expression temporary requires a positive extent
 array_op_13.f90 # owner=lazy-fortran/ffc#939; reason=array expression temporary requires a positive extent
 array_section_02.f90 # owner=lazy-fortran/ffc#939; reason=array expression temporary requires a positive extent
-array_section_03.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 array_section_04.f90 # owner=lazy-fortran/ffc#939; reason=array-valued actual has no statically known extent in matprod
 array_section_05.f90 # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression requires a previously allocated constant extent
 array_section_06.f90 # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression supports only rank-1 arrays
@@ -142,7 +140,7 @@ arrays_105.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived actual a
 arrays_106.f90 # owner=lazy-fortran/ffc#942; reason=unsupported assumed-shape derived array: assumed-shape derived dummy extent must come from a whole-array actual of compile-time size
 arrays_108.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocatable array component: only integer, real, and logical allocatable array components of rank 1 through rank 4 are supported
 arrays_110.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: pack: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibset,
-arrays_111.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+arrays_111.f90 # owner=lazy-fortran/ffc#954; reason=unsupported size: direct LIRIC session supports size of an array expression only with a static shape
 arrays_112.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character expression: direct LIRIC session only supports a character variable or trim() here
 arrays_113.f90 # owner=lazy-fortran/ffc#939; reason=unsupported assumed-shape array: assumed-shape dummies are supported only inside a contained procedure
 arrays_114.f90 # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
@@ -208,18 +206,18 @@ arrays_87.f90 # owner=lazy-fortran/ffc#954; reason=sum argument was not declared
 arrays_88.f90 # owner=lazy-fortran/ffc#944; reason=array result print requires a positive size
 arrays_91.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 arrays_92.f90 # owner=lazy-fortran/ffc#946; reason=array bound is not a compile-time integer expression
-arrays_95.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+arrays_95.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 arrays_97.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type constructor: direct LIRIC session does not support derived type constructors
 arrays_98.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character array declaration: direct LIRIC session does not support assumed-shape or assumed-rank character array dummies
 arrays_99.f90 # owner=lazy-fortran/ffc#946; reason=invalid integer literal for direct LIRIC lowering: "aa"
 arrays_constructor_01.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character array declaration: direct LIRIC session does not support character array initializers
 arrays_elemental_15.f90 # owner=lazy-fortran/ffc#948; reason=reshape requires a literal integer shape argument
-arrays_intrin_02.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+arrays_intrin_02.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 arrays_intrin_03.f90 # owner=lazy-fortran/ffc#954; reason=maxval MASK= supports default integer, real, and real(8) elements only
 arrays_intrin_05.f90 # owner=lazy-fortran/ffc#954; reason=minval MASK= supports default integer, real, and real(8) elements only
 arrays_intrin_08.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 arrays_op_1.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: i
-arrays_op_10.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+arrays_op_10.f90 # owner=lazy-fortran/ffc#954; reason=unsupported size: direct LIRIC session supports size of an array expression only with a static shape
 arrays_op_11.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 arrays_op_12.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 arrays_op_14.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
@@ -235,7 +233,7 @@ arrays_op_23.f90 # owner=lazy-fortran/ffc#939; reason=array-valued actual has no
 arrays_op_24.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
 arrays_op_26.f90 # owner=lazy-fortran/ffc#947; reason=constant expression index does not reference an AST node
 arrays_op_28.f90 # owner=lazy-fortran/ffc#939; reason=whole-array assignment requires conforming shapes: __ffc.array.expr.4 and __ffc.array.expr.5 differ in extent
-arrays_op_29.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+arrays_op_29.f90 # owner=lazy-fortran/ffc#947; reason=WHERE real mask supports only >, >=, <, <= comparisons
 arrays_op_3.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar logical function call: direct LIRIC session only supports contained logical functions
 arrays_op_30.f90 # owner=lazy-fortran/ffc#946; reason=array bound is not a compile-time integer expression
 arrays_op_31.f90 # owner=lazy-fortran/ffc#939; reason=runtime array section assignment requires a known positive RHS extent
@@ -278,8 +276,8 @@ associate_05.f90 # owner=lazy-fortran/ffc#941; reason=unsupported associate allo
 associate_08.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: allocate target is not declared: type_2
 associate_09.f90 # owner=lazy-fortran/ffc#954; reason=Keyword actual error in call to add_sources_from_dir names no dummy argument
 associate_10.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
-associate_12.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node ( 338)
-associate_13.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node ( 338)
+associate_12.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node (#338)
+associate_13.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node (#338)
 associate_16.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: allocate target must be a scalar array name (component_access)
 associate_17.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: allocate target must be a scalar array name (component_access)
 associate_19.f90 # owner=lazy-fortran/ffc#941; reason=unsupported deallocate statement: deallocate target is not an allocatable array: pool
@@ -317,7 +315,7 @@ assumed_rank_01.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfo
 assumed_rank_02.f90 # owner=lazy-fortran/ffc#939; reason=unsupported assumed-rank array: assumed-rank dummy rank must come from a whole-array or scalar actual
 assumed_rank_03.f90 # owner=lazy-fortran/ffc#939; reason=unsupported assumed-rank array: assumed-rank dummy rank must come from a whole-array or scalar actual
 assumed_rank_04.f90 # owner=lazy-fortran/ffc#939; reason=unsupported assumed-rank array: assumed-rank dummy rank must come from a whole-array or scalar actual
-assumed_rank_05.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+assumed_rank_05.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 assumed_rank_06.f90 # owner=lazy-fortran/ffc#939; reason=unsupported assumed-rank actual in sub: only a whole array is supported, sections and aliases are refused
 assumed_rank_07.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer(8) expressions
 assumed_rank_08.f90 # owner=lazy-fortran/ffc#939; reason=lbound requires an array argument: a
@@ -422,7 +420,7 @@ class_102.f90 # owner=lazy-fortran/ffc#941; reason=type-bound call base cannot u
 class_103.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 class_104.f90 # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression requires a previously allocated constant extent
 class_106.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
-class_107.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+class_107.f90 # owner=lazy-fortran/ffc#954; reason=unsupported scalar intrinsic: shape: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim,
 class_109.f90 # owner=lazy-fortran/ffc#942; reason=component is not declared for type base_type: nelements
 class_110.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 class_111.f90 # owner=lazy-fortran/ffc#950; reason=procedure pointer assignment requires a procedure name
@@ -449,7 +447,7 @@ class_134.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array expression:
 class_135.f90 # owner=lazy-fortran/ffc#946; reason=invalid integer literal for direct LIRIC lowering: 1.5
 class_137.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array expression: array reads require exactly one subscript
 class_138.f90 # owner=lazy-fortran/ffc#951; reason=unsupported select type statement: direct LIRIC session supports select type on a class(*) selector, a monomorphic declared-type class(t) object, or any class e
-class_139.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node ( 338)
+class_139.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node (#338)
 class_14.f90 # owner=lazy-fortran/ffc#941; reason=unsupported polymorphic allocatable component assignment: a polymorphic rhs has no safe descriptor copy lowering
 class_140.f90 # owner=lazy-fortran/ffc#950; reason=unsupported pointer/target array declaration: direct LIRIC session supports rank-1 through rank-4 fixed-size integer, real, logical, and complex pointer/target 
 class_141.f90 # owner=lazy-fortran/ffc#941; reason=mold/source allocate target must be a scalar array name
@@ -622,7 +620,7 @@ deallocate_02.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived actua
 declaration_01.f90 # owner=lazy-fortran/ffc#940; reason=real(4) expression used non-f32 identifier: xi
 declaration_04.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type constructor: direct LIRIC session does not support derived type constructors
 deferred_shape_01.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character array declaration: direct LIRIC session does not support character array initializers
-defined_op_match_01.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+defined_op_match_01.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 derived_component_section_01.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 derived_component_section_02.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 derived_type_c_funptr_array_01.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type array component initializer: only a fixed-size integer, real or logical array component defaulting to an array constructor of constants
@@ -631,8 +629,8 @@ derived_type_member_procedure_call_02.f90 # owner=lazy-fortran/ffc#954; reason=R
 derived_type_shape_pointer_01.f90 # owner=lazy-fortran/ffc#947; reason=constant expression index does not reference an AST node
 derived_type_shape_pointer_02.f90 # owner=lazy-fortran/ffc#942; reason=unsupported nested derived type component: only scalar derived pointer components are supported
 derived_type_shape_pointer_03.f90 # owner=lazy-fortran/fortfront#3084; reason=actual argument for POINTER dummy 'y' must be a pointer at line 17, column 22
-derived_type_target_arg_01.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node ( 338)
-derived_type_target_arg_02.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node ( 338)
+derived_type_target_arg_01.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node (#338)
+derived_type_target_arg_02.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node (#338)
 derived_types_01.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type component assignment target: component is not declared for type Z: l
 derived_types_09.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prerequisite module was not compiled in the single-file classification pass, so the real diagnostic is not recorded
 derived_types_10.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type component initializer: only a compile-time integer, real, logical, character, or c_null_ptr default is supported
@@ -673,10 +671,10 @@ derived_types_139.f90 # owner=lazy-fortran/ffc#940; reason=integer expression us
 derived_types_14.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type component expression: component base was not declared: toml_type
 derived_types_142.f90 # owner=lazy-fortran/ffc#947; reason=constant expression index does not reference an AST node
 derived_types_143.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array expression: array reads require exactly one subscript
-derived_types_144.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+derived_types_144.f90 # owner=lazy-fortran/ffc#954; reason=unsupported size: direct LIRIC session supports size of an array expression only with a static shape
 derived_types_145.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 derived_types_146.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type assignment: direct LIRIC session only supports component assignment
-derived_types_147.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node ( 338)
+derived_types_147.f90 # owner=lazy-fortran/ffc#947; reason=pointer assignment target AST node is not an array slice node (#338)
 derived_types_148.f90 # owner=lazy-fortran/ffc#946; reason=unsupported derived type parameter declaration: direct LIRIC session supports only a scalar derived parameter with a constructor initialiser
 derived_types_17.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
 derived_types_20.f90 # owner=lazy-fortran/ffc#954; reason=multi-file program: its prerequisite module was not compiled in the single-file classification pass, so the real diagnostic is not recorded
@@ -748,7 +746,7 @@ elemental_05.f90 # owner=lazy-fortran/ffc#942; reason=unsupported array componen
 elemental_06.f90 # owner=lazy-fortran/ffc#942; reason=unsupported array component assignment: this array component rhs form is not supported
 elemental_07.f90 # owner=lazy-fortran/ffc#942; reason=unsupported array component assignment: this array component rhs form is not supported
 elemental_08.f90 # owner=lazy-fortran/ffc#942; reason=unsupported array component assignment: this array component rhs form is not supported
-elemental_14.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+elemental_14.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 elemental_15.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type array initializer: direct LIRIC session does not support derived array initializers
 elemental_17.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 elemental_18.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
@@ -783,7 +781,7 @@ equivalence_05.f90 # owner=lazy-fortran/ffc#954; reason=malformed EQUIVALENCE de
 equivalence_06.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 equivalence_07.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 equivalence_09.f90 # owner=lazy-fortran/ffc#946; reason=EQUIVALENCE subscript is not a constant expression: 1)),(cr(1,1
-equivalence_10.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+equivalence_10.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 equivalence_11.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 equivalence_12.f90 # owner=lazy-fortran/ffc#954; reason=data statement target was not declared: dt19xa
 equivalence_13.f90 # owner=lazy-fortran/ffc#952; reason=COMMON variable not declared: lc),
@@ -952,7 +950,7 @@ functions_31.f90 # owner=lazy-fortran/ffc#948; reason=reshape requires source an
 functions_32.f90 # owner=lazy-fortran/ffc#939; reason=runtime array section assignment requires a known positive RHS extent
 functions_35.f90 # owner=lazy-fortran/ffc#939; reason=array-valued actual has no statically known extent in sub2
 functions_36.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer expression uses unsupported call: generic
-functions_37.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+functions_37.f90 # owner=lazy-fortran/ffc#954; reason=unsupported size: direct LIRIC session supports size of an array expression only with a static shape
 functions_38.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 functions_40.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: n
 functions_43.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
@@ -975,7 +973,7 @@ generic_name_05.f90 # owner=lazy-fortran/ffc#939; reason=unsupported assumed-sha
 generic_name_06.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocatable declaration: class(*) allocatable arrays currently support rank 1 only
 generic_name_07.f90 # owner=lazy-fortran/ffc#954; reason=ambiguous reference to delete: it is use associated from more than one module at line 42
 generic_name_08.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type constructor: direct LIRIC session does not support derived type constructors
-global_allocatable_02.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+global_allocatable_02.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array subscript: direct LIRIC session supports scalar integer array subscripts, not ranges and sli
 global_array_pointer_01.f90 # owner=lazy-fortran/ffc#950; reason=pointer assignment target was not declared: ptr_in
 global_array_pointer_02.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: allocate target is not declared: p
 goto_03.f90 # owner=lazy-fortran/ffc#952; reason=goto targets undefined statement label: n
@@ -1090,7 +1088,7 @@ implicit_typing_10.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session l
 implicit_typing_11.f90 # owner=lazy-fortran/ffc#954; reason=no active block
 implicit_typing_12.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 implied_do_loops10.f90 # owner=lazy-fortran/ffc#954; reason=data statement target was not declared: rgb
-implied_do_loops11.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+implied_do_loops11.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 implied_do_loops12.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type array initializer: direct LIRIC session does not support derived array initializers
 implied_do_loops13.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: tmp_line
 implied_do_loops14.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: tmp_line
@@ -1172,7 +1170,7 @@ intrinsics_03.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrin
 intrinsics_06.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
 intrinsics_103.f90 # owner=lazy-fortran/ffc#946; reason=unsupported character parameter declaration: only character-literal initializers are supported for named constants
 intrinsics_104.f90 # owner=lazy-fortran/ffc#943; reason=len argument is not a named character entity
-intrinsics_105.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+intrinsics_105.f90 # owner=lazy-fortran/ffc#954; reason=unsupported size: direct LIRIC session supports size of an array expression only with a static shape
 intrinsics_108.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 intrinsics_109.f90 # owner=lazy-fortran/ffc#948; reason=matmul requires identifier left operand arguments
 intrinsics_110.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
@@ -1261,7 +1259,7 @@ intrinsics_198.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(
 intrinsics_199.f90 # owner=lazy-fortran/ffc#939; reason=count requires exactly one logical array argument, DIM and KIND forms are not supported
 intrinsics_19c.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 intrinsics_200.f90 # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression requires a previously allocated constant extent
-intrinsics_201.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+intrinsics_201.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 intrinsics_202.f90 # owner=lazy-fortran/ffc#939; reason=array linear index is out of range
 intrinsics_203.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real function call: direct LIRIC session only supports contained real functions and supported intrinsics
 intrinsics_204.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
@@ -1276,7 +1274,7 @@ intrinsics_212.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intri
 intrinsics_214.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real function call: direct LIRIC session only supports contained real functions and supported intrinsics
 intrinsics_215.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real function call: direct LIRIC session only supports contained real functions and supported intrinsics
 intrinsics_216.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real function call: direct LIRIC session only supports contained real functions and supported intrinsics
-intrinsics_217.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+intrinsics_217.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 intrinsics_218.f90 # owner=lazy-fortran/ffc#943; reason=len argument is not a named character entity
 intrinsics_22.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
 intrinsics_220.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: merge_bits: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, 
@@ -1328,7 +1326,7 @@ intrinsics_266.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lower
 intrinsics_267.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: dsin: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibset,
 intrinsics_268.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 intrinsics_269.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
-intrinsics_27.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+intrinsics_27.f90 # owner=lazy-fortran/ffc#954; reason=unsupported size: direct LIRIC session supports size of an array expression only with a static shape
 intrinsics_270.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 intrinsics_271.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer expression uses unsupported call: leadz
 intrinsics_272.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer expression uses unsupported call: trailz
@@ -1369,7 +1367,6 @@ intrinsics_311.f90 # owner=lazy-fortran/ffc#941; reason=allocatable whole-array 
 intrinsics_312.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 intrinsics_313.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 intrinsics_314.f90 # owner=lazy-fortran/fortfront#3084; reason=BOZ literal constant at line 2, column 19 cannot appear as an argument to 'dshiftl'
-intrinsics_316.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 intrinsics_317.f90 # owner=lazy-fortran/ffc#954; reason=get_command_argument requires exactly two arguments, the optional length and status arguments are not supported
 intrinsics_319.f90 # owner=lazy-fortran/ffc#954; reason=system_clock argument has the wrong type: count8
 intrinsics_320.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer expression uses unsupported call: len_trim
@@ -1377,7 +1374,7 @@ intrinsics_321.f90 # owner=lazy-fortran/ffc#946; reason=unsupported character pa
 intrinsics_322.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 intrinsics_323.f90 # owner=lazy-fortran/ffc#941; reason=allocatable whole-array assignment from an expression supports only rank-1 arrays
 intrinsics_325.f90 # owner=lazy-fortran/ffc#948; reason=unsupported whole-array intrinsic assignment: direct LIRIC session supports spread for default-kind integer, real, and logical arrays only
-intrinsics_326.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+intrinsics_326.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 intrinsics_327.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array assignment: runtime-sized local array assignment supports a scalar broadcast or a whole-array copy of the same kind
 intrinsics_328.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 intrinsics_329.f90 # owner=lazy-fortran/ffc#940; reason=unsupported integer kind: direct LIRIC session supports integer kinds 1 (int8), 2 (int16), 4 (default), and 8 (int64), kind dp is not yet supported
@@ -1386,14 +1383,14 @@ intrinsics_331.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar funct
 intrinsics_332.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
 intrinsics_333.f90 # owner=lazy-fortran/ffc#939; reason=array linear index is out of range
 intrinsics_334.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
-intrinsics_336.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+intrinsics_336.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 intrinsics_337.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: dble: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibset,
 intrinsics_338.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
 intrinsics_339.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 intrinsics_342.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
 intrinsics_343.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 intrinsics_344.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
-intrinsics_345.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+intrinsics_345.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar func
 intrinsics_346.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token after statement
 intrinsics_347.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: reshape: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibs
 intrinsics_348.f90 # owner=lazy-fortran/ffc#948; reason=unsupported scalar intrinsic: reshape: direct LIRIC session supports only abs, iabs, min, max, mod, modulo, dim, iand, ior, ieor, not, ishft, ishftc, ibits, ibs
@@ -1467,7 +1464,7 @@ intrinsics_436.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(
 intrinsics_437.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 intrinsics_438.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 intrinsics_439.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character assignment: only character literal assignment is supported
-intrinsics_44.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+intrinsics_44.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 intrinsics_440.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
 intrinsics_441.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
 intrinsics_442.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'ascii_' is not declared under IMPLICIT NONE
@@ -1489,7 +1486,7 @@ intrinsics_463.f90 # owner=lazy-fortran/fortfront#3084; reason=keyword argument 
 intrinsics_464.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: shifts
 intrinsics_466.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: shifts
 intrinsics_467.f90 # owner=lazy-fortran/ffc#939; reason=array section expression requires a positive extent
-intrinsics_468.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+intrinsics_468.f90 # owner=lazy-fortran/ffc#947; reason=product accepts one array argument, MASK= and DIM= arguments are not supported
 intrinsics_469.f90 # owner=lazy-fortran/ffc#946; reason=array argument is not a compile-time integer array constant
 intrinsics_48.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 intrinsics_49.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
@@ -1542,7 +1539,6 @@ lbound_02.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering o
 legacy_array_sections_02.f90 # owner=lazy-fortran/ffc#939; reason=array mask expression is not supported
 legacy_array_sections_06.f90 # owner=lazy-fortran/ffc#940; reason=direct LIRIC session expected a logical literal: 1.0 (type=)
 legacy_array_sections_07.f90 # owner=lazy-fortran/ffc#940; reason=direct LIRIC session expected a logical literal: 1.0 (type=)
-legacy_array_sections_08.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 legacy_array_sections_09.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array argument: whole-array procedure arguments are not supported
 legacy_array_sections_18.f90 # owner=lazy-fortran/ffc#954; reason=Actual argument contains too few elements in call to chunk_kernel_from_3d
 legacy_array_sections_19.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: n
@@ -1617,7 +1613,7 @@ nested_22.f90 # owner=lazy-fortran/ffc#940; reason=assignment target was not dec
 nested_23.f90 # owner=lazy-fortran/ffc#941; reason=allocated argument was not declared: targets
 nested_24.f90 # owner=lazy-fortran/fortfront#3084; reason=pointer initialization target does not have the TARGET attribute at line 19, column 3
 nested_27.f90 # owner=lazy-fortran/ffc#954; reason=lbound: array not declared: x
-nested_array_intrinsics_01.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+nested_array_intrinsics_01.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 nested_callback_arrays.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array assignment: runtime-sized local array assignment supports a scalar broadcast or a whole-array copy of the same kind
 nested_callback_interface_01.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
 nested_namelist_01.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
@@ -1655,7 +1651,7 @@ operator_overloading_25.f90 # owner=lazy-fortran/ffc#944; reason=unsupported for
 operator_overloading_27.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array arithmetic: direct LIRIC session supports only +, -, *, /, and ** for whole-array arithmetic
 operator_overloading_28.f90 # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
 operator_overloading_30.f90 # owner=lazy-fortran/ffc#943; reason=expected // operator for character concatenation
-operator_overloading_31.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+operator_overloading_31.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 operator_overloading_32.f90 # owner=lazy-fortran/ffc#943; reason=unsupported character array declaration: direct LIRIC session does not support assumed-shape or assumed-rank character array dummies
 operator_overloading_34.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 operator_overloading_35.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
@@ -1822,7 +1818,7 @@ read_60.f90 # owner=lazy-fortran/ffc#955; reason=runtime crash or hang
 read_61.f90 # owner=lazy-fortran/ffc#939; reason=unsupported scalar function call or array expression: direct LIRIC session only supports contained scalar functions, supported intrinsics, and scalar variables
 read_63.f90 # owner=lazy-fortran/ffc#944; reason=unsupported internal read: internal read substring bounds must be constant
 read_65.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'unformatted' is not declared under IMPLICIT NONE
-read_66.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+read_66.f90 # owner=lazy-fortran/ffc#954; reason=unsupported array expression: direct LIRIC session evaluates array expressions only with a static shape and a
 read_71.f90 # owner=lazy-fortran/ffc#944; reason=expected identifier assignment target
 read_72.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 read_73.f90 # owner=lazy-fortran/ffc#952; reason=COMMON variable has an unsupported kind: s160
@@ -2021,7 +2017,7 @@ string_21.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statemen
 string_23.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type component assignment target: direct LIRIC session does not support assigning to components
 string_24.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type component assignment target: direct LIRIC session does not support assigning to components
 string_29.f90 # owner=lazy-fortran/fortfront#3084; reason=BIND(C) procedure "fortran_string" must not have an assumed-shape array dummy argument "s"
-string_31.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
+string_31.f90 # owner=lazy-fortran/ffc#947; reason=unsupported where mask: WHERE mask must reference at least one array operand
 string_37.f90 # owner=lazy-fortran/ffc#943; reason=duplicate character declaration: str
 string_43.f90 # owner=lazy-fortran/ffc#941; reason=duplicate allocatable declaration: textblock
 string_46.f90 # owner=lazy-fortran/ffc#943; reason=character length must be a scalar INTEGER expression: a CHARACTER value is not an INTEGER expression at line 9, column 19
@@ -2200,7 +2196,6 @@ where_08.f90 # owner=lazy-fortran/ffc#939; reason=unsupported where mask: WHERE 
 where_09.f90 # owner=lazy-fortran/ffc#939; reason=unsupported where mask: WHERE mask must reference at least one array operand
 where_10.f90 # owner=lazy-fortran/ffc#939; reason=unsupported where mask: WHERE mask must reference at least one array operand
 where_11.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
-where_12.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 where_13.f90 # owner=lazy-fortran/ffc#939; reason=unsupported where mask: WHERE mask must be a scalar comparison over arrays
 where_14.f90 # owner=lazy-fortran/ffc#955; reason=output differs from gfortran
 where_15.f90 # owner=lazy-fortran/ffc#940; reason=real(4) expression used non-f32 identifier: i

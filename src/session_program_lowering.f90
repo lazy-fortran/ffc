@@ -8149,6 +8149,56 @@ module session_program_lowering_impl
             integer, intent(out) :: symbol_index
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine create_array_expression_temp
+        module subroutine materialize_array_expression(arena, expr_index, &
+                                                       context, symbol_index, &
+                                                       error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(out) :: symbol_index
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine materialize_array_expression
+        integer module function promoted_numeric_kind(left, right) result(kind)
+            integer, intent(in) :: left, right
+        end function promoted_numeric_kind
+        module subroutine symbol_static_shape(context, symbol_index, rank, &
+                                              extents)
+            type(lowering_context_t), intent(in) :: context
+            integer, intent(in) :: symbol_index
+            integer, intent(out) :: rank
+            integer, intent(out) :: extents(ARRAY_EXPR_MAX_RANK)
+        end subroutine symbol_static_shape
+        recursive module subroutine array_expression_static_shape(arena, &
+                                                                  expr_index, &
+                                                                  context, rank, &
+                                                                  extents)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            type(lowering_context_t), intent(in) :: context
+            integer, intent(out) :: rank
+            integer, intent(out) :: extents(ARRAY_EXPR_MAX_RANK)
+        end subroutine array_expression_static_shape
+        recursive integer module function array_expression_rank(arena, &
+                                                                expr_index, &
+                                                                context) result(rank)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            type(lowering_context_t), intent(in) :: context
+        end function array_expression_rank
+        logical module function is_elementwise_call(arena, expr_index, context) &
+                result(is_elementwise)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            type(lowering_context_t), intent(in) :: context
+        end function is_elementwise_call
+        recursive integer module function array_expression_element_kind(arena, &
+                                                                        expr_index, &
+                                                                        context) &
+                result(kind)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            type(lowering_context_t), intent(in) :: context
+        end function array_expression_element_kind
         module subroutine describe_fixed_rank1_vector_gather(arena, &
                                                              node_index, &
                                                              context, &
