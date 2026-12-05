@@ -1337,6 +1337,7 @@ contains
         type(lr_operand_desc_t) :: sub_val, zero_based, term, acc, summed
         type(lr_operand_desc_t) :: lower64, lower32, extent64, extent32
         type(lr_operand_desc_t) :: stride32, next_stride32, scale32, elem_bytes
+        type(lr_operand_desc_t) :: elem_slots
         integer :: rank, i
 
         rank = size(arg_indices)
@@ -1392,9 +1393,9 @@ contains
                     int(ARRAY_DESCRIPTOR_ELEMENT_SIZE_OFFSET, c_int64_t), &
                     elem_bytes, error_msg)) return
                 if (.not. emit_i64_binary(context%session, LR_OP_LSHR, elem_bytes, &
-                        i64_immediate(context%session, 2_c_int64_t), elem_bytes, &
+                        i64_immediate(context%session, 2_c_int64_t), elem_slots, &
                         error_msg)) return
-                if (.not. emit_liric_i64_to_i32(context%session, elem_bytes, scale32, &
+                if (.not. emit_liric_i64_to_i32(context%session, elem_slots, scale32, &
                                                 error_msg)) return
             else
                 scale32 = i32_immediate(context%session, int(slots, c_int64_t))
@@ -2937,6 +2938,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         character(len=:), allocatable :: rest, part
         integer :: sep, symbol_index, component_index, next_type, start
+        type(lr_operand_desc_t) :: base
 
         call set_empty(error_msg)
         type_index = 0
@@ -3008,7 +3010,8 @@ contains
                 return
             end if
             start = component_start_slot(context, type_index, component_index)
-            if (.not. emit_ptr_offset(context%session, address, &
+            base = address
+            if (.not. emit_ptr_offset(context%session, base, &
                     int(start * 4, c_int64_t), address, error_msg)) return
             type_index = next_type
         end do
@@ -5240,6 +5243,7 @@ contains
         type(lr_operand_desc_t) :: old_target_data, snapshot, new_data
         type(lr_operand_desc_t) :: source_extent, old_bytes, new_extent, new_bytes
         type(lr_operand_desc_t) :: offset_elements, offset_bytes, destination
+        type(lr_operand_desc_t) :: next_offset
         integer :: type_index, component_index, element_type
         integer :: source_count, constructor_count, i, source_index
         integer(c_int64_t) :: element_bytes
@@ -5361,8 +5365,9 @@ contains
                             offset_bytes, destination, error_msg)) return
                     if (.not. emit_memcpy(context%session, destination, snapshot, &
                                           old_bytes, error_msg)) return
+                    next_offset = offset_elements
                     if (.not. emit_i64_binary(context%session, LR_OP_ADD, &
-                            offset_elements, source_extent, offset_elements, &
+                            next_offset, source_extent, offset_elements, &
                             error_msg)) return
                 else
                     if (.not. emit_i64_binary(context%session, LR_OP_MUL, &
@@ -5374,8 +5379,9 @@ contains
                         rhs%element_indices(i), context, destination, element_type, &
                         error_msg)
                     if (len_trim(error_msg) > 0) return
+                    next_offset = offset_elements
                     if (.not. emit_i64_binary(context%session, LR_OP_ADD, &
-                            offset_elements, i64_immediate(context%session, &
+                            next_offset, i64_immediate(context%session, &
                                 1_c_int64_t), offset_elements, error_msg)) return
                 end if
             end do
@@ -6624,6 +6630,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: base_addr, desc_addr, data_ptr
         type(lr_operand_desc_t) :: sub_val, zero_based, slot, slot64, byte_off
+        type(lr_operand_desc_t) :: element_slot
         integer :: base_type, comp_index, elem_type, start, inner_slots
 
         type_index = 0
@@ -6678,8 +6685,9 @@ contains
                 inner_slots = total_component_slots(context, elem_type)
                 if (.not. emit_i32_binary(context%session, LR_OP_MUL, zero_based, &
                         i32_immediate(context%session, &
-                            int(inner_slots, c_int64_t)), slot, error_msg)) return
-                if (.not. emit_i32_binary(context%session, LR_OP_ADD, slot, &
+                            int(inner_slots, c_int64_t)), element_slot, &
+                        error_msg)) return
+                if (.not. emit_i32_binary(context%session, LR_OP_ADD, element_slot, &
                         i32_immediate(context%session, int(start, c_int64_t)), &
                         slot, error_msg)) return
                 if (.not. emit_liric_i32_to_i64(context%session, slot, slot64, &

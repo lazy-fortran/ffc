@@ -9,6 +9,8 @@ module ffc_suite_group_11
         case_test_session_open_positional_unit_compiler
     use ffc_case_test_session_open_status_variable_compiler, only: &
         case_test_session_open_status_variable_compiler
+    use ffc_case_test_session_operand_aliasing_compiler, only: &
+        case_test_session_operand_aliasing_compiler
     use ffc_case_test_session_operator_overload_compiler, only: &
         case_test_session_operator_overload_compiler
     use ffc_case_test_session_optional_args_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_11
         case_test_session_proc_pointer_init_compiler
     use ffc_case_test_session_proc_pointer_type_interface_compiler, only: &
         case_test_session_proc_pointer_type_interface_compiler
-    use ffc_case_test_session_proc_ptr_scalar_f32_compiler, only: &
-        case_test_session_proc_ptr_scalar_f32_compiler
     implicit none
     private
     public :: run_group
@@ -83,6 +83,8 @@ contains
             call case_test_session_open_positional_unit_compiler()
         case ("test_session_open_status_variable_compiler")
             call case_test_session_open_status_variable_compiler()
+        case ("test_session_operand_aliasing_compiler")
+            call case_test_session_operand_aliasing_compiler()
         case ("test_session_operator_overload_compiler")
             call case_test_session_operator_overload_compiler()
         case ("test_session_optional_args_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_proc_pointer_init_compiler()
         case ("test_session_proc_pointer_type_interface_compiler")
             call case_test_session_proc_pointer_type_interface_compiler()
-        case ("test_session_proc_ptr_scalar_f32_compiler")
-            call case_test_session_proc_ptr_scalar_f32_compiler()
         case default
             matched = .false.
         end select

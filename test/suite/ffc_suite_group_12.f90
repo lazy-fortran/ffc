@@ -1,4 +1,6 @@
 module ffc_suite_group_12
+    use ffc_case_test_session_proc_ptr_scalar_f32_compiler, only: &
+        case_test_session_proc_ptr_scalar_f32_compiler
     use ffc_case_test_session_proc_ptr_scalar_f64_compiler, only: &
         case_test_session_proc_ptr_scalar_f64_compiler
     use ffc_case_test_session_procedure_dummy_argument_compiler, only: &
@@ -73,6 +75,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_proc_ptr_scalar_f32_compiler")
+            call case_test_session_proc_ptr_scalar_f32_compiler()
         case ("test_session_proc_ptr_scalar_f64_compiler")
             call case_test_session_proc_ptr_scalar_f64_compiler()
         case ("test_session_procedure_dummy_argument_compiler")
