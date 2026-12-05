@@ -1,4 +1,6 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_unlinked_external_reference_compiler, only: &
+        case_test_session_unlinked_external_reference_compiler
     use ffc_case_test_session_unsupported_diagnostics, only: &
         case_test_session_unsupported_diagnostics
     use ffc_case_test_session_unsupported_kind_rejection_compiler, only: &
@@ -45,6 +47,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_unlinked_external_reference_compiler")
+            call case_test_session_unlinked_external_reference_compiler()
         case ("test_session_unsupported_diagnostics")
             call case_test_session_unsupported_diagnostics()
         case ("test_session_unsupported_kind_rejection_compiler")

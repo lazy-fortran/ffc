@@ -41,6 +41,8 @@ module ffc_suite_group_13
         case_test_session_reshape_rank4_compiler
     use ffc_case_test_session_runtime_allocation_helpers_compiler, only: &
         case_test_session_runtime_allocation_helpers_compiler
+    use ffc_case_test_session_runtime_allocation_state_compiler, only: &
+        case_test_session_runtime_allocation_state_compiler
     use ffc_case_test_session_runtime_any_all_compiler, only: &
         case_test_session_runtime_any_all_compiler
     use ffc_case_test_session_runtime_archive_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_13
         case_test_session_runtime_count_compiler
     use ffc_case_test_session_runtime_extreme_compiler, only: &
         case_test_session_runtime_extreme_compiler
-    use ffc_case_test_session_runtime_fixed_character_compiler, only: &
-        case_test_session_runtime_fixed_character_compiler
     implicit none
     private
     public :: run_group
@@ -115,6 +115,8 @@ contains
             call case_test_session_reshape_rank4_compiler()
         case ("test_session_runtime_allocation_helpers_compiler")
             call case_test_session_runtime_allocation_helpers_compiler()
+        case ("test_session_runtime_allocation_state_compiler")
+            call case_test_session_runtime_allocation_state_compiler()
         case ("test_session_runtime_any_all_compiler")
             call case_test_session_runtime_any_all_compiler()
         case ("test_session_runtime_archive_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_runtime_count_compiler()
         case ("test_session_runtime_extreme_compiler")
             call case_test_session_runtime_extreme_compiler()
-        case ("test_session_runtime_fixed_character_compiler")
-            call case_test_session_runtime_fixed_character_compiler()
         case default
             matched = .false.
         end select

@@ -3895,6 +3895,21 @@ module session_program_lowering_impl
             type(branch_result_t), intent(in) :: else_result
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine merge_branch_symbols
+        module subroutine enter_loop_state(arena, body_indices, context, &
+                                           targets, entry_symbols)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: body_indices(:)
+            type(lowering_context_t), intent(inout) :: context
+            integer, allocatable, intent(out) :: targets(:)
+            type(symbol_t), allocatable, intent(out) :: entry_symbols(:)
+        end subroutine enter_loop_state
+        module subroutine leave_loop_state(context, targets, entry_symbols, &
+                                           error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: targets(:)
+            type(symbol_t), intent(in) :: entry_symbols(:)
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine leave_loop_state
         module subroutine merge_symbol_value(context, then_result, else_result, &
                                              index, error_msg)
             type(lowering_context_t), intent(inout) :: context

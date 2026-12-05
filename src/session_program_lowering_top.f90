@@ -1080,6 +1080,8 @@ contains
         integer :: format_start
         character(len=:), allocatable :: recovered_format
         type(lr_operand_desc_t) :: exit_args(1)
+        integer, allocatable :: loop_targets(:)
+        type(symbol_t), allocatable :: loop_entry_symbols(:)
         context%current_block_terminated = .false.
         value = i32_immediate(context%session, 0_c_int64_t)
         if (.not. node_exists(arena, node_index)) then
@@ -1335,13 +1337,33 @@ contains
         type is (if_node)
             call lower_if(arena, node, context, value, error_msg)
         type is (do_loop_node)
+            if (allocated(node%body_indices)) then
+                call enter_loop_state(arena, node%body_indices, context, &
+                                      loop_targets, loop_entry_symbols)
+            else
+                call enter_loop_state(arena, [integer ::], context, &
+                                      loop_targets, loop_entry_symbols)
+            end if
             if (node%is_concurrent) then
                 call lower_do_concurrent(arena, node, context, value, error_msg)
             else
                 call lower_do_loop(arena, node, context, value, error_msg)
             end if
+            if (len_trim(error_msg) > 0) return
+            call leave_loop_state(context, loop_targets, loop_entry_symbols, &
+                                  error_msg)
         type is (do_while_node)
+            if (allocated(node%body_indices)) then
+                call enter_loop_state(arena, node%body_indices, context, &
+                                      loop_targets, loop_entry_symbols)
+            else
+                call enter_loop_state(arena, [integer ::], context, &
+                                      loop_targets, loop_entry_symbols)
+            end if
             call lower_do_while(arena, node, context, value, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call leave_loop_state(context, loop_targets, loop_entry_symbols, &
+                                  error_msg)
         type is (select_case_node)
             call lower_select_case(arena, node, context, error_msg)
         type is (select_type_node)
