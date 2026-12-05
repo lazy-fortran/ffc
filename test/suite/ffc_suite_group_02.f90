@@ -29,6 +29,8 @@ module ffc_suite_group_02
         case_test_session_array_intrinsics_compiler
     use ffc_case_test_session_array_literal_print_compiler, only: &
         case_test_session_array_literal_print_compiler
+    use ffc_case_test_session_array_loops_compiler, only: &
+        case_test_session_array_loops_compiler
     use ffc_case_test_session_array_mask_reduction_compiler, only: &
         case_test_session_array_mask_reduction_compiler
     use ffc_case_test_session_array_product_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_02
         case_test_session_assumed_rank_select_rank2_compiler
     use ffc_case_test_session_assumed_rank_select_rank3_compiler, only: &
         case_test_session_assumed_rank_select_rank3_compiler
-    use ffc_case_test_session_assumed_rank_select_rank4_compiler, only: &
-        case_test_session_assumed_rank_select_rank4_compiler
     implicit none
     private
     public :: run_group
@@ -103,6 +103,8 @@ contains
             call case_test_session_array_intrinsics_compiler()
         case ("test_session_array_literal_print_compiler")
             call case_test_session_array_literal_print_compiler()
+        case ("test_session_array_loops_compiler")
+            call case_test_session_array_loops_compiler()
         case ("test_session_array_mask_reduction_compiler")
             call case_test_session_array_mask_reduction_compiler()
         case ("test_session_array_product_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_assumed_rank_select_rank2_compiler()
         case ("test_session_assumed_rank_select_rank3_compiler")
             call case_test_session_assumed_rank_select_rank3_compiler()
-        case ("test_session_assumed_rank_select_rank4_compiler")
-            call case_test_session_assumed_rank_select_rank4_compiler()
         case default
             matched = .false.
         end select

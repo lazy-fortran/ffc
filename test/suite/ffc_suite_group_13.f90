@@ -1,4 +1,6 @@
 module ffc_suite_group_13
+    use ffc_case_test_session_reject_boz_01_compiler, only: &
+        case_test_session_reject_boz_01_compiler
     use ffc_case_test_session_reject_boz_array_constructor_compiler, only: &
         case_test_session_reject_boz_array_constructor_compiler
     use ffc_case_test_session_reject_c_pointer_01_compiler, only: &
@@ -73,6 +75,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_reject_boz_01_compiler")
+            call case_test_session_reject_boz_01_compiler()
         case ("test_session_reject_boz_array_constructor_compiler")
             call case_test_session_reject_boz_array_constructor_compiler()
         case ("test_session_reject_c_pointer_01_compiler")

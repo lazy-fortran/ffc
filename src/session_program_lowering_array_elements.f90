@@ -2454,6 +2454,7 @@ contains
         integer :: rank, extents(ARRAY_EXPR_MAX_RANK), element_kind, d
         integer :: saved_count
         integer, allocatable :: saved_nodes(:), saved_symbols(:)
+        logical :: handled
 
         call set_empty(error_msg)
         symbol_index = cached_array_expression_symbol(context, expr_index)
@@ -2478,6 +2479,13 @@ contains
             context%symbols(symbol_index)%array_dim_lowers(d) = 1
             context%symbols(symbol_index)%array_dim_sizes(d) = extents(d)
         end do
+        call try_lower_elemental_loop(arena, expr_index, symbol_index, context, &
+                                      handled, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (handled) then
+            call cache_array_expression_symbol(context, expr_index, symbol_index)
+            return
+        end if
         call build_array_expression(context, symbol_index, expr_index, plan, &
                                     error_msg)
         if (len_trim(error_msg) > 0) return

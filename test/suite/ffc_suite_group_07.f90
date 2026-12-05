@@ -1,4 +1,6 @@
 module ffc_suite_group_07
+    use ffc_case_test_session_file_unit_io_compiler, only: &
+        case_test_session_file_unit_io_compiler
     use ffc_case_test_session_file_unit_read_character_compiler, only: &
         case_test_session_file_unit_read_character_compiler
     use ffc_case_test_session_file_write_character_literal_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_07
         case_test_session_implicit_dimension_data_compiler
     use ffc_case_test_session_implicit_function_result_compiler, only: &
         case_test_session_implicit_function_result_compiler
-    use ffc_case_test_session_implicit_typing_standard_compiler, only: &
-        case_test_session_implicit_typing_standard_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_file_unit_io_compiler")
+            call case_test_session_file_unit_io_compiler()
         case ("test_session_file_unit_read_character_compiler")
             call case_test_session_file_unit_read_character_compiler()
         case ("test_session_file_write_character_literal_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_implicit_dimension_data_compiler()
         case ("test_session_implicit_function_result_compiler")
             call case_test_session_implicit_function_result_compiler()
-        case ("test_session_implicit_typing_standard_compiler")
-            call case_test_session_implicit_typing_standard_compiler()
         case default
             matched = .false.
         end select

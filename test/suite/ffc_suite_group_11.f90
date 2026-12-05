@@ -1,4 +1,6 @@
 module ffc_suite_group_11
+    use ffc_case_test_session_open_file_variable_compiler, only: &
+        case_test_session_open_file_variable_compiler
     use ffc_case_test_session_open_positional_unit_compiler, only: &
         case_test_session_open_positional_unit_compiler
     use ffc_case_test_session_open_status_variable_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_11
         case_test_session_program_units_compiler
     use ffc_case_test_session_random_number_array_compiler, only: &
         case_test_session_random_number_array_compiler
-    use ffc_case_test_session_random_number_compiler, only: &
-        case_test_session_random_number_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_open_file_variable_compiler")
+            call case_test_session_open_file_variable_compiler()
         case ("test_session_open_positional_unit_compiler")
             call case_test_session_open_positional_unit_compiler()
         case ("test_session_open_status_variable_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_program_units_compiler()
         case ("test_session_random_number_array_compiler")
             call case_test_session_random_number_array_compiler()
-        case ("test_session_random_number_compiler")
-            call case_test_session_random_number_compiler()
         case default
             matched = .false.
         end select

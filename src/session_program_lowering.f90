@@ -267,7 +267,7 @@ module session_program_lowering_impl
         multi_unit_container_node, submodule_node
     use session_program_lowering_types, only: lowering_context_t, &
         loop_cycle_state_t, loop_branch_target_t, &
-        branch_result_t, symbol_t, declaration_record_t, &
+        branch_result_t, symbol_t, declaration_record_t, index_loop_t, &
         abi_mangle_identity, &
         array_section_info_t, &
         reduction_operand_t, &
@@ -7397,6 +7397,41 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine try_lower_runtime_elemental_assignment
+        module subroutine try_lower_elemental_loop(arena, expr_index, &
+                                                   target_sym, context, handled, &
+                                                   error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            integer, intent(in) :: target_sym
+            type(lowering_context_t), intent(inout) :: context
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine try_lower_elemental_loop
+        module subroutine begin_index_loop(context, count, loop, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            type(lr_operand_desc_t), intent(in) :: count
+            type(index_loop_t), intent(out) :: loop
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine begin_index_loop
+        module subroutine end_index_loop(context, loop, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            type(index_loop_t), intent(in) :: loop
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine end_index_loop
+        module subroutine array_element_count_i32(context, sym, count, error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: sym
+            type(lr_operand_desc_t), intent(out) :: count
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine array_element_count_i32
+        module subroutine emit_fill_loop(context, target_sym, value, handled, &
+                                         error_msg)
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(in) :: target_sym
+            type(lr_operand_desc_t), intent(in) :: value
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine emit_fill_loop
         module subroutine alloc_runtime_element_count_i32(context, sym, &
                                                           count_i32, error_msg)
             type(lowering_context_t), intent(inout) :: context
@@ -14736,9 +14771,10 @@ contains
                 scalar_real_expr_kind(arena, bin_left, context), &
                 scalar_real_expr_kind(arena, bin_right, context))
             if (compare_kind == VALUE_F32) then
-                call lower_f32_expression(arena, bin_left, context, lhs, error_msg)
+                ! An integer operand is promoted, as in the f64 branch below.
+                call lower_f32_operand(arena, bin_left, context, lhs, error_msg)
                 if (len_trim(error_msg) > 0) return
-                call lower_f32_expression(arena, bin_right, context, rhs, error_msg)
+                call lower_f32_operand(arena, bin_right, context, rhs, error_msg)
                 if (len_trim(error_msg) > 0) return
                 call real_compare_predicate(bin_op, pred, error_msg)
                 if (len_trim(error_msg) > 0) return

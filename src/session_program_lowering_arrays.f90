@@ -2611,6 +2611,7 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: value
         integer :: i
+        logical :: filled
 
         select case (context%symbols(symbol_index)%value_kind)
         case (VALUE_F32)
@@ -2641,6 +2642,8 @@ contains
                                       value, error_msg)
         end select
         if (len_trim(error_msg) > 0) return
+        call emit_fill_loop(context, symbol_index, value, filled, error_msg)
+        if (filled .or. len_trim(error_msg) > 0) return
         do i = 1, array_size
             call store_array_linear_element(context, symbol_index, &
                                             int(i - 1, c_int64_t), value, error_msg)
@@ -3403,6 +3406,9 @@ contains
                 end if
             end select
             if (len_trim(error_msg) > 0) return
+            call emit_fill_loop(context, symbol_index, value, reduction_handled, &
+                                error_msg)
+            if (reduction_handled .or. len_trim(error_msg) > 0) return
             do i = 1, array_size
                 call store_array_linear_element(context, symbol_index, &
                                                 int(i - 1, c_int64_t), value, &

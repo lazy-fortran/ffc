@@ -1,4 +1,6 @@
 module ffc_suite_group_09
+    use ffc_case_test_session_io_implied_do_print_compiler, only: &
+        case_test_session_io_implied_do_print_compiler
     use ffc_case_test_session_iostat_compiler, only: &
         case_test_session_iostat_compiler
     use ffc_case_test_session_iostat_integer_kinds_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_09
         case_test_session_matmul_rank34_compiler
     use ffc_case_test_session_matmul_vector_compiler, only: &
         case_test_session_matmul_vector_compiler
-    use ffc_case_test_session_maxloc_minloc_rank234_compiler, only: &
-        case_test_session_maxloc_minloc_rank234_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_io_implied_do_print_compiler")
+            call case_test_session_io_implied_do_print_compiler()
         case ("test_session_iostat_compiler")
             call case_test_session_iostat_compiler()
         case ("test_session_iostat_integer_kinds_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_matmul_rank34_compiler()
         case ("test_session_matmul_vector_compiler")
             call case_test_session_matmul_vector_compiler()
-        case ("test_session_maxloc_minloc_rank234_compiler")
-            call case_test_session_maxloc_minloc_rank234_compiler()
         case default
             matched = .false.
         end select

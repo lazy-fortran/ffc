@@ -21,6 +21,21 @@ contains
         type(lowering_context_t), intent(inout) :: context
         logical, intent(out) :: handled
         character(len=:), allocatable, intent(out) :: error_msg
+
+        call try_lower_elemental_loop(arena, node%value_index, target_sym, &
+                                      context, handled, error_msg)
+    end subroutine try_lower_runtime_elemental_assignment
+
+    module subroutine try_lower_elemental_loop(arena, expr_index, target_sym, &
+            context, handled, error_msg)
+        !! target = expr as one loop over the elements, when expr is an
+        !! elementwise expression of whole arrays and scalars.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        integer, intent(in) :: target_sym
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
         integer :: operands(MAX_ELEMENTAL_OPERANDS)
         integer :: element_bases(MAX_ELEMENTAL_OPERANDS)
         integer :: n_operands, n_bases, rank, k, d
@@ -29,18 +44,18 @@ contains
 
         handled = .false.
         call set_empty(error_msg)
-        if (.not. node_exists(arena, node%value_index)) return
+        if (.not. node_exists(arena, expr_index)) return
         if (.not. elemental_storage_ok(context, target_sym)) return
         rank = context%symbols(target_sym)%array_rank
         if (context%symbols(target_sym)%is_allocatable .and. rank > 4) return
         ! A bare variable keeps the copy paths, which carry its bounds over.
         if (context%symbols(target_sym)%is_allocatable .and. &
-            is_identifier(arena, node%value_index)) return
+            is_identifier(arena, expr_index)) return
 
         n_operands = 0
         n_bases = 0
         ok = .true.
-        call collect_elemental_operands(arena, node%value_index, context, &
+        call collect_elemental_operands(arena, expr_index, context, &
             operands, n_operands, element_bases, n_bases, ok)
         if (.not. ok .or. n_operands == 0) return
         any_runtime = is_runtime_shaped(context, target_sym)
@@ -87,9 +102,9 @@ contains
             if (.not. emit_i32_binary(context%session, LR_OP_MUL, partial, &
                     extents(d), total, error_msg)) return
         end do
-        call emit_elemental_loop(arena, node%value_index, target_sym, &
+        call emit_elemental_loop(arena, expr_index, target_sym, &
             operands(1:n_operands), total, context, error_msg)
-    end subroutine try_lower_runtime_elemental_assignment
+    end subroutine try_lower_elemental_loop
 
     logical function elemental_storage_ok(context, sym) result(ok)
         !! Element storage this path can address by a zero-based linear index.
@@ -351,41 +366,15 @@ contains
         type(lr_operand_desc_t), intent(in) :: total
         type(lowering_context_t), intent(inout) :: context
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: entry_idx, idx, backedge_idx, next_idx, condition
         type(lr_operand_desc_t) :: elements(size(operands)), value
         type(symbol_t) :: saved(size(operands))
-        integer(c_int32_t) :: entry_block, header_block, body_block, latch_block, &
-                              exit_block, idx_vreg
+        type(index_loop_t) :: loop
         integer :: k
 
-        entry_idx = i32_immediate(context%session, 0_c_int64_t)
-        entry_block = context%current_block_id
-        header_block = create_liric_block(context%session)
-        body_block = create_liric_block(context%session)
-        latch_block = create_liric_block(context%session)
-        exit_block = create_liric_block(context%session)
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-
-        call enter_block(context, header_block, error_msg)
-        if (len_trim(error_msg) > 0) return
-        idx_vreg = reserve_i32_vreg(context%session)
-        if (idx_vreg == 0_c_int32_t) idx_vreg = reserve_i32_vreg(context%session)
-        if (idx_vreg <= 0_c_int32_t) then
-            error_msg = 'LIRIC could not reserve a positive backedge vreg'
-            return
-        end if
-        backedge_idx = i32_vreg(context%session, idx_vreg)
-        if (.not. emit_liric_i32_phi(context%session, entry_idx, entry_block, &
-                backedge_idx, latch_block, idx, error_msg)) return
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, idx, total, &
-                condition, error_msg)) return
-        if (.not. emit_liric_condbr(context%session, condition, body_block, &
-                exit_block, error_msg)) return
-
-        call enter_block(context, body_block, error_msg)
+        call begin_index_loop(context, total, loop, error_msg)
         if (len_trim(error_msg) > 0) return
         do k = 1, size(operands)
-            call load_array_element_at_operand(context, operands(k), idx, &
+            call load_array_element_at_operand(context, operands(k), loop%index, &
                                                elements(k), error_msg)
             if (len_trim(error_msg) > 0) return
         end do
@@ -401,19 +390,112 @@ contains
             context%symbols(operands(k)) = saved(k)
         end do
         if (len_trim(error_msg) > 0) return
-        call store_array_element_at_operand(context, target_sym, idx, value, &
+        call store_array_element_at_operand(context, target_sym, loop%index, value, &
                                             error_msg)
         if (len_trim(error_msg) > 0) return
-        if (.not. emit_liric_br(context%session, latch_block, error_msg)) return
-
-        call enter_block(context, latch_block, error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, idx, &
-                i32_immediate(context%session, 1_c_int64_t), idx_vreg, next_idx, &
-                error_msg)) return
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-        call enter_block(context, exit_block, error_msg)
+        call end_index_loop(context, loop, error_msg)
     end subroutine emit_elemental_loop
+
+    module subroutine begin_index_loop(context, count, loop, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(in) :: count
+        type(index_loop_t), intent(out) :: loop
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: backedge_index, condition
+        integer(c_int32_t) :: entry_block, body_block
+
+        entry_block = context%current_block_id
+        loop%header_block = create_liric_block(context%session)
+        body_block = create_liric_block(context%session)
+        loop%latch_block = create_liric_block(context%session)
+        loop%exit_block = create_liric_block(context%session)
+        if (.not. emit_liric_br(context%session, loop%header_block, error_msg)) &
+            return
+        call enter_block(context, loop%header_block, error_msg)
+        if (len_trim(error_msg) > 0) return
+        ! The backedge value is defined in the latch, after this phi; its
+        ! register is reserved now. LIRIC never hands out register 0 here.
+        loop%index_vreg = reserve_i32_vreg(context%session)
+        if (loop%index_vreg == 0_c_int32_t) &
+            loop%index_vreg = reserve_i32_vreg(context%session)
+        if (loop%index_vreg <= 0_c_int32_t) then
+            error_msg = 'LIRIC could not reserve a positive backedge vreg'
+            return
+        end if
+        backedge_index = i32_vreg(context%session, loop%index_vreg)
+        if (.not. emit_liric_i32_phi(context%session, &
+                i32_immediate(context%session, 0_c_int64_t), entry_block, &
+                backedge_index, loop%latch_block, loop%index, error_msg)) return
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, loop%index, &
+                count, condition, error_msg)) return
+        if (.not. emit_liric_condbr(context%session, condition, body_block, &
+                loop%exit_block, error_msg)) return
+        call enter_block(context, body_block, error_msg)
+    end subroutine begin_index_loop
+
+    module subroutine end_index_loop(context, loop, error_msg)
+        type(lowering_context_t), intent(inout) :: context
+        type(index_loop_t), intent(in) :: loop
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: next_index
+
+        if (.not. emit_liric_br(context%session, loop%latch_block, error_msg)) &
+            return
+        call enter_block(context, loop%latch_block, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, loop%index, &
+                i32_immediate(context%session, 1_c_int64_t), loop%index_vreg, &
+                next_index, error_msg)) return
+        if (.not. emit_liric_br(context%session, loop%header_block, error_msg)) &
+            return
+        call enter_block(context, loop%exit_block, error_msg)
+    end subroutine end_index_loop
+
+    module subroutine array_element_count_i32(context, sym, count, error_msg)
+        !! Element count of an array, from its descriptor when the shape is
+        !! fixed at run time and as a constant otherwise.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: sym
+        type(lr_operand_desc_t), intent(out) :: count
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: extent, partial
+        integer :: d
+
+        call symbol_extent_i32(context, sym, 1, count, error_msg)
+        if (len_trim(error_msg) > 0) return
+        do d = 2, context%symbols(sym)%array_rank
+            call symbol_extent_i32(context, sym, d, extent, error_msg)
+            if (len_trim(error_msg) > 0) return
+            partial = count
+            if (.not. emit_i32_binary(context%session, LR_OP_MUL, partial, &
+                    extent, count, error_msg)) return
+        end do
+    end subroutine array_element_count_i32
+
+    module subroutine emit_fill_loop(context, target_sym, value, handled, &
+                                     error_msg)
+        !! Store one scalar value into every element of target_sym.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: target_sym
+        type(lr_operand_desc_t), intent(in) :: value
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: count
+        type(index_loop_t) :: loop
+
+        handled = .false.
+        call set_empty(error_msg)
+        if (.not. elemental_storage_ok(context, target_sym)) return
+        handled = .true.
+        call array_element_count_i32(context, target_sym, count, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call begin_index_loop(context, count, loop, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call store_array_element_at_operand(context, target_sym, loop%index, &
+                                            value, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call end_index_loop(context, loop, error_msg)
+    end subroutine emit_fill_loop
 
     integer function saved_kind(context, target_sym, operands, saved) result(vk)
         !! The target may itself be a rebound operand, so read its kind from
