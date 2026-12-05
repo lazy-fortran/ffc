@@ -26,7 +26,12 @@ contains
 
     source_kind = transfer_operand_kind(arena, node%arg_indices(1), context)
     if (source_kind < 0) return
-    if (.not. transfer_pair_supported(source_kind, target_kind)) return
+    ! A scalar result takes the leading bytes of the source (F2023 16.9.212).
+    if (all(source_kind /= [VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, &
+                            VALUE_LOGICAL])) return
+    if (all(target_kind /= [VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, &
+                            VALUE_LOGICAL])) return
+    if (transfer_kind_bytes(source_kind) < transfer_kind_bytes(target_kind)) return
 
     source_symbol = transfer_array_source_symbol(arena, node%arg_indices(1), context)
     if (source_symbol > 0) then
@@ -187,7 +192,6 @@ contains
     module procedure transfer_operand_kind
     integer :: symbol_index
     character(len=:), allocatable :: id_name, id_err
-    character(len=:), allocatable :: lv, lt, le
 
     kind = -1
     if (.not. node_exists(arena, node_index)) return
@@ -209,39 +213,13 @@ contains
         return
     end if
 
-    if (is_real_literal(arena, node_index)) then
-        call get_literal_info(arena, node_index, lv, lt, le)
-        if (len_trim(le) > 0) return
-        if (literal_is_f64(lv, context, node_index)) then
-            kind = VALUE_F64
-        else
-            kind = VALUE_F32
-        end if
-        return
-    end if
-
-    if (is_logical_literal(arena, node_index)) then
-        kind = VALUE_LOGICAL
-        return
-    end if
-
-    if (is_literal(arena, node_index)) then
-        kind = VALUE_I32
-        return
-    end if
-
-    select type (node => arena%entries(node_index)%node)
-        type is (call_or_subscript_node)
-        if (node%base_expr_index > 0) return
-        if (.not. allocated(node%name)) return
-        if (node%is_array_access .or. &
-            is_declared_array_element_ref(node, context) .or. &
-            is_allocatable_element_ref(node, context)) then
-            symbol_index = find_symbol_compat(context, node%name)
-            if (symbol_index > 0) &
-                kind = context%symbols(symbol_index)%value_kind
-        end if
-    end select
+    ! Any other scalar expression: literals with their kind suffix, array
+    ! elements, intrinsic results and nested TRANSFER.
+    kind = scalar_real_expr_kind(arena, node_index, context)
+    if (kind == VALUE_F32 .or. kind == VALUE_F64) return
+    kind = integer_operand_kind(arena, node_index, context)
+    if (kind == 0) kind = expression_value_kind(arena, node_index, context, 0)
+    if (kind == 0) kind = -1
     end procedure transfer_operand_kind
 
     module procedure transfer_operand_bytes
@@ -293,7 +271,7 @@ contains
 
     module procedure transfer_alloca
     select case (kind)
-    case (VALUE_I32)
+    case (VALUE_I32, VALUE_LOGICAL)
         ok = emit_i32_alloca(context%session, address, error_msg)
     case (VALUE_I64)
         ok = emit_i64_alloca(context%session, address, error_msg)
@@ -306,7 +284,7 @@ contains
 
     module procedure transfer_store
     select case (kind)
-    case (VALUE_I32)
+    case (VALUE_I32, VALUE_LOGICAL)
         ok = emit_i32_store(context%session, value, address, error_msg)
     case (VALUE_I64)
         ok = emit_i64_store(context%session, value, address, error_msg)
@@ -321,7 +299,7 @@ contains
 
     module procedure transfer_load
     select case (kind)
-    case (VALUE_I32)
+    case (VALUE_I32, VALUE_LOGICAL)
         ok = emit_i32_load(context%session, address, value, error_msg)
     case (VALUE_I64)
         ok = emit_i64_load(context%session, address, value, error_msg)

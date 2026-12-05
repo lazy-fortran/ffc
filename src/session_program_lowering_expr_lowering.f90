@@ -526,6 +526,14 @@ contains
                 external_procedure_index(context, node%name) <= 0) then
                 kind = integer_intrinsic_result_kind(arena, node, context)
                 if (kind > 0) return
+                ! HUGE, TINY and EPSILON have the kind of their argument.
+                if (is_real_inquiry_intrinsic(node%name)) then
+                    if (allocated(node%arg_indices)) then
+                        if (size(node%arg_indices) == 1) kind = &
+                            integer_operand_kind(arena, node%arg_indices(1), context)
+                    end if
+                    return
+                end if
             end if
             call call_argument_kinds(arena, node, context, VALUE_I32, &
                                      call_arg_count, call_arg_kinds)

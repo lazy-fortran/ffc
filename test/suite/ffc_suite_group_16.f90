@@ -1,4 +1,6 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_type_bound_compiler, only: &
+        case_test_session_type_bound_compiler
     use ffc_case_test_session_type_bound_component_receiver_compiler, only: &
         case_test_session_type_bound_component_receiver_compiler
     use ffc_case_test_session_type_extends_compiler, only: &
@@ -69,6 +71,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_type_bound_compiler")
+            call case_test_session_type_bound_compiler()
         case ("test_session_type_bound_component_receiver_compiler")
             call case_test_session_type_bound_component_receiver_compiler()
         case ("test_session_type_extends_compiler")

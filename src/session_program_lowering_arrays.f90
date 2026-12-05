@@ -1787,8 +1787,8 @@ contains
                     call get_literal_info(arena, node_index, lit_value, &
                                           lit_type, error_msg)
                     if (len_trim(error_msg) > 0) return
-                    call logical_literal_kind_number(lit_value, context, k, &
-                                                     error_msg)
+                    call literal_suffix_kind_number(lit_value, context, 'logical', &
+                                                    k, error_msg)
                 end if
                 class default
                 error_msg = 'logical literal has no resolved kind metadata'
@@ -1804,15 +1804,19 @@ contains
         else
             call get_literal_info(arena, node_index, lit_value, lit_type, error_msg)
             if (len_trim(error_msg) > 0) return
-            call integer_literal_kind_number(lit_value, k, error_msg)
+            call literal_suffix_kind_number(lit_value, context, 'integer', k, &
+                                            error_msg)
         end if
     end subroutine kind_of_literal
 
-    ! Determine the kind number of a logical literal's optional kind suffix
-    ! (.true._1, .false._int8, or a declared integer kind parameter).
-    subroutine logical_literal_kind_number(text, context, k, error_msg)
+    ! Kind number of an integer or logical literal's optional kind suffix:
+    ! a number, an ISO_FORTRAN_ENV or ISO_C_BINDING constant, or a declared
+    ! integer kind parameter (12_i8, .true._lk).
+    subroutine literal_suffix_kind_number(text, context, literal_type, k, &
+                                          error_msg)
         character(len=*), intent(in) :: text
         type(lowering_context_t), intent(in) :: context
+        character(len=*), intent(in) :: literal_type
         integer(c_int64_t), intent(out) :: k
         character(len=:), allocatable, intent(out) :: error_msg
         character(len=:), allocatable :: lo, suffix
@@ -1842,14 +1846,14 @@ contains
                 call resolve_kind_parameter_value(context, suffix, resolved, &
                                                   resolved_value)
                 if (.not. resolved) then
-                    error_msg = 'unsupported logical literal kind suffix: '// &
-                                trim(suffix)
+                    error_msg = 'unsupported '//literal_type// &
+                                ' literal kind suffix: '//trim(suffix)
                 else
                     k = resolved_value
                 end if
             end if
         end select
-    end subroutine logical_literal_kind_number
+    end subroutine literal_suffix_kind_number
 
     ! Fold size(arr[, dim]) for a fixed-size array symbol.
     subroutine eval_size_constant(arena, node, context, constant_value, error_msg)
