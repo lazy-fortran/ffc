@@ -859,7 +859,7 @@ contains
                         int(ARRAY_DIMENSION_STRIDE_OFFSET, c_int64_t)), &
                     error_msg)) return
             if (dim < rank) then
-                if (.not. emit_i64_binary(context%session, LR_OP_MUL, running, &
+                if (.not. emit_i64_binary(context%session, LR_OP_MUL, stride, &
                                           extent, running, error_msg)) return
             end if
         end do

@@ -1042,7 +1042,8 @@ contains
                     if (.not. emit_i32_binary(context%session, LR_OP_XOR, lhs, &
                             rhs, value, error_msg)) return
                     if (logical_op == '.eqv.' .or. logical_op == 'eqv') then
-                        if (.not. emit_i32_binary(context%session, LR_OP_XOR, value, &
+                        lhs = value
+                        if (.not. emit_i32_binary(context%session, LR_OP_XOR, lhs, &
                                 i32_immediate(context%session, 1_c_int64_t), &
                                 value, error_msg)) return
                     end if
