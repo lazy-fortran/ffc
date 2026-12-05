@@ -1,4 +1,6 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_type_extends_compiler, only: &
+        case_test_session_type_extends_compiler
     use ffc_case_test_session_type_info_compiler, only: &
         case_test_session_type_info_compiler
     use ffc_case_test_session_type_intrinsic_spec_compiler, only: &
@@ -35,6 +37,8 @@ module ffc_suite_group_16
         case_test_session_vector_subscript_assignment_compiler
     use ffc_case_test_session_vector_subscript_compiler, only: &
         case_test_session_vector_subscript_compiler
+    use ffc_case_test_session_vector_subscript_sections_compiler, only: &
+        case_test_session_vector_subscript_sections_compiler
     use ffc_case_test_session_where_compiler, only: &
         case_test_session_where_compiler
     use ffc_case_test_session_whole_array_arithmetic_compiler, only: &
@@ -63,6 +67,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_type_extends_compiler")
+            call case_test_session_type_extends_compiler()
         case ("test_session_type_info_compiler")
             call case_test_session_type_info_compiler()
         case ("test_session_type_intrinsic_spec_compiler")
@@ -99,6 +105,8 @@ contains
             call case_test_session_vector_subscript_assignment_compiler()
         case ("test_session_vector_subscript_compiler")
             call case_test_session_vector_subscript_compiler()
+        case ("test_session_vector_subscript_sections_compiler")
+            call case_test_session_vector_subscript_sections_compiler()
         case ("test_session_where_compiler")
             call case_test_session_where_compiler()
         case ("test_session_whole_array_arithmetic_compiler")

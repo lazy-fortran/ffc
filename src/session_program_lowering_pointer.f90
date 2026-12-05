@@ -816,7 +816,8 @@ contains
         end subroutine require_target
     end subroutine pointer_target_view
 
-    subroutine named_target_view(arena, name, location_index, rank, context, &
+    module subroutine named_target_view(arena, name, location_index, rank, &
+                                        context, &
                                  base, lowers, extents, strides, error_msg)
         ! View of the whole named array: fixed-size, allocatable, pointer or
         ! assumed-shape dummy.
@@ -864,7 +865,7 @@ contains
         if (context%symbols(t)%has_runtime_descriptor .and. &
             .not. context%symbols(t)%is_derived) then
             ! An assumed-shape dummy: the caller's descriptor gives base,
-            ! extents and strides; its bounds are the dummy's own.
+            ! the dummy's lower bounds, extents and strides.
             if (context%symbols(t)%array_rank /= rank) then
                 error_msg = 'pointer and target array ranks do not match'
                 return
@@ -873,8 +874,11 @@ contains
                     context%symbols(t)%runtime_descriptor_address, base, &
                     error_msg)) return
             do d = 1, rank
-                lowers(d) = i64_immediate(context%session, int(max(1, &
-                    context%symbols(t)%array_dim_lowers(d)), c_int64_t))
+                if (.not. emit_i64_load_at(context%session, &
+                        context%symbols(t)%runtime_descriptor_address, &
+                        assumed_shape_dim_field_offset(d, &
+                            int(ARRAY_DIMENSION_LOWER_OFFSET, c_int64_t)), &
+                        lowers(d), error_msg)) return
                 if (.not. emit_i64_load_at(context%session, &
                         context%symbols(t)%runtime_descriptor_address, &
                         assumed_shape_dim_field_offset(d, &
@@ -2315,7 +2319,7 @@ contains
             call target_base_name(arena, array_index, name)
         end if
         source = find_symbol_compat(context, name)
-        if (.not. has_section_descriptor(source)) return
+        if (.not. has_section_view(source)) return
         if (size(bounds) /= context%symbols(source)%array_rank) return
         kept = 0
         do d = 1, size(bounds)
@@ -2323,6 +2327,9 @@ contains
             select type (b => arena%entries(bounds(d))%node)
             type is (range_expression_node)
                 kept = kept + 1
+            class default
+                ! A vector subscript has no view.
+                if (.not. is_scalar_broadcast_rhs(arena, bounds(d), context)) return
             end select
         end do
         if (kept < 1) return
@@ -2353,24 +2360,41 @@ contains
 
     contains
 
-        logical function has_section_descriptor(sym)
-            ! Pointers and allocatables of run-time shape keep bounds and
-            ! strides in their descriptor.
+        logical function has_section_view(sym)
+            ! Pointers, allocatables of run-time shape and assumed-shape
+            ! dummies keep bounds and strides in a descriptor; a fixed-size
+            ! numeric array has them at compile time.
             integer, intent(in) :: sym
+            integer :: static_rank, static_extents(ARRAY_EXPR_MAX_RANK)
 
-            has_section_descriptor = is_descriptor_pointer(context, sym)
-            if (has_section_descriptor .or. sym <= 0) return
+            has_section_view = is_descriptor_pointer(context, sym)
+            if (has_section_view .or. sym <= 0) return
             associate (s => context%symbols(sym))
-                has_section_descriptor = s%is_allocatable .and. s%is_array .and. &
-                    .not. s%is_derived .and. s%allocatable_static_size <= 0 .and. &
-                    s%value_kind /= VALUE_CHARACTER
+                if (.not. s%is_array .or. s%is_derived .or. &
+                    s%value_kind == VALUE_CHARACTER) return
+                if (s%is_allocatable) then
+                    has_section_view = s%allocatable_static_size <= 0
+                    return
+                end if
+                ! An assumed-shape dummy carries its caller's descriptor.
+                if (s%has_runtime_descriptor .and. s%is_dummy_argument .and. &
+                    .not. s%is_pointer) then
+                    has_section_view = .true.
+                    return
+                end if
+                if (s%is_pointer .or. s%has_runtime_array_stride .or. &
+                    s%has_runtime_element_slots) return
+                call symbol_static_shape(context, sym, static_rank, &
+                                         static_extents)
+                has_section_view = static_rank == s%array_rank
             end associate
-        end function has_section_descriptor
+        end function has_section_view
     end subroutine pointer_section_view
 
     module subroutine emit_pointer_section_print_items(arena, node_index, &
                                                        context, handled, error_msg)
         ! print *, p(lo:hi) for a descriptor pointer: print its section view.
+        ! A section with vector subscripts prints its gathered elements.
         type(ast_arena_t), intent(in) :: arena
         integer, intent(in) :: node_index
         type(lowering_context_t), intent(inout) :: context
@@ -2379,8 +2403,14 @@ contains
         type(lr_operand_desc_t) :: count
         integer :: view
 
-        call pointer_section_view(arena, node_index, context, view, handled, &
-                                  error_msg)
+        if (is_general_section(arena, node_index, context)) then
+            call materialize_general_section(arena, node_index, context, view, &
+                                             error_msg)
+            handled = len_trim(error_msg) == 0
+        else
+            call pointer_section_view(arena, node_index, context, view, handled, &
+                                      error_msg)
+        end if
         if (.not. handled .or. len_trim(error_msg) > 0) return
         call array_element_count_i32(context, view, count, error_msg)
         if (len_trim(error_msg) > 0) return

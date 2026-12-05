@@ -2524,6 +2524,23 @@ contains
         call set_empty(error_msg)
         symbol_index = cached_array_expression_symbol(context, expr_index)
         if (symbol_index > 0) return
+        if (is_general_section(arena, expr_index, context)) then
+            call materialize_general_section(arena, expr_index, context, &
+                                             symbol_index, error_msg)
+            return
+        end if
+        ! A fixed rank-1 gather checks each index against the bounds.
+        if (is_fixed_rank1_vector_gather_candidate(arena, expr_index, context)) &
+            then
+            call materialize_fixed_rank1_vector_gather(arena, expr_index, &
+                                                       context, error_msg)
+            if (len_trim(error_msg) > 0) return
+            symbol_index = cached_array_expression_symbol(context, expr_index)
+            return
+        end if
+        call materialize_reshape(arena, expr_index, context, symbol_index, &
+                                 handled, error_msg)
+        if (handled .or. len_trim(error_msg) > 0) return
         call array_expression_static_shape(arena, expr_index, context, rank, &
                                            extents)
         element_kind = array_expression_element_kind(arena, expr_index, context)
@@ -2616,6 +2633,7 @@ contains
         integer :: sym, left, right, line, column, i, inner_rank
         integer :: inner(ARRAY_EXPR_MAX_RANK), element_kind, character_length
         integer, allocatable :: flat(:)
+        integer(c_int64_t) :: dim_value
 
         rank = 0
         extents = 0
@@ -2708,9 +2726,51 @@ contains
             rank = info%result_rank
         type is (call_or_subscript_node)
             if (.not. allocated(node%name)) return
-            if (node%is_array_access) return
             if (.not. allocated(node%arg_indices)) return
             if (size(node%arg_indices) < 1) return
+            if (node%is_array_access) then
+                ! a(v, j) with one rank-1 vector subscript and scalar others
+                ! has the shape of v.
+                do i = 1, size(node%arg_indices)
+                    call array_expression_static_shape(arena, &
+                        node%arg_indices(i), context, inner_rank, inner)
+                    if (inner_rank == 0) then
+                        if (is_scalar_broadcast_rhs(arena, node%arg_indices(i), &
+                                                    context)) cycle
+                    end if
+                    if (inner_rank /= 1 .or. rank /= 0) then
+                        rank = 0
+                        extents = 0
+                        return
+                    end if
+                    rank = 1
+                    extents(1) = inner(1)
+                end do
+                return
+            end if
+            if (same_name(node%name, 'reshape')) then
+                ! RESHAPE(source, [n1, ..., nk]) with a constant SHAPE.
+                if (size(node%arg_indices) < 2) return
+                left = keyword_argument_value(arena, node%arg_indices(2))
+                if (.not. node_exists(arena, left)) return
+                select type (shape_arg => arena%entries(left)%node)
+                type is (array_literal_node)
+                    if (.not. allocated(shape_arg%element_indices)) return
+                    inner_rank = size(shape_arg%element_indices)
+                    if (inner_rank < 1 .or. inner_rank > ARRAY_EXPR_MAX_RANK) return
+                    do i = 1, inner_rank
+                        call eval_i32_constant(arena, shape_arg%element_indices(i), &
+                                               context, dim_value, err)
+                        if (len_trim(err) > 0 .or. dim_value < 0) then
+                            extents = 0
+                            return
+                        end if
+                        extents(i) = int(dim_value)
+                    end do
+                    rank = inner_rank
+                end select
+                return
+            end if
             if (same_name(node%name, 'shape')) then
                 inner_rank = array_expression_rank(arena, node%arg_indices(1), &
                                                    context)
@@ -2849,6 +2909,17 @@ contains
             kind = expression_value_kind(arena, expr_index, context, 0)
             return
         end if
+        select type (node => arena%entries(expr_index)%node)
+        type is (call_or_subscript_node)
+            if (allocated(node%name) .and. allocated(node%arg_indices)) then
+                if (same_name(node%name, 'reshape') .and. &
+                    size(node%arg_indices) >= 1) then
+                    kind = array_expression_element_kind(arena, &
+                        keyword_argument_value(arena, node%arg_indices(1)), context)
+                    return
+                end if
+            end if
+        end select
         if (is_literal(arena, expr_index)) then
             call get_literal_info(arena, expr_index, value_text, literal_type, err)
             if (len_trim(err) == 0 .and. &
@@ -4460,6 +4531,10 @@ contains
         logical :: is_view
         integer(c_int64_t) :: tgt_lin, src_lin
 
+        if (is_general_section(arena, node%target_index, context)) then
+            call lower_general_section_assignment(arena, node, context, error_msg)
+            return
+        end if
         call pointer_section_view(arena, node%target_index, context, view, &
                                   is_view, error_msg)
         if (len_trim(error_msg) > 0) return
@@ -5789,7 +5864,8 @@ contains
         call set_empty(error_msg)
     end subroutine emit_array_value_load
 
-    subroutine emit_array_value_store(context, value_kind, value, addr, error_msg)
+    module subroutine emit_array_value_store(context, value_kind, value, addr, &
+                                             error_msg)
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: value_kind
         type(lr_operand_desc_t), intent(in) :: value

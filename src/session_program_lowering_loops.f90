@@ -120,7 +120,7 @@ contains
         body_exited = context%current_block_exited_loop
         context%in_loop = saved_in_loop
         context%current_block_exited_loop = .false.
-        if (context%symbol_count /= initial_symbol_count) then
+        if (.not. only_statement_temporaries(context, initial_symbol_count)) then
             error_msg = 'direct LIRIC session DO cannot merge loop declarations'
             return
         end if
@@ -392,20 +392,9 @@ contains
         body_exited = context%current_block_exited_loop
         context%in_loop = saved_in_loop
         context%current_block_exited_loop = .false.
-        if (context%symbol_count /= initial_symbol_count) then
-            ! Array-valued section expressions may need a fixed-size temporary
-            ! while lowering a loop body.  These symbols are ordinary function
-            ! storage and are not loop-carried; permit only that narrowly
-            ! scoped addition so declarations that would change loop state
-            ! still fail instead of being silently merged.
-            do i = initial_symbol_count + 1, context%symbol_count
-                if (index(trim(context%symbols(i)%name), '__ffc.array.expr.') /= 1 &
-                    .or. .not. context%symbols(i)%is_array .or. &
-                    context%symbols(i)%array_rank /= 1) then
-                    error_msg = 'direct LIRIC session DO cannot merge loop declarations'
-                    return
-                end if
-            end do
+        if (.not. only_statement_temporaries(context, initial_symbol_count)) then
+            error_msg = 'direct LIRIC session DO cannot merge loop declarations'
+            return
         end if
         if (body_terminated .and. .not. body_exited) then
             call unsupported_feature_error('terminating do loop body', &
@@ -945,4 +934,20 @@ contains
         if (len_trim(lit_err) > 0) return
         is_zero_i32_literal = (trim(lit_value) == '0')
     end function is_zero_i32_literal
+    logical function only_statement_temporaries(context, first_count) &
+            result(only_temporaries)
+        !! Symbols declared while lowering a loop body must not change loop
+        !! state. Compiler temporaries (named __ffc.*) live for one statement
+        !! and are never loop-carried; any other new symbol is.
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: first_count
+        integer :: i
+
+        only_temporaries = .false.
+        do i = first_count + 1, context%symbol_count
+            if (index(context%symbols(i)%name, '__ffc.') /= 1) return
+        end do
+        only_temporaries = .true.
+    end function only_statement_temporaries
+
 end submodule session_program_lowering_loops

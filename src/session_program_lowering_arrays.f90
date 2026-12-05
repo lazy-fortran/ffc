@@ -3479,12 +3479,24 @@ contains
                 return
             end if
             if (n%is_array_access) then
+                ! An element reference is scalar unless a subscript is a
+                ! vector.
+                if (allocated(n%arg_indices)) then
+                    do i = 1, size(n%arg_indices)
+                        if (.not. is_scalar_broadcast_rhs(arena, &
+                                n%arg_indices(i), context)) return
+                    end do
+                end if
                 scalar = .true.
                 return
             end if
             if (n%base_expr_index > 0) return
             if (allocated(n%name)) then
                 if (is_contained_array_function(context, n%name)) return
+                if (scalar_result_intrinsic(n)) then
+                    scalar = .true.
+                    return
+                end if
             end if
             if (.not. allocated(n%arg_indices)) then
                 scalar = .true.
@@ -3511,6 +3523,61 @@ contains
             sym = find_symbol_compat(context, name)
             if (sym > 0) scalar = .not. is_elementwise_array_operand(context, sym)
         end if
+
+    contains
+
+        logical function scalar_result_intrinsic(call) result(is_scalar)
+            ! Inquiry functions and reductions without DIM return a scalar
+            ! whatever the rank of their argument.
+            type(call_or_subscript_node), intent(in) :: call
+            integer :: k
+
+            is_scalar = .false.
+            if (find_symbol_compat(context, call%name) > 0) return
+            select case (lowercase_text(trim(call%name)))
+            case ('size', 'lbound', 'ubound', 'sum', 'product', 'maxval', &
+                  'minval', 'count', 'any', 'all', 'norm2')
+                ! A DIM argument makes the result an array of rank n - 1.
+                if (allocated(call%arg_indices)) then
+                    do k = 2, size(call%arg_indices)
+                        if (is_dim_argument(call, k)) then
+                            is_scalar = same_name(call%name, 'size') .or. &
+                                same_name(call%name, 'lbound') .or. &
+                                same_name(call%name, 'ubound') .or. &
+                                array_expression_rank(arena, call%arg_indices(1), &
+                                                      context) == 1
+                            return
+                        end if
+                    end do
+                end if
+                is_scalar = .not. (same_name(call%name, 'lbound') .or. &
+                                   same_name(call%name, 'ubound'))
+            case ('len', 'kind', 'allocated', 'associated', 'present', &
+                  'dot_product', 'rank', 'storage_size', 'is_contiguous')
+                is_scalar = .true.
+            end select
+        end function scalar_result_intrinsic
+
+        logical function is_dim_argument(call, position) result(is_dim)
+            type(call_or_subscript_node), intent(in) :: call
+            integer, intent(in) :: position
+
+            is_dim = .false.
+            if (.not. node_exists(arena, call%arg_indices(position))) return
+            select type (arg => arena%entries(call%arg_indices(position))%node)
+            type is (assignment_node)
+                if (is_identifier(arena, arg%target_index)) then
+                    call get_identifier_name(arena, arg%target_index, name, err)
+                    is_dim = same_name(name, 'dim')
+                end if
+            class default
+                ! Positional: DIM is the second argument of SIZE, LBOUND,
+                ! UBOUND and the reductions, unless it is a logical MASK.
+                is_dim = position == 2 .and. &
+                    integer_operand_kind(arena, call%arg_indices(position), &
+                                         context) > 0
+            end select
+        end function is_dim_argument
     end function is_scalar_broadcast_rhs
 
     subroutine lower_shape_intrinsic_assignment(arena, node, symbol_index, &
@@ -4213,7 +4280,8 @@ contains
 
         ! A section argument (sum(a(lo:hi))) reduces over the section extent
         ! rather than the whole declared array.
-        if (node_exists(arena, node%arg_indices(1))) then
+        if (node_exists(arena, node%arg_indices(1)) .and. &
+            .not. is_general_section(arena, node%arg_indices(1), context)) then
             select type (arg => arena%entries(node%arg_indices(1))%node)
             type is (array_slice_node)
                 call lower_section_reduction(arena, arg, context, value, &
@@ -4273,13 +4341,22 @@ contains
             end if
         end if
 
-        call get_identifier_name(arena, node%arg_indices(1), array_name, error_msg)
-        if (len_trim(error_msg) > 0) return
-        source_index = find_symbol_compat(context, array_name)
-        if (source_index <= 0) then
-            error_msg = trim(reduction_name)//' argument was not declared: '// &
-                        trim(array_name)
-            return
+        if (is_identifier(arena, node%arg_indices(1))) then
+            call get_identifier_name(arena, node%arg_indices(1), array_name, &
+                                     error_msg)
+            if (len_trim(error_msg) > 0) return
+            source_index = find_symbol_compat(context, array_name)
+            if (source_index <= 0) then
+                error_msg = trim(reduction_name)//' argument was not declared: '// &
+                            trim(array_name)
+                return
+            end if
+        else
+            ! Any other array expression reduces over its temporary.
+            call materialize_array_expression(arena, node%arg_indices(1), &
+                                              context, source_index, error_msg)
+            if (len_trim(error_msg) > 0) return
+            array_name = trim(context%symbols(source_index)%name)
         end if
         ! A 1-D allocatable reduces over its compile-time extent recorded by the
         ! preceding allocate(a(N)); the element loop loads from the descriptor.
