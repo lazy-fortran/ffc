@@ -548,6 +548,8 @@ contains
                 end if
             type is (component_access_node)
                 current = nd%base_expr_index
+            type is (array_slice_node)
+                current = nd%array_index
             class default
                 return
             end select

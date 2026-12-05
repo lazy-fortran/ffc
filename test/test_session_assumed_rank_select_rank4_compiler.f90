@@ -253,7 +253,7 @@ contains
                 scratch_path('ffc_assumed_rank_rank4_scalar_reject'))) test_refusals = .false.
         if (.not. expect_error_contains(dynamic_shape, 'dynamic shapes are not supported', &
                 scratch_path('ffc_assumed_rank_rank4_dynamic_reject'))) test_refusals = .false.
-        if (.not. expect_error_contains(pointer_actual, 'pointer and alias actuals are refused', &
+        if (.not. expect_error_contains(pointer_actual, 'sections and aliases are refused', &
                 scratch_path('ffc_assumed_rank_rank4_pointer_reject'))) test_refusals = .false.
         if (.not. expect_error_contains(section_alias, 'only a whole array is supported', &
                 scratch_path('ffc_assumed_rank_rank4_alias_reject'))) test_refusals = .false.

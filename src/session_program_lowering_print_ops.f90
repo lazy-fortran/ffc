@@ -47,8 +47,12 @@ contains
                 type is (array_slice_node)
                     if (.not. is_character_substring(arena, &
                             node%expression_indices(i), context)) then
-                        call emit_array_section_print_items(arena, item, context, &
-                                                            array_handled, error_msg)
+                        call emit_pointer_section_print_items(arena, &
+                            node%expression_indices(i), context, array_handled, &
+                            error_msg)
+                        if (.not. array_handled .and. len_trim(error_msg) == 0) &
+                            call emit_array_section_print_items(arena, item, &
+                                context, array_handled, error_msg)
                     end if
                 type is (array_literal_node)
                     call emit_array_literal_print_items(arena, &

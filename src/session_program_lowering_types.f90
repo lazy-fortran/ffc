@@ -400,6 +400,11 @@ module session_program_lowering_types
         ! address came from a data-pointer function result (#407). ASSOCIATED
         ! compares that address against null instead of folding is_associated.
         logical :: has_runtime_association = .false.
+        ! A descriptor pointer that was associated with an array section in
+        ! this scope may have non-unit strides in any dimension.
+        logical :: may_view_section = .false.
+        ! Declared CONTIGUOUS: its target must be simply contiguous.
+        logical :: is_contiguous_pointer = .false.
         ! Procedure pointer (#245 B3d): `address` holds the ptr alloca slot;
         ! after assignment `value` holds the loaded callee ptr operand.
         logical :: is_proc_pointer = .false.

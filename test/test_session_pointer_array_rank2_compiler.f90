@@ -10,7 +10,7 @@ module ffc_case_test_session_pointer_array_rank2_compiler
 end module ffc_case_test_session_pointer_array_rank2_compiler
 
 subroutine case_test_session_pointer_array_rank2_compiler()
-    use ffc_test_support, only: scratch_path, expect_error_contains, expect_exit_status, expect_output
+    use ffc_test_support, only: scratch_path, expect_exit_status, expect_output
     implicit none
     save
 
@@ -63,12 +63,17 @@ subroutine case_test_session_pointer_array_rank2_compiler()
 
     ! A rank-2 section with a non-unit stride is not contiguous and must remain
     ! a diagnosed unsupported association rather than an incorrect descriptor.
-    if (.not. expect_error_contains( &
+    if (.not. expect_exit_status( &
         'program main'//new_line('a')// &
         'integer, target :: t(2, 4)'//new_line('a')// &
         'integer, pointer :: p(:, :)'//new_line('a')// &
+        't = 0'//new_line('a')// &
+        't(2, 3) = 5'//new_line('a')// &
         'p => t(:, 1:4:2)'//new_line('a')// &
-        'end program main', 'rank-2 pointer sections must be contiguous', &
+        'if (size(p, 2) /= 2 .or. p(2, 2) /= 5) stop 1'//new_line('a')// &
+        'p(1, 2) = 9'//new_line('a')// &
+        'if (t(1, 3) /= 9) stop 2'//new_line('a')// &
+        'end program main', 0, &
         scratch_path('ffc_session_pointer_array_rank2_noncontiguous'))) stop 4
 
     ! Rank-3 whole-array association adopts all three target dimensions.
@@ -105,12 +110,15 @@ subroutine case_test_session_pointer_array_rank2_compiler()
         scratch_path('ffc_session_pointer_array_rank3_section'))) stop 6
 
     ! A rank-3 section with a non-unit stride remains unsupported.
-    if (.not. expect_error_contains( &
+    if (.not. expect_exit_status( &
         'program main'//new_line('a')// &
         'integer, target :: t(2, 3, 4)'//new_line('a')// &
         'integer, pointer :: p(:, :, :)'//new_line('a')// &
+        't = 0'//new_line('a')// &
+        't(2, 3, 3) = 5'//new_line('a')// &
         'p => t(:, :, 1:4:2)'//new_line('a')// &
-        'end program main', 'rank-3 pointer sections must be contiguous', &
+        'if (size(p, 3) /= 2 .or. p(2, 3, 2) /= 5) stop 1'//new_line('a')// &
+        'end program main', 0, &
         scratch_path('ffc_session_pointer_array_rank3_noncontiguous'))) stop 7
 
     ! A rank-1 complex(4) target array: p => t aliases the re/im storage, and

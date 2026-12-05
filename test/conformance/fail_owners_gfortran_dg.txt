@@ -61,7 +61,6 @@ open_access_append_1.f90 # scope=vendor; reason=GNU ACCESS=APPEND extension
 operator_2.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pointer_array_6.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token after statement, at a statement starting with type
 pointer_array_8.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token after statement, at a statement starting with end
-pointer_intent_8.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 pr100551.f90 # owner=lazy-fortran/ffc#949; reason=unsupported scalar real(4) function call: direct LIRIC session only supports contained real(4) functions and supported intrinsics
 pr102332.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr106946.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives

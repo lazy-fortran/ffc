@@ -500,6 +500,35 @@ contains
         integer :: forwarded_symbol, actual_node
 
         actual_node = assumed_shape_whole_actual_node(arena, node_index, context)
+        ! A descriptor pointer already holds a canonical descriptor, strides
+        ! included; the dummy borrows it.
+        if (is_identifier(arena, actual_node)) then
+            call get_identifier_name(arena, actual_node, dummy_type_name, error_msg)
+            if (len_trim(error_msg) > 0) return
+            forwarded_symbol = resolve_symbol_at_node(context, actual_node, &
+                                                      dummy_type_name)
+            if (forwarded_symbol > 0) then
+                if (context%symbols(forwarded_symbol)%is_pointer .and. &
+                    context%symbols(forwarded_symbol)%is_allocatable .and. &
+                    context%symbols(forwarded_symbol)%array_rank == rank) then
+                    ! Callees read the stride of rank-1 dummies only.
+                    if (rank > 1 .and. &
+                        context%symbols(forwarded_symbol)%may_view_section) then
+                        call unsupported_feature_error('pointer actual argument', &
+                            get_node_line(arena, actual_node), &
+                            get_node_column(arena, actual_node), &
+                            'direct LIRIC session passes a rank-2+ pointer that '// &
+                            'may view a strided section only as a contiguous '// &
+                            'array (#950)', error_msg)
+                        return
+                    end if
+                    descriptor = context%symbols(forwarded_symbol)% &
+                        allocatable_descriptor_address
+                    call set_empty(error_msg)
+                    return
+                end if
+            end if
+        end if
         is_materialized_expression = .false.
         expression_symbol = 0
         is_forwarded_actual = assumed_shape_descriptor_forward_actual(arena, &

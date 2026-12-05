@@ -189,15 +189,21 @@ contains
     end function test_pointer_lowers
 
     logical function test_target_rejected()
+        ! An ALLOCATABLE, TARGET array is an ordinary allocatable that a
+        ! pointer may view (#950).
         character(len=*), parameter :: source = &
             'program main'//new_line('a')// &
             '  integer, allocatable, target :: a(:,:,:,:)'//new_line('a')// &
+            '  integer, pointer :: p(:,:,:,:)'//new_line('a')// &
+            '  allocate(a(2,2,2,2))'//new_line('a')// &
+            '  a = 3'//new_line('a')// &
+            '  p => a'//new_line('a')// &
+            '  p(2,1,2,1) = 8'//new_line('a')// &
+            '  print *, sum(a), a(2,1,2,1), size(p)'//new_line('a')// &
             'end program main'
 
-        test_target_rejected = expect_error_contains(source, &
-            'supports rank-1 through rank-4 fixed-size integer, real, logical, '// &
-            'and complex pointer/target arrays only', &
-            root//'/ffc_alloc_rank3_target_reject')
+        test_target_rejected = matches_gfortran(source, &
+            'alloc_rank3_target')
     end function test_target_rejected
 
     logical function test_alias_rejected()

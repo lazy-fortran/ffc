@@ -153,24 +153,12 @@ contains
                     'integer, real, and logical element kinds', error_msg)
                 return
             end if
-            if (rank == 3 .and. node%is_target) then
-                call unsupported_feature_error('allocatable declaration', &
-                    node%line, node%column, 'rank-3 allocatable TARGET is not '// &
-                    'supported by the owner descriptor path', error_msg)
-                return
-            end if
             if (rank == 4 .and. value_kind /= VALUE_I32 .and. &
                 value_kind /= VALUE_F32 .and. value_kind /= VALUE_F64 .and. &
                 value_kind /= VALUE_LOGICAL) then
                 call unsupported_feature_error('allocatable declaration', &
                     node%line, node%column, 'rank-4 allocatables support only '// &
                     'integer, real, and logical element kinds', error_msg)
-                return
-            end if
-            if (rank == 4 .and. node%is_target) then
-                call unsupported_feature_error('allocatable declaration', &
-                    node%line, node%column, 'rank-4 allocatable TARGET is not '// &
-                    'supported by the owner descriptor path', error_msg)
                 return
             end if
         end if
@@ -3951,6 +3939,52 @@ contains
         is_ref = (nargs == rank)
     end function is_declared_array_element_ref
 
+    subroutine descriptor_pointer_element_address(arena, node, symbol_index, &
+                                                  context, element_address, &
+                                                  error_msg)
+        ! A pointer may view a strided section, so its element address is
+        ! base + sum over dimensions of (subscript - lower) * byte stride.
+        type(ast_arena_t), intent(in) :: arena
+        type(call_or_subscript_node), intent(in) :: node
+        integer, intent(in) :: symbol_index
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: element_address
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: descriptor, base, subscript, wide, lower, &
+                                   stride, offset, term, total
+        integer :: d
+
+        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
+        if (.not. emit_ptr_load(context%session, descriptor, base, error_msg)) &
+            return
+        total = i64_immediate(context%session, 0_c_int64_t)
+        do d = 1, size(node%arg_indices)
+            call validate_i32_array_subscript(arena, node%arg_indices(d), context, &
+                                              error_msg)
+            if (len_trim(error_msg) > 0) return
+            call lower_i32_expression(arena, node%arg_indices(d), context, &
+                                      subscript, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_liric_i32_to_i64(context%session, subscript, wide, &
+                    error_msg, sign_extend=.true.)) return
+            call emit_alloc_desc_load_lower(context, descriptor, d, lower, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_i64_load_at(context%session, descriptor, &
+                    alloc_desc_dim_offset(d, int(ARRAY_DIMENSION_STRIDE_OFFSET, &
+                        c_int64_t)), stride, error_msg)) return
+            if (.not. emit_i64_binary(context%session, LR_OP_SUB, wide, lower, &
+                    offset, error_msg)) return
+            if (.not. emit_i64_binary(context%session, LR_OP_MUL, offset, stride, &
+                    term, error_msg)) return
+            offset = total
+            if (.not. emit_i64_binary(context%session, LR_OP_ADD, offset, term, &
+                    total, error_msg)) return
+        end do
+        if (.not. emit_ptr_offset_dyn(context%session, base, total, &
+                element_address, error_msg)) return
+        call set_empty(error_msg)
+    end subroutine descriptor_pointer_element_address
+
     subroutine lower_allocatable_element_address(arena, node, symbol_index, &
                                                  context, element_address, error_msg)
         ! Runtime element address for a rank-1/rank-2/rank-3/rank-4 intrinsic allocatable.
@@ -3989,6 +4023,11 @@ contains
             call unsupported_feature_error('allocatable element access', node%line, &
                 node%column, 'subscript count does not match allocatable rank', &
                 error_msg)
+            return
+        end if
+        if (context%symbols(symbol_index)%is_pointer) then
+            call descriptor_pointer_element_address(arena, node, symbol_index, &
+                context, element_address, error_msg)
             return
         end if
 
