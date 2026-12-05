@@ -6145,6 +6145,27 @@ contains
                                        trim(detail), error_msg)
     end subroutine unsupported_array_subscript
 
+    subroutine unsupported_expression_node(arena, node_index, kind_text, &
+                                           error_msg)
+        !! An expression node the lowering for kind_text does not handle,
+        !! named by its AST node type and located in the source.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        character(len=*), intent(in) :: kind_text
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: node_type
+
+        node_type = 'expression'
+        if (node_exists(arena, node_index)) then
+            if (allocated(arena%entries(node_index)%node_type)) &
+                node_type = arena%entries(node_index)%node_type
+        end if
+        call unsupported_feature_error(trim(kind_text)//' expression', &
+            get_node_line(arena, node_index), get_node_column(arena, node_index), &
+            'direct LIRIC session cannot lower a '//trim(node_type)//' node as '// &
+            'a '//trim(kind_text)//' value', error_msg)
+    end subroutine unsupported_expression_node
+
     ! Array-valued LBOUND/UBOUND inquiries return one bound per dimension.
     ! The scalar expression lowerers intentionally reject an array-valued
     ! actual, so assignment lowering handles the shape-only result here.
