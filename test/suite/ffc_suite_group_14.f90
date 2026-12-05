@@ -1,4 +1,6 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_runtime_fixed_character_compiler, only: &
+        case_test_session_runtime_fixed_character_compiler
     use ffc_case_test_session_runtime_format_compiler, only: &
         case_test_session_runtime_format_compiler
     use ffc_case_7f5152b0a55651ce7b58b5e4, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_14
         case_test_session_select_type_runtime_compiler
     use ffc_case_test_session_select_type_trailing_compiler, only: &
         case_test_session_select_type_trailing_compiler
-    use ffc_case_test_session_selected_kind_compiler, only: &
-        case_test_session_selected_kind_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_runtime_fixed_character_compiler")
+            call case_test_session_runtime_fixed_character_compiler()
         case ("test_session_runtime_format_compiler")
             call case_test_session_runtime_format_compiler()
         case ("test_session_runtime_length_expression_character_result_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_select_type_runtime_compiler()
         case ("test_session_select_type_trailing_compiler")
             call case_test_session_select_type_trailing_compiler()
-        case ("test_session_selected_kind_compiler")
-            call case_test_session_selected_kind_compiler()
         case default
             matched = .false.
         end select

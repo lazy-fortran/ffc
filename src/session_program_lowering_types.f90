@@ -952,6 +952,17 @@ module session_program_lowering_types
         integer :: explicit_decl_count = 0
     end type lowering_context_t
 
+    type, public :: index_loop_t
+        !! A counted loop over a zero-based default-integer index,
+        !! 0 <= index < count, opened by begin_index_loop and closed by
+        !! end_index_loop.
+        type(lr_operand_desc_t) :: index
+        integer(c_int32_t) :: header_block = 0_c_int32_t
+        integer(c_int32_t) :: latch_block = 0_c_int32_t
+        integer(c_int32_t) :: exit_block = 0_c_int32_t
+        integer(c_int32_t) :: index_vreg = 0_c_int32_t
+    end type index_loop_t
+
     type, public :: branch_result_t
         type(symbol_t), allocatable :: symbols(:)
         integer :: symbol_count = 0

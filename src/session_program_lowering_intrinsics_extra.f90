@@ -672,40 +672,8 @@ contains
         character(len=*), intent(in) :: reduction
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: elem, cond, next
-        integer :: i, opcode
 
-        call set_empty(error_msg)
-        if (context%symbols(sym)%has_runtime_dim_size(1)) then
-            call lower_runtime_reduction(context, sym, reduction, value, error_msg)
-            return
-        end if
-        select case (reduction)
-        case ('count')
-            opcode = LR_OP_ADD
-            value = i32_immediate(context%session, 0_c_int64_t)
-        case ('any')
-            opcode = LR_OP_OR
-            value = i32_immediate(context%session, 0_c_int64_t)
-        case default
-            opcode = LR_OP_AND
-            value = i32_immediate(context%session, 1_c_int64_t)
-        end select
-        do i = 0, context%symbols(sym)%array_size - 1
-            call load_array_linear_element(context, sym, int(i, c_int64_t), &
-                                           elem, error_msg)
-            if (len_trim(error_msg) > 0) return
-            if (reduction == 'all') then
-                ! Normalise to 0/1 so AND of any nonzero .true. is 1.
-                if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, elem, &
-                        i32_immediate(context%session, 0_c_int64_t), cond, &
-                        error_msg)) return
-                elem = cond
-            end if
-            if (.not. emit_i32_binary(context%session, opcode, value, elem, &
-                                      next, error_msg)) return
-            value = next
-        end do
+        call lower_runtime_reduction(context, sym, reduction, value, error_msg)
     end subroutine reduce_logical_array
 
     ! any(mask): 1 if any element nonzero, else 0.

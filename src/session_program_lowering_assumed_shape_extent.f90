@@ -716,25 +716,18 @@ contains
 
     subroutine lower_runtime_reduction(context, source_index, reduction_name, &
                                        value, error_msg)
-        ! Runtime reductions admit rank-4 runtime arrays, including logical
-        ! reductions. Every admitted case walks
-        ! one genuine LIRIC loop over the contiguous column-major count. The loop
-        ! counter uses the reserved-backedge-vreg PHI technique of a counted DO;
-        ! the accumulator lives in a stack slot so the element kinds share one
-        ! loop shape.
+        ! One LIRIC loop over the contiguous column-major element count, for
+        ! arrays of constant or run-time shape up to rank 7, including logical
+        ! reductions. The accumulator lives in a stack slot so the element
+        ! kinds share one loop shape.
         type(lowering_context_t), intent(inout) :: context
         integer, intent(in) :: source_index
         character(len=*), intent(in) :: reduction_name
         type(lr_operand_desc_t), intent(out) :: value
         character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: extent, next_extent, accumulator, zero
-        type(lr_operand_desc_t) :: dim_extent
-        type(lr_operand_desc_t) :: entry_idx, header_idx, backedge_idx
-        type(lr_operand_desc_t) :: condition, element, next_idx
-        integer(c_int32_t) :: entry_block, header_block, body_block, &
-                              latch_block, exit_block
-        integer(c_int32_t) :: idx_vreg
-        integer :: value_kind, dim
+        type(lr_operand_desc_t) :: count, accumulator, zero, element
+        type(index_loop_t) :: loop
+        integer :: value_kind
 
         value_kind = context%symbols(source_index)%value_kind
         if (trim(reduction_name) == 'norm2' .and. &
@@ -749,88 +742,23 @@ contains
                 ' over runtime-extent arrays supports rank-1 through rank-7 only'
             return
         end if
-        call read_runtime_dim_extent(context, source_index, 1, extent, &
-                                     error_msg)
+        call array_element_count_i32(context, source_index, count, error_msg)
         if (len_trim(error_msg) > 0) return
-        do dim = 2, context%symbols(source_index)%array_rank
-            if (.not. (context%symbols(source_index)%has_runtime_descriptor &
-                      .or. context%symbols(source_index)%has_runtime_dim_size(dim))) then
-                if (dim == 2) then
-                    error_msg = trim(reduction_name)// &
-                        ' is missing the second array extent'
-                else
-                    error_msg = trim(reduction_name)//' is missing an array extent'
-                end if
-                return
-            end if
-            call read_runtime_dim_extent(context, source_index, dim, &
-                                         dim_extent, error_msg)
-            if (len_trim(error_msg) > 0) return
-            if (.not. emit_i32_binary(context%session, LR_OP_MUL, extent, &
-                    dim_extent, next_extent, error_msg)) return
-            extent = next_extent
-        end do
 
         call runtime_reduction_accumulator_slot(context, value_kind, &
             reduction_name, accumulator, zero, error_msg)
         if (len_trim(error_msg) > 0) return
         value = zero
-
-        entry_idx = i32_immediate(context%session, 0_c_int64_t)
-        entry_block = context%current_block_id
-
-        header_block = create_liric_block(context%session)
-        body_block = create_liric_block(context%session)
-        latch_block = create_liric_block(context%session)
-        exit_block = create_liric_block(context%session)
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, header_block, error_msg)) return
-        context%current_block_id = header_block
-        context%current_block_terminated = .false.
-
-        idx_vreg = reserve_i32_vreg(context%session)
-        if (idx_vreg == 0_c_int32_t) idx_vreg = reserve_i32_vreg(context%session)
-        if (idx_vreg <= 0_c_int32_t) then
-            error_msg = 'LIRIC could not reserve a positive backedge vreg'
-            return
-        end if
-        backedge_idx = i32_vreg(context%session, idx_vreg)
-
-        if (.not. emit_liric_i32_phi(context%session, entry_idx, entry_block, &
-                backedge_idx, latch_block, header_idx, error_msg)) return
-
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, header_idx, &
-                extent, condition, error_msg)) return
-        if (.not. emit_liric_condbr(context%session, condition, body_block, &
-                exit_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, body_block, error_msg)) return
-        context%current_block_id = body_block
-        context%current_block_terminated = .false.
-        ! Runtime automatic arrays and descriptor-bound dummies carry a zero
-        ! static-size sentinel. Use the descriptor/stride-aware operand
-        ! loader here; the fixed-array helper would reject that sentinel even
-        ! though the counted loop already has the runtime extent.
-        call load_array_element_at_operand(context, source_index, header_idx, &
-                                            element, error_msg)
+        call begin_index_loop(context, count, loop, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call load_array_element_at_operand(context, source_index, loop%index, &
+                                           element, error_msg)
         if (len_trim(error_msg) > 0) return
         call runtime_reduction_accumulate(context, value_kind, reduction_name, &
                                           accumulator, element, error_msg)
         if (len_trim(error_msg) > 0) return
-        if (.not. emit_liric_br(context%session, latch_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, latch_block, error_msg)) return
-        context%current_block_id = latch_block
-        context%current_block_terminated = .false.
-        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, header_idx, &
-                i32_immediate(context%session, 1_c_int64_t), idx_vreg, next_idx, &
-                error_msg)) return
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, exit_block, error_msg)) return
-        context%current_block_id = exit_block
-        context%current_block_terminated = .false.
+        call end_index_loop(context, loop, error_msg)
+        if (len_trim(error_msg) > 0) return
         call runtime_sum_result(context, value_kind, reduction_name, accumulator, &
                                 value, error_msg)
     end subroutine lower_runtime_reduction
