@@ -7405,6 +7405,41 @@ module session_program_lowering_impl
             logical, intent(out) :: handled
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine try_lower_runtime_elemental_assignment
+        module subroutine lower_pointer_array_whole_assignment(arena, node, &
+                                                               target_sym, &
+                                                               context, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            type(assignment_node), intent(in) :: node
+            integer, intent(in) :: target_sym
+            type(lowering_context_t), intent(inout) :: context
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine lower_pointer_array_whole_assignment
+        module subroutine emit_pointer_section_print_items(arena, node_index, &
+                                                           context, handled, &
+                                                           error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(inout) :: context
+            logical, intent(out) :: handled
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine emit_pointer_section_print_items
+        module subroutine array_intrinsic_result_shape(arena, expr_index, &
+                                                       context, vk, rank, dims)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: expr_index
+            type(lowering_context_t), intent(in) :: context
+            integer, intent(out) :: vk, rank
+            integer, intent(out) :: dims(ARRAY_MAX_RANK)
+        end subroutine array_intrinsic_result_shape
+        module subroutine pointer_section_view(arena, node_index, context, view, &
+                                               is_view, error_msg)
+            type(ast_arena_t), intent(in) :: arena
+            integer, intent(in) :: node_index
+            type(lowering_context_t), intent(inout) :: context
+            integer, intent(out) :: view
+            logical, intent(out) :: is_view
+            character(len=:), allocatable, intent(out) :: error_msg
+        end subroutine pointer_section_view
         module subroutine try_lower_elemental_loop(arena, expr_index, &
                                                    target_sym, context, handled, &
                                                    error_msg)
@@ -7529,12 +7564,6 @@ module session_program_lowering_impl
             integer, intent(in) :: sym, vk
             character(len=:), allocatable, intent(out) :: error_msg
         end subroutine emit_runtime_local_array_print
-        module subroutine lower_runtime_alloc_i32_sum(context, sym, value, error_msg)
-            type(lowering_context_t), intent(inout) :: context
-            integer, intent(in) :: sym
-            type(lr_operand_desc_t), intent(out) :: value
-            character(len=:), allocatable, intent(out) :: error_msg
-        end subroutine lower_runtime_alloc_i32_sum
         module subroutine emit_runtime_alloc_print(context, sym, vk, error_msg)
             type(lowering_context_t), intent(inout) :: context
             integer, intent(in) :: sym, vk
@@ -13553,6 +13582,13 @@ contains
         end if
         if (symbol_index <= 0) then
             error_msg = 'assignment target was not declared: '//trim(name)
+            return
+        end if
+        if (context%symbols(symbol_index)%is_allocatable .and. &
+            context%symbols(symbol_index)%is_pointer .and. &
+            context%symbols(symbol_index)%array_rank > 0) then
+            call lower_pointer_array_whole_assignment(arena, node, symbol_index, &
+                                                      context, error_msg)
             return
         end if
         if (context%symbols(symbol_index)%is_allocatable .and. &

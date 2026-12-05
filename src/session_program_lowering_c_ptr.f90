@@ -292,6 +292,8 @@ contains
     ! shape. No pointee storage is copied.
     integer, allocatable :: extents(:)
     integer :: i, total
+    type(lr_operand_desc_t) :: descriptor
+    integer(c_int64_t) :: stride
 
     call c_f_pointer_shape_extents(arena, shape_index, extents, error_msg)
     if (len_trim(error_msg) > 0) return
@@ -305,6 +307,27 @@ contains
     end if
     if (size(extents) > ARRAY_MAX_RANK) then
         error_msg = 'C_F_POINTER SHAPE rank is not supported'
+        return
+    end if
+    if (context%symbols(symbol_index)%is_allocatable) then
+        ! A descriptor pointer records the C address and the SHAPE extents at
+        ! run time, contiguous with lower bounds 1.
+        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
+        if (.not. emit_ptr_store(context%session, ptr_value, descriptor, &
+                error_msg)) return
+        stride = allocatable_elem_size(context%symbols(symbol_index)%value_kind)
+        do i = 1, size(extents)
+            call emit_alloc_desc_set_dim(context, descriptor, i, &
+                i64_immediate(context%session, 1_c_int64_t), &
+                i64_immediate(context%session, int(extents(i), c_int64_t)), &
+                i64_immediate(context%session, stride), error_msg)
+            if (len_trim(error_msg) > 0) return
+            stride = stride * extents(i)
+        end do
+        call store_descriptor_i32(context, ARRAY_FLAG_ASSOCIATED + &
+            ARRAY_FLAG_CONTIGUOUS, descriptor, &
+            int(ARRAY_DESCRIPTOR_FLAGS_OFFSET, c_int64_t), error_msg)
+        context%symbols(symbol_index)%is_associated = .true.
         return
     end if
     total = 1

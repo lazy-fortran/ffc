@@ -243,6 +243,7 @@ contains
         type(branch_result_t), intent(in) :: then_result, else_result
         integer, intent(in) :: index
         character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: then_address, else_address
 
         call set_empty(error_msg)
         associate (then_symbol => then_result%symbols(index), &
@@ -256,14 +257,22 @@ contains
             if (same_association(then_symbol, else_symbol)) return
             if (.not. merged%is_array .and. .not. merged%is_derived .and. &
                 merged%value_kind /= VALUE_CHARACTER .and. &
-                then_symbol%is_associated .and. else_symbol%is_associated .and. &
-                then_symbol%has_address .and. else_symbol%has_address .and. &
-                same_operand(then_symbol%element_address, &
-                             else_symbol%element_address)) then
-                if (.not. emit_liric_phi(context%session, then_symbol%address, &
-                        then_result%predecessor_block_id, else_symbol%address, &
+                (then_symbol%is_associated .or. else_symbol%is_associated)) then
+                ! The target address is selected by a phi; a branch that leaves
+                ! the pointer disassociated contributes a null address.
+                then_address = null_ptr_operand(context)
+                else_address = null_ptr_operand(context)
+                if (then_symbol%is_associated .and. then_symbol%has_address) &
+                    then_address = then_symbol%address
+                if (else_symbol%is_associated .and. else_symbol%has_address) &
+                    else_address = else_symbol%address
+                if (.not. emit_liric_phi(context%session, then_address, &
+                        then_result%predecessor_block_id, else_address, &
                         else_result%predecessor_block_id, merged%address, &
                         error_msg)) return
+                merged%is_associated = .true.
+                merged%has_address = .true.
+                merged%is_reference = .true.
                 return
             end if
             call unsupported_feature_error('pointer association', 0, 0, &

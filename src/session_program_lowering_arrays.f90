@@ -3799,6 +3799,28 @@ contains
             if (handled .or. len_trim(error_msg) > 0) return
         end block
         if (.not. is_identifier(arena, array_index)) then
+            block
+                integer :: view
+                logical :: is_view
+
+                ! A section of a pointer has run-time extents.
+                call pointer_section_view(arena, array_index, context, view, &
+                                          is_view, error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (is_view) then
+                    if (dim_index > 0) then
+                        call eval_i32_constant(arena, dim_index, context, &
+                                               dim_val, error_msg)
+                        if (len_trim(error_msg) > 0) return
+                        call allocatable_descriptor_extent_i32(context, view, &
+                            int(dim_val), value, error_msg)
+                    else
+                        call array_element_count_i32(context, view, value, &
+                                                     error_msg)
+                    end if
+                    return
+                end if
+            end block
             call lower_expression_size(arena, array_index, dim_index, context, &
                                        value, error_msg)
             return
@@ -4113,8 +4135,6 @@ contains
         integer :: i
         integer :: expr_vk, expr_extent
         integer(c_int) :: predicate
-        logical :: saved_runtime_dim1, saved_runtime_dim2
-        type(lr_operand_desc_t) :: saved_runtime_extent1, saved_runtime_extent2
 
         ! Resolve the array and optional MASK actuals (positional or keyword).
         ! Blaming the arity for MASK=/DIM= is actively misleading: a user who
@@ -4252,50 +4272,14 @@ contains
         ! A 1-D allocatable reduces over its compile-time extent recorded by the
         ! preceding allocate(a(N)); the element loop loads from the descriptor.
         if (context%symbols(source_index)%is_allocatable) then
-            if (context%symbols(source_index)%array_rank == 2 .and. &
-                context%symbols(source_index)%allocatable_static_size <= 0) then
-                ! Runtime-shaped allocatables keep their extents in the
-                ! descriptor rather than in runtime_dim_size. Reuse the
-                ! descriptor-aware runtime reduction loop by lending it those
-                ! two operands for the duration of this lowering.
-                call allocatable_descriptor_extent_i32(context, source_index, 1, &
-                                                       saved_runtime_extent1, error_msg)
-                if (len_trim(error_msg) > 0) return
-                call allocatable_descriptor_extent_i32(context, source_index, 2, &
-                                                       saved_runtime_extent2, error_msg)
-                if (len_trim(error_msg) > 0) return
-                saved_runtime_dim1 = context%symbols(source_index)% &
-                    has_runtime_dim_size(1)
-                saved_runtime_dim2 = context%symbols(source_index)% &
-                    has_runtime_dim_size(2)
-                context%symbols(source_index)%has_runtime_dim_size(1) = .true.
-                context%symbols(source_index)%has_runtime_dim_size(2) = .true.
-                context%symbols(source_index)%runtime_dim_size(1) = &
-                    saved_runtime_extent1
-                context%symbols(source_index)%runtime_dim_size(2) = &
-                    saved_runtime_extent2
+            ! An allocatable or pointer of run-time extent reduces in one loop
+            ! over the element count its descriptor holds.
+            if (context%symbols(source_index)%allocatable_static_size <= 0) then
                 call lower_runtime_reduction(context, source_index, &
                                               trim(reduction_name), value, error_msg)
-                context%symbols(source_index)%has_runtime_dim_size(1) = &
-                    saved_runtime_dim1
-                context%symbols(source_index)%has_runtime_dim_size(2) = &
-                    saved_runtime_dim2
                 return
             end if
             array_size = context%symbols(source_index)%allocatable_static_size
-            if (array_size <= 0) then
-                if (trim(reduction_name) == 'sum' .and. &
-                    context%symbols(source_index)%array_rank == 1 .and. &
-                    context%symbols(source_index)%value_kind == VALUE_I32) then
-                    call lower_runtime_alloc_i32_sum(context, source_index, &
-                                                     value, error_msg)
-                    return
-                end if
-                error_msg = trim(reduction_name)// &
-                            ' requires a constant allocatable extent: '// &
-                            trim(array_name)
-                return
-            end if
         else
             if (.not. context%symbols(source_index)%is_array) then
                 error_msg = trim(reduction_name)// &

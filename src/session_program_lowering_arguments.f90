@@ -322,7 +322,11 @@ contains
                 end if
                 if (.not. actual_is_whole_array(arena, arg_indices(i), context) .and. &
                     .not. actual_is_array_expression(arena, arg_indices(i), context)) then
-                    if (actual_is_allocatable_array(arena, arg_indices(i), context)) then
+                    if (actual_is_pointer(arena, arg_indices(i), context)) then
+                        error_msg = 'unsupported class(*) assumed-shape actual in '// &
+                            trim(callee_name)//': pointer/target ownership is refused'
+                    else if (actual_is_allocatable_array(arena, arg_indices(i), &
+                                                         context)) then
                         error_msg = 'unsupported class(*) assumed-shape actual in '// &
                             trim(callee_name)//': allocatable ownership is refused'
                     else

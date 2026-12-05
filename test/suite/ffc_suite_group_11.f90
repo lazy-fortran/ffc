@@ -33,6 +33,8 @@ module ffc_suite_group_11
         case_test_session_pointer_associated2_compiler
     use ffc_case_6060197a4bcf6129f05a0604, only: &
         case_test_session_pointer_derived_component_rank234_compiler
+    use ffc_case_test_session_pointer_descriptor_compiler, only: &
+        case_test_session_pointer_descriptor_compiler
     use ffc_case_test_session_pointer_function_result_compiler, only: &
         case_test_session_pointer_function_result_compiler
     use ffc_case_test_session_pointer_intent_in_target_arg_compiler, only: &
@@ -109,6 +111,8 @@ contains
             call case_test_session_pointer_associated2_compiler()
         case ("test_session_pointer_derived_component_rank234_compiler")
             call case_test_session_pointer_derived_component_rank234_compiler()
+        case ("test_session_pointer_descriptor_compiler")
+            call case_test_session_pointer_descriptor_compiler()
         case ("test_session_pointer_function_result_compiler")
             call case_test_session_pointer_function_result_compiler()
         case ("test_session_pointer_intent_in_target_arg_compiler")

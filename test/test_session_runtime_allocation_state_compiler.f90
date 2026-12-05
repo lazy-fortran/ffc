@@ -10,8 +10,7 @@ module ffc_case_test_session_runtime_allocation_state_compiler
 end module ffc_case_test_session_runtime_allocation_state_compiler
 
 subroutine case_test_session_runtime_allocation_state_compiler()
-    use ffc_test_support, only: expect_output_matches_gfortran, &
-        expect_error_contains, scratch_path
+    use ffc_test_support, only: expect_output_matches_gfortran
     implicit none
     save
 
@@ -100,8 +99,8 @@ contains
     end function test_scalar_pointer_branches
 
     logical function test_pointer_loop_refused()
-        ! Until pointers carry run-time association (#950), a pointer whose
-        ! association changes inside a loop is refused, not miscompiled.
+        ! A pointer array carries its association in a descriptor, so
+        ! reassociation inside a loop takes effect each iteration (#950).
         character(len=*), parameter :: source = &
             'program pointer_loop'//new_line('a')// &
             '    implicit none'//new_line('a')// &
@@ -116,8 +115,8 @@ contains
             '    end do'//new_line('a')// &
             'end program pointer_loop'
 
-        test_pointer_loop_refused = expect_error_contains(source, &
-            'pointer association', scratch_path('ffc_runtime_state_pointer_loop'))
+        test_pointer_loop_refused = expect_output_matches_gfortran(source, &
+            'runtime_allocation_state_04')
     end function test_pointer_loop_refused
 
 end subroutine case_test_session_runtime_allocation_state_compiler
