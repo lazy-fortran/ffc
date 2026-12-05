@@ -1,4 +1,6 @@
 module ffc_suite_group_16
+    use ffc_case_test_session_transfer_descriptor_compiler, only: &
+        case_test_session_transfer_descriptor_compiler
     use ffc_case_test_session_transfer_scalar_compiler, only: &
         case_test_session_transfer_scalar_compiler
     use ffc_case_test_session_type_bound_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_16
         case_test_session_whole_array_ops_compiler
     use ffc_case_test_session_whole_array_print_loop_compiler, only: &
         case_test_session_whole_array_print_loop_compiler
-    use ffc_case_test_session_write_stdout_compiler, only: &
-        case_test_session_write_stdout_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_transfer_descriptor_compiler")
+            call case_test_session_transfer_descriptor_compiler()
         case ("test_session_transfer_scalar_compiler")
             call case_test_session_transfer_scalar_compiler()
         case ("test_session_type_bound_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_whole_array_ops_compiler()
         case ("test_session_whole_array_print_loop_compiler")
             call case_test_session_whole_array_print_loop_compiler()
-        case ("test_session_write_stdout_compiler")
-            call case_test_session_write_stdout_compiler()
         case default
             matched = .false.
         end select

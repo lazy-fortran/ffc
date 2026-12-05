@@ -1,4 +1,6 @@
 module ffc_suite_group_05
+    use ffc_case_test_session_complex_literal_compiler, only: &
+        case_test_session_complex_literal_compiler
     use ffc_case_test_session_complex_real_mixed_compiler, only: &
         case_test_session_complex_real_mixed_compiler
     use ffc_case_test_session_component_actual_reference_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_05
         case_test_session_derived_component_index_rank34_compiler
     use ffc_case_test_session_derived_component_section_rank34_compiler, only: &
         case_test_session_derived_component_section_rank34_compiler
-    use ffc_case_test_session_derived_constructor_compiler, only: &
-        case_test_session_derived_constructor_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_complex_literal_compiler")
+            call case_test_session_complex_literal_compiler()
         case ("test_session_complex_real_mixed_compiler")
             call case_test_session_complex_real_mixed_compiler()
         case ("test_session_component_actual_reference_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_derived_component_index_rank34_compiler()
         case ("test_session_derived_component_section_rank34_compiler")
             call case_test_session_derived_component_section_rank34_compiler()
-        case ("test_session_derived_constructor_compiler")
-            call case_test_session_derived_constructor_compiler()
         case default
             matched = .false.
         end select

@@ -1,4 +1,6 @@
 module ffc_suite_group_04
+    use ffc_case_test_session_character_function_result_compiler, only: &
+        case_test_session_character_function_result_compiler
     use ffc_case_test_session_character_intrinsics_compiler, only: &
         case_test_session_character_intrinsics_compiler
     use ffc_case_test_session_character_length_runtime_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_04
         case_test_session_complex_function_result_compiler
     use ffc_case_test_session_complex_intrinsics_compiler, only: &
         case_test_session_complex_intrinsics_compiler
-    use ffc_case_test_session_complex_literal_compiler, only: &
-        case_test_session_complex_literal_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_character_function_result_compiler")
+            call case_test_session_character_function_result_compiler()
         case ("test_session_character_intrinsics_compiler")
             call case_test_session_character_intrinsics_compiler()
         case ("test_session_character_length_runtime_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_complex_function_result_compiler()
         case ("test_session_complex_intrinsics_compiler")
             call case_test_session_complex_intrinsics_compiler()
-        case ("test_session_complex_literal_compiler")
-            call case_test_session_complex_literal_compiler()
         case default
             matched = .false.
         end select

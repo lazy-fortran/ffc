@@ -1,4 +1,6 @@
 module ffc_suite_group_03
+    use ffc_case_test_session_assumed_rank_select_rank3_compiler, only: &
+        case_test_session_assumed_rank_select_rank3_compiler
     use ffc_case_test_session_assumed_rank_select_rank4_compiler, only: &
         case_test_session_assumed_rank_select_rank4_compiler
     use ffc_case_test_session_assumed_rank_select_rank_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_03
         case_test_session_character_array_rank34_compiler
     use ffc_case_test_session_character_fixed_ops_compiler, only: &
         case_test_session_character_fixed_ops_compiler
-    use ffc_case_test_session_character_function_result_compiler, only: &
-        case_test_session_character_function_result_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_assumed_rank_select_rank3_compiler")
+            call case_test_session_assumed_rank_select_rank3_compiler()
         case ("test_session_assumed_rank_select_rank4_compiler")
             call case_test_session_assumed_rank_select_rank4_compiler()
         case ("test_session_assumed_rank_select_rank_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_character_array_rank34_compiler()
         case ("test_session_character_fixed_ops_compiler")
             call case_test_session_character_fixed_ops_compiler()
-        case ("test_session_character_function_result_compiler")
-            call case_test_session_character_function_result_compiler()
         case default
             matched = .false.
         end select

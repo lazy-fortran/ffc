@@ -1,4 +1,6 @@
 module ffc_suite_group_10
+    use ffc_case_test_session_mask_reduction_compiler, only: &
+        case_test_session_mask_reduction_compiler
     use ffc_case_test_session_matmul_mixed_kinds_compiler, only: &
         case_test_session_matmul_mixed_kinds_compiler
     use ffc_case_test_session_matmul_rank34_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_10
         case_test_session_nested_character_substring_compiler
     use ffc_case_test_session_nested_do_tail_compiler, only: &
         case_test_session_nested_do_tail_compiler
-    use ffc_case_test_session_nested_implied_do_compiler, only: &
-        case_test_session_nested_implied_do_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_mask_reduction_compiler")
+            call case_test_session_mask_reduction_compiler()
         case ("test_session_matmul_mixed_kinds_compiler")
             call case_test_session_matmul_mixed_kinds_compiler()
         case ("test_session_matmul_rank34_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_nested_character_substring_compiler()
         case ("test_session_nested_do_tail_compiler")
             call case_test_session_nested_do_tail_compiler()
-        case ("test_session_nested_implied_do_compiler")
-            call case_test_session_nested_implied_do_compiler()
         case default
             matched = .false.
         end select
