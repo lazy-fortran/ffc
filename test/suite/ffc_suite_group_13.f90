@@ -63,8 +63,6 @@ module ffc_suite_group_13
         case_test_session_runtime_bound_array_compiler
     use ffc_case_test_session_runtime_character_result_compiler, only: &
         case_test_session_runtime_character_result_compiler
-    use ffc_case_test_session_runtime_count_compiler, only: &
-        case_test_session_runtime_count_compiler
     implicit none
     private
     public :: run_group
@@ -139,8 +137,6 @@ contains
             call case_test_session_runtime_bound_array_compiler()
         case ("test_session_runtime_character_result_compiler")
             call case_test_session_runtime_character_result_compiler()
-        case ("test_session_runtime_count_compiler")
-            call case_test_session_runtime_count_compiler()
         case default
             matched = .false.
         end select
