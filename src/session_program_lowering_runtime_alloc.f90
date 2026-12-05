@@ -59,6 +59,16 @@ contains
         character(len=:), allocatable, intent(out) :: error_msg
         type(lr_operand_desc_t) :: descriptor, data_ptr, idx64, off64, addr
 
+        if (context%symbols(sym)%is_pointer) then
+            ! A pointer may view a strided section.
+            call lower_runtime_descriptor_array_element_address(context, sym, &
+                index_i32, addr, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_allocatable_element_load(context, vk, addr, value, &
+                    error_msg)) return
+            call set_empty(error_msg)
+            return
+        end if
         descriptor = context%symbols(sym)%allocatable_descriptor_address
         if (.not. emit_ptr_load(context%session, descriptor, data_ptr, error_msg)) &
             return
@@ -73,81 +83,6 @@ contains
                 error_msg)) return
         call set_empty(error_msg)
     end subroutine load_alloc_element_runtime
-
-    subroutine lower_runtime_alloc_i32_sum(context, sym, value, error_msg)
-        ! sum(a) over a rank-1 integer allocatable whose extent is only known at
-        ! runtime. Walks a counted LIRIC loop reading the descriptor extent and
-        ! each element, mirroring lower_runtime_sum's backedge-PHI shape.
-        type(lowering_context_t), intent(inout) :: context
-        integer, intent(in) :: sym
-        type(lr_operand_desc_t), intent(out) :: value
-        character(len=:), allocatable, intent(out) :: error_msg
-        type(lr_operand_desc_t) :: extent, entry_acc, entry_idx
-        type(lr_operand_desc_t) :: header_acc, header_idx, backedge_acc, backedge_idx
-        type(lr_operand_desc_t) :: condition, element, next_acc, next_idx
-        integer(c_int32_t) :: entry_block, header_block, body_block, &
-                              latch_block, exit_block, acc_vreg, idx_vreg
-
-        value = i32_immediate(context%session, 0_c_int64_t)
-        call alloc_runtime_extent_i32(context, sym, extent, error_msg)
-        if (len_trim(error_msg) > 0) return
-        entry_acc = i32_immediate(context%session, 0_c_int64_t)
-        entry_idx = i32_immediate(context%session, 0_c_int64_t)
-        entry_block = context%current_block_id
-        header_block = create_liric_block(context%session)
-        body_block = create_liric_block(context%session)
-        latch_block = create_liric_block(context%session)
-        exit_block = create_liric_block(context%session)
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, header_block, error_msg)) return
-        context%current_block_id = header_block
-        context%current_block_terminated = .false.
-        acc_vreg = reserve_i32_vreg(context%session)
-        if (acc_vreg == 0_c_int32_t) acc_vreg = reserve_i32_vreg(context%session)
-        idx_vreg = reserve_i32_vreg(context%session)
-        if (idx_vreg == 0_c_int32_t) idx_vreg = reserve_i32_vreg(context%session)
-        if (acc_vreg <= 0_c_int32_t .or. idx_vreg <= 0_c_int32_t) then
-            error_msg = 'LIRIC could not reserve a positive backedge vreg'
-            return
-        end if
-        backedge_acc = i32_vreg(context%session, acc_vreg)
-        backedge_idx = i32_vreg(context%session, idx_vreg)
-        if (.not. emit_liric_i32_phi(context%session, entry_acc, entry_block, &
-                backedge_acc, latch_block, header_acc, error_msg)) return
-        if (.not. emit_liric_i32_phi(context%session, entry_idx, entry_block, &
-                backedge_idx, latch_block, header_idx, error_msg)) return
-        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, header_idx, &
-                extent, condition, error_msg)) return
-        if (.not. emit_liric_condbr(context%session, condition, body_block, &
-                exit_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, body_block, error_msg)) return
-        context%current_block_id = body_block
-        context%current_block_terminated = .false.
-        call load_alloc_element_runtime(context, sym, VALUE_I32, header_idx, &
-                                        element, error_msg)
-        if (len_trim(error_msg) > 0) return
-        if (.not. emit_i32_binary(context%session, LR_OP_ADD, header_acc, &
-                element, next_acc, error_msg)) return
-        if (.not. emit_liric_br(context%session, latch_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, latch_block, error_msg)) return
-        context%current_block_id = latch_block
-        context%current_block_terminated = .false.
-        if (.not. emit_i32_binary_into(context%session, LR_OP_ADD, header_idx, &
-                i32_immediate(context%session, 1_c_int64_t), idx_vreg, next_idx, &
-                error_msg)) return
-        if (.not. emit_i32_copy_to(context%session, next_acc, acc_vreg, &
-                backedge_acc, error_msg)) return
-        if (.not. emit_liric_br(context%session, header_block, error_msg)) return
-
-        if (.not. set_liric_block(context%session, exit_block, error_msg)) return
-        context%current_block_id = exit_block
-        context%current_block_terminated = .false.
-        value = header_acc
-        call set_empty(error_msg)
-    end subroutine lower_runtime_alloc_i32_sum
 
     subroutine alloc_component_extent_i32(context, desc_addr, extent_i32, error_msg)
         ! i32 element extent of a rank-1 allocatable array component read from the
@@ -194,7 +129,7 @@ contains
     subroutine lower_alloc_component_i32_sum(context, desc_addr, value, error_msg)
         ! sum(obj%v) over a rank-1 integer allocatable array component: a counted
         ! LIRIC loop reading the descriptor extent and each element, mirroring
-        ! lower_runtime_alloc_i32_sum's backedge-PHI shape.
+        ! the counted-loop backedge-PHI shape.
         type(lowering_context_t), intent(inout) :: context
         type(lr_operand_desc_t), intent(in) :: desc_addr
         type(lr_operand_desc_t), intent(out) :: value

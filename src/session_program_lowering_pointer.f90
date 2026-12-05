@@ -321,7 +321,15 @@ contains
         integer :: dim_count, array_lower_bound, array_size, i
 
         if (node%is_allocatable) then
-            call unsupported_pointer_target_array(node, error_msg)
+            ! An ALLOCATABLE, TARGET array is an ordinary allocatable whose
+            ! descriptor pointers may borrow.
+            if (node%is_pointer) then
+                call unsupported_pointer_target_array(node, error_msg)
+                return
+            end if
+            call lower_allocatable_declaration(node, context, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call mark_targets(node, context)
             return
         end if
         dim_count = 0
@@ -345,13 +353,17 @@ contains
         if (node%is_pointer .and. declaration_is_assumed_shape(node, context)) then
             if (node%is_multi_declaration .and. allocated(node%var_names)) then
                 do i = 1, size(node%var_names)
-                    call define_pointer_array_stub(context, node%var_names(i), &
-                                                   value_kind, dim_count, error_msg)
+                    call define_pointer_array(context, node%var_names(i), &
+                                              value_kind, dim_count, error_msg)
                     if (len_trim(error_msg) > 0) return
                 end do
             else if (allocated(node%var_name)) then
-                call define_pointer_array_stub(context, node%var_name, &
-                                               value_kind, dim_count, error_msg)
+                call define_pointer_array(context, node%var_name, &
+                                          value_kind, dim_count, error_msg)
+                if (len_trim(error_msg) > 0) return
+                i = find_symbol_compat(context, node%var_name)
+                if (i > 0) context%symbols(i)%is_contiguous_pointer = &
+                    node%is_contiguous
             else
                 error_msg = 'pointer array declaration did not expose a name'
             end if
@@ -383,6 +395,22 @@ contains
             error_msg = 'target array declaration did not expose a name'
         end if
     end subroutine lower_pointer_target_array
+
+    subroutine mark_targets(node, context)
+        type(declaration_node), intent(in) :: node
+        type(lowering_context_t), intent(inout) :: context
+        integer :: i, idx
+
+        if (node%is_multi_declaration .and. allocated(node%var_names)) then
+            do i = 1, size(node%var_names)
+                idx = find_symbol_compat(context, node%var_names(i))
+                if (idx > 0) context%symbols(idx)%is_target = .true.
+            end do
+        else if (allocated(node%var_name)) then
+            idx = find_symbol_compat(context, node%var_name)
+            if (idx > 0) context%symbols(idx)%is_target = .true.
+        end if
+    end subroutine mark_targets
 
     subroutine unsupported_pointer_target_array(node, error_msg)
         type(declaration_node), intent(in) :: node
@@ -430,6 +458,424 @@ contains
         end if
         context%symbols(index)%has_address = .true.
     end subroutine define_target_array_symbol
+
+    subroutine define_pointer_array(context, name, value_kind, rank, error_msg)
+        ! A local deferred-shape pointer array owns a descriptor, so its
+        ! association is run-time state: p => t, ALLOCATE and NULLIFY write
+        ! the descriptor, and every access reads it (#950). A dummy that was
+        ! registered at entry keeps the stub path.
+        type(lowering_context_t), intent(inout) :: context
+        character(len=*), intent(in) :: name
+        integer, intent(in) :: value_kind
+        integer, intent(in) :: rank
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: idx
+
+        idx = find_symbol_compat(context, name)
+        select case (value_kind)
+        case (VALUE_I32, VALUE_I64, VALUE_F32, VALUE_F64, VALUE_LOGICAL)
+        case default
+            idx = -1
+        end select
+        if (idx > 0) then
+            ! A pointer dummy received the actual's canonical descriptor and
+            ! becomes a descriptor pointer on it, so association changes in
+            ! the callee reach the caller's pointer.
+            if (context%symbols(idx)%is_parameter .and. &
+                context%symbols(idx)%has_runtime_descriptor) then
+                context%symbols(idx)%allocatable_descriptor_address = &
+                    context%symbols(idx)%runtime_descriptor_address
+                context%symbols(idx)%has_runtime_descriptor = .false.
+                context%symbols(idx)%has_runtime_dim_size = .false.
+                context%symbols(idx)%has_runtime_array_stride = .false.
+                context%symbols(idx)%is_assumed_shape_dummy = .false.
+                context%symbols(idx)%is_allocatable = .true.
+                context%symbols(idx)%is_pointer = .true.
+                context%symbols(idx)%is_array = .true.
+                context%symbols(idx)%array_rank = rank
+                context%symbols(idx)%value_kind = value_kind
+                context%symbols(idx)%allocatable_static_size = 0
+                context%symbols(idx)%array_lower_bound = 1
+                context%symbols(idx)%array_dim_lowers(1:rank) = 1
+                context%symbols(idx)%may_view_section = .true.
+                context%symbols(idx)%is_associated = .true.
+                call set_empty(error_msg)
+                return
+            end if
+        end if
+        if (idx /= 0) then
+            call define_pointer_array_stub(context, name, value_kind, rank, &
+                                           error_msg)
+            return
+        end if
+        call declare_allocatable(context, name, rank, value_kind, error_msg)
+        if (len_trim(error_msg) > 0) return
+        idx = find_symbol_compat(context, name)
+        context%symbols(idx)%is_pointer = .true.
+        context%symbols(idx)%is_associated = .false.
+        context%symbols(idx)%allocatable_static_size = 0
+    end subroutine define_pointer_array
+
+    logical function is_descriptor_pointer(context, sym) result(is_desc)
+        type(lowering_context_t), intent(in) :: context
+        integer, intent(in) :: sym
+
+        is_desc = .false.
+        if (sym <= 0) return
+        is_desc = context%symbols(sym)%is_pointer .and. &
+                  context%symbols(sym)%is_allocatable .and. &
+                  context%symbols(sym)%is_array .and. &
+                  .not. context%symbols(sym)%is_proc_pointer
+    end function is_descriptor_pointer
+
+    subroutine associate_descriptor_pointer(arena, node, ptr, context, error_msg)
+        ! p => t and p(lo:hi) => t for a descriptor pointer: write the target's
+        ! base address, bounds and byte strides into p's descriptor at run
+        ! time. Only contiguous targets are accepted until element access reads
+        ! strides.
+        type(ast_arena_t), intent(in) :: arena
+        type(pointer_assignment_node), intent(in) :: node
+        integer, intent(in) :: ptr
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: descriptor, base, lowers(7), extents(7), strides(7)
+        type(lr_operand_desc_t) :: value, one
+        integer :: rank, d, remap_dims
+        integer :: remap_lo(7), remap_hi(7)
+
+        call set_empty(error_msg)
+        descriptor = context%symbols(ptr)%allocatable_descriptor_address
+        rank = context%symbols(ptr)%array_rank
+        context%symbols(ptr)%allocatable_static_size = 0
+        call check_pointer_object(arena, node, ptr, context, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (pointer_target_is_null(arena, node%target_index)) then
+            if (.not. emit_ptr_store(context%session, null_ptr_operand(context), &
+                    descriptor, error_msg)) return
+            call store_descriptor_i32(context, 0_c_int32_t, descriptor, &
+                int(ARRAY_DESCRIPTOR_FLAGS_OFFSET, c_int64_t), error_msg)
+            context%symbols(ptr)%is_associated = .false.
+            return
+        end if
+        call pointer_remap_bounds(arena, node%pointer_index, remap_dims, remap_lo, &
+                                  remap_hi)
+        call pointer_target_view(arena, node%target_index, rank, context, base, &
+                                    lowers, extents, strides, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. is_identifier(arena, node%target_index)) &
+            context%symbols(ptr)%may_view_section = .true.
+        if (target_value_kind(arena, node%target_index, context) /= &
+            context%symbols(ptr)%value_kind) then
+            error_msg = 'pointer and target array element kinds do not match'
+            return
+        end if
+        one = i64_immediate(context%session, 1_c_int64_t)
+        if (remap_dims > 0) then
+            if (remap_dims /= rank) then
+                error_msg = 'pointer bounds remapping must give every dimension'
+                return
+            end if
+            ! A lower-bounds spec keeps the target's extents; a remapping
+            ! list gives extents too, over the target's contiguous storage.
+            do d = 1, rank
+                call lower_bound_i64(remap_lo(d), lowers(d))
+                if (len_trim(error_msg) > 0) return
+                if (remap_hi(d) > 0) then
+                    call lower_bound_i64(remap_hi(d), value)
+                    if (len_trim(error_msg) > 0) return
+                    if (.not. emit_i64_binary(context%session, LR_OP_SUB, value, &
+                            lowers(d), extents(d), error_msg)) return
+                    value = extents(d)
+                    if (.not. emit_i64_binary(context%session, LR_OP_ADD, value, &
+                            one, extents(d), error_msg)) return
+                    if (d > 1) then
+                        if (.not. emit_i64_binary(context%session, LR_OP_MUL, &
+                                strides(d - 1), extents(d - 1), strides(d), &
+                                error_msg)) return
+                    end if
+                end if
+            end do
+        end if
+        if (.not. emit_ptr_store(context%session, base, descriptor, error_msg)) &
+            return
+        do d = 1, rank
+            call emit_alloc_desc_set_dim(context, descriptor, d, lowers(d), &
+                                         extents(d), strides(d), error_msg)
+            if (len_trim(error_msg) > 0) return
+        end do
+        call store_descriptor_i32(context, ARRAY_FLAG_ASSOCIATED + &
+            ARRAY_FLAG_CONTIGUOUS, descriptor, &
+            int(ARRAY_DESCRIPTOR_FLAGS_OFFSET, c_int64_t), error_msg)
+        context%symbols(ptr)%is_associated = .true.
+
+    contains
+
+        subroutine lower_bound_i64(expr_index, bound)
+            integer, intent(in) :: expr_index
+            type(lr_operand_desc_t), intent(out) :: bound
+            type(lr_operand_desc_t) :: narrow
+
+            call lower_i32_expression(arena, expr_index, context, narrow, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_liric_i32_to_i64(context%session, narrow, bound, &
+                    error_msg)) return
+        end subroutine lower_bound_i64
+    end subroutine associate_descriptor_pointer
+
+    integer function target_value_kind(arena, target_index, context) result(kind)
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: target_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: name
+        integer :: t
+
+        kind = 0
+        if (node_exists(arena, target_index)) then
+            select type (n => arena%entries(target_index)%node)
+            type is (component_access_node)
+                kind = expression_value_kind(arena, target_index, context, 0)
+                return
+            end select
+        end if
+        call target_base_name(arena, target_index, name)
+        t = find_symbol_compat(context, name)
+        if (t > 0) kind = context%symbols(t)%value_kind
+    end function target_value_kind
+
+    subroutine check_pointer_object(arena, node, ptr, context, error_msg)
+        ! F2018 C1017-C1019: a pointer object with bounds carries a bounds
+        ! spec or remapping list for every dimension, never a subscript, and
+        ! a remapped pointer has a non-null target. 9.5.4: a CONTIGUOUS
+        ! pointer gets a simply contiguous target.
+        type(ast_arena_t), intent(in) :: arena
+        type(pointer_assignment_node), intent(in) :: node
+        integer, intent(in) :: ptr
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: d
+
+        call set_empty(error_msg)
+        if (.not. is_identifier(arena, node%pointer_index)) then
+            select type (object => arena%entries(node%pointer_index)%node)
+            type is (array_slice_node)
+                do d = 1, object%num_dimensions
+                    select type (b => arena%entries(object%bounds_indices(d))%node)
+                    type is (range_expression_node)
+                        if (b%start_index <= 0 .or. b%stride_index > 0) then
+                            error_msg = 'Expected bounds specification for '// &
+                                trim(context%symbols(ptr)%name)
+                            return
+                        end if
+                    class default
+                        error_msg = 'Expected bounds specification for '// &
+                            trim(context%symbols(ptr)%name)
+                        return
+                    end select
+                end do
+                if (pointer_target_is_null(arena, node%target_index)) then
+                    error_msg = 'pointer target shall not be NULL() when the '// &
+                        'pointer has bounds: '//trim(context%symbols(ptr)%name)
+                    return
+                end if
+            class default
+                error_msg = 'Expected bounds specification for '// &
+                    trim(context%symbols(ptr)%name)
+                return
+            end select
+        end if
+        if (.not. context%symbols(ptr)%is_contiguous_pointer) return
+        select type (target => arena%entries(node%target_index)%node)
+        type is (array_slice_node)
+            if (.not. simply_contiguous_section(arena, target)) &
+                error_msg = 'Assignment to contiguous pointer from '// &
+                    'non-contiguous target: '//trim(context%symbols(ptr)%name)
+        end select
+    end subroutine check_pointer_object
+
+    logical function simply_contiguous_section(arena, section) result(contiguous)
+        ! 9.5.4: every subscript triplet before the last one is a bare ':',
+        ! no stride is given, and only scalar subscripts follow the last one.
+        type(ast_arena_t), intent(in) :: arena
+        type(array_slice_node), intent(in) :: section
+        integer :: d, last_range
+
+        contiguous = .false.
+        last_range = 0
+        do d = 1, section%num_dimensions
+            select type (b => arena%entries(section%bounds_indices(d))%node)
+            type is (range_expression_node)
+                if (b%stride_index > 0) return
+                last_range = d
+            end select
+        end do
+        do d = 1, last_range - 1
+            select type (b => arena%entries(section%bounds_indices(d))%node)
+            type is (range_expression_node)
+                if (b%start_index > 0 .or. b%end_index > 0) return
+            class default
+                return
+            end select
+        end do
+        contiguous = .true.
+    end function simply_contiguous_section
+
+    subroutine pointer_remap_bounds(arena, pointer_index, dims, lo, hi)
+        ! Bounds of p(lo:hi, ...) => t or p(lo:, ...) => t; dims = 0 for p => t.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: pointer_index
+        integer, intent(out) :: dims, lo(7), hi(7)
+        integer :: d
+
+        dims = 0
+        lo = 0
+        hi = 0
+        if (.not. node_exists(arena, pointer_index)) return
+        select type (n => arena%entries(pointer_index)%node)
+        type is (array_slice_node)
+            dims = min(n%num_dimensions, 7)
+            do d = 1, dims
+                if (.not. node_exists(arena, n%bounds_indices(d))) cycle
+                select type (b => arena%entries(n%bounds_indices(d))%node)
+                type is (range_expression_node)
+                    lo(d) = max(b%start_index, 0)
+                    hi(d) = max(b%end_index, 0)
+                end select
+            end do
+        end select
+    end subroutine pointer_remap_bounds
+
+    recursive subroutine pointer_target_view(arena, target_index, rank, context, &
+                                             base, lowers, extents, strides, &
+                                             error_msg)
+        ! Base address, lower bounds, extents and byte strides of a pointer
+        ! target: a whole fixed-size array, an allocatable, another descriptor
+        ! pointer, or a section of one of these.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: target_index, rank
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: base, lowers(7), extents(7), &
+                                               strides(7)
+        character(len=:), allocatable, intent(out) :: error_msg
+        character(len=:), allocatable :: name
+        integer :: t, d, static_rank, static_extents(ARRAY_EXPR_MAX_RANK)
+        integer(c_int64_t) :: running
+
+        call set_empty(error_msg)
+        if (node_exists(arena, target_index)) then
+            select type (section => arena%entries(target_index)%node)
+            type is (array_slice_node)
+                if (.not. section%is_character_substring) then
+                    call section_target_view(arena, section, rank, context, base, &
+                                             lowers, extents, strides, error_msg)
+                    return
+                end if
+            end select
+        end if
+        if (component_access_is_alloc_array_target(arena, target_index, context)) &
+            then
+            call alloc_component_target_view(arena, target_index, rank, context, &
+                base, lowers, extents, strides, error_msg)
+            return
+        end if
+        if (component_access_is_derived_array(arena, target_index, context)) then
+            call derived_array_component_target_view(arena, target_index, rank, &
+                context, base, lowers, extents, strides, error_msg)
+            return
+        end if
+        if (.not. is_identifier(arena, target_index)) then
+            call unsupported_feature_error('pointer assignment', &
+                get_node_line(arena, target_index), &
+                get_node_column(arena, target_index), &
+                'direct LIRIC session associates a pointer array only with an '// &
+                'array, an array component or an array section (#950)', error_msg)
+            return
+        end if
+        call get_identifier_name(arena, target_index, name, error_msg)
+        if (len_trim(error_msg) > 0) return
+        t = find_symbol_compat(context, name)
+        if (t <= 0) then
+            error_msg = 'pointer assignment source was not declared: '//trim(name)
+            return
+        end if
+        if (.not. (context%symbols(t)%is_target .or. &
+                   context%symbols(t)%is_pointer)) then
+            error_msg = 'right of => is not a target or pointer: '//trim(name)
+            return
+        end if
+        if (context%symbols(t)%is_allocatable) then
+            if (context%symbols(t)%array_rank /= rank) then
+                error_msg = 'pointer and target array ranks do not match'
+                return
+            end if
+            if (.not. emit_ptr_load(context%session, &
+                    context%symbols(t)%allocatable_descriptor_address, base, &
+                    error_msg)) return
+            do d = 1, rank
+                call emit_alloc_desc_load_lower(context, &
+                    context%symbols(t)%allocatable_descriptor_address, d, &
+                    lowers(d), error_msg)
+                if (len_trim(error_msg) > 0) return
+                call emit_alloc_desc_load_extent(context, &
+                    context%symbols(t)%allocatable_descriptor_address, d, &
+                    extents(d), error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_i64_load_at(context%session, &
+                        context%symbols(t)%allocatable_descriptor_address, &
+                        assumed_shape_dim_field_offset(d, &
+                            int(ARRAY_DIMENSION_STRIDE_OFFSET, c_int64_t)), &
+                        strides(d), error_msg)) return
+            end do
+            return
+        end if
+        if (context%symbols(t)%has_runtime_descriptor .and. &
+            .not. context%symbols(t)%is_derived) then
+            ! An assumed-shape dummy: the caller's descriptor gives base,
+            ! extents and strides; its bounds are the dummy's own.
+            if (context%symbols(t)%array_rank /= rank) then
+                error_msg = 'pointer and target array ranks do not match'
+                return
+            end if
+            if (.not. emit_ptr_load(context%session, &
+                    context%symbols(t)%runtime_descriptor_address, base, &
+                    error_msg)) return
+            do d = 1, rank
+                lowers(d) = i64_immediate(context%session, int(max(1, &
+                    context%symbols(t)%array_dim_lowers(d)), c_int64_t))
+                if (.not. emit_i64_load_at(context%session, &
+                        context%symbols(t)%runtime_descriptor_address, &
+                        assumed_shape_dim_field_offset(d, &
+                            int(ARRAY_DIMENSION_EXTENT_OFFSET, c_int64_t)), &
+                        extents(d), error_msg)) return
+                if (.not. emit_i64_load_at(context%session, &
+                        context%symbols(t)%runtime_descriptor_address, &
+                        assumed_shape_dim_field_offset(d, &
+                            int(ARRAY_DIMENSION_STRIDE_OFFSET, c_int64_t)), &
+                        strides(d), error_msg)) return
+            end do
+            return
+        end if
+        call symbol_static_shape(context, t, static_rank, static_extents)
+        if (static_rank /= rank .or. context%symbols(t)%is_derived .or. &
+            context%symbols(t)%has_runtime_array_stride) then
+            call unsupported_feature_error('pointer assignment', &
+                get_node_line(arena, target_index), &
+                get_node_column(arena, target_index), &
+                'direct LIRIC session associates a pointer array only with a '// &
+                'fixed-size or allocatable array of the same rank (#950)', &
+                error_msg)
+            return
+        end if
+        base = context%symbols(t)%element_address
+        running = allocatable_elem_size(context%symbols(t)%value_kind)
+        do d = 1, rank
+            lowers(d) = i64_immediate(context%session, &
+                int(context%symbols(t)%array_dim_lowers(d), c_int64_t))
+            extents(d) = i64_immediate(context%session, &
+                int(static_extents(d), c_int64_t))
+            strides(d) = i64_immediate(context%session, running)
+            running = running * static_extents(d)
+        end do
+    end subroutine pointer_target_view
 
     subroutine define_pointer_array_stub(context, name, value_kind, array_rank, &
                                          error_msg)
@@ -623,6 +1069,15 @@ contains
         then
             call lower_data_component_assignment(arena, node, context, error_msg)
             return
+        end if
+        call target_base_name(arena, node%pointer_index, ptr_name)
+        if (len_trim(ptr_name) > 0) then
+            ptr_index = find_symbol_compat(context, ptr_name)
+            if (is_descriptor_pointer(context, ptr_index)) then
+                call associate_descriptor_pointer(arena, node, ptr_index, context, &
+                                                  error_msg)
+                return
+            end if
         end if
         call get_identifier_name(arena, node%pointer_index, ptr_name, error_msg)
         if (len_trim(error_msg) > 0) return
@@ -1551,6 +2006,14 @@ contains
                         null_ptr_operand(context), &
                         context%symbols(symbol_index)%address, error_msg)) return
             end if
+            if (is_descriptor_pointer(context, symbol_index)) then
+                if (.not. emit_ptr_store(context%session, &
+                        null_ptr_operand(context), &
+                        context%symbols(symbol_index)%allocatable_descriptor_address, &
+                        error_msg)) return
+                context%symbols(symbol_index)%is_associated = .false.
+                cycle
+            end if
             context%symbols(symbol_index)%is_associated = .false.
             context%symbols(symbol_index)%has_runtime_association = .false.
             context%symbols(symbol_index)%has_address = .false.
@@ -1618,6 +2081,11 @@ contains
                                                value, error_msg)
             return
         end if
+        if (is_descriptor_pointer(context, ptr_idx)) then
+            call lower_descriptor_pointer_associated(arena, arg_indices, ptr_idx, &
+                                                     context, value, error_msg)
+            return
+        end if
         if (size(arg_indices) == 1) then
             ! A scalar class pointer has a runtime descriptor even before its
             ! first ALLOCATE. Read its data field rather than folding the
@@ -1678,6 +2146,316 @@ contains
             value = i32_immediate(context%session, 0_c_int64_t)
         end if
     end subroutine lower_associated
+
+    subroutine alloc_component_target_view(arena, access_index, rank, context, &
+                                           base, lowers, extents, strides, &
+                                           error_msg)
+        ! x%a for an allocatable array component: its inline descriptor holds
+        ! the data address and one extent per dimension; storage is contiguous
+        ! with lower bounds 1.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: access_index, rank
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: base, lowers(7), extents(7), &
+                                               strides(7)
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: descriptor, running
+        character(len=:), allocatable :: component_name
+        integer :: symbol_index, type_index, component_index, d
+
+        call resolve_component_ref(arena, access_index, context, symbol_index, &
+                                   type_index, component_index, component_name, &
+                                   error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (component_alloc_rank_at(context, type_index, component_index) /= rank) &
+            then
+            error_msg = 'pointer and target array ranks do not match'
+            return
+        end if
+        call alloc_array_component_descriptor(arena, access_index, context, &
+                                              descriptor, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_ptr_load(context%session, descriptor, base, error_msg)) &
+            return
+        running = i64_immediate(context%session, allocatable_elem_size( &
+            component_kind(context, type_index, component_index)))
+        do d = 1, rank
+            lowers(d) = i64_immediate(context%session, 1_c_int64_t)
+            if (.not. emit_i64_load_at(context%session, descriptor, &
+                    int(d * 8, c_int64_t), extents(d), error_msg)) return
+            strides(d) = running
+            if (.not. emit_i64_binary(context%session, LR_OP_MUL, strides(d), &
+                    extents(d), running, error_msg)) return
+        end do
+    end subroutine alloc_component_target_view
+
+    subroutine derived_array_component_target_view(arena, target_index, rank, &
+                                                   context, base, lowers, &
+                                                   extents, strides, error_msg)
+        ! arr%c for an array of derived type: the view starts at the first
+        ! element's component and steps by one whole element.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: target_index, rank
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: base, lowers(7), extents(7), &
+                                               strides(7)
+        character(len=:), allocatable, intent(out) :: error_msg
+        integer :: target_symbol, type_index, component_index, d
+        integer(c_int64_t) :: running
+
+        call resolve_derived_array_component(arena, target_index, context, &
+                                             target_symbol, type_index, &
+                                             component_index, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. (context%symbols(target_symbol)%is_target .or. &
+                   context%symbols(target_symbol)%is_pointer)) then
+            error_msg = 'pointer assignment source is not a target or pointer'
+            return
+        end if
+        if (context%symbols(target_symbol)%array_rank /= rank) then
+            error_msg = 'pointer and target array ranks do not match'
+            return
+        end if
+        call derived_array_component_address_at(context, target_symbol, type_index, &
+            component_index, i32_immediate(context%session, 0_c_int64_t), base, &
+            error_msg)
+        if (len_trim(error_msg) > 0) return
+        running = int(total_component_slots(context, type_index) * 4, c_int64_t)
+        ! arr%c is not a whole array, so its bounds start at 1.
+        do d = 1, rank
+            lowers(d) = i64_immediate(context%session, 1_c_int64_t)
+            extents(d) = i64_immediate(context%session, &
+                int(context%symbols(target_symbol)%array_dim_sizes(d), c_int64_t))
+            strides(d) = i64_immediate(context%session, running)
+            running = running * context%symbols(target_symbol)%array_dim_sizes(d)
+        end do
+    end subroutine derived_array_component_target_view
+
+    module subroutine pointer_section_view(arena, node_index, context, view, &
+                                           is_view, error_msg)
+        ! A section of a descriptor pointer becomes a temporary descriptor
+        ! pointer whose bounds, extents and strides are computed at run time
+        ! from the pointer's own descriptor; callers then treat it as a whole
+        ! array.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(out) :: view
+        logical, intent(out) :: is_view
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: base, lowers(7), extents(7), strides(7)
+        character(len=:), allocatable :: name
+        character(len=64) :: view_name
+        integer :: source, kept, d
+
+        view = 0
+        is_view = .false.
+        call set_empty(error_msg)
+        if (.not. node_exists(arena, node_index)) return
+        view = cached_array_expression_symbol(context, node_index)
+        if (view > 0) then
+            is_view = .true.
+            return
+        end if
+        select type (section => arena%entries(node_index)%node)
+        type is (array_slice_node)
+            if (section%is_character_substring) return
+            call target_base_name(arena, section%array_index, name)
+            if (.not. is_identifier(arena, section%array_index)) return
+            source = find_symbol_compat(context, name)
+            if (.not. is_descriptor_pointer(context, source)) return
+            kept = 0
+            do d = 1, section%num_dimensions
+                select type (b => arena%entries(section%bounds_indices(d))%node)
+                type is (range_expression_node)
+                    kept = kept + 1
+                end select
+            end do
+            if (kept < 1) return
+            write (view_name, '("__ffc.pointer.view.",I0)') context%symbol_count + 1
+            call declare_allocatable(context, trim(view_name), kept, &
+                                     context%symbols(source)%value_kind, error_msg)
+            if (len_trim(error_msg) > 0) return
+            view = find_symbol_compat(context, trim(view_name))
+            context%symbols(view)%is_pointer = .true.
+            context%symbols(view)%allocatable_static_size = 0
+            context%symbols(view)%may_view_section = .true.
+            call section_target_view(arena, section, kept, context, base, lowers, &
+                                     extents, strides, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_ptr_store(context%session, base, &
+                    context%symbols(view)%allocatable_descriptor_address, &
+                    error_msg)) return
+            do d = 1, kept
+                call emit_alloc_desc_set_dim(context, &
+                    context%symbols(view)%allocatable_descriptor_address, d, &
+                    lowers(d), extents(d), strides(d), error_msg)
+                if (len_trim(error_msg) > 0) return
+            end do
+            call cache_array_expression_symbol(context, node_index, view)
+            is_view = .true.
+        end select
+    end subroutine pointer_section_view
+
+    module subroutine emit_pointer_section_print_items(arena, node_index, &
+                                                       context, handled, error_msg)
+        ! print *, p(lo:hi) for a descriptor pointer: print its section view.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: node_index
+        type(lowering_context_t), intent(inout) :: context
+        logical, intent(out) :: handled
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: count
+        integer :: view
+
+        call pointer_section_view(arena, node_index, context, view, handled, &
+                                  error_msg)
+        if (.not. handled .or. len_trim(error_msg) > 0) return
+        call array_element_count_i32(context, view, count, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call emit_array_print_loop(context, view, context%symbols(view)%value_kind, &
+                                   count, error_msg)
+    end subroutine emit_pointer_section_print_items
+
+    recursive subroutine section_target_view(arena, section, rank, context, base, &
+                                             lowers, extents, strides, error_msg)
+        ! a(lo:hi:st, j, ...) as a pointer target: every subscript moves the base
+        ! by (start - lower) * stride; each triplet keeps a dimension with
+        ! extent max(0, (hi - lo + st) / st), byte stride st * stride and
+        ! lower bound 1 (F2018 10.2.2.3).
+        type(ast_arena_t), intent(in) :: arena
+        type(array_slice_node), intent(in) :: section
+        integer, intent(in) :: rank
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: base, lowers(7), extents(7), &
+                                               strides(7)
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: src_lowers(7), src_extents(7), src_strides(7)
+        type(lr_operand_desc_t) :: lo, hi, st, offset, term, span, count, zero, &
+                                   one, negative, moved
+        character(len=:), allocatable :: name
+        integer :: source_rank, d, kept, t
+
+        call target_base_name(arena, section%array_index, name)
+        t = find_symbol_compat(context, name)
+        if (t <= 0 .or. section%array_index <= 0) then
+            error_msg = 'pointer assignment source was not declared: '//trim(name)
+            return
+        end if
+        source_rank = context%symbols(t)%array_rank
+        if (source_rank /= section%num_dimensions) then
+            error_msg = 'array section subscripts do not match the rank of '// &
+                        trim(name)
+            return
+        end if
+        call pointer_target_view(arena, section%array_index, source_rank, context, &
+                                 base, src_lowers, src_extents, src_strides, &
+                                 error_msg)
+        if (len_trim(error_msg) > 0) return
+        zero = i64_immediate(context%session, 0_c_int64_t)
+        one = i64_immediate(context%session, 1_c_int64_t)
+        offset = zero
+        kept = 0
+        do d = 1, source_rank
+            select type (b => arena%entries(section%bounds_indices(d))%node)
+            type is (range_expression_node)
+                lo = src_lowers(d)
+                if (b%start_index > 0) call bound_i64(b%start_index, lo)
+                if (len_trim(error_msg) > 0) return
+                if (b%end_index > 0) then
+                    call bound_i64(b%end_index, hi)
+                    if (len_trim(error_msg) > 0) return
+                else
+                    if (.not. emit_i64_binary(context%session, LR_OP_ADD, &
+                            src_lowers(d), src_extents(d), span, error_msg)) return
+                    if (.not. emit_i64_binary(context%session, LR_OP_SUB, span, &
+                            one, hi, error_msg)) return
+                end if
+                st = one
+                if (b%stride_index > 0) call bound_i64(b%stride_index, st)
+                if (len_trim(error_msg) > 0) return
+                kept = kept + 1
+                if (kept > rank) exit
+                if (.not. emit_i64_binary(context%session, LR_OP_SUB, hi, lo, &
+                        span, error_msg)) return
+                term = span
+                if (.not. emit_i64_binary(context%session, LR_OP_ADD, term, st, &
+                        span, error_msg)) return
+                if (.not. emit_i64_binary(context%session, LR_OP_SDIV, span, st, &
+                        count, error_msg)) return
+                if (.not. emit_liric_i32_icmp(context%session, LR_CMP_SLT, count, &
+                        zero, negative, error_msg)) return
+                call select_value(context, negative, zero, count, extents(kept), &
+                                  error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_i64_binary(context%session, LR_OP_MUL, st, &
+                        src_strides(d), strides(kept), error_msg)) return
+                lowers(kept) = one
+            class default
+                call bound_i64(section%bounds_indices(d), lo)
+                if (len_trim(error_msg) > 0) return
+            end select
+            if (.not. emit_i64_binary(context%session, LR_OP_SUB, lo, &
+                    src_lowers(d), span, error_msg)) return
+            if (.not. emit_i64_binary(context%session, LR_OP_MUL, span, &
+                    src_strides(d), term, error_msg)) return
+            span = offset
+            if (.not. emit_i64_binary(context%session, LR_OP_ADD, span, term, &
+                    offset, error_msg)) return
+        end do
+        if (kept /= rank) then
+            error_msg = 'pointer and target array ranks do not match'
+            return
+        end if
+        if (.not. emit_ptr_offset_dyn(context%session, base, offset, moved, &
+                error_msg)) return
+        base = moved
+
+    contains
+
+        subroutine bound_i64(expr_index, bound)
+            integer, intent(in) :: expr_index
+            type(lr_operand_desc_t), intent(out) :: bound
+            type(lr_operand_desc_t) :: narrow
+
+            call lower_i32_expression(arena, expr_index, context, narrow, error_msg)
+            if (len_trim(error_msg) > 0) return
+            if (.not. emit_liric_i32_to_i64(context%session, narrow, bound, &
+                    error_msg, sign_extend=.true.)) return
+        end subroutine bound_i64
+    end subroutine section_target_view
+
+    subroutine lower_descriptor_pointer_associated(arena, arg_indices, ptr, &
+                                                   context, value, error_msg)
+        ! ASSOCIATED reads the descriptor's base: non-null for p alone, equal
+        ! to the target's first element for associated(p, t).
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: arg_indices(:)
+        integer, intent(in) :: ptr
+        type(lowering_context_t), intent(inout) :: context
+        type(lr_operand_desc_t), intent(out) :: value
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: base, target_base, lowers(7), extents(7), &
+                                   strides(7), nonnull, same
+
+        if (.not. emit_ptr_load(context%session, &
+                context%symbols(ptr)%allocatable_descriptor_address, base, &
+                error_msg)) return
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_NE, base, &
+                null_ptr_operand(context), nonnull, error_msg)) return
+        if (size(arg_indices) == 1) then
+            value = nonnull
+            return
+        end if
+        call pointer_target_view(arena, arg_indices(2), &
+            context%symbols(ptr)%array_rank, context, target_base, lowers, &
+            extents, strides, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (.not. emit_liric_i32_icmp(context%session, LR_CMP_EQ, base, &
+                target_base, same, error_msg)) return
+        if (.not. emit_i32_binary(context%session, LR_OP_AND, nonnull, same, &
+                value, error_msg)) return
+    end subroutine lower_descriptor_pointer_associated
 
     subroutine lower_proc_pointer_declaration(node, context, error_msg)
         ! procedure(iface), pointer :: fp => null() (#245 slice B3d).

@@ -1,4 +1,8 @@
 module ffc_suite_group_14
+    use ffc_case_test_session_runtime_count_compiler, only: &
+        case_test_session_runtime_count_compiler
+    use ffc_case_test_session_runtime_extreme_compiler, only: &
+        case_test_session_runtime_extreme_compiler
     use ffc_case_test_session_runtime_fixed_character_compiler, only: &
         case_test_session_runtime_fixed_character_compiler
     use ffc_case_test_session_runtime_format_compiler, only: &
@@ -59,10 +63,6 @@ module ffc_suite_group_14
         case_test_session_select_type_compiler
     use ffc_case_test_session_select_type_derived_compiler, only: &
         case_test_session_select_type_derived_compiler
-    use ffc_case_test_session_select_type_runtime_compiler, only: &
-        case_test_session_select_type_runtime_compiler
-    use ffc_case_test_session_select_type_trailing_compiler, only: &
-        case_test_session_select_type_trailing_compiler
     implicit none
     private
     public :: run_group
@@ -73,6 +73,10 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_runtime_count_compiler")
+            call case_test_session_runtime_count_compiler()
+        case ("test_session_runtime_extreme_compiler")
+            call case_test_session_runtime_extreme_compiler()
         case ("test_session_runtime_fixed_character_compiler")
             call case_test_session_runtime_fixed_character_compiler()
         case ("test_session_runtime_format_compiler")
@@ -133,10 +137,6 @@ contains
             call case_test_session_select_type_compiler()
         case ("test_session_select_type_derived_compiler")
             call case_test_session_select_type_derived_compiler()
-        case ("test_session_select_type_runtime_compiler")
-            call case_test_session_select_type_runtime_compiler()
-        case ("test_session_select_type_trailing_compiler")
-            call case_test_session_select_type_trailing_compiler()
         case default
             matched = .false.
         end select

@@ -26,6 +26,144 @@ contains
                                       context, handled, error_msg)
     end subroutine try_lower_runtime_elemental_assignment
 
+    module subroutine lower_pointer_array_whole_assignment(arena, node, &
+            target_sym, context, error_msg)
+        !! p = expr writes the elements of p's target; the shape is that of
+        !! the target, and nothing is (re)allocated.
+        type(ast_arena_t), intent(in) :: arena
+        type(assignment_node), intent(in) :: node
+        integer, intent(in) :: target_sym
+        type(lowering_context_t), intent(inout) :: context
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: value
+        type(assignment_node) :: temp_assignment
+        integer :: sym, vk, rank
+        integer :: dims(ARRAY_MAX_RANK), extents(ARRAY_EXPR_MAX_RANK)
+        logical :: handled
+
+        call set_empty(error_msg)
+        if (is_scalar_broadcast_rhs(arena, node%value_index, context)) then
+            call lower_expression_by_kind(arena, node%value_index, context, &
+                context%symbols(target_sym)%value_kind, value, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call emit_fill_loop(context, target_sym, value, handled, error_msg)
+            if (handled .or. len_trim(error_msg) > 0) return
+        else
+            select type (rhs => arena%entries(node%value_index)%node)
+            type is (array_literal_node)
+                call materialize_array_expression(arena, node%value_index, &
+                                                  context, sym, error_msg)
+                if (len_trim(error_msg) > 0) return
+            end select
+            call try_lower_elemental_loop(arena, node%value_index, target_sym, &
+                                          context, handled, error_msg)
+            if (handled .or. len_trim(error_msg) > 0) return
+        end if
+        ! RESHAPE without ORDER and PAD keeps the source's element order, so
+        ! a conforming target receives the source elements in sequence.
+        sym = plain_reshape_source(arena, node%value_index, context)
+        if (sym > 0) then
+            call copy_array_elements(context, sym, target_sym, error_msg)
+            return
+        end if
+        ! An array-valued intrinsic or another expression of static shape is
+        ! evaluated into a temporary by the ordinary paths, then copied.
+        call array_intrinsic_result_shape(arena, node%value_index, context, vk, &
+                                          rank, dims)
+        if (rank > 0) then
+            call create_array_expression_temp(context, vk, product(dims(1:rank)), &
+                                              0, sym, error_msg)
+            if (len_trim(error_msg) > 0) return
+            context%symbols(sym)%array_rank = rank
+            context%symbols(sym)%array_dim_sizes(1:rank) = dims(1:rank)
+            context%symbols(sym)%array_dim_lowers(1:rank) = 1
+            temp_assignment%target_index = 0
+            temp_assignment%value_index = node%value_index
+            temp_assignment%line = node%line
+            temp_assignment%column = node%column
+            call lower_array_whole_assignment(arena, temp_assignment, sym, &
+                                              context, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call copy_array_elements(context, sym, target_sym, error_msg)
+            return
+        end if
+        call array_expression_static_shape(arena, node%value_index, context, rank, &
+                                           extents)
+        if (rank > 0) then
+            call materialize_array_expression(arena, node%value_index, context, &
+                                              sym, error_msg)
+            if (len_trim(error_msg) > 0) return
+            call copy_array_elements(context, sym, target_sym, error_msg)
+            return
+        end if
+        call unsupported_feature_error('pointer array assignment', node%line, &
+            node%column, 'direct LIRIC session assigns to a pointer array only '// &
+            'a scalar or an array expression of static shape', error_msg)
+    end subroutine lower_pointer_array_whole_assignment
+
+    integer function plain_reshape_source(arena, expr_index, context) result(sym)
+        !! The named source array of reshape(source, shape), or 0.
+        type(ast_arena_t), intent(in) :: arena
+        integer, intent(in) :: expr_index
+        type(lowering_context_t), intent(in) :: context
+        character(len=:), allocatable :: keyword
+        integer :: i, value_index, source_index
+
+        sym = 0
+        select type (call_node => arena%entries(expr_index)%node)
+        type is (call_or_subscript_node)
+            if (.not. allocated(call_node%name)) return
+            if (.not. same_name(call_node%name, 'reshape')) return
+            if (.not. allocated(call_node%arg_indices)) return
+            if (size(call_node%arg_indices) /= 2) return
+            source_index = 0
+            do i = 1, 2
+                call reshape_keyword_arg(arena, call_node%arg_indices(i), keyword, &
+                                         value_index)
+                if (keyword == 'order' .or. keyword == 'pad') return
+                if (keyword == 'source' .or. (keyword == '' .and. i == 1)) &
+                    source_index = value_index
+            end do
+            if (source_index <= 0) return
+            if (.not. is_identifier(arena, source_index)) return
+            select type (id => arena%entries(source_index)%node)
+            type is (identifier_node)
+                sym = find_symbol_compat(context, id%name)
+            end select
+            if (sym <= 0) return
+            if (.not. elemental_storage_ok(context, sym)) sym = 0
+        end select
+    end function plain_reshape_source
+
+    subroutine copy_array_elements(context, source, target, error_msg)
+        !! target = source element by element, converting the element kind.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: source, target
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: count, element, converted
+        type(index_loop_t) :: loop
+
+        call array_element_count_i32(context, target, count, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call begin_index_loop(context, count, loop, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call load_array_element_at_operand(context, source, loop%index, element, &
+                                           error_msg)
+        if (len_trim(error_msg) > 0) return
+        converted = element
+        if (context%symbols(source)%value_kind /= &
+            context%symbols(target)%value_kind) then
+            call convert_element_kind(context, element, &
+                context%symbols(source)%value_kind, &
+                context%symbols(target)%value_kind, converted, error_msg)
+            if (len_trim(error_msg) > 0) return
+        end if
+        call store_array_element_at_operand(context, target, loop%index, &
+                                            converted, error_msg)
+        if (len_trim(error_msg) > 0) return
+        call end_index_loop(context, loop, error_msg)
+    end subroutine copy_array_elements
+
     module subroutine try_lower_elemental_loop(arena, expr_index, target_sym, &
             context, handled, error_msg)
         !! target = expr as one loop over the elements, when expr is an
@@ -90,7 +228,9 @@ contains
             call symbol_extent_i32(context, operands(1), d, extents(d), error_msg)
             if (len_trim(error_msg) > 0) return
         end do
+        ! A pointer is never reallocated by assignment; it writes its target.
         if (context%symbols(target_sym)%is_allocatable .and. &
+            .not. context%symbols(target_sym)%is_pointer .and. &
             .not. target_is_operand) then
             call reallocate_to_extents(context, target_sym, rank, extents, &
                                        error_msg)
@@ -117,7 +257,9 @@ contains
         associate (s => context%symbols(sym))
             if (.not. is_elementwise_array_operand(context, sym)) return
             if (s%array_rank < 1) return
-            if (s%is_assumed_rank .or. s%is_derived .or. s%is_pointer) return
+            if (s%is_assumed_rank .or. s%is_derived) return
+            ! A pointer array is addressable here only through its descriptor.
+            if (s%is_pointer .and. .not. s%is_allocatable) return
             if (s%has_runtime_element_slots) return
             if (s%array_rank > ARRAY_EXPR_MAX_RANK) return
             vk = s%value_kind

@@ -60,6 +60,14 @@ contains
             error_msg = 'array section requires an array: '//trim(source_name)
             return
         end if
+        ! A pointer's bounds and strides are run-time state; its sections go
+        ! through pointer_section_view, never through compile-time geometry.
+        if (context%symbols(source_index)%is_pointer .and. &
+            context%symbols(source_index)%is_allocatable) then
+            error_msg = 'unsupported section of pointer array '// &
+                        trim(source_name)//' in this context (#950)'
+            return
+        end if
         derived_ok = .false.
         if (present(allow_derived)) derived_ok = allow_derived
         select case (context%symbols(source_index)%value_kind)
@@ -2589,6 +2597,14 @@ contains
             end if
             return
         end if
+        if (component_access_is_derived_array(arena, expr_index, context)) then
+            ! arr%c over an array of derived type has the shape of arr.
+            call resolve_derived_array_component(arena, expr_index, context, &
+                                                 sym, left, right, err)
+            if (len_trim(err) == 0) call symbol_static_shape(context, sym, rank, &
+                                                             extents)
+            return
+        end if
         select type (node => arena%entries(expr_index)%node)
         type is (array_literal_node)
             if (.not. allocated(node%element_indices)) return
@@ -2731,6 +2747,10 @@ contains
                     array_expression_element_kind(arena, left, context))
                 return
             end select
+        end if
+        if (component_access_is_derived_array(arena, expr_index, context)) then
+            kind = expression_value_kind(arena, expr_index, context, 0)
+            return
         end if
         if (is_literal(arena, expr_index)) then
             call get_literal_info(arena, expr_index, value_text, literal_type, err)
@@ -4170,6 +4190,12 @@ contains
         ! Allocatables hold no static stack base: read element linear_index from
         ! the descriptor, bounded by the compile-time allocatable_static_size.
         if (context%symbols(symbol_index)%is_allocatable) then
+            ! A pointer's extent and strides are run-time state.
+            if (context%symbols(symbol_index)%is_pointer) then
+                call load_array_element_at_operand(context, symbol_index, &
+                    i32_immediate(context%session, linear_index), value, error_msg)
+                return
+            end if
             if (linear_index < 0_c_int64_t .or. &
                 linear_index >= int( &
                     context%symbols(symbol_index)%allocatable_static_size, &
@@ -4310,8 +4336,18 @@ contains
         integer :: k, n, expression_symbol, expression_count
         integer(c_int64_t) :: rhs_count
         logical :: rhs_known
+        integer :: view
+        logical :: is_view
         integer(c_int64_t) :: tgt_lin, src_lin
 
+        call pointer_section_view(arena, node%target_index, context, view, &
+                                  is_view, error_msg)
+        if (len_trim(error_msg) > 0) return
+        if (is_view) then
+            call lower_pointer_array_whole_assignment(arena, node, view, context, &
+                                                      error_msg)
+            return
+        end if
         if (node_exists(arena, target%array_index)) then
             select type (component => arena%entries(target%array_index)%node)
             type is (component_access_node)
@@ -5008,6 +5044,12 @@ contains
         integer :: vk
 
         if (context%symbols(symbol_index)%is_allocatable) then
+            ! A pointer's extent and strides are run-time state.
+            if (context%symbols(symbol_index)%is_pointer) then
+                call store_array_element_at_operand(context, symbol_index, &
+                    i32_immediate(context%session, linear_index), value, error_msg)
+                return
+            end if
             if (linear_index < 0_c_int64_t .or. &
                 linear_index >= int( &
                     context%symbols(symbol_index)%allocatable_static_size, &
@@ -5547,6 +5589,54 @@ contains
         call set_empty(error_msg)
     end subroutine lower_runtime_strided_array_element_address
 
+    subroutine descriptor_pointer_linear_address(context, symbol_index, &
+                                                 linear_index, element_address, &
+                                                 error_msg)
+        ! Element linear_index (column-major, zero-based) of a pointer view:
+        ! split it into per-dimension positions and apply the byte strides.
+        type(lowering_context_t), intent(inout) :: context
+        integer, intent(in) :: symbol_index
+        type(lr_operand_desc_t), intent(in) :: linear_index
+        type(lr_operand_desc_t), intent(out) :: element_address
+        character(len=:), allocatable, intent(out) :: error_msg
+        type(lr_operand_desc_t) :: descriptor, base, rest, extent, position, &
+                                   stride, term, total, next
+        integer :: d, rank
+
+        descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
+        rank = context%symbols(symbol_index)%array_rank
+        if (.not. emit_ptr_load(context%session, descriptor, base, error_msg)) &
+            return
+        if (.not. emit_liric_i32_to_i64(context%session, linear_index, rest, &
+                error_msg)) return
+        total = i64_immediate(context%session, 0_c_int64_t)
+        do d = 1, rank
+            if (d < rank) then
+                call emit_alloc_desc_load_extent(context, descriptor, d, extent, &
+                                                 error_msg)
+                if (len_trim(error_msg) > 0) return
+                if (.not. emit_i64_binary(context%session, LR_OP_SREM, rest, &
+                        extent, position, error_msg)) return
+                if (.not. emit_i64_binary(context%session, LR_OP_SDIV, rest, &
+                        extent, next, error_msg)) return
+            else
+                position = rest
+            end if
+            if (.not. emit_i64_load_at(context%session, descriptor, &
+                    alloc_desc_dim_offset(d, int(ARRAY_DIMENSION_STRIDE_OFFSET, &
+                        c_int64_t)), stride, error_msg)) return
+            if (.not. emit_i64_binary(context%session, LR_OP_MUL, position, &
+                    stride, term, error_msg)) return
+            position = total
+            if (.not. emit_i64_binary(context%session, LR_OP_ADD, position, term, &
+                    total, error_msg)) return
+            if (d < rank) rest = next
+        end do
+        if (.not. emit_ptr_offset_dyn(context%session, base, total, &
+                element_address, error_msg)) return
+        call set_empty(error_msg)
+    end subroutine descriptor_pointer_linear_address
+
     subroutine lower_runtime_descriptor_array_element_address(context, symbol_index, &
             linear_index, element_address, error_msg)
         ! Address one element of a runtime-shaped array. Allocatable arrays get
@@ -5564,6 +5654,12 @@ contains
         integer :: value_kind
 
         value_kind = context%symbols(symbol_index)%value_kind
+        if (context%symbols(symbol_index)%is_allocatable .and. &
+            context%symbols(symbol_index)%is_pointer) then
+            call descriptor_pointer_linear_address(context, symbol_index, &
+                linear_index, element_address, error_msg)
+            return
+        end if
         if (context%symbols(symbol_index)%is_allocatable) then
             descriptor = context%symbols(symbol_index)%allocatable_descriptor_address
             if (.not. emit_ptr_load(context%session, descriptor, base, error_msg)) &

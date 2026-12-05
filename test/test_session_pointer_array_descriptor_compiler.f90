@@ -65,15 +65,17 @@ subroutine case_test_session_pointer_array_descriptor_compiler()
         'right of => is not a target or pointer', &
         scratch_path('ffc_session_pointer_array_descriptor_target_check'))) stop 4
 
-    if (.not. expect_error_contains( &
+    ! A section of a strided pointer composes both strides (#950).
+    if (.not. expect_output_matches_gfortran( &
         'program main'//new_line('a')// &
         'integer, target :: a(8)'//new_line('a')// &
         'integer, pointer :: p(:), q(:)'//new_line('a')// &
+        'a = [1, 2, 3, 4, 5, 6, 7, 8]'//new_line('a')// &
         'q => a(2:8:2)'//new_line('a')// &
         'p => q(2:4:2)'//new_line('a')// &
+        'print *, p(1), p(2), size(p)'//new_line('a')// &
         'end program main', &
-        'pointer array section source must be a contiguous target', &
-        scratch_path('ffc_session_pointer_array_descriptor_nested'))) stop 5
+        'pointer_array_descriptor_nested')) stop 5
 
     ! Unsupported element layouts must be rejected instead of using the
     ! four-byte integer address helper and corrupting the section base.

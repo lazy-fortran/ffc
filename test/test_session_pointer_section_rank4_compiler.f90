@@ -75,11 +75,17 @@ contains
             'program main'//new_line('a')// &
             '  integer, target :: t(2, 2, 2, 4)'//new_line('a')// &
             '  integer, pointer :: p(:, :, :, :)'//new_line('a')// &
+            '  t = 7'//new_line('a')// &
+            '  t(2, 2, 2, 3) = 5'//new_line('a')// &
             '  p => t(:, :, :, 1:4:2)'//new_line('a')// &
+            '  if (size(p, 4) /= 2) stop 1'//new_line('a')// &
+            '  if (p(2, 2, 2, 2) /= 5) stop 2'//new_line('a')// &
+            '  p(1, 1, 1, 2) = 99'//new_line('a')// &
+            '  if (t(1, 1, 1, 3) /= 99) stop 3'//new_line('a')// &
             'end program main'
 
-        test_rank4_noncontiguous_rejected = expect_error_contains( &
-            source, 'rank-4 pointer sections must be contiguous', &
+        ! A strided rank-4 section is a valid pointer target (#950).
+        test_rank4_noncontiguous_rejected = expect_exit_status(source, 0, &
             scratch_path('ffc_session_pointer_section_rank4_noncontiguous'))
     end function test_rank4_noncontiguous_rejected
 
@@ -92,7 +98,7 @@ contains
             'end program main'
 
         test_rank_changing_view_rejected = expect_error_contains( &
-            source, 'pointer and section ranks do not match', &
+            source, 'pointer and target array ranks do not match', &
             scratch_path('ffc_session_pointer_section_rank4_rank_change'))
     end function test_rank_changing_view_rejected
 

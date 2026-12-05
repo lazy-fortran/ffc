@@ -1,4 +1,6 @@
 module ffc_suite_group_13
+    use ffc_case_test_session_reject_bit_intrinsic_range_compiler, only: &
+        case_test_session_reject_bit_intrinsic_range_compiler
     use ffc_case_test_session_reject_boz_01_compiler, only: &
         case_test_session_reject_boz_01_compiler
     use ffc_case_test_session_reject_boz_array_constructor_compiler, only: &
@@ -61,10 +63,6 @@ module ffc_suite_group_13
         case_test_session_runtime_bound_array_compiler
     use ffc_case_test_session_runtime_character_result_compiler, only: &
         case_test_session_runtime_character_result_compiler
-    use ffc_case_test_session_runtime_count_compiler, only: &
-        case_test_session_runtime_count_compiler
-    use ffc_case_test_session_runtime_extreme_compiler, only: &
-        case_test_session_runtime_extreme_compiler
     implicit none
     private
     public :: run_group
@@ -75,6 +73,8 @@ contains
 
         matched = .true.
         select case (name)
+        case ("test_session_reject_bit_intrinsic_range_compiler")
+            call case_test_session_reject_bit_intrinsic_range_compiler()
         case ("test_session_reject_boz_01_compiler")
             call case_test_session_reject_boz_01_compiler()
         case ("test_session_reject_boz_array_constructor_compiler")
@@ -137,10 +137,6 @@ contains
             call case_test_session_runtime_bound_array_compiler()
         case ("test_session_runtime_character_result_compiler")
             call case_test_session_runtime_character_result_compiler()
-        case ("test_session_runtime_count_compiler")
-            call case_test_session_runtime_count_compiler()
-        case ("test_session_runtime_extreme_compiler")
-            call case_test_session_runtime_extreme_compiler()
         case default
             matched = .false.
         end select

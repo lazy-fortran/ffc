@@ -115,7 +115,6 @@ array_section_17.f90 # owner=lazy-fortran/ffc#939; reason=array-valued actual ha
 array_section_19.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array subscript: direct LIRIC session supports scalar integer array subscripts, not ranges and slices
 array_section_20.f90 # owner=lazy-fortran/ffc#950; reason=unsupported pointer/target array declaration: direct LIRIC session supports rank-1 through rank-4 fixed-size integer, real, logical, and complex pointer/target 
 array_section_21.f90 # owner=lazy-fortran/ffc#939; reason=array-valued actual has no statically known extent in use_arr
-array_section_22.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 array_section_23.f90 # owner=lazy-fortran/ffc#939; reason=array section base was not declared: v2
 array_section_26.f90 # owner=lazy-fortran/ffc#940; reason=ffc direct-session lowering only supports integer expressions
 array_section_28.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array subscript: direct LIRIC session supports scalar integer array subscripts, not ranges and slices
@@ -1706,8 +1705,6 @@ pointer_06.f90 # owner=lazy-fortran/ffc#950; reason=unsupported pointer/target d
 pointer_07.f90 # owner=lazy-fortran/ffc#950; reason=unsupported pointer/target array declaration: direct LIRIC session supports rank-1 through rank-4 fixed-size integer, real, logical, and complex pointer/target 
 pointer_09.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: only rank-1 through rank-4 allocate is supported for bare-identifier form
 pointer_10.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: allocate target must be a scalar array name (component_access)
-pointer_11.f90 # owner=lazy-fortran/ffc#950; reason=unsupported pointer/target array declaration: direct LIRIC session supports rank-1 through rank-4 fixed-size integer, real, logical, and complex pointer/target 
-pointer_12.f90 # owner=lazy-fortran/ffc#947; reason=AST node is not an identifier
 pointer_14.f90 # owner=lazy-fortran/fortfront#3084; reason=variable 'my_var' does not reduce to a constant expression at line 9, column 5
 pointer_15.f90 # owner=lazy-fortran/ffc#941; reason=unsupported deallocate statement: scalar class pointer ownership and finalization are not supported
 pointer_16.f90 # owner=lazy-fortran/ffc#950; reason=unsupported pointer/target declaration: direct LIRIC session supports scalar integer, real, logical, and fixed-length character pointer/target only ( 452)
