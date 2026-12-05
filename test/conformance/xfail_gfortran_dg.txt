@@ -1203,7 +1203,6 @@ past_eor.f90 # owner=lazy-fortran/ffc#944; reason=E edit descriptor requires wid
 pdt_array_alloc_1.f90 # owner=lazy-fortran/ffc#946; reason=unsupported derived type parameters: type parameter "k" of type "tensor_t" must be a compile-time integer constant
 pdt_generic_1.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type component assignment target: component base is not a derived type
 pointer_array_1.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token after statement, at a statement starting with call
-pointer_array_10.f90 # owner=lazy-fortran/ffc#939; reason=array section expression requires a positive extent
 pointer_array_11.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 pointer_array_2.f90 # owner=lazy-fortran/ffc#940; reason=unsupported integer kind: direct LIRIC session supports integer kinds 1 (int8), 2 (int16), 4 (default), and 8 (int64), kind int is not yet supported
 pointer_array_3.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: allocate target is not declared: as_typ
@@ -1328,7 +1327,6 @@ pr19928-2.f90 # owner=lazy-fortran/ffc#942; reason=fixed-size array component re
 pr21177.f90 # owner=lazy-fortran/ffc#950; reason=unsupported pointer/target declaration: direct LIRIC session supports scalar integer, real, logical, and fixed-length character pointer/target only ( 452)
 pr32238.f90 # owner=lazy-fortran/ffc#939; reason=unsupported complex array declaration: direct LIRIC session supports complex arrays as fixed-size local declarations only, not assumed-shape or assumed-rank dum
 pr33646.f90 # owner=lazy-fortran/ffc#941; reason=unsupported allocate statement: only rank-1 through rank-4 allocate is supported for bare-identifier form
-pr35944-1.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 pr35983.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived type constructor: direct LIRIC session does not support derived type constructors
 pr36006-1.f90 # owner=lazy-fortran/ffc#946; reason=compile-time integer parameter was not declared: N
 pr39865.f90 # owner=lazy-fortran/fortfront#3085; reason=Expected ')' after write unit and format
@@ -1827,14 +1825,12 @@ vector_subscript_1.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-ar
 vector_subscript_2.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array assignment: runtime-sized local array assignment supports a scalar broadcast or a whole-array copy of the same kind
 vector_subscript_3.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array subscript: direct LIRIC session supports scalar integer array subscripts, not non-integer identifiers
 vector_subscript_5.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array assignment: runtime-sized local array assignment supports a scalar broadcast or a whole-array copy of the same kind
-vector_subscript_8.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array expression: array reads require exactly one subscript
 vector_subscript_9.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array expression: array reads require exactly one subscript
 vector_subscript_bound_1.f90 # owner=lazy-fortran/ffc#942; reason=component is not declared for type pw_type: cr
 verify_3.f90 # owner=lazy-fortran/ffc#939; reason=unsupported whole-array expression: whole-array assignment requires array operands and +, -, or *
 warn_unused_but_set_variable_2.f90 # owner=lazy-fortran/ffc#954; reason=iostat target was not declared: ios(k)
 where_1.f90 # owner=lazy-fortran/fortfront#3085; reason=unexpected token after statement, at a statement starting with integer
 where_2.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
-where_4.f90 # owner=lazy-fortran/ffc#939; reason=runtime array section assignment requires a known positive RHS extent
 where_nested_1.f90 # owner=lazy-fortran/fortfront#3084; reason=Name 'mask2' is not declared under IMPLICIT NONE
 where_operator_assign_1.f90 # owner=lazy-fortran/ffc#940; reason=unsupported integer kind: direct LIRIC session supports integer kinds 1 (int8), 2 (int16), 4 (default), and 8 (int64), kind i4 is not yet supported
 where_operator_assign_2.f90 # owner=lazy-fortran/ffc#939; reason=unsupported array argument: whole-array procedure arguments are not supported
