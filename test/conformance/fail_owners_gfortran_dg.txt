@@ -11,7 +11,6 @@ associate_50.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront d
 associate_53.f90 # owner=lazy-fortran/fortfront#3083; reason=type or procedure name accepted as ASSOCIATE selector without a diagnostic
 bind_c_usage_21.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
 bind_c_usage_29.f90 # owner=lazy-fortran/ffc#945; reason=unsupported scalar type: direct LIRIC session only supports integer, real, logical, character, and c_ptr scalars
-binding_label_tests_27.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 binding_label_tests_38.f90 # owner=lazy-fortran/ffc#954; reason=C_PTR is used before it is defined at line 51
 char_array_constructor_3.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 character_assign_1.f90 # owner=lazy-fortran/ffc#942; reason=unsupported derived array declaration: derived arrays need a positive compile-time size
@@ -42,7 +41,6 @@ hollerith_to_char_parameter_2.f90 # scope=legacy; reason=deleted Hollerith named
 host_assoc_call_3.f90 # owner=lazy-fortran/ffc#954; reason=no specific subroutine of the generic interface putaline matches this reference at line 28
 host_assoc_function_5.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
 implicit_13.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
-implicit_16.f90 # owner=lazy-fortran/fortfront#3083; reason=IMPLICIT NONE () with an empty spec list does not reject implicitly typed i
 inline_sum_2.f90 # owner=lazy-fortran/fortfront#3085; reason=IF construct Missing 'then' keyword (e.g., 'if x > 0' needs 'then')
 intent_used_1.f90 # owner=lazy-fortran/fortfront#3084; reason=Symbol 'j' is declared more than once in the same scoping unit
 interface_14.f90 # owner=lazy-fortran/ffc#934; reason=regression of the 2 December epoch
@@ -74,7 +72,6 @@ pr45337_2.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accept
 pr56852.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 pr64925.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr66107.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
-pr66979.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr67939.f90 # owner=lazy-fortran/ffc#939; reason=data statement section target is not an array: x
 pr69398.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pr77506.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
@@ -93,7 +90,6 @@ proc_ptr_comp_22.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program
 proc_ptr_comp_39.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 proc_ptr_comp_43.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 proc_ptr_comp_8.f90 # owner=lazy-fortran/ffc#950; reason=procedure pointer assignment requires a procedure name
-protected_10.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 pure_initializer_2.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 recursive_check_2.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 select_6.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
@@ -105,7 +101,6 @@ typebound_call_25.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid progra
 typebound_deferred_1.f90 # owner=lazy-fortran/ffc#954; reason=deferred type-bound procedure "foo" is not supported by runtime dispatch
 typebound_generic_11.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 typebound_generic_16.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
-typebound_proc_22.f90 # owner=lazy-fortran/fortfront#3083; reason=invalid program accepted without the diagnostic gfortran gives
 typed_subroutine_1.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
 unlimited_polymorphic_14.f90 # owner=lazy-fortran/ffc#951; reason=select type supports type is (integer|real|logical)
 use_29.f90 # owner=lazy-fortran/fortfront#3083; reason=missing FortFront diagnostic or parse
