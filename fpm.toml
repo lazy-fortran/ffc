@@ -107,6 +107,10 @@ path = "src/ffc_runtime_source.f90"
 role = "test-fixture"
 
 [[extra.fo.inputs]]
+path = "src/ffc_safety.f90"
+role = "test-fixture"
+
+[[extra.fo.inputs]]
 path = "src/ffc_strings.f90"
 role = "test-fixture"
 

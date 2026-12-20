@@ -39,6 +39,8 @@ module ffc_suite_group_14
         case_test_session_runtime_read_compiler
     use ffc_case_test_session_runtime_temporaries_compiler, only: &
         case_test_session_runtime_temporaries_compiler
+    use ffc_case_test_session_safety_summaries_compiler, only: &
+        case_test_session_safety_summaries_compiler
     use ffc_case_test_session_save_attribute_compiler, only: &
         case_test_session_save_attribute_compiler
     use ffc_case_test_session_save_module_shadow_compiler, only: &
@@ -61,8 +63,6 @@ module ffc_suite_group_14
         case_test_session_scalar_procedure_call_compiler
     use ffc_case_test_session_scalar_reduction_compiler, only: &
         case_test_session_scalar_reduction_compiler
-    use ffc_case_test_session_scope_binding_negative_control_compiler, only: &
-        case_test_session_scope_binding_negative_control_compiler
     implicit none
     private
     public :: run_group
@@ -113,6 +113,8 @@ contains
             call case_test_session_runtime_read_compiler()
         case ("test_session_runtime_temporaries_compiler")
             call case_test_session_runtime_temporaries_compiler()
+        case ("test_session_safety_summaries_compiler")
+            call case_test_session_safety_summaries_compiler()
         case ("test_session_save_attribute_compiler")
             call case_test_session_save_attribute_compiler()
         case ("test_session_save_module_shadow_compiler")
@@ -135,8 +137,6 @@ contains
             call case_test_session_scalar_procedure_call_compiler()
         case ("test_session_scalar_reduction_compiler")
             call case_test_session_scalar_reduction_compiler()
-        case ("test_session_scope_binding_negative_control_compiler")
-            call case_test_session_scope_binding_negative_control_compiler()
         case default
             matched = .false.
         end select

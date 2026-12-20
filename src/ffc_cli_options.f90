@@ -19,6 +19,8 @@ module ffc_cli_options
         logical :: json_diagnostics = .false.
         ! Lazy Fortran inference for any input, as for a .lf file.
         logical :: infer = .false.
+        ! FortFront safety checks with module summaries (<module>.fsum).
+        logical :: safety = .false.
         integer :: backend = 1
         integer :: opt_level = 0
     end type cli_options_t
@@ -52,6 +54,8 @@ contains
                 opts%json_diagnostics = .true.
             case ('--infer')
                 opts%infer = .true.
+            case ('--safety')
+                opts%safety = .true.
             case ('-c')
                 opts%emit_object = .true.
             case ('-o')
