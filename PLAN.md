@@ -168,6 +168,15 @@ Read the relevant accepted contracts when a task affects them:
 [conformance evidence](docs/CONFORMANCE.md). Change a public contract deliberately
 with compatible migration/versioning and producer-consumer evidence where needed.
 
+## Safety summaries (optional)
+
+Safe Fortran is checked by FortFront and `fo` while gfortran, flang or ifx
+build the code ([design](https://github.com/lazy-fortran/fortfront/blob/main/docs/architecture/SAFETY_ANALYSIS.md)).
+FFC is not needed for it. With `--safety`, FFC reads `<module>.fsum` summaries
+of used modules and writes them beside `.fmod` (#1001). Dropping run-time checks
+that a summary proves unnecessary and a semantics of the safe subset on the IR
+with a stated trusted base are later, optional stages (#1002).
+
 ## Remaining language goals
 
 | Family | Observable outcome |

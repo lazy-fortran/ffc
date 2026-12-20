@@ -10,6 +10,7 @@ program ffc_main
         lower_program_to_liric_object, link_objects_to_liric_exe
     use ffc_cli_options, only: cli_options_t, parse_arguments, CLI_PATH_LEN
     use ffc_include_expansion, only: expand_source_includes
+    use ffc_safety, only: run_safety_check
     implicit none
 
     type(compiler_frontend_options_t) :: frontend_options
@@ -90,6 +91,8 @@ program ffc_main
     ! typing it needs. A program FortFront diagnoses, such as an undeclared name
     ! under IMPLICIT NONE, is invalid and keeps its diagnostic. The standard
     ! diagnostic is reported on total failure, never the lazy retry's.
+    if (opts%safety .and. allocated(program_source)) call check_safety()
+
     if (opts%infer .or. is_lazy_source(opts%input_file)) then
         if (.not. try_compile(INPUT_MODE_LAZY, .true.)) &
             call report_failure(diag_msg)
@@ -106,6 +109,17 @@ program ffc_main
     end if
 
 contains
+
+    subroutine check_safety()
+        !! Safety findings go to stderr; a definite one stops the compile.
+        character(len=:), allocatable :: report
+        logical :: definite
+
+        call run_safety_check(trim(opts%input_file), program_source, search_paths, &
+            trim(output_file), report, definite)
+        if (len(report) > 0) write (error_unit, '(a)', advance='no') report
+        if (definite) stop 1, quiet=.true.
+    end subroutine check_safety
 
     ! Compile and lower under one dialect config. Returns .true. on success.
     ! On failure leaves diag_msg set to the frontend or lowering error.
@@ -348,6 +362,7 @@ contains
             'searched for .fmod)'
         print '(A)', '  --backend <b> Codegen backend: isel|llvm'
         print '(A)', '  --infer       Compile as Lazy Fortran with type inference'
+        print '(A)', '  --safety      FortFront safety checks with module summaries (.fsum)'
         print '(A)', '  --json        Emit diagnostics as JSON'
         print '(A)', '  --version     Print version and exit'
         print '(A)', '  --help, -h    Print this help and exit'
