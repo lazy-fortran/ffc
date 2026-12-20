@@ -5,6 +5,8 @@ name: CI
 # formatted, and that a few end-to-end smoke tests still agree with gfortran.
 
 on:
+  push:
+    branches: [main]
   pull_request:
   merge_group:
     types: [checks_requested]
