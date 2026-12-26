@@ -71,7 +71,7 @@ LIRIC stays a project of its own with LFortran as second user. ffc must be compl
   expressions), arguments that do not overlap because one is changed and none is `target` or `pointer`,
   contiguous memory. LLVM receives this as attributes.
 - A readable text form is written and read again, for tests of each half.
-- It contains nothing that only Fortran can produce. A later [C compiler in Fortran](https://github.com/lazy-fortran/logos/blob/main/design/C.md)
+- It contains nothing that only Fortran can produce. A later [C compiler in Fortran, `fortcc`](https://github.com/lazy-fortran/logos/blob/main/design/C.md)
   uses it as a second front end. That needs additions such as volatile and atomic access, assembly in the source and jumps to computed
   addresses, which are made only when that work starts.
 
@@ -98,7 +98,9 @@ optimising compiler.
 
 In Fortran, compiled by ffc. It needs a small set of operations from the system: files, memory,
 time, arguments, environment, starting a program, exit. Three small modules supply them: Linux system calls,
-the C library (macOS, Windows, programs that also contain C), and Logos handles. Number output is
+the C library (macOS, Windows, programs that also contain C), and Logos handles. Programs use the
+[system interface](https://github.com/lazy-fortran/fortstd/blob/main/SYSTEM.md) of fortstd for everything beyond standard Fortran. On Linux without the C library, the runtime library
+supplies the C functions that this interface lists. Number output is
 computed with integer arithmetic and correctly rounded. Mathematical functions and numbers with 128 bits are part of the library, also
 in Fortran. Where the C library is present, its functions can be used. `ffc_runtime.c` is deleted.
 
