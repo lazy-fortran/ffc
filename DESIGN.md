@@ -109,7 +109,7 @@ linked, the system linker is called.
 
 ## Core and full compiler
 
-ffc and FortFront are written in [Core](https://github.com/lazy-fortran/fortos/blob/main/bootstrap/CORE.md),
+ffc and FortFront are written in [Core](https://github.com/lazy-fortran/standard/blob/main/docs/core.md),
 a subset of Fortran 2008 without classes, pointers, reals and strings of variable length. ffc never
 calculates with real numbers itself: constants are computed with integers.
 
