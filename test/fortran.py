@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Test of the Fortran mode: fortran.py BUILD FORTOS
+
+Each program has to print the same and end with the same status as when gfortran translates it: those in fortran/ and the ones for F1 in FortOS.
+The compiler built with F1 and the one built with gfortran have to write the same text. The programs of ffc, translated by ffc, have to do so
+too, which includes the Fortran mode itself. The random programs come from the generator for F1, their numbers are shown."""
+import concurrent.futures
+import glob
+import importlib.util
+import os
+import random
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SOURCE = f"{HERE}/../src"
+BUILD, FORTOS = map(os.path.abspath, sys.argv[1:3])
+CHAIN = f"{FORTOS}/build/x86_64"
+RANDOM = 24
+OWN = ["ir_to_a2", "c_to_a2", "fortran_to_a2"]
+
+
+def content(*names):
+    text = b""
+    for name in names:
+        with open(name, "rb") as file:
+            text += file.read()
+    return text
+
+
+LIBRARY = content(f"{SOURCE}/fortran/library/texts.f90")
+START = content(f"{SOURCE}/program_start.a2", f"{SOURCE}/fortran/library/memory.a2")
+
+
+def run(command, data=b""):
+    return subprocess.run(command, input=data, capture_output=True, timeout=60)
+
+
+def chain(program, data=b""):
+    return run([f"{CHAIN}/starter", program], data)
+
+
+def translate(name, source, program):
+    ours = chain(f"{BUILD}/fortran_to_a2", source + LIBRARY)
+    host = run([f"{BUILD}/host-fortran_to_a2"], source + LIBRARY)
+    if ours.returncode or host.returncode:
+        sys.exit(f"FAIL: {name}: {(ours.stderr + host.stderr).decode()[-2000:]}")
+    if ours.stdout != host.stdout:
+        sys.exit(f"FAIL: {name}: the compilers built with F1 and gfortran write different texts")
+    code = chain(f"{CHAIN}/a2", START + ours.stdout)
+    if code.returncode:
+        sys.exit(f"FAIL: {name}: {code.stderr.decode()[-2000:]}")
+    with open(program, "wb") as file:
+        file.write(code.stdout)
+    return ours.stdout
+
+
+def compare(path):
+    name = os.path.basename(path)
+    folder = f"{WORK}/{name}.files"
+    os.mkdir(folder)
+    program = f"{folder}/program"
+    translate(name, content(path), program)
+    got = chain(program)
+    host = run(["gfortran", "-w", "-std=f2018", f"-J{folder}", "-o", f"{program}.host", path, f"{FORTOS}/tests/host/bytes.f90"])
+    if host.returncode:
+        sys.exit(f"FAIL: {name}: gfortran: {host.stderr.decode()}")
+    expected = run([f"{program}.host"])
+    if (got.stdout, got.returncode) != (expected.stdout, expected.returncode):
+        for number, (a, b) in enumerate(zip(got.stdout.splitlines() + [b""], expected.stdout.splitlines() + [b""]), 1):
+            if a != b:
+                sys.exit(f"FAIL: {name}: line {number}: {a}, by gfortran {b}")
+        sys.exit(f"FAIL: {name}: status {got.returncode} instead of {expected.returncode}")
+
+
+def random_programs(first):
+    sys.argv = ["", CHAIN, "f1"]
+    place = importlib.util.spec_from_file_location("random_programs", f"{FORTOS}/tests/chain/random_programs.py")
+    generator = importlib.util.module_from_spec(place)
+    place.loader.exec_module(generator)
+    for number in range(first, first + RANDOM):
+        with open(f"{WORK}/random{number}.f90", "w") as file:
+            file.write(generator.program(random.Random(number)))
+        yield file.name
+
+
+with tempfile.TemporaryDirectory() as WORK, concurrent.futures.ThreadPoolExecutor() as pool:
+    names = sorted(glob.glob(f"{HERE}/fortran/*.f90"))
+    names += [name for name in sorted(glob.glob(f"{FORTOS}/tests/chain/f1/*.f90")) if "/rejected_" not in name]
+    own = dict(zip(OWN, pool.map(lambda name: translate(name, content(f"{BUILD}/{name}.f90"), f"{WORK}/{name}"), OWN)))
+    first = random.randrange(10**6)
+    list(pool.map(compare, names + list(random_programs(first))))
+    for name in OWN:
+        again = chain(f"{WORK}/fortran_to_a2", content(f"{BUILD}/{name}.f90") + LIBRARY)
+        if again.stdout != own[name]:
+            sys.exit(f"FAIL: {name}: ffc translated by ffc writes another text {again.stderr.decode()[-2000:]}")
+print(f"Fortran: {len(names)} programs and random ones from {first} on as with gfortran, ffc translates itself to equal bytes")

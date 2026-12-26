@@ -3,7 +3,9 @@
 copy t5 t0
 address t4 data_start
 address t0 data_end
+load64 t1 t0 0                          ! number of bytes behind the data that are zero and not in the program
 subtract t0 t4
+add t0 t1
 load64 t1 t5 18
 call_address t1
 copy t6 t0

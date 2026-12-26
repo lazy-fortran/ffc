@@ -17,7 +17,7 @@ module a2_output
                 o_clear_memory
   implicit none
   private
-  public :: open_a2, write_a2, close_a2, a2_text
+  public :: open_a2, place_empty_data, write_a2, close_a2, a2_text
 
   type(buffer) :: a2_text                            ! the output
 
@@ -38,6 +38,11 @@ module a2_output
   integer(int64) :: data_bytes, frame
   logical :: in_data
 
+  ! Large data without any value need not stand in the program. They follow the other data in memory, which is zero there
+  integer(int64), parameter :: large = 4096
+  integer(int64), allocatable :: empty_place(:)      ! for each name: distance from the end of the other data, -1: not such data
+  integer(int64) :: empty_bytes
+
 contains
 
   subroutine open_a2()
@@ -51,28 +56,65 @@ contains
     labels = 0
     label_base = 0
     in_data = .false.
+    empty_bytes = 0
   end subroutine open_a2
 
-  subroutine close_a2()
+  subroutine close_a2()                              ! behind the data stands how much empty memory they need
+    integer :: i
     call align(8_int64)
     call put_buffer(a2_text, data_text)
     call line(':data_end')
+    do i = 1, 8
+      call put_hexadecimal(a2_text, ishft(empty_bytes, 8 - 8*i), 2)
+      call put_byte_to(a2_text, 32)
+    end do
+    call put_byte_to(a2_text, 10)
     call line(':relocations')
     call put_buffer(a2_text, relocations)
     call line(':relocations_end')
   end subroutine close_a2
 
+  ! For a program whose data are all in one list, before anything is written
+  subroutine place_empty_data(list, table)
+    type(code_list), intent(in) :: list
+    type(name_table), intent(in) :: table
+    integer(int64) :: alignment
+    integer :: i
+    allocate (empty_place(table%count))
+    do i = 1, table%count
+      empty_place(i) = -1
+    end do
+    do i = 1, list%count - 2
+      if (list%op(i)%code /= o_data .or. list%op(i + 1)%code /= o_zeros .or. list%op(i + 2)%code /= o_end_data) cycle
+      if (list%op(i + 1)%n < large) cycle
+      alignment = list%op(i)%n
+      empty_bytes = alignment*((empty_bytes + alignment - 1)/alignment)
+      empty_place(list%op(i)%a) = empty_bytes
+      empty_bytes = empty_bytes + list%op(i + 1)%n
+    end do
+  end subroutine place_empty_data
+
+  function is_empty(name) result(answer)
+    integer, intent(in) :: name
+    logical :: answer
+    answer = .false.
+    if (allocated(empty_place)) answer = empty_place(name) >= 0
+  end function is_empty
+
   subroutine write_a2(list, table)
     type(code_list), intent(in) :: list
     type(name_table), intent(in) :: table
     integer :: i, highest
+    logical :: skipped
     highest = 0
+    skipped = .false.
     condition = 0
     do i = 1, list%count
       if (list%op(i)%code == o_label) highest = max(highest, list%op(i)%a)
       if (list%op(i)%code == o_data) in_data = .true.
       if (in_data) then
-        call write_data(list%op(i), table)
+        if (list%op(i)%code == o_data) skipped = is_empty(list%op(i)%a)
+        if (.not. skipped) call write_data(list%op(i), table)
       else
         call write_operation(list, i, table)
       end if
@@ -356,7 +398,12 @@ contains
       call put_text(a2_text, 'address')
       call put_register(r)
       call put_byte_to(a2_text, 32)
-      call put_name(a2_text, table, list%op(i)%a)
+      if (is_empty(list%op(i)%a)) then
+        call put_text(a2_text, 'data_end')
+        n = n + empty_place(list%op(i)%a)
+      else
+        call put_name(a2_text, table, list%op(i)%a)
+      end if
       call put_byte_to(a2_text, 10)
       if (code == o_address) call instruction2('add', r, t6)
       number(depth) = n
