@@ -73,3 +73,24 @@ jump with_parameter
 call operation_table
 load64 t1 t1 20
 jump with_parameter
+
+! setjmp and longjmp. The place: frame of the calling procedure, address to go on, stack pointer
+:save_place
+stack_to t0
+load64 t1 t0 8
+store64 t7 t1 0
+load64 t2 t0 0
+store64 t2 t1 8
+add_number t0 8
+store64 t0 t1 10
+set t0 0
+return
+:restore_place
+stack_to t0
+load64 t1 t0 8
+load64 t0 t0 10
+load64 t7 t1 0
+load64 t2 t1 10
+stack_from t2
+load64 t2 t1 8
+jump_address t2

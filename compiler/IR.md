@@ -57,4 +57,4 @@ next operation follows. A label stands where no value is on the stack.
 linker is needed. [program_start.a2](program_start.a2) stands in front of it and calls the procedure `start`. `ir_to_a2` translates the text form.
 
 `make test` builds the compiler with F1 of FortOS and with gfortran, which have to write the same, and compares about 1,000 random operations and
-60 expressions with values computed in Python.
+60 expressions with values computed in Python. The [C mode](C.md) has tests of its own.

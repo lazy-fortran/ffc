@@ -72,7 +72,7 @@ LIRIC stays a project of its own with LFortran as second user. ffc must be compl
   expressions), arguments that do not overlap because one is changed and none is `target` or `pointer`,
   contiguous memory. LLVM receives this as attributes.
 - A readable text form is written and read again, for tests of each half.
-- It contains nothing that only Fortran can produce. A later [C mode](https://github.com/lazy-fortran/fortos/blob/main/design/C.md)
+- It contains nothing that only Fortran can produce. The [C mode](compiler/C.md)
   uses it as a second front end. Volatile and atomic access, assembly in the source and jumps to computed
   addresses are added only when a program needs them.
 
@@ -119,7 +119,7 @@ calculates with real numbers itself: constants are computed with integers.
 | `core.txt` | front end and translation for Core, features of the kernel (`bind(c)`, `volatile`, small integers, C pointers), machine code for x86-64, assembler for the language of the chain, executable file | 30,000 code lines |
 | `full.txt` | everything else | 120,000 code lines including the core |
 
-A later third list, `c.txt`, adds the [C mode](https://github.com/lazy-fortran/fortos/blob/main/design/C.md) with at most 20,000 lines of its own.
+A third list, later in `c.txt`, adds the [C mode](compiler/C.md) with at most 20,000 lines of its own. At present they are 5,600.
 
 | Part | Written in | Reason |
 |---|---|---|
