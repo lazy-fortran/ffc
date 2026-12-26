@@ -24,22 +24,22 @@ module fortran_values
   implicit none
   private
   public :: open_values, write_value, write_as, write_address, write_text, write_text_address, write_character, write_length, &
-            write_call, is_descriptor, is_one_character, load_descriptor, n_assign, n_compare, n_wrong_state, n_allocate, &
+            write_call, is_descriptor, is_one_character, load_descriptor, n_assign, n_compare, n_fail, n_allocate, &
             n_free, n_stop, n_start, n_memory
 
-  ! Procedures of the library and of program_start.a2
-  integer :: n_assign, n_compare, n_find, n_trimmed, n_wrong_state, n_allocate, n_free, n_read_byte, n_write_byte, &
+  ! Procedures of fortrt, of library/memory.a2 and of program_start.a2
+  integer :: n_assign, n_compare, n_find, n_trimmed, n_fail, n_allocate, n_free, n_read_byte, n_write_byte, &
              n_write_error_byte, n_stop, n_start, n_memory
   integer :: w_get_byte, w_put_byte, w_put_error_byte
 
 contains
 
   subroutine open_values()                           ! before the tokens are read
-    call enter_text(spelling, 'ffc.assign', n_assign)
-    call enter_text(spelling, 'ffc.compare', n_compare)
-    call enter_text(spelling, 'ffc.find', n_find)
-    call enter_text(spelling, 'ffc.trimmed', n_trimmed)
-    call enter_text(spelling, 'ffc.wrong_state', n_wrong_state)
+    call enter_text(spelling, 'fortrt_strings.assign', n_assign)
+    call enter_text(spelling, 'fortrt_strings.compare', n_compare)
+    call enter_text(spelling, 'fortrt_strings.find', n_find)
+    call enter_text(spelling, 'fortrt_strings.trimmed', n_trimmed)
+    call enter_text(spelling, 'fortrt_stop.fail', n_fail)
     call enter_text(spelling, 'allocate_memory', n_allocate)
     call enter_text(spelling, 'free_memory', n_free)
     call enter_text(spelling, 'read_byte', n_read_byte)

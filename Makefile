@@ -1,5 +1,6 @@
-# Builds the compiler with F1 of FortOS and with gfortran, and tests it. FortFront and FortOS stand beside ffc or are given.
+# Builds the compiler with F1 of FortOS and with gfortran, and tests it. FortFront and fortrt stand beside ffc, FortOS two folders above, or they are given.
 FORTFRONT := ../fortfront/src
+FORTRT := ../fortrt/src
 FORTOS := ../../fortos
 CHAIN := $(FORTOS)/build/x86_64
 RUN := $(CHAIN)/starter
@@ -42,6 +43,6 @@ test-ir: all
 test-c: all
 	python3 test/c.py $(B) $(CHAIN)
 test-fortran: all
-	python3 test/fortran.py $(B) $(FORTOS)
+	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
 
 .PHONY: all test test-compilers test-ir test-c test-fortran

@@ -4,11 +4,12 @@
 [Core](https://github.com/lazy-fortran/standard/blob/main/docs/core.md), in which ffc itself is written, and rejects everything else with its line.
 
 ```text
-cat program.f90 library/texts.f90 | fortran_to_a2 > program.a2
+cat program.f90 fortrt_strings.f90 fortrt_stop.f90 | fortran_to_a2 > program.a2
 cat program_start.a2 library/memory.a2 program.a2 | a2 > program
 ```
 
 [FortFront](https://github.com/lazy-fortran/fortfront) reads the source and finds all names, types and errors.
+[fortrt](https://github.com/lazy-fortran/fortrt) is the runtime library, translated with each program.
 
 | File | Content |
 |---|---|
