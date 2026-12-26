@@ -35,8 +35,8 @@ An invalid program is rejected with file and line. The mode has no warnings: it 
 and writes an archive of the files it changed. The first file holds the arguments, `-` is the standard output. Any other input is the standard
 input.
 
-The library is in C, because ffc translates C before it translates Fortran. Later its files, memory, sorting and conversion of numbers become Fortran, exported
-by `bind(C)`.
+The library is in C, because ffc translates C before it translates Fortran. Its files are replaced one by one by the C interface of
+[fortrt](https://github.com/lazy-fortran/fortrt), which is Fortran exported by `bind(C)`.
 
 ## Structure
 

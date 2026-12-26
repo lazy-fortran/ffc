@@ -97,7 +97,7 @@ optimising compiler.
 
 ## Runtime library
 
-In Fortran, compiled by ffc. It needs a small set of operations from the system: files, memory,
+In Fortran, in the repository [fortrt](https://github.com/lazy-fortran/fortrt), compiled by ffc. It needs a small set of operations from the system: files, memory,
 time, arguments, environment, starting a program, exit. Three small modules supply them: Linux system calls,
 the C library (macOS, Windows, programs that also contain C), and FortOS handles. Programs use the
 [system interface](https://github.com/lazy-fortran/fortstd/blob/main/SYSTEM.md) of fortstd for everything beyond standard Fortran. On Linux without the C library, the runtime library

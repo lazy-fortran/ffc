@@ -37,7 +37,9 @@ All work is done on Linux x86-64 with fast local tests.
 - [x] IR with text form, output in the language of A2.
 - [x] [C mode](compiler/C.md) on the same IR. It translates GCC 4.0.4.
 - [ ] Translation to IR, machine code for x86-64, executable file, assembler of the chain.
-- [ ] Runtime: memory, bytes, integers and strings as text.
+- [ ] Fortran mode: the typed tree of Core to the IR, in `compiler/fortran/`.
+- [ ] Runtime: memory, bytes and strings, in `compiler/fortran/library/` until [fortrt](https://github.com/lazy-fortran/fortrt)
+      replaces it.
 
 Done when the core files translate themselves twice with identical bytes, and the result equals
 the one that starts from gfortran, Flang and LFortran.
@@ -63,7 +65,11 @@ Done when all tests of step 1 agree on both paths.
 One area at a time, complete before the next. First real numbers and arrays, then in the order of the number
 of programs that an area makes work. Areas: real and complex numbers, arrays, strings of
 variable length, input and output, derived types with classes, generic procedures, modules and submodules, intrinsic
-functions, C interface, older features (`common`, `entry`, `equivalence`), Lazy Fortran.
+functions, C interface, templates and requirements of the Fortran 2028 draft, older features (`common`, `entry`, `equivalence`), Lazy Fortran.
+
+Procedures for several types come from two features with one mechanism: requirements are checked once in FortFront, then one version is created
+for each type. Templates come first. [Traits](https://github.com/lazy-fortran/standard/blob/main/docs/traits-proposal.md) follow as an extension when their syntax is settled,
+with the method tables of classes for a choice while the program runs.
 
 After arrays, a numerical loop must reach the speed of Flang with LLVM.
 
@@ -104,7 +110,8 @@ The code generator for AArch64 follows after step 4, RISC-V only for FortOS and 
 | Project | Task |
 |---|---|
 | FortFront | meaning of the source, all checks, typed tree. Also used by fluff, fo and fortad |
-| ffc | IR, outputs, runtime library, commands |
+| ffc | IR, outputs, commands |
+| fortrt | runtime library, also for programs of other compilers, and the C library for C programs of ffc |
 | LIRIC | fast execution of LLVM IR, optional |
 | fo, fx | building, testing, stored results |
 | FortOS | chain up to F1, definition of Core, kernel |
