@@ -54,6 +54,7 @@ struct file *__file(const char *name)
 {
   struct file *file;
   name = plain(name);
+  if (!*name) return 0;
   for (file = files; file; file = file->next)
     if (!file->removed && !strcmp(file->name, name)) return file;
   return 0;
