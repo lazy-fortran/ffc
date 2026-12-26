@@ -120,6 +120,15 @@ calculates with real numbers itself: constants are computed with integers.
 
 A later third list, `c.txt`, adds the [C mode](https://github.com/lazy-fortran/fortos/blob/main/design/C.md) with at most 20,000 lines of its own.
 
+| Part | Written in | Reason |
+|---|---|---|
+| every file of ffc and FortFront, in all three lists | Core | F1 or the core compiler has to translate it. One style for all files |
+| runtime library | Core where possible, Fortran 2018 where the feature itself is implemented, such as `bind(c)`, real numbers and descriptors | translated by the full compiler, never needed by the chain |
+| fo, dat, FortShell and other programs | Fortran 2023 | users of ffc, not part of it |
+
+Core is ordinary Fortran 2008. Each file compiles without a warning with gfortran as Fortran 2008, 2018 and 2023, and with Flang and LFortran, tested with every
+change. A feature enters Core only if it shortens ffc by more lines than it adds to F1.
+
 These are lists of files of the same source. Where the core lacks something, a file of the same
 name reports it. The core compiler builds the full one.
 
