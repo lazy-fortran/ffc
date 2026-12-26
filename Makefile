@@ -12,7 +12,7 @@ SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
 IR := ir.f90 ir_text.f90 a2_output.f90
 WRITER := ir_writer.f90 data_image.f90
 C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
-FORTRAN := $(addprefix $(FORTFRONT)/,fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 front_end.f90 symbols.f90 intrinsics.f90 expression_types.f90 declarations.f90 program_units.f90) \
+FORTRAN := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 front_end.f90 symbols.f90 intrinsics.f90 expression_types.f90 declarations.f90 program_units.f90) \
            $(addprefix fortran/,fortran_layout.f90 fortran_values.f90 fortran_output.f90)
 PROGRAMS := ir_to_a2 c_to_a2 fortran_to_a2
 
