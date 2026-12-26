@@ -12,7 +12,7 @@ module c_preprocessor
                      p_greater_equal, p_equal, p_not_equal, p_and, p_xor, p_or, p_both, p_either, w_else, w_if, w_define, &
                      w_undef, w_include, w_ifdef, w_ifndef, w_elif, w_endif, w_error, w_line, w_pragma, w_warning, &
                      w_include_next, w_defined, w_line_number, w_file_name, w_arguments, order_of
-  use c_files, only: file_count, file_name, file_with_name
+  use c_files, only: file_count, file_name, file_with_name, other_name
   use c_tokens, only: token, pool, pool_top, put_token, read_file, token_of_text, stop_with, stop_with_name, k_end, k_name, &
                       k_number, k_character, k_text, k_symbol, message_file, message_line
   use c_numbers, only: read_integer, read_character, sum_of, difference_of, product_of, is_below, quotient_of, shifted_right
@@ -566,11 +566,42 @@ contains
       conditions = conditions - 1
     case (w_error)
       call stop_with('#error')
-    case (w_line, w_pragma, w_warning)
+    case (w_line)
+      if (at < last) call change_line(at + 1, last, source_last(s))
+    case (w_pragma, w_warning)
     case default
       if (pool(at)%kind /= k_number) call stop_with_name('unknown directive', name)
+      call change_line(at, last, source_last(s))
     end select
   end subroutine obey
+
+  subroutine change_line(at, last, end_of_file)      ! #line NUMBER "FILE": place of the next line for messages and __LINE__
+    integer, intent(in) :: at, last, end_of_file
+    integer :: number, i, f, shift, name
+    if (pool(at)%kind /= k_number) call stop_with('#line without a number')
+    if (pool(at)%fixed) return                       ! the tokens stay for the next #include and are changed already
+    pool(at)%fixed = .true.
+    number = 0
+    do i = words%first(pool(at)%value), words%first(pool(at)%value + 1) - 1
+      if (words%text%c(i) < '0' .or. words%text%c(i) > '9' .or. number > 200000000) call stop_with('#line without a number')
+      number = 10*number + ichar(words%text%c(i)) - 48
+    end do
+    f = 0
+    if (at < last) then
+      if (pool(at + 1)%kind /= k_text) call stop_with('#line without a name')
+      line_text%length = 0
+      do i = words%first(pool(at + 1)%value) + 1, words%first(pool(at + 1)%value + 1) - 2
+        call put_byte_to(line_text, ichar(words%text%c(i)))
+      end do
+      call enter_name(words, line_text%c(1:line_text%length), name)
+      call other_name(name, f)
+    end if
+    shift = number - pool(at)%line - 1
+    do i = last + 1, end_of_file
+      pool(i)%line = pool(i)%line + shift
+      if (f > 0) pool(i)%file = f
+    end do
+  end subroutine change_line
 
   recursive subroutine open_condition(true)
     logical, intent(in) :: true

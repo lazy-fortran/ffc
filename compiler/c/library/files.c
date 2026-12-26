@@ -245,6 +245,11 @@ int fileno(FILE *stream) { return stream->number; }
 int getc(FILE *stream)
 {
   struct file *file = stream->file;
+  if (stream->pushed) {
+    int c = stream->pushed - 1;
+    stream->pushed = 0;
+    return c;
+  }
   if (!stream->reads || stream->place >= file->length) {
     stream->ended = 1;
     return EOF;
@@ -258,10 +263,10 @@ int getchar(void) { return getc(stdin); }
 int ungetc(int c, FILE *stream)
 {
   struct file *file = stream->file;
-  if (c == EOF || stream->place == 0) return EOF;
+  if (c == EOF || stream->pushed) return EOF;
   stream->ended = 0;
-  stream->place--;
-  if ((file->bytes[stream->place] & 255) != (c & 255)) file->bytes[stream->place] = c;
+  if (stream->place > 0 && (file->bytes[stream->place - 1] & 255) == (c & 255)) stream->place--;
+  else stream->pushed = (c & 255) + 1;
   return c & 255;
 }
 
@@ -329,16 +334,22 @@ int puts(const char *text)
 
 size_t fread(void *to, size_t bytes, size_t count, FILE *stream)
 {
-  long wanted = bytes * count, rest = stream->file->length - stream->place;
-  if (bytes == 0 || !stream->reads) return 0;
+  long wanted = bytes * count, pushed = 0, rest;
+  if (wanted == 0 || !stream->reads) return 0;
+  if (stream->pushed) {
+    *(char *)to = getc(stream);
+    pushed = 1;
+  }
+  wanted -= pushed;
+  rest = stream->file->length - stream->place;
   if (rest < 0) rest = 0;
   if (wanted > rest) {
     wanted = rest;
     stream->ended = 1;
   }
-  memcpy(to, stream->file->bytes + stream->place, wanted);
+  memcpy((char *)to + pushed, stream->file->bytes + stream->place, wanted);
   stream->place += wanted;
-  return wanted / bytes;
+  return (wanted + pushed) / bytes;
 }
 
 size_t fwrite(const void *from, size_t bytes, size_t count, FILE *stream)
@@ -350,15 +361,16 @@ size_t fwrite(const void *from, size_t bytes, size_t count, FILE *stream)
 int fseek(FILE *stream, long place, int origin)
 {
   if (!stream->file) return -1;
-  if (origin == SEEK_CUR) place += stream->place;
+  if (origin == SEEK_CUR) place += ftell(stream);
   if (origin == SEEK_END) place += stream->file->length;
   if (place < 0) return -1;
   stream->place = place;
+  stream->pushed = 0;
   stream->ended = 0;
   return 0;
 }
 
-long ftell(FILE *stream) { return stream->file ? stream->place : -1; }
+long ftell(FILE *stream) { return stream->file ? stream->place - (stream->pushed != 0) : -1; }
 void rewind(FILE *stream) { fseek(stream, 0, SEEK_SET); }
 int feof(FILE *stream) { return stream->ended; }
 int ferror(FILE *stream) { return stream->failed; }

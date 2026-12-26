@@ -35,6 +35,7 @@ All work is done on Linux x86-64 with fast local tests.
 
 - [ ] FortFront: tokens, tree, names, types and checks for Core and the features of the kernel.
 - [x] IR with text form, output in the language of A2.
+- [x] [C mode](compiler/C.md) on the same IR. It translates GCC 4.0.4.
 - [ ] Translation to IR, machine code for x86-64, executable file, assembler of the chain.
 - [ ] Runtime: memory, bytes, integers and strings as text.
 

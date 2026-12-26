@@ -15,6 +15,7 @@ struct file {
 struct __stream {
   struct file *file;            /* 0: standard output or error output of a program without files */
   long place;
+  int pushed;                   /* by ungetc: character + 1 */
   int number;
   int reads, writes, appends, ended, failed;
   int used;

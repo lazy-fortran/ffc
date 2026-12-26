@@ -29,8 +29,10 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined -fno-sanitize-recover -J $@-files -o $@ $^
 
-test: test-compilers test-ir
+test: test-compilers test-ir test-c
 test-compilers: all
 	sh ../test/compiler/compilers.sh $(B)
 test-ir: all
 	python3 ../test/compiler/ir.py $(B) $(CHAIN)
+test-c: all
+	python3 ../test/compiler/c.py $(B) $(CHAIN)

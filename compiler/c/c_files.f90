@@ -5,13 +5,14 @@ module c_files
   use c_words, only: words
   implicit none
   private
-  public :: text, file_count, file_name, file_first, file_last, read_archive, file_with_name
+  public :: text, file_count, file_name, file_first, file_last, read_archive, file_with_name, other_name
 
   type(buffer) :: text                               ! the whole archive
   integer, parameter :: file_limit = 40000
   integer :: file_count
   integer :: file_name(file_limit), file_first(file_limit), file_last(file_limit)    ! place of its bytes in text
   integer :: first_name                              ! the names of the files follow each other
+  integer :: other_names                             ! names given by #line. They follow the files in file_name
 
 contains
 
@@ -25,6 +26,7 @@ contains
       call get_byte(byte)
     end do
     file_count = 0
+    other_names = 0
     first_name = words%count + 1
     header = 0
     do while (header + 512 <= text%length)
@@ -78,5 +80,18 @@ contains
     f = n - first_name + 1
     if (f < 1 .or. f > file_count) f = 0
   end function file_with_name
+
+  subroutine other_name(n, f)          ! number for messages, 0 if there are too many
+    integer, intent(in) :: n
+    integer, intent(out) :: f
+    do f = file_count + 1, file_count + other_names
+      if (file_name(f) == n) return
+    end do
+    f = 0
+    if (file_count + other_names == file_limit) return
+    other_names = other_names + 1
+    f = file_count + other_names
+    file_name(f) = n
+  end subroutine other_name
 
 end module c_files

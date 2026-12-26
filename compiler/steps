@@ -1,0 +1,6 @@
+! Builds the C mode of ffc inside FortOS. The Makefile does the same on Linux
+set shared frontend/buffers.f90 frontend/names.f90 compiler/ir.f90 compiler/ir_text.f90 compiler/a2_output.f90
+set c compiler/c/c_words.f90 compiler/c/c_files.f90 compiler/c/c_tokens.f90 compiler/c/c_numbers.f90 compiler/c/c_preprocessor.f90 compiler/c/c_types.f90 compiler/c/c_tree.f90 compiler/c/c_output.f90 compiler/c/c_symbols.f90 compiler/c/c_data.f90 compiler/c/c_parser.f90 compiler/c/c_to_a2.f90
+translate c_to_a2.a2 f1 $shared $c
+translate bin/c_to_a2 a2 c_to_a2.a2 fortos/chain/runtime.a2
+move compiler/program_start.a2 bin/program_start.a2

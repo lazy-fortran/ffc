@@ -447,7 +447,7 @@ contains
       power = power - 1
     end do
     call compose(value, power)
-    if (negative) value = ior(value, -9223372036854775807_int64 - 1)
+    if (negative) value = ior(value, ishft(1_int64, 63))
   end subroutine real_of_integer
 
   subroutine real_to_single(value, single)           ! bits of f64 to bits of f32
