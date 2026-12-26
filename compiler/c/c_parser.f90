@@ -24,9 +24,10 @@ module c_parser
   use c_tree, only: node, node_count, new_node, make_constant, make_load, make_address_of, make_member, make_value, convert, &
                     make_unary, make_binary, make_logical, make_choice, make_assignment, make_update, make_pair, is_constant, &
                     wrapped, add_offset, n_local, n_parameter, n_data, n_procedure, n_load, n_bits, n_call
-  use c_output, only: code, open_procedure, close_procedure, reserve_local, local_top, add, add_plain, write_value, &
-                      write_effect, write_condition, write_store
-  use c_data, only: open_image, put_in_image, put_bits_in_image, put_byte_in_image, write_image, write_text
+  use ir_writer, only: code, open_procedure, close_procedure, reserve_local, local_top, add, add_plain
+  use data_image, only: open_image, put_byte_in_image, write_image
+  use c_output, only: write_value, write_effect, write_condition, write_store
+  use c_data, only: put_in_image, put_bits_in_image, write_text
   use c_symbols, only: symbol, open_symbols, open_scope, close_scope, scope, enter_symbol, symbol_named, tag_named, &
                        output_name, own_name, declare_global, define_global, s_type, s_constant, s_object, s_function, s_tag
   implicit none
