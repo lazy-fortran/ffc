@@ -449,7 +449,7 @@ contains
     first = node(node(n)%child)%next
     type = t_none
     if (node(n)%type > 0) type = ir_type(node(n)%type)
-    if (symbol(s)%arguments < 0 .and. is_system_call(symbol(s)%name)) then
+    if (symbol(s)%is_external .and. is_system_call(symbol(s)%name)) then
       call write_system_call(symbol(s)%name, first)
       return
     end if
