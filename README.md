@@ -21,6 +21,10 @@ Fortran / Lazy Fortran source
 fortfront stays backend-neutral; ffc owns lowering, the runtime ABI, the LIRIC
 bindings and object and executable emission.
 
+ffc is being redesigned: its own intermediate representation, output without C, LLVM and WebAssembly.
+[DESIGN.md](DESIGN.md) describes the target and [PLAN.md](PLAN.md) the steps. The rest of this page
+describes the present compiler.
+
 ## Features
 
 - Separate compilation of programs and modules (`-c`, `-I`, linking `.o`
