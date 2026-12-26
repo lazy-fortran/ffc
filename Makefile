@@ -41,7 +41,7 @@ test-compilers: all
 test-ir: all
 	python3 test/ir.py $(B) $(CHAIN)
 test-c: all
-	python3 test/c.py $(B) $(CHAIN)
+	python3 test/c.py $(B) $(CHAIN) $(FORTRT)
 test-fortran: all
 	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
 

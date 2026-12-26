@@ -31,12 +31,12 @@ An invalid program is rejected with file and line. The mode has no warnings: it 
 
 ## Library
 
-[library](c/library) contains the functions of the standard that GCC and binutils use, on top of the five operations of a program. A program reads the files of an archive
+The [library](https://github.com/lazy-fortran/fortrt/tree/main/c) in fortrt contains the functions of the standard that GCC and binutils use, on top of the five operations of a program. A program reads the files of an archive
 and writes an archive of the files it changed. The first file holds the arguments, `-` is the standard output. Any other input is the standard
 input.
 
-The library is in C, because ffc translates C before it translates Fortran. Its files are replaced one by one by the C interface of
-[fortrt](https://github.com/lazy-fortran/fortrt), which is Fortran exported by `bind(C)`.
+The library is in C, because ffc translates C before it translates Fortran. Its files are replaced one by one by
+Fortran exported by `bind(C)`.
 
 ## Structure
 
