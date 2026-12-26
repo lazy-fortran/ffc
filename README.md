@@ -1,0 +1,33 @@
+# ffc
+
+ffc, the Fortran Fortran Compiler, translates Fortran without a program in C or C++. It is written in
+[Core](https://github.com/lazy-fortran/standard/blob/main/docs/core.md), a small subset of Fortran 2008, and can be built from machine code by the
+[compiler chain of FortOS](https://github.com/lazy-fortran/fortos/blob/main/design/CHAIN.md) as well as by gfortran, Flang and LFortran.
+
+| Mode | State |
+|---|---|
+| [C](docs/c.md) | translates GCC 4.0.4 and binutils 2.17 |
+| Fortran | in work, first for Core |
+
+```text
+source -> FortFront (Fortran) or src/c (C) -> intermediate representation -> machine code
+```
+
+The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfront), the runtime library is
+[fortrt](https://github.com/lazy-fortran/fortrt). [DESIGN.md](DESIGN.md) describes the target, [PLAN.md](PLAN.md) the steps and
+[docs/ir.md](docs/ir.md) the intermediate representation.
+
+## Build and test
+
+On Linux x86-64 with gfortran, gcc and Python for the tests. FortFront stands beside ffc and FortOS two folders above, or `FORTFRONT` and
+`FORTOS` give their places. FortOS has to be built before.
+
+```sh
+make -j -O test
+```
+
+The compiler used until December 2026, with LIRIC as code generator, is in the tag `old-compiler`.
+
+## License
+
+MIT
