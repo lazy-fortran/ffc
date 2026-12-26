@@ -1,0 +1,135 @@
+# Design of ffc
+
+ffc is to compile all of Fortran 2023 and Lazy Fortran, the variant with inferred declarations of this organisation, as completely as Flang and LFortran,
+with small source that a person can check. It is also the last step of the
+[compiler chain of Logos](https://github.com/lazy-fortran/logos/blob/main/DESIGN.md), which starts from
+machine code and contains no C. [PLAN.md](PLAN.md) gives the order of work. This is the target. The
+present `src/` is replaced by it.
+
+## Reason for a new source
+
+Code lines without comments and blank lines, December 2026:
+
+| Compiler | Lines | Coverage |
+|---|---|---|
+| ffc and FortFront | 140,000 + 123,000 | 35 % of all programs in LFortran's tests and 27 % in gfortran's, 40 % and 45 % of those in scope |
+| gfortran, Fortran part without OpenMP | 187,000 | reference |
+| gfortran runtime library | 40,000 | reference |
+| LFortran | 392,000 | several code generators |
+
+ffc has the size of a complete compiler and correctly translates less than half of the programs in scope. Four decisions cause this
+and appear in nearly every file, so they cannot be repaired in one place:
+
+| Present | Consequence | New |
+|---|---|---|
+| machine operations are sent to the code generator [LIRIC](https://github.com/lazy-fortran/liric), written in C, while the tree is read | no step sees a whole statement. Each combination of construct and type has its own path | intermediate representation between tree and output |
+| type is part of the procedure name (`lower_i32_expression`, `lower_f64_expression`, ...) | five to seven versions of the same procedure | type is a value in the record of an expression |
+| tree of classes, 1,800 places with `select type` | every query repeats the search for the kind of a node | records in arrays with a `kind` |
+| checks and types partly in FortFront, partly in 8,200 lines of `reject` files in ffc | work done twice, wrong rejections | FortFront checks everything, ffc receives only valid programs |
+
+In addition, 38 % of the lines of ffc belong to blocks of eight lines that occur again with
+other names or numbers, and 42,000 of its 159,000 lines are interface blocks.
+
+## Structure
+
+```text
+source
+  | FortFront: tokens -> tree -> names, types, checks, inference
+  v
+typed tree           every conversion, bound and called procedure is explicit
+  | ffc: one procedure for each construct
+  v
+intermediate representation (IR)
+  |            |              |
+  v            v              v
+machine code   LLVM IR text   WebAssembly
+```
+
+| Output | Written by | Purpose |
+|---|---|---|
+| machine code for x86-64, later AArch64 and RISC-V, with executable file | ffc itself | Logos, fast builds during development, no other program needed |
+| LLVM IR as text | ffc itself, one file | read by LLVM for optimised code, GPUs and all its processors, and by LIRIC for fast builds and immediate execution |
+| WebAssembly | ffc itself | browser, without Emscripten. LLVM as second path |
+
+LLVM IR text is the only connection to foreign code generators. ffc starts them as programs and
+links neither. The 10,000 lines of bindings to LIRIC disappear. A first test
+in December 2026: the same file with a loop and `printf` ran correctly through LLVM 23
+(vector instructions in the loop) and through LIRIC, and LLVM translated it to WebAssembly. The text format changes between LLVM versions, so ffc names the versions it supports.
+
+LIRIC stays a project of its own with LFortran as second user. ffc must be complete without it.
+
+## Intermediate representation
+
+- Types: `i8` to `i64`, `f32`, `f64`, `f128`, address. Complex numbers and strings are pairs.
+- About 60 operations. Each has a type field, so there is one `add` and not one per type.
+- Structured control: `block`, `loop`, `if`, and a jump out of a named block, as in WebAssembly. The few
+  programs with free `goto` are converted to a loop with a selector. Structured control makes all three
+  outputs simple.
+- Loops and addresses carry what the source guarantees in each case: independent iterations (`do concurrent`, array
+  expressions), arguments that do not overlap because one is changed and none is `target` or `pointer`,
+  contiguous memory. LLVM receives this as attributes.
+- A readable text form is written and read again, for tests of each half.
+
+ffc performs the optimisations that need Fortran knowledge: elementwise expressions in one loop,
+no temporary array unless source and target overlap, calls with known interface. Everything
+else is left to LLVM. The own machine code output only assigns registers and is not an
+optimising compiler.
+
+## One mechanism for each difficult area
+
+| Area | Mechanism |
+|---|---|
+| arrays | the array descriptor of the Fortran standard for C (`ISO_Fortran_binding.h`) for every array that needs one. The type of a class object follows after the standard part. An elementwise expression is a function from index to value, evaluated in one loop nest. `matmul`, `reshape`, reductions and array functions deliver a temporary array |
+| strings | address and length |
+| input and output | `begin`, one call per item, `end`. Formats are interpreted in the runtime library, not translated |
+| generic procedures, classes | resolved in FortFront to a direct call or to a table of procedures |
+| parameterised types | kinds resolved in FortFront, lengths stored in the object, positions computed when the program runs |
+| memory of allocatables | one list of things to free per scope |
+| modules | interface file as text, compatible between ffc versions by a version number |
+| parallel images | calls of the common interface for coarray libraries (PRIF), which Flang uses too |
+| OpenMP, `do concurrent`, GPU | parallel region in the IR. Threads and devices through LLVM, OpenMP threads through its runtime library |
+
+## Runtime library
+
+In Fortran, compiled by ffc. It needs a small set of operations from the system: files, memory,
+time, arguments, environment, starting a program, exit. Three small modules supply them: Linux system calls,
+the C library (macOS, Windows, programs that also contain C), and Logos handles. Number output is
+computed with integer arithmetic and correctly rounded. Mathematical functions and numbers with 128 bits are part of the library, also
+in Fortran. Where the C library is present, its functions can be used. `ffc_runtime.c` is deleted.
+
+Executables for Linux are static and need no linker. If object files or libraries in C are
+linked, the system linker is called.
+
+## Core and full compiler
+
+ffc and FortFront are written in [Core](https://github.com/lazy-fortran/logos/blob/main/bootstrap/CORE.md),
+a subset of Fortran 2008 without classes, pointers, reals and strings of variable length. ffc never
+calculates with real numbers itself: constants are computed with integers.
+
+| List | Content | Size target |
+|---|---|---|
+| `core.txt` | front end and translation for Core, features of the kernel (`bind(c)`, `volatile`, small integers, C pointers), machine code for x86-64, assembler for the language of the chain, executable file | 30,000 code lines |
+| `full.txt` | everything else | 120,000 code lines including the core |
+
+Both are lists of files of the same source. Where the core lacks something, a file of the same
+name reports it. The core compiler builds the full one.
+
+The full size is a goal without proof: about half of gfortran's front end and library. It is checked after
+arrays and input/output are complete, the two largest areas.
+
+## Parity
+
+Compared with the current releases of gfortran, Flang and LFortran:
+
+| Property | Condition |
+|---|---|
+| language | at least as many correct results as the better of Flang and LFortran in the test collections of gfortran, LFortran and Flang, and all invalid programs rejected that both reject |
+| programs | LAPACK, FFTW interface, fpm, stdlib, our own codes give the reference results |
+| speed of programs | with LLVM, geometric mean over a public benchmark set at most 1.1 times the time of Flang `-O3` |
+| speed of the compiler | without LLVM, faster than LFortran's fastest path |
+| WebAssembly | FortUI and FortShell run in the browser, now built with LFortran |
+| parallel | OpenMP and `do concurrent` on threads and NVIDIA GPUs, images |
+| use | errors with place and reason, debug information, `--json` |
+
+Unlike the others, ffc translates the whole language without any C or C++ program and can be built from machine code.
+Optimised code, GPUs and OpenMP need LLVM. Several images need a library for PRIF.

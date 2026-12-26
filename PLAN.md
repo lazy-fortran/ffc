@@ -1,30 +1,17 @@
-# FFC compiler goals
+# Plan of ffc
 
-Updated 2026-12-03. This is the compiler delivery plan; issues specify observable
-success. Apply [goals and architectural freedom](https://github.com/lazy-fortran/fo/blob/main/doc/GOAL_DRIVEN_DEVELOPMENT.md).
-Choose the smallest adequate design and revise it when evidence requires.
-Internal representations, module lists and phase/extraction recipes are open.
-Existing accepted language and public API/ABI contracts remain authoritative.
+ffc and FortFront are rewritten in a small subset of Fortran with an intermediate representation.
+[DESIGN.md](DESIGN.md) gives the reasons and the target. The present compiler in `src/` stays usable until the new one is
+better, gets no new language features and is then deleted.
 
 ## Destination
 
-Compile, link and correctly execute all modern standard Fortran through
-Fortran 2023, including valid interactions, separate compilation and every ISO
-parallel facility. Diagnose invalid programs accurately. No silently wrong
-result, crash or hang is acceptable merely because a feature is difficult.
+Compile, link and correctly execute all of Fortran 2023, including the parallel facilities, and
+the accepted modes of Lazy Fortran. Reject invalid programs with a reason. Parity with Flang
+and LFortran as defined in the design, for native code, GPUs and WebAssembly. Buildable from machine code
+in the chain of [Logos](https://github.com/lazy-fortran/logos).
 
-The target includes Fortran 90/95/2003/2008/2018/2023: arrays and descriptors,
-character, derived types/PDTs, polymorphism, procedures/generics, I/O, intrinsics,
-interoperability and the standard parallel facilities. Coarrays, images,
-synchronization, collectives, atomics, locks, events, teams and notifications
-remain required. Today's supported subset and corpus size do not limit this goal.
-
-Accepted Lazy Fortran modes are an additional target. Unaccepted Synthesis,
-traits/generics and other proposals do not silently become standard obligations.
-Vendor syntax, OpenMP/OpenACC and accelerator-specific behavior remain explicit
-extensions; promised compatibility modes retain their own scope.
-
-## Current delivery
+## Present compiler
 
 State on 3 December 2026, from the four-suite run on sCluster (gfortran 16.2
 reference, 60 s timeout, [dashboard](docs/PARITY_STATUS.md)):
@@ -36,131 +23,88 @@ reference, 60 s timeout, [dashboard](docs/PARITY_STATUS.md)):
 | lfortran | 4280 | 1489 | 39.6% | 36 |
 | gfortran-dg | 5938 | 1629 | 44.9% | 116 |
 
-Every expected failure and unexpected FAIL is owned in
-`test/conformance/xfail_*.txt` and `fail_owners_*.txt` by the issue for its
-root cause. Each entry's `reason=` carries ffc's diagnostic. Work in this
-order; within a step, larger groups first:
+The expected failures in `test/conformance/` remain the measure for both compilers. Only
+wrong results that affect a user of the present compiler are still repaired.
 
-1. **Regressions.** #934 (23 programs that passed in October), and
-   lazy-fortran/fortfront#3083 (93 invalid programs accepted without a
-   diagnostic).
-2. **Wrong results.** #955 (377 programs that compile but print a different
-   result or crash), #936 (two generated programs that loop), #935 (`coshf`
-   rounding on older glibc).
-3. **Frontend and compiler robustness.** lazy-fortran/fortfront#3085 (171
-   syntax errors on valid code), lazy-fortran/fortfront#3084 (188 false
-   semantic errors), #947 (172 identifier queries on expression nodes), #953
-   (31 silent or backend failures).
-4. **Lowering gaps.**
+## Steps
 
-   | Issue | Area | Programs |
-   | --- | --- | ---: |
-   | #939 | whole-array expressions, rank-2+ reads, runtime-shaped arrays | 547 |
-   | #940 | expression node and kind coverage | 338 |
-   | #941 | ALLOCATE forms, allocatable components | 312 |
-   | #942 | derived constructors, assignment, nested components | 285 |
-   | #943 | runtime-length character | 269 |
-   | #944 | unformatted, internal, namelist and positioning I/O | 234 |
-   | #946 | constant expressions with intrinsic calls | 197 |
-   | #948 | remaining intrinsics and argument forms | 153 |
-   | #945 | types and variables from modules and host scopes | 139 |
-   | #949 | calls to module, external and internal functions | 135 |
-   | #950 | POINTER/TARGET arrays and pointer assignment | 126 |
-   | #952 | COMMON kinds, ENTRY, named EXIT, saved locals | 58 |
-   | #951 | CLASS objects and SELECT TYPE | 55 |
-   | #954 | single-construct long tail | 270 |
+The new source is written in `compiler/` here and in `frontend/` in FortFront. The old and the new compiler run the same tests.
+All work is done on Linux x86-64 with fast local tests.
 
-5. **Language outside the corpora.** Fortran 2023 additions (#767-#797),
-   coarrays and the multi-image runtime (#799-#802), ENTRY (#456), Lazy
-   specialization (#437, #433), and the concrete bugs #628, #669, #671,
-   #673, #751, #762, #765, #766.
+### 1. Core
 
-Loop and gate:
+- [ ] FortFront: tokens, tree, names, types and checks for Core and the features of the kernel.
+- [ ] IR with text form.
+- [ ] Translation to IR, machine code for x86-64, executable file, assembler of the chain.
+- [ ] Runtime: memory, bytes, integers and strings as text.
 
-- **Iteration loop:** one edited lowering file, then `fo test <case>`, takes
-  about 5 s. Corpus walkers (`test_conformance_gauntlet_smoke`, parity
-  dashboard, full FortFront corpus) run only on request.
-- **Gate:** named focused tests compared with gfortran (or the standard
-  clause) on the development machine. Merge immediately with `gh pr merge
-  --squash --admin`. GitHub runs one fast hosted job. There is no nightly.
-- **Full runs:** on sCluster with `~/code/lazy-fortran-run/run-conformance.sbatch`
-  (48 CPUs, about 30 min) at a commit on `main`, never at a branch: the
-  dashboard requires the report's ffc revision to be an ancestor of `main`,
-  and squash merges break that for branch commits. Regenerate the manifests
-  with `scripts/refresh_conformance_metadata.py`, owners by root cause.
-- **Timeout:** 60 s while #936 and the 11 s DATA expansion of
-  `gfortran-dg/pr49540-1.f90` remain. Return to a short timeout after them
-  (#478).
+Done when the core files translate themselves twice with identical bytes, and the result equals
+the one that starts from gfortran, Flang and LFortran.
 
-Unfinished branch: `arrays-r1-print-loops` (pushed, untested).
+**Decision B.** Continue only with at most 30,000 code lines, in Core throughout, and if
+a fresh reader can explain any chosen procedure. Otherwise the present compiler stays.
 
-## Ownership and contracts
+### 2. Logos
 
-| Provider | Desired responsibility |
-| --- | --- |
-| FFC | Correct compiler commands, lowering/runtime/ABI and consumer output |
-| FortFront | Correct source interpretation, semantics, public facts and diagnostics |
-| LIRIC | Correct public session/backend behavior, verification and emitted artifacts |
-| Fo/Fx | Fast, correct development execution, shared reuse and exact evidence |
-| standard | Accepted language contracts and independently reviewable proposals |
+- [ ] The compiler F1 of Logos builds the core files. Kernel shell built by ffc.
 
-These are ownership boundaries, not mandatory internal layouts. Repair an
-observed defect in its owning provider and recheck the original consumer.
-Do not add a permanent consumer workaround for a reproducible provider defect.
+Runs in parallel with step 3 and does not delay it.
 
-Read the relevant accepted contracts when a task affects them:
-[support](docs/SUPPORT_CONTRACT.md), [runtime ABI](docs/RUNTIME_ABI.md),
-[array ABI](docs/ARRAY_DESCRIPTOR_ABI.md),
-[character ABI](docs/CHARACTER_DESCRIPTOR_ABI.md) and
-[conformance evidence](docs/CONFORMANCE.md). Change a public contract deliberately
-with compatible migration/versioning and producer-consumer evidence where needed.
+### 3. Second output
 
-## Remaining language goals
+- [ ] LLVM IR as text, read by LLVM and LIRIC. Every test runs with machine code and with LLVM, for real
+      numbers without fused operations.
 
-| Family | Observable outcome |
-| --- | --- |
-| Source, scope and declarations | Valid forms preserve identity; invalid neighbors get precise diagnostics |
-| Control flow | All required branches, loops, ENTRY and returns execute with correct side effects |
-| Arrays | Standard rank/bounds/shape/sections/constructors/assignment/inquiry preserve values and aliasing |
-| Character and I/O | Length, ownership, formatting, units, status and messages obey the selected standard |
-| Derived/PDT/polymorphic values | Construction, allocation, dispatch, assignment and finalization are correct |
-| Procedures and generics | Arguments, optionality, pointers, bindings and separate modules retain their interfaces |
-| Intrinsics and IEEE | Required kinds, ranks, special values, flags and numerical behavior are correct |
-| C interoperability | Published interfaces, pointer views and data/calling representations interoperate |
-| ISO parallel | Required image-local/multi-image behavior, communication and failure/status semantics work |
-| Accepted Lazy modes | Accepted inference/specialization semantics are reproducible and separately verified |
+Done when all tests of step 1 agree on both paths.
 
-Issues cover scoped pieces of these goals. A slice may declare current unsupported
-neighbors, but cannot remove the family from the full standard destination.
-Fortran 2023 additions are indexed in [F2023_DELTA.md](docs/F2023_DELTA.md);
-that index supplements rather than replaces the full language audit.
+### 4. Language by area
 
-## Verification and publication
+One area at a time, complete before the next. First real numbers and arrays, then in the order of the number
+of programs that an area makes work. Areas: real and complex numbers, arrays, strings of
+variable length, input and output, derived types with classes, generic procedures, modules and submodules, intrinsic
+functions, C interface, older features (`common`, `entry`, `equivalence`), Lazy Fortran.
 
-Use a named independent positive/negative oracle for the changed behavior and
-the exact integrated compiler/tool identities. A reference compiler is useful
-where it implements the feature; otherwise use the standard clause and an
-independent model/implementation. Processor-dependent results require their
-specified contract rather than arbitrary byte equality.
+After arrays, a numerical loop must reach the speed of Flang with LLVM.
 
-The controller commits/pushes locally verified increments promptly. Workers
-return evidence and never promote main. Do not wait for full corpus coverage or
-GitHub CI while implementation remains available. Old failures are first
-reproduced against current code; confirmed current regressions receive priority.
+**Decision C**, after arrays and input/output: extrapolate the size. Above 120,000 lines the
+design of the largest area is revised first.
 
-Every generation retains its own evidence. Finite remaining coverage continues
-after the focused gate and obsolete work can be superseded. Interrupted cases
-remain untested; a marker or compilation cache hit is not PASS.
+### 5. Replacement
 
-Declare full completion only on a frozen version with complete language-family
-and interaction evidence, truthful maintained/corpus/rejection/ABI/platform
-results and no unexplained FAIL/XFAIL/XPASS/FLAKY/SKIP/NOREF/timeout/OOM within
-the claimed scope. Classify external extensions and invalid harness cases
-explicitly. Performance audits remain independent advisory work.
+- [ ] The new compiler passes every program that the old one passes.
+- [ ] fluff, fo and fortad use the new FortFront.
+- [ ] Delete the old `src/`, `runtime/ffc_runtime.c`, the bindings to LIRIC, the documents that describe
+      them, and close their issues.
 
-## Historical evidence
+### 6. WebAssembly
 
-[The pre-revision plan](https://github.com/lazy-fortran/ffc/blob/c204ad27cf3944878f90c634a23172b8b99bc78d/PLAN.md)
-retains prior measurements, failing names and earlier architecture assumptions.
-Generated dashboards are observations of their pinned epochs, never competing
-plans. Keep active issues/current evidence concise and update them when work moves.
+- [ ] Own output. FortUI and FortShell in the browser built with ffc.
+
+### 7. Parity
+
+- [ ] OpenMP, `do concurrent` on GPUs, images, debug information, macOS and Windows.
+- [ ] Rows of the table in the design, one test each.
+
+The code generator for AArch64 follows after step 4, RISC-V only for Logos and at the end.
+
+## Tests
+
+- One edit and its tests take about 5 s. The large collections run only on request.
+- A test compares output with gfortran or with the standard. A new test fails without the change.
+- The IR text allows tests of the front half without output and of the output without source.
+- Randomly generated programs run on both output paths and are compared.
+- Large runs on sCluster with a commit from `main`, as described in
+  [docs/CONFORMANCE.md](docs/CONFORMANCE.md).
+
+## Ownership
+
+| Project | Task |
+|---|---|
+| FortFront | meaning of the source, all checks, typed tree. Also used by fluff, fo and fortad |
+| ffc | IR, outputs, runtime library, commands |
+| LIRIC | fast execution of LLVM IR, optional |
+| fo, fx | building, testing, stored results |
+| Logos | chain up to F1, definition of Core, kernel |
+| [standard](https://github.com/lazy-fortran/standard) | Lazy Fortran |
+
+A defect is repaired in the project that causes it.

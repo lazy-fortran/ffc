@@ -12,18 +12,10 @@ between dependencies or weakening language support and useful oracles.
 
 ## Destination and first reads
 
-Implementation and focused verification are authorized under the workspace
-master plan. Start the FFC pilot once its actual Fo/dispatcher blockers pass. The entire
-Fo feature or cleanup backlog is not a prerequisite. Take the earliest unblocked
-FFC goal without waiting for another permission request. Read the workspace master PLAN.md/AGENTS.md when available; the
-repository plan is independently readable.
-
-Make ffc compile, link and correctly execute all modern standard Fortran through
-Fortran 2023, including ISO parallel facilities. Read [PLAN.md](PLAN.md) for the
-project map, active stage, issue order and verifier. It is the only ffc roadmap.
-Read the [fo Gremlin plan](https://github.com/lazy-fortran/fo/blob/main/PLAN.md)
-for the provider engine. Repair only actual consumer blockers before the pilot.
-Load affected contract/reference documents when their feature/ABI trigger fires.
+Read [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md), the only ffc roadmap. New work goes into the
+rewrite and follows its open steps in order. The present `src/` gets no new language features. Rules below on
+the LIRIC session path, `session_program_lowering` and `SUPPORT_CONTRACT` apply to
+the present compiler only.
 
 ## Gremlin mode and work ownership
 
@@ -72,7 +64,7 @@ LIRIC session C API through ISO_C_BINDING → object/executable. ffc owns Fortra
 semantics below the frontend boundary; LIRIC owns native backend emission.
 Preserve supported public lowering and module/submodule behavior; internal
 facades and organization may evolve when required. Binding identity, not spelling, owns symbol lookup.
-No private FortFront-arena workaround, LLVM/MLIR/HLFIR revival or text-IR path.
+No private FortFront-arena workaround in the present compiler.
 
 `app/` owns the CLI; `src/` the library; `test/` original named behavioral cases
 and their shared dispatcher. Keep fpm.toml library source at src/. fo derives
