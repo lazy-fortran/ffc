@@ -12,8 +12,9 @@ program c_to_a2
   use ir_text, only: write_ir
   use a2_output, only: open_a2, write_a2, close_a2, a2_text
   use c_symbols, only: write_tentative, check_defined
-  use c_data, only: constants, open_data
-  use c_output, only: code
+  use data_image, only: constants, open_data
+  use c_data, only: open_texts
+  use ir_writer, only: code
   use c_parser, only: open_parser, read_unit
   use c_preprocessor, only: open_preprocessor, folders, add_folder, define_text, preprocess, tokens, token_count
   implicit none
@@ -30,6 +31,7 @@ program c_to_a2
   if (file_count == 0) call stop_with('no archive')
   call open_code(code)
   call open_data()
+  call open_texts()
   call open_parser()
   call open_a2()
   only_preprocess = .false.

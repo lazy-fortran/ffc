@@ -5,72 +5,20 @@
 ! follow the conventions of other compilers.
 module c_output
   use, intrinsic :: iso_fortran_env, only: int64
-  use ir, only: operation, code_list, add_operation, type_bytes, type_is_signed, type_is_real, t_none, t_i8, t_i32, t_i64, &
-                t_u8, t_u64, o_procedure, o_end_procedure, o_constant, o_address, o_procedure_address, o_local, o_parameter, &
-                o_load, o_store, o_assign, o_duplicate, o_add, o_subtract, o_and, o_or, o_xor, o_shift_left, o_shift_right, &
-                o_negate, o_equal, o_not_equal, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
-                o_copy_memory
+  use ir, only: type_bytes, type_is_signed, type_is_real, t_none, t_i8, t_i32, t_i64, t_u8, t_u64, o_constant, o_address, &
+                o_procedure_address, o_local, o_parameter, o_load, o_store, o_assign, o_duplicate, o_add, o_subtract, o_and, &
+                o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_greater_equal, o_convert, o_call, &
+                o_call_address, o_if, o_else, o_end, o_copy_memory
+  use ir_writer, only: add, add_plain, reserve_local, load_local, add_number
   use c_types, only: types, member, is_scalar, is_record, stack_type, c_bool
   use c_tree, only: node, wrapped, n_constant, n_local, n_parameter, n_data, n_procedure, n_load, n_bits, n_unary, n_binary, &
                     n_both, n_either, n_choice, n_assign, n_update, n_convert, n_pair, n_call
   use c_tokens, only: stop_with
   implicit none
   private
-  public :: code, open_procedure, close_procedure, reserve_local, local_top, add, add_plain, write_value, write_effect, &
-            write_condition, write_address, write_store
-
-  type(code_list) :: code                            ! of the present unit
-  integer(int64) :: local_top, local_most            ! bytes of local memory in use, and the most so far
-  integer :: procedure_place                         ! operation that begins the present procedure
+  public :: write_value, write_effect, write_condition, write_address, write_store
 
 contains
-
-  subroutine add(operation, type, a, n)
-    integer, intent(in) :: operation, type, a
-    integer(int64), intent(in) :: n
-    call add_operation(code, operation, type, a, n)
-  end subroutine add
-
-  subroutine add_plain(operation, type)
-    integer, intent(in) :: operation, type
-    call add_operation(code, operation, type, 0, 0_int64)
-  end subroutine add_plain
-
-  subroutine open_procedure(name)
-    integer, intent(in) :: name
-    call add(o_procedure, t_none, name, 0_int64)
-    procedure_place = code%count
-    local_top = 0
-    local_most = 0
-  end subroutine open_procedure
-
-  subroutine close_procedure()
-    call add_plain(o_end_procedure, t_none)
-    code%op(procedure_place)%n = local_most
-  end subroutine close_procedure
-
-  subroutine reserve_local(bytes, alignment, offset)
-    integer(int64), intent(in) :: bytes
-    integer, intent(in) :: alignment
-    integer(int64), intent(out) :: offset
-    offset = alignment*((local_top + alignment - 1)/alignment)
-    local_top = offset + bytes
-    local_most = max(local_most, local_top)
-  end subroutine reserve_local
-
-  subroutine load_local(offset, type)
-    integer(int64), intent(in) :: offset
-    integer, intent(in) :: type
-    call add(o_local, t_none, 0, offset)
-    call add_plain(o_load, type)
-  end subroutine load_local
-
-  subroutine add_number(operation, type, n)          ! operation with a constant as second operand
-    integer, intent(in) :: operation, type
-    integer(int64), intent(in) :: n
-    call add(o_constant, type, 0, n)
-    call add_plain(operation, type)
-  end subroutine add_number
 
   ! ------ Values
 
