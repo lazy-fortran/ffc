@@ -8,5 +8,7 @@ double fmod(double x, double y);
 double ldexp(double x, int n);
 double frexp(double x, int *n);
 double sqrt(double x);
+double exp(double x);
+double log(double x);
 double pow(double x, double y);
 #endif

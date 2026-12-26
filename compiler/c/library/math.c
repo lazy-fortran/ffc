@@ -89,7 +89,7 @@ double sqrt(double x)
   return old;
 }
 
-static double logarithm(double x)                /* natural */
+double log(double x)                /* natural */
 {
   double term, square, sum = 0;
   int n, k;
@@ -101,7 +101,7 @@ static double logarithm(double x)                /* natural */
   return 2 * sum + n * 0.69314718055994531;
 }
 
-static double exponential(double x)
+double exp(double x)
 {
   double term = 1, sum = 1;
   int n, k;
@@ -125,8 +125,8 @@ double pow(double x, double y)
   if (x == 0) return y > 0 ? 0 : HUGE_VAL;
   if (x < 0) {
     if (floor(y) != y) return (x - x) / (x - x);
-    r = exponential(y * logarithm(-x));
+    r = exp(y * log(-x));
     return fmod(y, 2) == 0 ? r : -r;
   }
-  return exponential(y * logarithm(x));
+  return exp(y * log(x));
 }
