@@ -28,10 +28,26 @@ static struct file *new_file(const char *name)
   return file;
 }
 
-static const char *plain(const char *name)       /* without ./ */
+static const char *plain(const char *name)       /* without ., .. and double / */
 {
-  while (name[0] == '.' && name[1] == '/') name += 2;
-  return name;
+  static char result[FILENAME_MAX];
+  int n = 0, start, length;
+  while (*name && n < FILENAME_MAX - 300) {
+    for (length = 0; name[length] && name[length] != '/'; length++) ;
+    if (length == 2 && name[0] == '.' && name[1] == '.' && n > 0 && strcmp(result, "..")) {
+      for (start = n; start > 0 && result[start] != '/'; start--) ;
+      n = start == 0 && result[0] == '/' ? 1 : start;
+    } else if (length > 0 && !(length == 1 && name[0] == '.')) {
+      if (n > 0 && result[n - 1] != '/') result[n++] = '/';
+      memcpy(result + n, name, length);
+      n += length;
+    } else if (length == 0 && n == 0) result[n++] = '/';
+    result[n] = 0;
+    name += length;
+    if (*name) name++;
+  }
+  result[n] = 0;
+  return result;
 }
 
 struct file *__file(const char *name)
@@ -438,26 +454,30 @@ static int describe(struct file *file, struct stat *result)
   return 0;
 }
 
-static int is_folder(const char *name)
+/* A folder exists if a file is in it. The result is a number of its own, or 0 */
+static long folder_number(const char *name)
 {
   struct file *file;
-  long length;
+  long length, number = 1;
   name = plain(name);
   length = strlen(name);
   while (length > 0 && name[length - 1] == '/') length--;
-  if (length == 0 || !strcmp(name, ".")) return 1;
-  for (file = files; file; file = file->next)
-    if (!file->removed && !strncmp(file->name, name, length) && file->name[length] == '/') return 1;
+  if (length == 0) return 1000000;
+  for (file = files; file; file = file->next, number++)
+    if (!file->removed && !strncmp(file->name, name, length) && file->name[length] == '/') return 1000000 * (length + 1) + number;
   return 0;
 }
 
 int stat(const char *name, struct stat *result)
 {
   struct file *file = __file(name);
+  long number;
   if (file) return describe(file, result);
-  if (is_folder(name)) {
+  number = folder_number(name);
+  if (number) {
     describe(0, result);
     result->st_mode = S_IFDIR | 0755;
+    result->st_ino = number;
     return 0;
   }
   errno = ENOENT;
