@@ -9,7 +9,7 @@ better, gets no new language features and is then deleted.
 Compile, link and correctly execute all of Fortran 2023, including the parallel facilities, and
 the accepted modes of Lazy Fortran. Reject invalid programs with a reason. Parity with Flang
 and LFortran as defined in the design, for native code, GPUs and WebAssembly. Buildable from machine code
-in the chain of [Logos](https://github.com/lazy-fortran/logos).
+in the chain of [FortOS](https://github.com/lazy-fortran/fortos).
 
 ## Present compiler
 
@@ -44,9 +44,9 @@ the one that starts from gfortran, Flang and LFortran.
 **Decision B.** Continue only with at most 30,000 code lines, in Core throughout, and if
 a fresh reader can explain any chosen procedure. Otherwise the present compiler stays.
 
-### 2. Logos
+### 2. FortOS
 
-- [ ] The compiler F1 of Logos builds the core files. Kernel shell built by ffc.
+- [ ] The compiler F1 of FortOS builds the core files. Kernel shell built by ffc.
 
 Runs in parallel with step 3 and does not delay it.
 
@@ -86,7 +86,7 @@ design of the largest area is revised first.
 - [ ] OpenMP, `do concurrent` on GPUs, images, debug information, macOS and Windows.
 - [ ] Rows of the table in the design, one test each.
 
-The code generator for AArch64 follows after step 4, RISC-V only for Logos and at the end.
+The code generator for AArch64 follows after step 4, RISC-V only for FortOS and at the end.
 
 ## Tests
 
@@ -106,7 +106,7 @@ The code generator for AArch64 follows after step 4, RISC-V only for Logos and a
 | ffc | IR, outputs, runtime library, commands |
 | LIRIC | fast execution of LLVM IR, optional |
 | fo, fx | building, testing, stored results |
-| Logos | chain up to F1, definition of Core, kernel |
+| FortOS | chain up to F1, definition of Core, kernel |
 | [standard](https://github.com/lazy-fortran/standard) | Lazy Fortran |
 
 A defect is repaired in the project that causes it.
