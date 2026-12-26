@@ -9,5 +9,8 @@ time_t time(time_t *place);
 clock_t clock(void);
 struct tm *localtime(const time_t *time);
 struct tm *gmtime(const time_t *time);
+time_t mktime(struct tm *parts);
+double difftime(time_t a, time_t b);
+size_t strftime(char *to, size_t room, const char *format, const struct tm *parts);
 char *ctime(const time_t *time);
 #endif

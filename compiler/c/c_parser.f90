@@ -65,11 +65,11 @@ contains
 
   subroutine open_parser()
     call open_buffer(text, 1000)
-    call open_types()
     call open_symbols()
   end subroutine open_parser
 
   subroutine read_unit()
+    call open_types()                                ! every unit has its own
     call open_scope()
     at = 1
     labels = 0

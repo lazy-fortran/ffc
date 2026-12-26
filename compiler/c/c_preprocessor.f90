@@ -19,7 +19,7 @@ module c_preprocessor
   use ir, only: t_u32, t_u64
   implicit none
   private
-  public :: open_preprocessor, add_folder, define_text, preprocess, tokens, token_count
+  public :: open_preprocessor, folders, add_folder, define_text, preprocess, tokens, token_count
 
   type(token), allocatable :: tokens(:)              ! the output, and lists of arguments behind it for a short time
   integer :: token_count

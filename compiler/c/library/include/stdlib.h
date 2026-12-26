@@ -29,6 +29,8 @@ unsigned long strtoul(const char *text, char **end, int base);
 long long strtoll(const char *text, char **end, int base);
 unsigned long long strtoull(const char *text, char **end, int base);
 double strtod(const char *text, char **end);
+char *mktemp(char *name);
+int mkstemp(char *name);
 int rand(void);
 void srand(unsigned seed);
 void qsort(void *list, size_t count, size_t bytes, int (*compare)(const void *, const void *));

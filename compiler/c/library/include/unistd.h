@@ -22,4 +22,7 @@ int access(const char *name, int rights);
 char *getcwd(char *name, size_t room);
 int isatty(int number);
 pid_t getpid(void);
+int getpagesize(void);
+int mkstemp(char *name);
+int mkstemps(char *name, int behind);
 #endif

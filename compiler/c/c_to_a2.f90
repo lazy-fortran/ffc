@@ -1,5 +1,6 @@
 ! Translates a C program into the language of A2. The input is an archive in the tar format with all files. The first one contains the
-! commands, separated by spaces or lines: -I FOLDER, -D NAME or NAME=VALUE, -E for the preprocessor alone, -R for the
+! commands, separated by spaces or lines: -I FOLDER, -D NAME or NAME=VALUE, -N to forget folders and
+! definitions for the files that follow, -E for the preprocessor alone, -R for the
 ! intermediate representation, and the C files in their order.
 program c_to_a2
   use buffers, only: buffer, open_buffer, put_byte_to
@@ -14,10 +15,10 @@ program c_to_a2
   use c_data, only: constants, open_data
   use c_output, only: code
   use c_parser, only: open_parser, read_unit
-  use c_preprocessor, only: open_preprocessor, add_folder, define_text, preprocess, tokens, token_count
+  use c_preprocessor, only: open_preprocessor, folders, add_folder, define_text, preprocess, tokens, token_count
   implicit none
   external :: put_byte
-  integer :: first, last, command
+  integer :: first, last, command, part              ! part: behind its -N
   logical :: only_preprocess, only_represent
   type(buffer) :: out
 
@@ -33,25 +34,19 @@ program c_to_a2
   call open_a2()
   only_preprocess = .false.
   only_represent = .false.
-  last = file_first(1) - 1
-  do
-    call next_command()
-    if (last < first) exit
-    if (command == ichar('I')) then
-      call next_command()
-      call enter_name(words, text%c(first:last), command)
-      call add_folder(command)
-    end if
-    if (command == ichar('E')) only_preprocess = .true.
-    if (command == ichar('R')) only_represent = .true.
-  end do
-  last = file_first(1) - 1
+  call open_part(file_first(1) - 1)
   do
     call next_command()
     if (last < first) exit
     if (command == 0) then
       call translate()
-    else if (command /= ichar('E') .and. command /= ichar('R')) then
+    else if (command == ichar('N')) then
+      call open_part(last)
+    else if (command == ichar('E')) then
+      only_preprocess = .true.
+    else if (command == ichar('R')) then
+      only_represent = .true.
+    else
       call next_command()
     end if
   end do
@@ -89,14 +84,35 @@ contains
     if (text%c(first) == '-') command = ichar(text%c(last))
   end subroutine next_command
 
+  ! All files up to the next -N share their folders and definitions
+  subroutine open_part(behind)
+    integer, intent(in) :: behind
+    integer :: name
+    part = behind
+    last = behind
+    folders = 0
+    do
+      call next_command()
+      if (last < first .or. command == ichar('N')) exit
+      if (command /= ichar('I')) cycle
+      call next_command()
+      call enter_name(words, text%c(first:last), name)
+      call add_folder(name)
+    end do
+    last = behind
+  end subroutine open_part
+
   subroutine define_all()
     integer :: old_first, old_last, i, name
     old_first = first
     old_last = last
-    last = file_first(1) - 1
+    call define_word('__STDC__', '1')
+    call define_word('__ffc__', '1')
+    call define_word('__x86_64__', '1')
+    last = part
     do
       call next_command()
-      if (last < first) exit
+      if (last < first .or. command == ichar('N')) exit
       if (command /= ichar('D')) cycle
       call next_command()
       i = first
@@ -118,6 +134,20 @@ contains
     one(1) = '1'
     call define_text(name, one)
   end subroutine define_one
+
+  subroutine define_word(name, value)
+    character(len=*), intent(in) :: name, value
+    character(len=1) :: letters(40)
+    integer :: i, n
+    do i = 1, len(name)
+      letters(i) = name(i:i)
+    end do
+    call enter_name(words, letters(1:len(name)), n)
+    do i = 1, len(value)
+      letters(i) = value(i:i)
+    end do
+    call define_text(n, letters(1:len(value)))
+  end subroutine define_word
 
   subroutine translate()
     integer :: name, i

@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <dirent.h>
 #include <sys/stat.h>
 #include "files.h"
 
@@ -472,3 +473,24 @@ char *getcwd(char *name, size_t room)
   if (!name) name = malloc(2);
   return strcpy(name, "/");
 }
+
+/* XXXXXX in a name becomes a number that no file has. behind: characters after it */
+static char *number_name(char *name, int behind)
+{
+  char *place = name + strlen(name) - behind - 6;
+  int number = 0, i, n;
+  do {
+    n = ++number;
+    for (i = 5; i >= 0; i--, n /= 10) place[i] = '0' + n % 10;
+  } while (__file(name));
+  return name;
+}
+
+char *mktemp(char *name) { return number_name(name, 0); }
+int mkstemps(char *name, int behind) { return open(number_name(name, behind), O_RDWR | O_CREAT); }
+int mkstemp(char *name) { return mkstemps(name, 0); }
+
+/* The content of a folder is not known */
+DIR *opendir(const char *name) { errno = ENOENT; return 0; }
+struct dirent *readdir(DIR *folder) { return 0; }
+int closedir(DIR *folder) { return 0; }
