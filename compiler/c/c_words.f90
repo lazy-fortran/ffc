@@ -58,4 +58,33 @@ contains
     end do
   end subroutine open_words
 
+  function order_of(symbol) result(level)            ! how strongly an operator binds, 0 for other symbols
+    integer, intent(in) :: symbol
+    integer :: level
+    select case (symbol)
+    case (p_either)
+      level = 1
+    case (p_both)
+      level = 2
+    case (p_or)
+      level = 3
+    case (p_xor)
+      level = 4
+    case (p_and)
+      level = 5
+    case (p_equal, p_not_equal)
+      level = 6
+    case (p_less, p_greater, p_less_equal, p_greater_equal)
+      level = 7
+    case (p_left, p_right)
+      level = 8
+    case (p_plus, p_minus)
+      level = 9
+    case (p_times, p_divide, p_modulo)
+      level = 10
+    case default
+      level = 0
+    end select
+  end function order_of
+
 end module c_words

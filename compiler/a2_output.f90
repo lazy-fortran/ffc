@@ -254,19 +254,28 @@ contains
     number(depth) = n
   end subroutine add_value
 
-  subroutine push_values(last)                       ! all up to the last one
+  subroutine push_values(last)                       ! all up to the last one. What is known of a value stays true
     integer, intent(in) :: last
+    integer :: old_kind
+    integer(int64) :: old_number
     do while (pushed < last)
-      call to_register(pushed + 1)
-      call instruction1('push', register_of(pushed + 1))
       pushed = pushed + 1
+      old_kind = kind(pushed)
+      old_number = number(pushed)
+      call to_register(pushed)
+      call instruction1('push', register_of(pushed))
+      if (old_kind /= v_register) then
+        kind(pushed) = old_kind
+        number(pushed) = old_number
+      end if
     end do
   end subroutine push_values
 
   subroutine need_values(count)                      ! that many are not on the stack
     integer, intent(in) :: count
     do while (pushed > depth - count)
-      call instruction1('pop', register_of(pushed))
+      if (kind(pushed) == v_register) call instruction1('pop', register_of(pushed))
+      if (kind(pushed) /= v_register) call drop_stack(1)
       pushed = pushed - 1
     end do
   end subroutine need_values

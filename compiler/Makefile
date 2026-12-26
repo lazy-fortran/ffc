@@ -8,7 +8,7 @@ B := ../build/compiler
 
 SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
 IR := ir.f90 ir_text.f90 a2_output.f90
-C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90)
+C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
 PROGRAMS := ir_to_a2 c_to_a2
 
 all: $(PROGRAMS:%=$(B)/%) $(PROGRAMS:%=$(B)/host-%)

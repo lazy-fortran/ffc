@@ -11,7 +11,7 @@ module c_preprocessor
                      p_times, p_divide, p_modulo, p_plus, p_minus, p_left, p_right, p_less, p_greater, p_less_equal, &
                      p_greater_equal, p_equal, p_not_equal, p_and, p_xor, p_or, p_both, p_either, w_else, w_if, w_define, &
                      w_undef, w_include, w_ifdef, w_ifndef, w_elif, w_endif, w_error, w_line, w_pragma, w_warning, &
-                     w_include_next, w_defined, w_line_number, w_file_name, w_arguments
+                     w_include_next, w_defined, w_line_number, w_file_name, w_arguments, order_of
   use c_files, only: file_count, file_name, file_with_name
   use c_tokens, only: token, pool, pool_top, put_token, read_file, token_of_text, stop_with, stop_with_name, k_end, k_name, &
                       k_number, k_character, k_text, k_symbol, message_file, message_line
@@ -836,42 +836,13 @@ contains
     call single_value(value, unsigned)
     do
       symbol = value_symbol()
-      level = level_of(symbol)
+      level = order_of(symbol)
       if (level < lowest) return
       value_at = value_at + 1
       call binary_value(level + 1, right, right_unsigned)
       call calculate(symbol, value, right, unsigned, right_unsigned)
     end do
   end subroutine binary_value
-
-  function level_of(symbol) result(level)            ! how strongly an operator binds, 0 for other symbols
-    integer, intent(in) :: symbol
-    integer :: level
-    select case (symbol)
-    case (p_either)
-      level = 1
-    case (p_both)
-      level = 2
-    case (p_or)
-      level = 3
-    case (p_xor)
-      level = 4
-    case (p_and)
-      level = 5
-    case (p_equal, p_not_equal)
-      level = 6
-    case (p_less, p_greater, p_less_equal, p_greater_equal)
-      level = 7
-    case (p_left, p_right)
-      level = 8
-    case (p_plus, p_minus)
-      level = 9
-    case (p_times, p_divide, p_modulo)
-      level = 10
-    case default
-      level = 0
-    end select
-  end function level_of
 
   subroutine calculate(symbol, a, b, unsigned, right_unsigned)
     integer, intent(in) :: symbol
