@@ -60,6 +60,8 @@ int system(const char *command) { return -1; }
 __signal_action signal(int number, __signal_action action) { return SIG_DFL; }
 int raise(int number) { _exit(128 + number); return 0; }
 pid_t getpid(void) { return 1; }
+uid_t getuid(void) { return 0; }
+gid_t getgid(void) { return 0; }
 int getpagesize(void) { return 4096; }
 int isatty(int number) { return 0; }
 

@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <dirent.h>
+#include <utime.h>
 #include <sys/stat.h>
 #include "files.h"
 
@@ -415,6 +416,8 @@ int close(int number) { return fclose(&streams[number]); }
 int unlink(const char *name) { return remove(name); }
 int chmod(const char *name, mode_t mode) { return __file(name) ? 0 : -1; }
 mode_t umask(mode_t mask) { return 022; }
+int chown(const char *name, uid_t user, gid_t group) { return 0; }
+int utime(const char *name, const struct utimbuf *times) { return 0; }
 
 off_t lseek(int number, off_t place, int origin)
 {
@@ -426,6 +429,7 @@ static int describe(struct file *file, struct stat *result)
 {
   memset(result, 0, sizeof *result);
   result->st_mode = S_IFREG | 0644;
+  result->st_nlink = 1;
   if (file) {
     struct file *other;
     result->st_size = file->length;

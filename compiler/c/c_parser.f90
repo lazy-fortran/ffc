@@ -1424,15 +1424,9 @@ contains
       symbol = tokens(at)%value
       select case (symbol)
       case (p_index)
-        at = at + 1
         a = n
         call make_value(a)
-        call read_expression(b)
-        call make_value(b)
-        call expect(p_end_index)
-        call make_binary(p_plus, a, b, n)
-        a = n
-        call make_load(a, n)
+        call read_index(a, n)
       case (p_open)
         call read_call(n)
       case (p_point, p_arrow)
@@ -1458,6 +1452,18 @@ contains
       end select
     end do
   end subroutine read_postfix
+
+  recursive subroutine read_index(array, n)          ! array[...]
+    integer, intent(in) :: array
+    integer, intent(out) :: n
+    integer :: i, address
+    call expect(p_index)
+    call read_expression(i)
+    call make_value(i)
+    call expect(p_end_index)
+    call make_binary(p_plus, array, i, address)
+    call make_load(address, n)
+  end subroutine read_index
 
   recursive subroutine read_call(n)                  ! n: the function, then the call
     integer, intent(inout) :: n
@@ -1640,11 +1646,16 @@ contains
       call read_name(name)
       value = n
       call make_member(value, name, n)
-      do while (is_symbol(p_point))
-        at = at + 1
-        call read_name(name)
+      do while (is_symbol(p_point) .or. is_symbol(p_index))
         value = n
-        call make_member(value, name, n)
+        if (is_symbol(p_index)) then
+          call make_value(value)
+          call read_index(value, n)
+        else
+          at = at + 1
+          call read_name(name)
+          call make_member(value, name, n)
+        end if
       end do
       call make_address_of(n)
       call convert(n, c_u64)

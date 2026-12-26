@@ -191,3 +191,11 @@ int iscntrl(int c) { return (c >= 0 && c < 32) || c == 127; }
 int isascii(int c) { return c >= 0 && c < 128; }
 int tolower(int c) { return isupper(c) ? c + 32 : c; }
 int toupper(int c) { return islower(c) ? c - 32 : c; }
+
+int ffs(int x)                                   /* place of the lowest bit from 1, 0 if there is none */
+{
+  int n = 1;
+  if (x == 0) return 0;
+  while (!(x & 1)) x = (unsigned)x >> 1, n++;
+  return n;
+}
