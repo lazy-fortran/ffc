@@ -2,7 +2,7 @@
 
 ffc is to compile all of Fortran 2023 and Lazy Fortran, the variant with inferred declarations of this organisation, as completely as Flang and LFortran,
 with small source that a person can check. It is also the last step of the
-[compiler chain of Logos](https://github.com/lazy-fortran/logos/blob/main/design/CHAIN.md), which starts from
+[compiler chain of FortOS](https://github.com/lazy-fortran/fortos/blob/main/design/CHAIN.md), which starts from
 machine code and contains no C. [PLAN.md](PLAN.md) gives the order of work. This is the target. The
 present `src/` is replaced by it.
 
@@ -49,7 +49,7 @@ machine code   LLVM IR text   WebAssembly
 
 | Output | Written by | Purpose |
 |---|---|---|
-| machine code for x86-64, later AArch64 and RISC-V, with executable file | ffc itself | Logos, fast builds during development, no other program needed |
+| machine code for x86-64, later AArch64 and RISC-V, with executable file | ffc itself | FortOS, fast builds during development, no other program needed |
 | LLVM IR as text | ffc itself, one file | read by LLVM for optimised code, GPUs and all its processors, and by LIRIC for fast builds and immediate execution |
 | WebAssembly | ffc itself | browser, without Emscripten. LLVM as second path |
 
@@ -71,7 +71,7 @@ LIRIC stays a project of its own with LFortran as second user. ffc must be compl
   expressions), arguments that do not overlap because one is changed and none is `target` or `pointer`,
   contiguous memory. LLVM receives this as attributes.
 - A readable text form is written and read again, for tests of each half.
-- It contains nothing that only Fortran can produce. A later [C mode](https://github.com/lazy-fortran/logos/blob/main/design/C.md)
+- It contains nothing that only Fortran can produce. A later [C mode](https://github.com/lazy-fortran/fortos/blob/main/design/C.md)
   uses it as a second front end. That needs additions such as volatile and atomic access, assembly in the source and jumps to computed
   addresses, which are made only when that work starts.
 
@@ -98,7 +98,7 @@ optimising compiler.
 
 In Fortran, compiled by ffc. It needs a small set of operations from the system: files, memory,
 time, arguments, environment, starting a program, exit. Three small modules supply them: Linux system calls,
-the C library (macOS, Windows, programs that also contain C), and Logos handles. Programs use the
+the C library (macOS, Windows, programs that also contain C), and FortOS handles. Programs use the
 [system interface](https://github.com/lazy-fortran/fortstd/blob/main/SYSTEM.md) of fortstd for everything beyond standard Fortran. On Linux without the C library, the runtime library
 supplies the C functions that this interface lists. Number output is
 computed with integer arithmetic and correctly rounded. Mathematical functions and numbers with 128 bits are part of the library, also
@@ -109,7 +109,7 @@ linked, the system linker is called.
 
 ## Core and full compiler
 
-ffc and FortFront are written in [Core](https://github.com/lazy-fortran/logos/blob/main/bootstrap/CORE.md),
+ffc and FortFront are written in [Core](https://github.com/lazy-fortran/fortos/blob/main/bootstrap/CORE.md),
 a subset of Fortran 2008 without classes, pointers, reals and strings of variable length. ffc never
 calculates with real numbers itself: constants are computed with integers.
 
@@ -118,7 +118,7 @@ calculates with real numbers itself: constants are computed with integers.
 | `core.txt` | front end and translation for Core, features of the kernel (`bind(c)`, `volatile`, small integers, C pointers), machine code for x86-64, assembler for the language of the chain, executable file | 30,000 code lines |
 | `full.txt` | everything else | 120,000 code lines including the core |
 
-A later third list, `c.txt`, adds the [C mode](https://github.com/lazy-fortran/logos/blob/main/design/C.md) with at most 20,000 lines of its own.
+A later third list, `c.txt`, adds the [C mode](https://github.com/lazy-fortran/fortos/blob/main/design/C.md) with at most 20,000 lines of its own.
 
 These are lists of files of the same source. Where the core lacks something, a file of the same
 name reports it. The core compiler builds the full one.
