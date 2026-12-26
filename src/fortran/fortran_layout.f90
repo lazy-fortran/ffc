@@ -17,7 +17,8 @@ module fortran_layout
   implicit none
   private
   public :: lay_out_types, name_symbols, bytes_of, alignment_of, ir_type, variable_bytes, is_by_value, parameter_count, &
-            has_allocatable, has_start, write_start, write_template, write_literal, new_name, d_address, d_origin, d_lower, &
+            has_allocatable, has_start, write_start, write_template, write_literal, write_message, new_name, d_address, &
+                d_origin, d_lower, &
             d_extent, d_stride, descriptor_bytes
 
   ! The descriptor of an array: address of the first element, 0 if not allocated. Address of the element with the index 0,
@@ -285,5 +286,17 @@ contains
     call put_value(0, node(n)%type, n)
     call write_image(name, bytes_of(node(n)%type), 1)
   end subroutine write_literal
+
+  subroutine write_message(text, name)               ! data with a text of the compiler
+    character(len=*), intent(in) :: text
+    integer, intent(out) :: name
+    integer :: i
+    call new_name(name)
+    call open_image()
+    do i = 1, len(text)
+      call put_byte_in_image(i - 1, ichar(text(i:i)))
+    end do
+    call write_image(name, int(len(text), int64), 1)
+  end subroutine write_message
 
 end module fortran_layout

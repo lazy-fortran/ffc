@@ -1,4 +1,5 @@
-! Translates a Fortran program into the language of A2. Input: the program and behind it library/texts.f90. In front of the
+! Translates a Fortran program into the language of A2. Input: the program and behind it fortrt_strings.f90 and
+! fortrt_stop.f90 of fortrt. In front of the
 ! output belong program_start.a2 and library/memory.a2.
 program fortran_to_a2
   use fortran_tokens, only: spelling

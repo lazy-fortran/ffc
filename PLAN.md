@@ -22,7 +22,9 @@ All work is done on Linux x86-64 with fast local tests.
 - [ ] Translation to IR, machine code for x86-64, executable file, assembler of the chain.
 - [x] [Fortran mode](docs/fortran.md): the typed tree of Core to the IR. ffc translates itself, and the compilers built by F1, gfortran, Flang, LFortran and ffc write equal
       bytes.
-- [ ] [fortrt](https://github.com/lazy-fortran/fortrt): memory, strings, `stop` and text of numbers.
+- [x] Strings, `stop` and text of numbers in [fortrt](https://github.com/lazy-fortran/fortrt).
+- [ ] Memory in Fortran, in fortrt.
+- [ ] Tests in Fortran instead of Python.
 
 Done when the core files translate themselves twice with identical bytes, and the result equals
 the one that starts from gfortran, Flang and LFortran.

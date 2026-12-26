@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the Fortran mode: fortran.py BUILD FORTOS
+"""Test of the Fortran mode: fortran.py BUILD FORTOS FORTRT
 
 Each program has to print the same and end with the same status as when gfortran translates it: those in fortran/ and the ones for F1 in FortOS.
 The compiler built with F1 and the one built with gfortran have to write the same text. The programs of ffc, translated by ffc, have to do so
@@ -15,7 +15,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = f"{HERE}/../src"
-BUILD, FORTOS = map(os.path.abspath, sys.argv[1:3])
+BUILD, FORTOS, FORTRT = map(os.path.abspath, sys.argv[1:4])
 CHAIN = f"{FORTOS}/build/x86_64"
 RANDOM = 24
 OWN = ["ir_to_a2", "c_to_a2", "fortran_to_a2"]
@@ -29,7 +29,7 @@ def content(*names):
     return text
 
 
-LIBRARY = content(f"{SOURCE}/fortran/library/texts.f90")
+LIBRARY = content(f"{FORTRT}/fortrt_strings.f90", f"{FORTRT}/fortrt_stop.f90")
 START = content(f"{SOURCE}/program_start.a2", f"{SOURCE}/fortran/library/memory.a2")
 
 

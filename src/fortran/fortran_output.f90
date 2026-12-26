@@ -19,10 +19,11 @@ module fortran_output
   use ir_writer, only: local_top, add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local
   use data_image, only: constants
   use fortran_layout, only: lay_out_types, name_symbols, bytes_of, ir_type, variable_bytes, parameter_count, has_allocatable, &
-                            has_start, write_start, write_template, d_address, d_origin, d_lower, d_extent, d_stride, &
+                            has_start, write_start, write_template, write_message, d_address, d_origin, d_lower, d_extent, &
+                                d_stride, &
                             descriptor_bytes
   use fortran_values, only: write_value, write_as, write_address, write_text, write_text_address, write_character, write_length, &
-                            write_call, is_one_character, load_descriptor, n_assign, n_compare, n_wrong_state, n_allocate, &
+                            write_call, is_one_character, load_descriptor, n_assign, n_compare, n_fail, n_allocate, &
                             n_free, n_stop, n_start, n_memory
   implicit none
   private
@@ -34,7 +35,8 @@ module fortran_output
   ! Constructs that exit and cycle can leave
   integer, parameter :: loop_limit = 200
   integer :: loops
-  integer :: loop_name(loop_limit), loop_exit(loop_limit), loop_cycle(loop_limit)    ! depth of the block. cycle: 0 if it is no loop
+  integer :: loop_name(loop_limit), loop_exit(loop_limit), &
+             loop_cycle(loop_limit)    ! depth of the block. cycle: 0 if it is no loop
 
   integer, parameter :: case_limit = 4000, range_limit = 256     ! a longer range is compared, not listed
   integer(int64) :: case_number(case_limit)          ! of all open select case constructs, each in the order of the numbers
@@ -246,7 +248,7 @@ contains
     call load_local(place, t_u64)
     call load_descriptor(d_address, t_u64)
     call add_number(o_not_equal, t_u64, 0_int64)
-    call write_wrong_state()
+    call fail_if('allocate: the array is already allocated')
     call reserve_local(8_int64, 8, rest)
     call add(o_local, t_none, 0, rest)
     call write_as(node(object)%next, t_i64)
@@ -287,11 +289,16 @@ contains
     if (field > 0) call add_number(o_add, t_u64, int(field, int64))
   end subroutine open_field
 
-  subroutine write_wrong_state()                     ! if the value on the stack is 1
+  subroutine fail_if(message)                        ! if the value on the stack is 1
+    character(len=*), intent(in) :: message
+    integer :: name
+    call write_message(message, name)
     call open_block(o_if)
-    call add(o_call, t_none, n_wrong_state, 0_int64)
+    call add(o_address, t_none, name, 0_int64)
+    call add(o_constant, t_i32, 0, int(len(message), int64))
+    call add(o_call, t_none, n_fail, 2_int64)
     call close_block()
-  end subroutine write_wrong_state
+  end subroutine fail_if
 
   subroutine open_address(place)                     ! a local variable for the address that the caller writes and stores
     integer(int64), intent(out) :: place
@@ -308,7 +315,7 @@ contains
     call load_descriptor(d_address, t_u64)
     if (is_needed) then
       call add_number(o_equal, t_u64, 0_int64)
-      call write_wrong_state()
+      call fail_if('deallocate: the array is not allocated')
       call open_block(o_block)
     else
       call add_number(o_not_equal, t_u64, 0_int64)
