@@ -2,7 +2,7 @@
 
 ffc is to compile all of Fortran 2023 and Lazy Fortran, the variant with inferred declarations of this organisation, as completely as Flang and LFortran,
 with small source that a person can check. It is also the last step of the
-[compiler chain of Logos](https://github.com/lazy-fortran/logos/blob/main/DESIGN.md), which starts from
+[compiler chain of Logos](https://github.com/lazy-fortran/logos/blob/main/design/CHAIN.md), which starts from
 machine code and contains no C. [PLAN.md](PLAN.md) gives the order of work. This is the target. The
 present `src/` is replaced by it.
 
@@ -71,6 +71,9 @@ LIRIC stays a project of its own with LFortran as second user. ffc must be compl
   expressions), arguments that do not overlap because one is changed and none is `target` or `pointer`,
   contiguous memory. LLVM receives this as attributes.
 - A readable text form is written and read again, for tests of each half.
+- It contains nothing that only Fortran can produce. A later [C compiler in Fortran](https://github.com/lazy-fortran/logos/blob/main/design/C.md)
+  uses it as a second front end. That needs additions such as volatile and atomic access, assembly in the source and jumps to computed
+  addresses, which are made only when that work starts.
 
 ffc performs the optimisations that need Fortran knowledge: elementwise expressions in one loop,
 no temporary array unless source and target overlap, calls with known interface. Everything
