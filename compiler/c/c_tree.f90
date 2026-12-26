@@ -8,8 +8,8 @@ module c_tree
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal
   use c_types, only: types, pointer_to, member, find_member, is_integer, is_arithmetic, is_scalar, is_record, is_pointer, &
-                     is_unsigned, promoted, common_type, stack_type, c_void, c_bool, c_i32, c_i64, c_u64, g_void, g_array, &
-                     g_function
+                     is_unsigned, promoted, common_type, stack_type, c_void, c_bool, c_i32, c_i64, c_u64, g_void, g_integer, &
+                     g_array, g_function
   use c_words, only: p_not, p_complement, p_times, p_divide, p_modulo, p_plus, p_minus, p_left, p_right, p_less, p_greater, &
                      p_less_equal, p_greater_equal, p_equal, p_not_equal, p_and, p_xor, p_either
   use c_tokens, only: stop_with
@@ -113,9 +113,9 @@ contains
   end subroutine make_load
 
   ! The value of an expression: an array becomes the address of its first element, a function its address (6.3.2.1)
-  subroutine make_value(n)
+  recursive subroutine make_value(n)
     integer, intent(inout) :: n
-    integer :: address, type
+    integer :: address, type, object
     select case (types(node(n)%type)%group)
     case (g_array)
       if (node(n)%kind /= n_load) call stop_with('array without address')
@@ -124,6 +124,11 @@ contains
       call retyped(address, type, n)
     case (g_function)
       n = node(n)%a
+    case (g_integer)                                 ! a bit-field that fits into int becomes int (6.3.1.1)
+      object = n
+      if (node(n)%kind == n_assign .or. node(n)%kind == n_update) object = node(n)%a
+      if (node(object)%kind /= n_bits) return
+      if (member(int(node(object)%value))%width < 32) call convert(n, c_i32)
     end select
   end subroutine make_value
 

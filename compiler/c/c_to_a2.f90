@@ -34,14 +34,15 @@ program c_to_a2
   call open_a2()
   only_preprocess = .false.
   only_represent = .false.
-  call open_part(file_first(1) - 1)
+  last = file_first(1) - 1
+  call open_part()
   do
     call next_command()
     if (last < first) exit
     if (command == 0) then
       call translate()
     else if (command == ichar('N')) then
-      call open_part(last)
+      call open_part()
     else if (command == ichar('E')) then
       only_preprocess = .true.
     else if (command == ichar('R')) then
@@ -85,11 +86,9 @@ contains
   end subroutine next_command
 
   ! All files up to the next -N share their folders and definitions
-  subroutine open_part(behind)
-    integer, intent(in) :: behind
+  subroutine open_part()                             ! begins behind last
     integer :: name
-    part = behind
-    last = behind
+    part = last
     folders = 0
     do
       call next_command()
@@ -99,7 +98,7 @@ contains
       call enter_name(words, text%c(first:last), name)
       call add_folder(name)
     end do
-    last = behind
+    last = part
   end subroutine open_part
 
   subroutine define_all()
