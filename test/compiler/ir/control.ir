@@ -1,0 +1,171 @@
+! Loops, jumps out of several blocks, labels, a table of cases, data with addresses, memory as a whole.
+data letters 1
+constant u8 97
+constant u8 98
+constant u8 99
+constant u8 10
+end_data
+data places 8                 ! addresses in data: of data with a distance, of a procedure
+address letters 1
+procedure_address show
+zeros 8
+end_data
+procedure show 0
+parameter 0
+load i32
+call write_byte 1
+end_procedure
+procedure name_of 0           ! switch: a letter for a number
+parameter 0
+load i32
+switch 6
+case -5000000000 6
+case -3 1
+case 0 2
+case 5 3
+case 6 3
+case 1000 4
+jump 5
+label 1
+constant i32 109
+return i32
+label 2
+constant i32 122
+return i32
+label 3
+constant i32 102
+return i32
+label 4
+constant i32 116
+return i32
+label 5
+constant i32 63
+return i32
+label 6
+constant i32 33
+return i32
+end_procedure
+procedure start 24
+address places 0              ! writes bc through both addresses
+load u64
+load u8
+address places 8
+load u64
+call_address 1
+address letters 2
+load u8
+call write_byte 1
+constant i32 -3
+call name_of 1 i32
+call write_byte 1
+constant i32 0
+call name_of 1 i32
+call write_byte 1
+constant i32 5
+call name_of 1 i32
+call write_byte 1
+constant i32 6
+call name_of 1 i32
+call write_byte 1
+constant i32 7
+call name_of 1 i32
+call write_byte 1
+constant i32 1000
+call name_of 1 i32
+call write_byte 1
+constant i32 10
+call write_byte 1
+local 0                       ! numbers from 0 with rows of increasing length, until the one with 4
+constant i32 0
+store i32
+block
+loop
+local 4
+constant i32 0
+store i32
+loop
+local 4
+load i32
+constant i32 48
+add i32
+call write_byte 1
+local 4
+local 4
+load i32
+constant i32 1
+add i32
+store i32
+local 0
+load i32
+constant i32 4
+equal i32
+branch_if 2
+local 4
+load i32
+local 0
+load i32
+less_equal i32
+branch_if 0
+end
+constant i32 32
+call write_byte 1
+local 0
+local 0
+load i32
+constant i32 1
+add i32
+store i32
+branch 0
+end
+end
+constant i32 10
+call write_byte 1
+local 8                       ! copy and clear memory
+address letters 0
+constant i64 4
+copy_memory
+local 9
+constant i64 1
+clear_memory
+local 8
+load u8
+call write_byte 1
+local 9
+load u8
+constant i32 48
+add i32
+call write_byte 1
+local 10
+load u8
+call write_byte 1
+address places 16             ! changed data keep their value
+constant i32 45
+store i32
+address places 16
+load i32
+call write_byte 1
+constant i32 10
+call write_byte 1
+constant i32 0                ! jump backwards with values on the stack only between the labels
+local 0
+constant i32 3
+store i32
+label 7
+local 0
+local 0
+load i32
+constant i32 1
+subtract i32
+assign i32
+constant i32 48
+add i32
+call write_byte 1
+local 0
+load i32
+if
+jump 7
+end
+discard
+constant i32 10
+call write_byte 1
+end_procedure

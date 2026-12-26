@@ -34,7 +34,7 @@ All work is done on Linux x86-64 with fast local tests.
 ### 1. Core
 
 - [ ] FortFront: tokens, tree, names, types and checks for Core and the features of the kernel.
-- [ ] IR with text form.
+- [x] IR with text form, output in the language of A2.
 - [ ] Translation to IR, machine code for x86-64, executable file, assembler of the chain.
 - [ ] Runtime: memory, bytes, integers and strings as text.
 

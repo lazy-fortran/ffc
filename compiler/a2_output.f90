@@ -1,0 +1,883 @@
+! The intermediate representation as text in the language of A2, with bytes for the instructions of x86-64 that A2 does not know.
+!
+! The values of a procedure stand in registers: number d in register t(mod(d - 1, 6)). If there are more than 6, and before a call,
+! the lowest ones are pushed. A constant or the address of a variable is only noted until a register is needed, so most loads and
+! stores are one instruction. t6 = distance from the data in the program, which cannot be changed, to their copy in memory.
+! t7 = frame of the procedure: parameters from +16, variables below it.
+module a2_output
+  use, intrinsic :: iso_fortran_env, only: int64
+  use buffers, only: buffer, open_buffer, put_byte_to, put_text, put_decimal, put_hexadecimal, put_buffer
+  use names, only: name_table, put_name
+  use ir, only: operation, code_list, type_bytes, type_is_signed, type_is_real, t_none, t_i8, t_i16, t_i32, t_i64, t_u8, t_u16, &
+                t_u32, t_u64, t_f32, t_f64, o_procedure, o_end_procedure, o_data, o_end_data, o_zeros, o_constant, o_address, &
+                o_procedure_address, o_local, o_parameter, o_load, o_store, o_assign, o_duplicate, o_discard, o_add, o_subtract, &
+                o_multiply, o_divide, o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, &
+                o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_return, &
+                o_block, o_loop, o_if, o_else, o_end, o_branch, o_branch_if, o_label, o_jump, o_switch, o_case, o_copy_memory, &
+                o_clear_memory
+  implicit none
+  private
+  public :: open_a2, write_a2, close_a2, a2_text
+
+  type(buffer) :: a2_text                            ! the output
+
+  integer, parameter :: window = 6, value_limit = 2000, block_limit = 1000
+  integer, parameter :: t6 = 6, t7 = 7
+  ! What is known of a value. The number is added to the register or the frame
+  integer, parameter :: v_register = 0, v_constant = 1, v_frame = 2
+  integer :: kind(value_limit)
+  integer(int64) :: number(value_limit)
+  integer :: depth, pushed                           ! number of values, those of them on the stack
+  integer :: condition                               ! of the comparison just before a jump, as in its instruction, or 0
+
+  integer :: blocks                                  ! open blocks, loops and ifs
+  integer :: block_code(block_limit), block_start(block_limit), block_end(block_limit), block_depth(block_limit)
+  integer :: labels, label_base                      ! labels made here, first label of the present list
+
+  type(buffer) :: data_text, relocations             ! written behind all procedures
+  integer(int64) :: data_bytes, frame
+  logical :: in_data
+
+contains
+
+  subroutine open_a2()
+    call open_buffer(a2_text, 65536)
+    call open_buffer(data_text, 65536)
+    call open_buffer(relocations, 65536)
+    call put_text(data_text, ':data_start')
+    call put_byte_to(data_text, 10)
+    data_bytes = 0
+    call put_zeros(8_int64)                          ! the address of the table of operations
+    labels = 0
+    label_base = 0
+    in_data = .false.
+  end subroutine open_a2
+
+  subroutine close_a2()
+    call align(8_int64)
+    call put_buffer(a2_text, data_text)
+    call line(':data_end')
+    call line(':relocations')
+    call put_buffer(a2_text, relocations)
+    call line(':relocations_end')
+  end subroutine close_a2
+
+  subroutine write_a2(list, table)
+    type(code_list), intent(in) :: list
+    type(name_table), intent(in) :: table
+    integer :: i, highest
+    highest = 0
+    condition = 0
+    do i = 1, list%count
+      if (list%op(i)%code == o_label) highest = max(highest, list%op(i)%a)
+      if (list%op(i)%code == o_data) in_data = .true.
+      if (in_data) then
+        call write_data(list%op(i), table)
+      else
+        call write_operation(list, i, table)
+      end if
+      if (list%op(i)%code == o_end_data) in_data = .false.
+    end do
+    label_base = label_base + highest
+  end subroutine write_a2
+
+  ! ------ Data
+
+  subroutine align(bytes)
+    integer(int64), intent(in) :: bytes
+    if (mod(data_bytes, bytes) /= 0) call put_zeros(bytes - mod(data_bytes, bytes))
+  end subroutine align
+
+  subroutine put_zeros(count)
+    integer(int64), intent(in) :: count
+    if (count == 0) return
+    call put_text(data_text, 'zeros ')
+    call put_hexadecimal(data_text, count, 0)
+    call put_byte_to(data_text, 10)
+    data_bytes = data_bytes + count
+  end subroutine put_zeros
+
+  subroutine write_data(op, table)
+    type(operation), intent(in) :: op
+    type(name_table), intent(in) :: table
+    integer :: i
+    select case (op%code)
+    case (o_data)
+      call align(op%n)
+      call put_text(data_text, ':')
+      call put_name(data_text, table, op%a)
+    case (o_zeros)
+      call put_zeros(op%n)
+      return
+    case (o_constant)
+      do i = 1, type_bytes(op%type)
+        call put_hexadecimal(data_text, ishft(op%n, 8 - 8*i), 2)
+        call put_byte_to(data_text, 32)
+      end do
+      data_bytes = data_bytes + type_bytes(op%type)
+    case (o_address, o_procedure_address)            ! the start of the program puts the address here: distance, number
+      call put_text(data_text, '>')
+      call put_name(data_text, table, op%a)
+      do i = 1, 4
+        call put_byte_to(data_text, 32)
+        call put_hexadecimal(data_text, ishft(op%n, 8 - 8*i), 2)
+      end do
+      do i = 1, 4
+        call put_hexadecimal(relocations, ishft(data_bytes, 8 - 8*i), 2)
+        call put_byte_to(relocations, 32)
+      end do
+      if (op%code == o_address) then
+        call put_text(relocations, '01 00 00 00')
+      else
+        call put_text(relocations, '00 00 00 00')
+      end if
+      call put_byte_to(relocations, 10)
+      data_bytes = data_bytes + 8
+    end select
+    call put_byte_to(data_text, 10)
+  end subroutine write_data
+
+  ! ------ Lines of the output
+
+  subroutine line(text)
+    character(len=*), intent(in) :: text
+    call put_text(a2_text, text)
+    call put_byte_to(a2_text, 10)
+  end subroutine line
+
+  subroutine put_register(r)
+    integer, intent(in) :: r
+    call put_text(a2_text, ' t')
+    call put_byte_to(a2_text, 48 + r)
+  end subroutine put_register
+
+  subroutine instruction1(word, a)
+    character(len=*), intent(in) :: word
+    integer, intent(in) :: a
+    call put_text(a2_text, word)
+    call put_register(a)
+    call put_byte_to(a2_text, 10)
+  end subroutine instruction1
+
+  subroutine instruction2(word, a, b)
+    character(len=*), intent(in) :: word
+    integer, intent(in) :: a, b
+    call put_text(a2_text, word)
+    call put_register(a)
+    call put_register(b)
+    call put_byte_to(a2_text, 10)
+  end subroutine instruction2
+
+  subroutine instruction_number(word, a, n)          ! 32 bits
+    character(len=*), intent(in) :: word
+    integer, intent(in) :: a
+    integer(int64), intent(in) :: n
+    call put_text(a2_text, word)
+    call put_register(a)
+    call put_byte_to(a2_text, 32)
+    call put_hexadecimal(a2_text, iand(n, 4294967295_int64), 0)
+    call put_byte_to(a2_text, 10)
+  end subroutine instruction_number
+
+  subroutine set_register(a, n)
+    integer, intent(in) :: a
+    integer(int64), intent(in) :: n
+    call put_text(a2_text, 'set')
+    call put_register(a)
+    call put_byte_to(a2_text, 32)
+    call put_hexadecimal(a2_text, n, 0)
+    call put_byte_to(a2_text, 10)
+  end subroutine set_register
+
+  subroutine drop_stack(count)
+    integer, intent(in) :: count
+    if (count == 0) return
+    call put_text(a2_text, 'drop ')
+    call put_hexadecimal(a2_text, 8_int64*count, 0)
+    call put_byte_to(a2_text, 10)
+  end subroutine drop_stack
+
+  subroutine put_label(word, n)
+    character(len=*), intent(in) :: word
+    integer, intent(in) :: n
+    call put_text(a2_text, word)
+    call put_decimal(a2_text, int(n, int64))
+    call put_byte_to(a2_text, 10)
+  end subroutine put_label
+
+  ! Bytes, the last of them with the two registers r and m, of 0 to 7, in an instruction for registers
+  subroutine bytes(text, r, m)
+    character(len=*), intent(in) :: text
+    integer, intent(in) :: r, m
+    call put_text(a2_text, text)
+    call put_byte_to(a2_text, 32)
+    call put_hexadecimal(a2_text, int(192 + 8*r + m, int64), 2)
+    call put_byte_to(a2_text, 10)
+  end subroutine bytes
+
+  subroutine memory_bytes(text, r, base, distance)   ! the same with register r and the memory at base + distance
+    character(len=*), intent(in) :: text
+    integer, intent(in) :: r, base
+    integer(int64), intent(in) :: distance
+    integer :: i
+    call put_text(a2_text, text)
+    call put_byte_to(a2_text, 32)
+    call put_hexadecimal(a2_text, int(128 + 8*r + base, int64), 2)
+    if (base == 4) call put_text(a2_text, ' 24')
+    do i = 1, 4
+      call put_byte_to(a2_text, 32)
+      call put_hexadecimal(a2_text, ishft(distance, 8 - 8*i), 2)
+    end do
+    call put_byte_to(a2_text, 10)
+  end subroutine memory_bytes
+
+  ! ------ Values
+
+  function register_of(d) result(r)
+    integer, intent(in) :: d
+    integer :: r
+    r = mod(d - 1, window)
+  end function register_of
+
+  function is_small(n) result(r)                     ! 32 bits with sign are enough
+    integer(int64), intent(in) :: n
+    logical :: r
+    r = n >= -2147483647 .and. n <= 2147483647
+  end function is_small
+
+  subroutine add_value(new_kind, n)
+    integer, intent(in) :: new_kind
+    integer(int64), intent(in) :: n
+    if (depth - pushed == window) call push_values(pushed + 1)
+    depth = depth + 1
+    kind(depth) = new_kind
+    number(depth) = n
+  end subroutine add_value
+
+  subroutine push_values(last)                       ! all up to the last one
+    integer, intent(in) :: last
+    do while (pushed < last)
+      call to_register(pushed + 1)
+      call instruction1('push', register_of(pushed + 1))
+      pushed = pushed + 1
+    end do
+  end subroutine push_values
+
+  subroutine need_values(count)                      ! that many are not on the stack
+    integer, intent(in) :: count
+    do while (pushed > depth - count)
+      call instruction1('pop', register_of(pushed))
+      pushed = pushed - 1
+    end do
+  end subroutine need_values
+
+  subroutine to_register(d)
+    integer, intent(in) :: d
+    integer :: r
+    r = register_of(d)
+    select case (kind(d))
+    case (v_constant)
+      call set_register(r, number(d))
+    case (v_frame)
+      call instruction2('copy', r, t7)
+    end select
+    if (kind(d) /= v_constant .and. number(d) /= 0) call instruction_number('add_number', r, number(d))
+    kind(d) = v_register
+    number(d) = 0
+  end subroutine to_register
+
+  subroutine use_values(count)
+    integer, intent(in) :: count
+    integer :: d
+    call need_values(count)
+    do d = depth - count + 1, depth
+      call to_register(d)
+    end do
+  end subroutine use_values
+
+  subroutine find_place(d, base, distance)           ! of the memory whose address is value d
+    integer, intent(in) :: d
+    integer, intent(out) :: base
+    integer(int64), intent(out) :: distance
+    base = register_of(d)
+    if (kind(d) == v_constant) call to_register(d)
+    if (kind(d) == v_frame) base = t7
+    distance = number(d)
+  end subroutine find_place
+
+  ! ------ Operations
+
+  subroutine write_operation(list, i, table)
+    type(code_list), intent(in) :: list
+    integer, intent(in) :: i
+    type(name_table), intent(in) :: table
+    integer :: code, type, r, base, k
+    integer(int64) :: n, distance
+    logical :: jump_follows
+    code = list%op(i)%code
+    type = list%op(i)%type
+    n = list%op(i)%n
+    select case (code)
+    case (o_procedure)
+      call put_text(a2_text, ':')
+      call put_name(a2_text, table, list%op(i)%a)
+      call put_byte_to(a2_text, 10)
+      call instruction1('push', t7)
+      call instruction1('stack_to', t7)
+      frame = iand(n + 7, -8_int64)
+      if (frame > 0) then
+        call put_text(a2_text, 'reserve ')
+        call put_hexadecimal(a2_text, frame, 0)
+        call put_byte_to(a2_text, 10)
+      end if
+      depth = 0
+      pushed = 0
+      blocks = 0
+    case (o_end_procedure)
+      if (list%op(i - 1)%code /= o_return) call leave_procedure()
+    case (o_constant)
+      call add_value(v_constant, n)
+    case (o_local)
+      call add_value(v_frame, n - frame)
+    case (o_parameter)
+      call add_value(v_frame, 16 + 8*n)
+    case (o_address, o_procedure_address)
+      call add_value(v_register, 0_int64)
+      r = register_of(depth)
+      call put_text(a2_text, 'address')
+      call put_register(r)
+      call put_byte_to(a2_text, 32)
+      call put_name(a2_text, table, list%op(i)%a)
+      call put_byte_to(a2_text, 10)
+      if (code == o_address) call instruction2('add', r, t6)
+      number(depth) = n
+    case (o_load)
+      call need_values(1)
+      call find_place(depth, base, distance)
+      call load(type, register_of(depth), base, distance)
+      kind(depth) = v_register
+      number(depth) = 0
+    case (o_store, o_assign)
+      call need_values(2)
+      call to_register(depth)
+      call find_place(depth - 1, base, distance)
+      call store(type, register_of(depth), base, distance)
+      if (code == o_assign) then
+        call instruction2('copy', register_of(depth - 1), register_of(depth))
+        kind(depth - 1) = v_register
+        number(depth - 1) = 0
+        depth = depth - 1
+      else
+        depth = depth - 2
+      end if
+    case (o_duplicate)
+      call need_values(1)
+      call add_value(kind(depth), number(depth))
+      if (kind(depth) == v_register) call instruction2('copy', register_of(depth), register_of(depth - 1))
+    case (o_discard)
+      call need_values(1)
+      depth = depth - 1
+    case (o_add, o_subtract)
+      call need_values(2)
+      if (kind(depth) == v_constant .and. type_bytes(type) == 8 .and. .not. type_is_real(type)) then
+        distance = 0
+        if (is_small(number(depth)) .and. kind(depth - 1) /= v_constant) distance = number(depth)
+        if (code == o_subtract) distance = -distance
+        if (distance /= 0) then
+          distance = distance + number(depth - 1)
+          if (is_small(distance)) then
+            number(depth - 1) = distance
+            depth = depth - 1
+            return
+          end if
+        end if
+      end if
+      call calculate(code, type)
+    case (o_multiply, o_divide, o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right)
+      call calculate(code, type)
+    case (o_negate)
+      call use_values(1)
+      r = register_of(depth)
+      if (type_is_real(type)) then                   ! btc: the sign bit
+        call bytes('49 0f ba', 7, r)
+        call put_hexadecimal(a2_text, 8_int64*type_bytes(type) - 1, 2)
+        call put_byte_to(a2_text, 10)
+      else
+        call bytes('49 f7', 3, r)                    ! neg
+        call wrap(type, r)
+      end if
+    case (o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal)
+      jump_follows = list%op(i + 1)%code == o_if .or. list%op(i + 1)%code == o_branch_if
+      call compare(code, type, jump_follows)
+    case (o_convert)
+      call convert(list%op(i)%a, type)
+    case (o_call, o_call_address)
+      if (code == o_call_address) then
+        call use_values(1)
+        r = register_of(depth)
+        depth = depth - 1
+      end if
+      call push_values(depth)
+      if (code == o_call_address) then
+        call instruction1('call_address', r)
+      else
+        call put_text(a2_text, 'call ')
+        call put_name(a2_text, table, list%op(i)%a)
+        call put_byte_to(a2_text, 10)
+      end if
+      call drop_stack(int(n))
+      depth = depth - int(n)
+      pushed = depth
+      if (type /= t_none) then
+        call add_value(v_register, 0_int64)
+        if (register_of(depth) /= 0) call instruction2('copy', register_of(depth), 0)
+      end if
+    case (o_return)
+      if (type /= t_none) then
+        call use_values(1)
+        if (register_of(depth) /= 0) call instruction2('copy', 0, register_of(depth))
+        depth = depth - 1
+      end if
+      call leave_procedure()
+    case (o_block, o_loop, o_if)
+      if (code == o_if) then
+        if (condition == 0) then
+          call use_values(1)
+          call push_values(depth - 1)
+        end if
+        depth = depth - 1
+      end if
+      call push_values(depth)
+      blocks = blocks + 1
+      block_code(blocks) = code
+      block_depth(blocks) = depth
+      block_start(blocks) = labels + 1               ! of an if: the else
+      block_end(blocks) = labels + 2
+      labels = labels + 2
+      if (code == o_loop) call put_label(':', block_start(blocks))
+      if (code == o_if) call jump_if(.false., register_of(depth + 1), block_start(blocks))
+    case (o_else)
+      call end_of_part(blocks)
+      call put_label('jump ', block_end(blocks))
+      call put_label(':', block_start(blocks))
+      block_code(blocks) = o_else
+    case (o_end)
+      k = depth - block_depth(blocks)
+      call end_of_part(blocks)
+      if (block_code(blocks) == o_if) call put_label(':', block_start(blocks))
+      if (block_code(blocks) /= o_loop) call put_label(':', block_end(blocks))
+      depth = depth + k
+      blocks = blocks - 1
+    case (o_branch, o_branch_if)
+      call branch(code, blocks - int(n))
+    case (o_label)
+      call put_label(':l', label_base + list%op(i)%a)
+    case (o_jump)
+      call drop_stack(pushed)
+      call put_label('jump l', label_base + list%op(i)%a)
+    case (o_switch)
+      call use_values(1)
+      depth = depth - 1
+      call push_values(depth)
+      labels = labels + 1
+      k = labels
+      call search_case(list, i + 1, i + int(n), register_of(depth + 1), k)
+      call put_label(':', k)
+    case (o_case)                                    ! part of switch
+    case (o_copy_memory)
+      call use_values(3)
+      call bytes('4c 89', register_of(depth - 2), 7) ! mov rdi, to. mov rsi, from. mov rcx, count
+      call bytes('4c 89', register_of(depth - 1), 6)
+      call bytes('4c 89', register_of(depth), 1)
+      call line('f3 a4')
+      depth = depth - 3
+    case (o_clear_memory)
+      call use_values(2)
+      call bytes('4c 89', register_of(depth - 1), 7)
+      call bytes('4c 89', register_of(depth), 1)
+      call line('31 c0 f3 aa')
+      depth = depth - 2
+    end select
+  end subroutine write_operation
+
+  subroutine leave_procedure()
+    call instruction1('stack_from', t7)
+    call instruction1('pop', t7)
+    call line('return')
+  end subroutine leave_procedure
+
+  subroutine load(type, r, base, distance)
+    integer, intent(in) :: type, r, base
+    integer(int64), intent(in) :: distance
+    select case (type)
+    case (t_i8)
+      call memory_bytes('4d 0f be', r, base, distance)
+    case (t_i16)
+      call memory_bytes('4d 0f bf', r, base, distance)
+    case (t_u16)
+      call memory_bytes('4d 0f b7', r, base, distance)
+    case (t_u32, t_f32)
+      call memory_bytes('45 8b', r, base, distance)
+    case (t_u8)
+      call access('load8', r, base, distance)
+    case (t_i32)
+      call access('load32', r, base, distance)
+    case default
+      call access('load64', r, base, distance)
+    end select
+  end subroutine load
+
+  subroutine store(type, r, base, distance)
+    integer, intent(in) :: type, r, base
+    integer(int64), intent(in) :: distance
+    select case (type_bytes(type))
+    case (1)
+      call access('store8', r, base, distance)
+    case (2)
+      call memory_bytes('66 45 89', r, base, distance)
+    case (4)
+      call access('store32', r, base, distance)
+    case default
+      call access('store64', r, base, distance)
+    end select
+  end subroutine store
+
+  subroutine access(word, r, base, distance)
+    character(len=*), intent(in) :: word
+    integer, intent(in) :: r, base
+    integer(int64), intent(in) :: distance
+    call put_text(a2_text, word)
+    call put_register(r)
+    call instruction_number('', base, distance)
+  end subroutine access
+
+  ! Every integer stands in its register as a number with 64 bits. After a calculation the bits above its type are corrected
+  subroutine wrap(type, r)
+    integer, intent(in) :: type, r
+    select case (type)
+    case (t_i8)
+      call bytes('4d 0f be', r, r)
+    case (t_i16)
+      call bytes('4d 0f bf', r, r)
+    case (t_i32)
+      call instruction1('extend32', r)
+    case (t_u8)
+      call bytes('4d 0f b6', r, r)
+    case (t_u16)
+      call bytes('4d 0f b7', r, r)
+    case (t_u32)
+      call bytes('45 89', r, r)
+    end select
+  end subroutine wrap
+
+  subroutine load_reals(x, y)                        ! xmm0 = x, xmm1 = y
+    integer, intent(in) :: x, y
+    call bytes('66 49 0f 6e', 0, x)
+    call bytes('66 49 0f 6e', 1, y)
+  end subroutine load_reals
+
+  subroutine real_instruction(type, text)            ! the first byte tells the type
+    integer, intent(in) :: type
+    character(len=*), intent(in) :: text
+    if (type == t_f32) then
+      call put_text(a2_text, 'f3 ')
+    else
+      call put_text(a2_text, 'f2 ')
+    end if
+    call line(text)
+  end subroutine real_instruction
+
+  subroutine calculate(code, type)
+    integer, intent(in) :: code, type
+    integer :: x, y
+    call use_values(2)
+    x = register_of(depth - 1)
+    y = register_of(depth)
+    depth = depth - 1
+    if (type_is_real(type)) then
+      call load_reals(x, y)
+      select case (code)
+      case (o_add)
+        call real_instruction(type, '0f 58 c1')
+      case (o_subtract)
+        call real_instruction(type, '0f 5c c1')
+      case (o_multiply)
+        call real_instruction(type, '0f 59 c1')
+      case (o_divide)
+        call real_instruction(type, '0f 5e c1')
+      end select
+      call bytes('66 49 0f 7e', 0, x)
+      return
+    end if
+    select case (code)
+    case (o_add)
+      call instruction2('add', x, y)
+    case (o_subtract)
+      call instruction2('subtract', x, y)
+    case (o_multiply)
+      call instruction2('multiply', x, y)
+    case (o_and)
+      call instruction2('and', x, y)
+    case (o_or)
+      call instruction2('or', x, y)
+    case (o_xor)
+      call instruction2('xor', x, y)
+    case (o_shift_left)
+      call instruction2('shift_left', x, y)
+    case (o_shift_right)
+      if (type_is_signed(type)) then
+        call bytes('4c 89', y, 1)                    ! mov rcx, y. sar x, cl
+        call bytes('49 d3', 7, x)
+      else
+        call instruction2('shift_right', x, y)
+      end if
+    case default
+      if (type == t_u64) then
+        call bytes('4c 89', x, 0)                    ! mov rax, x. xor edx, edx. div y
+        call bytes('31 d2 49 f7', 6, y)
+        if (code == o_divide) call bytes('49 89', 0, x)
+        if (code == o_remainder) call bytes('49 89', 2, x)
+      else if (code == o_divide) then
+        call instruction2('divide', x, y)
+      else
+        call instruction2('remainder', x, y)
+      end if
+    end select
+    select case (code)
+    case (o_add, o_subtract, o_multiply, o_divide, o_shift_left)
+      call wrap(type, x)
+    end select
+  end subroutine calculate
+
+  subroutine compare(code, type, jump_follows)
+    integer, intent(in) :: code, type
+    logical, intent(in) :: jump_follows
+    integer :: x, y
+    if (jump_follows) call push_values(depth - 2)    ! this would change the flags later
+    call need_values(2)
+    call to_register(depth - 1)
+    x = register_of(depth - 1)
+    y = register_of(depth)
+    if (type_is_real(type)) then
+      call to_register(depth)
+      depth = depth - 1
+      if (code == o_greater .or. code == o_greater_equal) then
+        call load_reals(y, x)
+      else
+        call load_reals(x, y)
+      end if
+      select case (code)                             ! cmpss, cmpsd: all bits 1 or 0
+      case (o_equal)
+        call real_instruction(type, '0f c2 c1 00')
+      case (o_not_equal)
+        call real_instruction(type, '0f c2 c1 04')
+      case (o_less, o_greater)
+        call real_instruction(type, '0f c2 c1 01')
+      case default
+        call real_instruction(type, '0f c2 c1 02')
+      end select
+      call bytes('66 49 0f 7e', 0, x)
+      call bytes('49 83', 4, x)                      ! and x, 1
+      call line('01')
+      return
+    end if
+    if (kind(depth) == v_constant .and. is_small(number(depth))) then
+      call compare_number(x, number(depth))
+    else
+      call to_register(depth)
+      call bytes('4d 39', y, x)                      ! cmp x, y
+    end if
+    depth = depth - 1
+    select case (code)
+    case (o_equal)
+      condition = 4
+    case (o_not_equal)
+      condition = 5
+    case (o_less)
+      condition = 12
+    case (o_less_equal)
+      condition = 14
+    case (o_greater)
+      condition = 15
+    case default
+      condition = 13
+    end select
+    if (type == t_u64 .and. condition >= 12) then    ! the instructions for numbers without sign
+      condition = condition - 8
+      if (condition == 4) condition = 2
+      if (condition == 5) condition = 3
+    end if
+    if (jump_follows) return
+    call put_text(a2_text, '0f ')                    ! setcc al. movzx x, al
+    call put_hexadecimal(a2_text, int(144 + condition, int64), 2)
+    call line(' c0')
+    call bytes('4c 0f b6', x, 0)
+    condition = 0
+  end subroutine compare
+
+  subroutine compare_number(r, n)
+    integer, intent(in) :: r
+    integer(int64), intent(in) :: n
+    integer :: i
+    call bytes('49 81', 7, r)
+    do i = 1, 4
+      call put_hexadecimal(a2_text, ishft(n, 8 - 8*i), 2)
+      call put_byte_to(a2_text, 32)
+    end do
+    call put_byte_to(a2_text, 10)
+  end subroutine compare_number
+
+  ! Jumps to a label if the comparison just made, or else the value in register r, is true or false
+  subroutine jump_if(wanted, r, label)
+    logical, intent(in) :: wanted
+    integer, intent(in) :: r, label
+    if (condition /= 0) then
+      if (.not. wanted) condition = ieor(condition, 1)
+      call put_text(a2_text, '0f ')
+      call put_hexadecimal(a2_text, int(128 + condition, int64), 2)
+      call put_label(' >', label)
+      condition = 0
+    else
+      if (wanted) call put_text(a2_text, 'jump_is_not')
+      if (.not. wanted) call put_text(a2_text, 'jump_is')
+      call put_register(r)
+      call put_label(' 0 ', label)
+    end if
+  end subroutine jump_if
+
+  subroutine end_of_part(b)                          ! a result stands in its register, everything below on the stack
+    integer, intent(in) :: b
+    if (depth > block_depth(b)) call use_values(1)
+    depth = block_depth(b)
+  end subroutine end_of_part
+
+  subroutine branch(code, b)
+    integer, intent(in) :: code, b
+    integer :: label, over
+    label = block_end(b)
+    if (block_code(b) == o_loop) label = block_start(b)
+    if (code == o_branch) then
+      call drop_stack(pushed - min(pushed, block_depth(b)))
+      call put_label('jump ', label)
+      return
+    end if
+    if (condition == 0) call use_values(1)
+    depth = depth - 1
+    if (pushed > block_depth(b)) then
+      labels = labels + 1
+      over = labels
+      call jump_if(.false., register_of(depth + 1), over)
+      call drop_stack(pushed - block_depth(b))
+      call put_label('jump ', label)
+      call put_label(':', over)
+    else
+      call jump_if(.true., register_of(depth + 1), label)
+    end if
+  end subroutine branch
+
+  recursive subroutine search_case(list, first, last, r, none)    ! the cases stand in the order of their numbers
+    type(code_list), intent(in) :: list
+    integer, intent(in) :: first, last, r, none
+    integer :: i, middle, lower
+    if (last - first < 4) then
+      do i = first, last
+        call compare_case(list%op(i)%n, r)
+        call put_label('0f 84 >l', label_base + list%op(i)%a)
+      end do
+      call put_label('jump ', none)
+    else
+      middle = (first + last)/2
+      labels = labels + 1
+      lower = labels
+      call compare_case(list%op(middle)%n, r)
+      call put_label('0f 8c >', lower)
+      call search_case(list, middle, last, r, none)
+      call put_label(':', lower)
+      call search_case(list, first, middle - 1, r, none)
+    end if
+  end subroutine search_case
+
+  subroutine compare_case(n, r)
+    integer(int64), intent(in) :: n
+    integer, intent(in) :: r
+    if (is_small(n)) then
+      call compare_number(r, n)
+    else
+      call set_register(mod(r + 1, window), n)
+      call bytes('4d 39', mod(r + 1, window), r)
+    end if
+  end subroutine compare_case
+
+  subroutine convert(from, to)
+    integer, intent(in) :: from, to
+    integer :: r, over
+    if (from == to) return
+    call need_values(1)
+    if (.not. (type_is_real(from) .or. type_is_real(to))) then
+      if (type_bytes(to) == 8) return
+      if (type_bytes(from) < type_bytes(to) .and. (type_is_signed(to) .or. .not. type_is_signed(from))) return
+      call to_register(depth)
+      call wrap(to, register_of(depth))
+      return
+    end if
+    call to_register(depth)
+    r = register_of(depth)
+    if (type_is_real(from) .and. type_is_real(to)) then
+      call bytes('66 49 0f 6e', 0, r)
+      call real_instruction(from, '0f 5a c0')
+      call bytes('66 49 0f 7e', 0, r)
+    else if (type_is_real(to)) then
+      over = 0
+      if (from == t_u64) then                        ! halves of numbers from 2**63, rounded to odd
+        labels = labels + 2
+        over = labels
+        call bytes('4d 85', r, r)                    ! test r, r. jns
+        call put_label('0f 89 >', over - 1)
+        call bytes('4c 89', r, 0)                    ! mov rax, r. and eax, 1. shr r, 1. or r, rax
+        call line('83 e0 01')
+        call bytes('49 d1', 5, r)
+        call bytes('49 09', 0, r)
+        call from_integer(to, r)
+        call real_instruction(to, '0f 58 c0')
+        call put_label('jump ', over)
+        call put_label(':', over - 1)
+      end if
+      call from_integer(to, r)
+      if (over /= 0) call put_label(':', over)
+      call bytes('66 49 0f 7e', 0, r)
+    else
+      call bytes('66 49 0f 6e', 0, r)
+      if (to == t_u64) then
+        labels = labels + 1
+        over = labels
+        call to_integer(from, r)
+        call bytes('4d 85', r, r)                    ! the result is negative if the number was too large
+        call put_label('0f 89 >', over)
+        call line('48 b8 00 00 00 00 00 00 e0 43')   ! mov rax, 2.0**63
+        call line('66 48 0f 6e c8')                  ! movq xmm1, rax
+        if (from == t_f32) call line('f2 0f 5a c9')
+        call real_instruction(from, '0f 5c c1')
+        call to_integer(from, r)
+        call bytes('49 0f ba', 7, r)                 ! btc r, 63
+        call line('3f')
+        call put_label(':', over)
+      else
+        call to_integer(from, r)
+        call wrap(to, r)
+      end if
+    end if
+  end subroutine convert
+
+  subroutine from_integer(type, r)                   ! cvtsi2sd xmm0, r
+    integer, intent(in) :: type, r
+    if (type == t_f32) call bytes('f3 49 0f 2a', 0, r)
+    if (type /= t_f32) call bytes('f2 49 0f 2a', 0, r)
+  end subroutine from_integer
+
+  subroutine to_integer(type, r)                     ! cvttsd2si r, xmm0
+    integer, intent(in) :: type, r
+    if (type == t_f32) call bytes('f3 4c 0f 2c', r, 0)
+    if (type /= t_f32) call bytes('f2 4c 0f 2c', r, 0)
+  end subroutine to_integer
+
+end module a2_output

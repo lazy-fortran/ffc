@@ -62,18 +62,19 @@ LIRIC stays a project of its own with LFortran as second user. ffc must be compl
 
 ## Intermediate representation
 
-- Types: `i8` to `i64`, `f32`, `f64`, `f128`, address. Complex numbers and strings are pairs.
-- About 60 operations. Each has a type field, so there is one `add` and not one per type.
-- Structured control: `block`, `loop`, `if`, and a jump out of a named block, as in WebAssembly. The few
-  programs with free `goto` are converted to a loop with a selector. Structured control makes all three
-  outputs simple.
+[compiler/IR.md](compiler/IR.md) describes what exists.
+
+- Types: `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, later `f128`. Complex numbers and strings are pairs.
+- About 60 operations for a stack of values. Each has a type field, so there is one `add` and not one per type.
+- Structured control: `block`, `loop`, `if`, and a jump out of a block, as in WebAssembly. Labels and jumps exist for `goto` and
+  `switch` of C. The output for WebAssembly converts them to a loop with a selector.
 - Loops and addresses carry what the source guarantees in each case: independent iterations (`do concurrent`, array
   expressions), arguments that do not overlap because one is changed and none is `target` or `pointer`,
   contiguous memory. LLVM receives this as attributes.
 - A readable text form is written and read again, for tests of each half.
 - It contains nothing that only Fortran can produce. A later [C mode](https://github.com/lazy-fortran/fortos/blob/main/design/C.md)
-  uses it as a second front end. That needs additions such as volatile and atomic access, assembly in the source and jumps to computed
-  addresses, which are made only when that work starts.
+  uses it as a second front end. Volatile and atomic access, assembly in the source and jumps to computed
+  addresses are added only when a program needs them.
 
 ffc performs the optimisations that need Fortran knowledge: elementwise expressions in one loop,
 no temporary array unless source and target overlap, calls with known interface. Everything
