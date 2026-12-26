@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the C mode: c.py BUILD CHAIN
+"""Test of the C mode: c.py BUILD CHAIN FORTRT
 
 Each program in c/ has to print the same and end with the same status as when gcc translates it. The compiler built with F1 and the one built
 with gfortran, which checks every index, have to write the same text. Invalid programs have to be rejected with the right line."""
@@ -12,7 +12,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 C = f"{HERE}/../src"
-BUILD, CHAIN = map(os.path.abspath, sys.argv[1:3])
+BUILD, CHAIN, FORTRT = map(os.path.abspath, sys.argv[1:4])
+LIBRARY_FOLDER = f"{FORTRT}/../c"
 LIBRARY = [f"library/{name}.c" for name in "start files memory sort text numbers math".split()]
 INVALID = {
     "undeclared name": ("int main(void) {\n  return a;\n}\n", 2),
@@ -50,10 +51,10 @@ def chain(program, data):
 
 
 headers = {}
-for folder, _, names in os.walk(f"{C}/c/library"):
+for folder, _, names in os.walk(LIBRARY_FOLDER):
     for name in names:
         path = os.path.join(folder, name)
-        headers["library/" + os.path.relpath(path, f"{C}/c/library")] = content(path)
+        headers["library/" + os.path.relpath(path, LIBRARY_FOLDER)] = content(path)
 
 with tempfile.TemporaryDirectory() as work:
     names = sorted(os.listdir(f"{HERE}/c"))

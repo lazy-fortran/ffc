@@ -26,7 +26,7 @@ On Linux x86-64 with gfortran, gcc and Python for the tests. FortFront and fortr
 make -j -O test
 ```
 
-The compiler used until December 2026, with LIRIC as code generator, is in the tag `old-compiler`.
+The compiler used until December 2026, with LIRIC as code generator, is in [ffc-archive](https://github.com/lazy-fortran/ffc-archive).
 
 ## License
 

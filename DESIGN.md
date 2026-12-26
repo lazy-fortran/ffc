@@ -3,7 +3,8 @@
 ffc is to compile all of Fortran 2023 and Lazy Fortran, the variant with inferred declarations of this organisation, as completely as Flang and LFortran,
 with small source that a person can check. It is also the last step of the
 [compiler chain of FortOS](https://github.com/lazy-fortran/fortos/blob/main/design/CHAIN.md), which starts from
-machine code and contains no C. [PLAN.md](PLAN.md) gives the order of work. This is the target.
+machine code and contains no C. [PLAN.md](PLAN.md) gives the order of work. This is the target. The [design of the toolchain](https://github.com/lazy-fortran/.github/blob/main/TOOLCHAIN.md)
+gives the borders to the other projects.
 
 ## Principles
 
@@ -33,7 +34,7 @@ machine code   LLVM IR text   WebAssembly
 | Output | Written by | Purpose |
 |---|---|---|
 | machine code for x86-64, later AArch64 and RISC-V, with executable file | ffc itself | FortOS, fast builds during development, no other program needed |
-| LLVM IR as text | ffc itself, one file | read by LLVM for optimised code, GPUs and all its processors, also by [LIRIC](https://github.com/lazy-fortran/liric) |
+| LLVM IR as text | ffc itself, one file | read by LLVM for optimised code, GPUs and all its processors, also by [LIRIC](https://github.com/krystophny/liric) |
 | WebAssembly | ffc itself | browser, without Emscripten. LLVM as second path |
 
 LLVM IR text is the only connection to foreign code generators. ffc starts them as programs and
@@ -41,7 +42,17 @@ links neither. A first test
 in December 2026: the same file with a loop and `printf` ran correctly through LLVM 23
 (vector instructions in the loop) and through LIRIC, and LLVM translated it to WebAssembly. The text format changes between LLVM versions, so ffc names the versions it supports.
 
-LIRIC stays a project of its own with LFortran as second user. ffc must be complete without it.
+LIRIC stays a project of its own with LFortran as second user. ffc must be complete without it. It is a third judge in tests.
+
+| Folder of `src/` | Task | Uses |
+|---|---|---|
+| `c/`, `fortran/` | a language to the IR | FortFront, IR |
+| `back/` | IR to every output | IR only |
+
+`back/` stays in ffc until another project uses it and the IR has been stable for some time.
+
+**Unit of work.** A procedure is translated alone once the module interfaces it uses are known. ffc keeps the result under the hash of its tree, these interfaces and the options, in a
+folder that the caller names. Without a folder it translates everything. Files are the task of fo, procedures that of ffc.
 
 ## Intermediate representation
 
@@ -55,6 +66,9 @@ LIRIC stays a project of its own with LFortran as second user. ffc must be compl
   expressions), arguments that do not overlap because one is changed and none is `target` or `pointer`,
   contiguous memory. LLVM receives this as attributes.
 - A readable text form is written and read again, for tests of each half.
+- Jumps to a computed address and assembly that jumps, both used by Linux, are designed before the optimisation of loops, because they limit what the
+  structured part may assume.
+- Places in the source stay with the operations, for messages while the program runs and for debug information.
 - It contains nothing that only Fortran can produce. The [C mode](docs/c.md)
   uses it as a second front end. Volatile and atomic access, assembly in the source and jumps to computed
   addresses are added only when a program needs them.
@@ -121,10 +135,18 @@ arrays and input/output are complete, the two largest areas.
 
 ## Safety
 
-[Safe Fortran](https://github.com/lazy-fortran/fortfront/blob/main/docs/architecture/SAFETY_ANALYSIS.md) is a static analysis in
-FortFront for allocation, initialisation, bounds, aliasing, pointers and data races. It works with every compiler. ffc
-adds two things: a check at run time where the analysis cannot decide, and no check where it has a proof. It
-can reject code whose safety is neither proved nor checked.
+ffc keeps a check while the program runs for every index, substring, unallocated array, pointer and integer overflow, unless `-O` with an explicit option removes them.
+[fortcheck](https://github.com/lazy-fortran/fortcheck) writes a file of proven places, and ffc leaves out the checks there. The file carries the hash of the source and of the
+module interfaces used. ffc ignores it if one of them differs, and the trusted chain never uses it. ffc needs neither fortcheck nor a solver.
+
+## Systems with a C library
+
+- Calls follow the convention of the system: System V on Linux, that of ARM on macOS. The convention with all parameters on the stack remains for A2.
+- Object files in ELF and Mach-O, linked by the linker of the system, in both directions with gcc and gfortran.
+- Constants, types and records differ between systems. ffc reads the headers with its C mode and writes a Fortran module with `bind(C)` interfaces for each system. This replaces small C files
+  with constants. fortstd without a C file on Linux and macOS is the goal.
+- Debug information in DWARF: lines first, then variables and types.
+- Another system is one option, since every output is part of the same program.
 
 ## Parity
 
