@@ -1,0 +1,66 @@
+! Memory of allocatable arrays for programs translated by ffc. Parameters from +8, result in t0.
+! Blocks have 16, 32, 64 ... bytes. A free block begins with the address of the next one of its size. The data ffc_memory hold
+! the unused part of the last piece from the system, its end, and then for each size the first free block.
+:block_size                             ! t0 = number of bytes: t3 = size of the block, t4 = place of the first free one
+set t3 10
+address t4 ffc_memory
+add t4 t6
+add_number t4 10
+:larger_block
+jump_less_equal t0 t3 block_known
+add t3 t3
+add_number t4 8
+jump larger_block
+:block_known
+return
+
+:allocate_memory                        ! bytes
+stack_to t0
+load64 t0 t0 8
+call block_size
+load64 t0 t4 0
+jump_is t0 0 no_free_block
+load64 t1 t0 0
+store64 t1 t4 0
+return
+:no_free_block
+address t4 ffc_memory
+add t4 t6
+set t1 10000
+jump_less_equal t1 t3 large_block
+load64 t0 t4 0
+copy t1 t0
+add t1 t3
+load64 t2 t4 8
+jump_less t2 t1 new_piece
+store64 t1 t4 0
+return
+:new_piece
+push t3
+push t4
+set t0 100000
+push t0
+call get_memory
+drop 8
+pop t4
+pop t3
+store64 t0 t4 0
+copy t1 t0
+add_number t1 100000
+store64 t1 t4 8
+jump no_free_block
+:large_block
+push t3
+call get_memory
+drop 8
+return
+
+:free_memory                            ! address, bytes
+stack_to t0
+load64 t1 t0 8
+load64 t0 t0 10
+call block_size
+load64 t2 t4 0
+store64 t2 t1 0
+store64 t1 t4 0
+return

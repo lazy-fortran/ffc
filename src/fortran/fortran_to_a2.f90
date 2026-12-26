@@ -1,0 +1,32 @@
+! Translates a Fortran program into the language of A2. Input: the program and behind it library/texts.f90. In front of the
+! output belong program_start.a2 and library/memory.a2.
+program fortran_to_a2
+  use fortran_tokens, only: spelling
+  use front_end, only: open_front_end, read_program
+  use program_units, only: open_meaning, find_meaning
+  use ir, only: open_code
+  use ir_writer, only: code
+  use data_image, only: constants, open_data
+  use a2_output, only: open_a2, place_empty_data, write_a2, close_a2, a2_text
+  use fortran_values, only: open_values
+  use fortran_output, only: write_program
+  implicit none
+  external :: put_byte
+  integer :: i
+  call open_front_end()
+  call open_meaning()
+  call open_values()
+  call read_program()
+  call find_meaning(1)
+  call open_code(code)
+  call open_data()
+  call open_a2()
+  call write_program(1)
+  call place_empty_data(constants, spelling)
+  call write_a2(code, spelling)
+  call write_a2(constants, spelling)
+  call close_a2()
+  do i = 1, a2_text%length
+    call put_byte(ichar(a2_text%c(i)))
+  end do
+end program fortran_to_a2

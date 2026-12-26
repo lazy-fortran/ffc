@@ -7,7 +7,7 @@ ffc, the Fortran Fortran Compiler, translates Fortran without a program in C or 
 | Mode | State |
 |---|---|
 | [C](docs/c.md) | translates GCC 4.0.4 and binutils 2.17 |
-| Fortran | in work, first for Core |
+| [Fortran](docs/fortran.md) | translates Core, and with it ffc itself |
 
 ```text
 source -> FortFront (Fortran) or src/c (C) -> intermediate representation -> machine code

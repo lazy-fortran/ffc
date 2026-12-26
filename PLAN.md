@@ -15,11 +15,13 @@ All work is done on Linux x86-64 with fast local tests.
 
 ### 1. Core
 
-- [ ] FortFront: tokens, tree, names, types and checks for Core and the features of the kernel.
+- [x] FortFront: tokens, tree, names, types and checks for Core.
+- [ ] The same for the additional features of the kernel.
 - [x] IR with text form, output in the language of A2.
 - [x] [C mode](docs/c.md) on the same IR. It translates GCC 4.0.4.
 - [ ] Translation to IR, machine code for x86-64, executable file, assembler of the chain.
-- [ ] Fortran mode: the typed tree of Core to the IR, in `src/fortran/`.
+- [x] [Fortran mode](docs/fortran.md): the typed tree of Core to the IR. ffc translates itself, and the compilers built by F1, gfortran, Flang, LFortran and ffc write equal
+      bytes.
 - [ ] [fortrt](https://github.com/lazy-fortran/fortrt): memory, strings, `stop` and text of numbers.
 
 Done when the core files translate themselves twice with identical bytes, and the result equals
