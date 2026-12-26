@@ -1,10 +1,10 @@
 # ffc
 
-ffc is a compiler for Fortran and Lazy Fortran (`.lf`) source. It parses and
-type-checks programs with [fortfront](https://github.com/lazy-fortran/fortfront),
-lowers the typed AST in Fortran, and emits native object files and executables
-through the C API of the [LIRIC](https://github.com/lazy-fortran/liric) code
-generator.
+ffc, the Freestanding Fortran Compiler, is a compiler for Fortran and Lazy
+Fortran (`.lf`) source. It parses and type-checks programs with
+[fortfront](https://github.com/lazy-fortran/fortfront), lowers the typed AST in
+Fortran, and emits native object files and executables through the C API of the
+[LIRIC](https://github.com/lazy-fortran/liric) code generator.
 
 Status: research compiler under active development. Only the constructs listed
 in the support contract are accepted; everything else is refused with a
