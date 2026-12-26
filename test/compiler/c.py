@@ -13,7 +13,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 C = f"{HERE}/../../compiler"
 BUILD, CHAIN = map(os.path.abspath, sys.argv[1:3])
-LIBRARY = [f"library/{name}.c" for name in "start files memory text numbers math".split()]
+LIBRARY = [f"library/{name}.c" for name in "start files memory sort text numbers math".split()]
 INVALID = {
     "undeclared name": ("int main(void) {\n  return a;\n}\n", 2),
     "missing semicolon": ("int a\nint b;\n", 2),
