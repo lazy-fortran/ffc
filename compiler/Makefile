@@ -8,21 +8,24 @@ B := ../build/compiler
 
 SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
 IR := ir.f90 ir_text.f90 a2_output.f90
-SOURCES := $(SHARED) $(IR) ir_to_a2.f90
+C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90)
+PROGRAMS := ir_to_a2 c_to_a2
 
-all: $(B)/ir_to_a2 $(B)/host-ir_to_a2
+all: $(PROGRAMS:%=$(B)/%) $(PROGRAMS:%=$(B)/host-%)
 
-$(B)/%.f90: $(SOURCES)
+$(B)/ir_to_a2.f90: $(SHARED) $(IR) ir_to_a2.f90
+$(B)/c_to_a2.f90: $(SHARED) $(IR) $(C) c/c_to_a2.f90
+$(B)/%.f90:
 	@mkdir -p $(B)
 	cat $^ > $@
 
 # By the chain
-$(B)/ir_to_a2: $(B)/ir_to_a2.f90
+$(PROGRAMS:%=$(B)/%): $(B)/%: $(B)/%.f90
 	$(RUN) $(CHAIN)/f1 < $< > $@.a2
 	cat $@.a2 $(FORTOS)/chain/runtime.a2 | $(RUN) $(CHAIN)/a2 > $@
 
 # By gfortran, with all checks
-$(B)/host-ir_to_a2: $(B)/ir_to_a2.f90 $(FORTOS)/tests/host/bytes.f90
+$(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f90
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined -fno-sanitize-recover -J $@-files -o $@ $^
 
