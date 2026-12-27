@@ -30,9 +30,12 @@ the program does not use are left out.
 | Arrays | sections, expressions, masks, `sum`, `maxloc`, `matmul`, `dot_product` and so on, `where`, `forall`, `allocatable`, pointers, assumed rank | `reshape`, `transpose`, `spread`, `pack`, `unpack`, `cshift`, `eoshift` |
 | Procedures | generic names, operators, `optional`, procedure pointers, internal procedures as arguments, classes, `select type` | `final`, statement functions, `entry`, several return labels |
 | Input and output | formats, lists, files, internal units, `inquire`, `iostat` | `namelist`, asynchronous transfer |
-| Functions | those for bits and texts, `sqrt`, `abs`, `min`, `max`, `merge`, `transfer` of single values | `sin`, `exp` and other mathematical ones, real powers, `nint`, `floor`, `mod` of reals, time, random numbers, command line |
+| Functions | those for bits and texts, `sqrt`, `exp`, `log`, `sin`, `cos`, powers, `nint`, `floor`, `mod`, `sign`, `abs`, `min`, `max`, `merge`, `transfer` of single values | `tan`, `atan2`, `gamma` and other mathematical ones, those of complex numbers, time, random numbers, command line |
 | Older features | labels, computed `goto`, arithmetic `if`, `data` | `common`, `equivalence`, `block data` |
 | Parallel | `do concurrent` in one thread | images, coarrays, OpenMP |
+
+`exp`, `log`, `sin`, `cos` and powers of reals are correctly rounded, so their results have the same bits on every processor. Exception: `x**3` with a
+constant 3 is `x*x*x`. As ffc translates the library without optimisation, they take 140 to 440 ns, about 12 times as long as the library translated by gfortran.
 
 An index outside of its array is not noticed yet.
 

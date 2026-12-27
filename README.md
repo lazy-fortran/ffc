@@ -7,7 +7,7 @@ ffc, the Fortran Fortran Compiler, translates Fortran without a program in C or 
 | Mode | State |
 |---|---|
 | [C](docs/c.md) | translates GCC 4.0.4 and binutils 2.17 |
-| [Fortran](docs/fortran.md) | translates ffc itself, the kernel of FortOS and 87 % of the 1,789 programs in the [collection of FortFront](https://github.com/lazy-fortran/fortfront/tree/main/test/programs), with arrays, classes, input and output. Rejects the rest with a reason |
+| [Fortran](docs/fortran.md) | translates ffc itself, the kernel of FortOS and 89 % of the 1,789 programs in the [collection of FortFront](https://github.com/lazy-fortran/fortfront/tree/main/test/programs), with arrays, classes, input and output. Rejects the rest with a reason |
 
 ```text
 source -> FortFront (Fortran) or src/c (C) -> intermediate representation -> machine code
