@@ -1,5 +1,5 @@
-! Translates a Fortran program into the language of A2. Input: the program and behind it the modules of fortrt that library/files.txt
-! lists. In front of the output belong program_start.a2 and library/memory.a2.
+! Translates a Fortran program into the language of A2. Input: the program and behind it the runtime library, either as store_library has
+! translated it or its modules in Fortran, which library/files.txt lists. In front of the output belong program_start.a2 and library/memory.a2.
 program fortran_to_a2
   use fortran_tokens, only: spelling
   use messages, only: is_limited
@@ -9,6 +9,7 @@ program fortran_to_a2
   use ir_writer, only: code
   use data_image, only: constants, open_data
   use a2_output, only: open_a2, place_empty_data, write_a2, close_a2, a2_text
+  use stored_library, only: open_stored_library, read_stored_library, add_stored_procedures
   use fortran_values, only: open_values
   use assembly_calls, only: write_assembly_calls
   use fortran_output, only: write_program
@@ -20,6 +21,8 @@ program fortran_to_a2
   call open_meaning()
   call open_values()
   call read_program()
+  call open_stored_library()
+  call read_stored_library(spelling)
   call find_meaning(1)
   call open_code(code)
   call open_data()
@@ -27,6 +30,7 @@ program fortran_to_a2
   call write_program(1)
   call place_empty_data(constants, spelling)
   call write_a2(code, spelling)
+  call add_stored_procedures(a2_text)
   call write_assembly_calls(a2_text)
   call write_a2(constants, spelling)
   call close_a2()

@@ -17,7 +17,7 @@ SOURCE = f"{HERE}/../src"
 BUILD, FORTOS, FORTRT = map(os.path.abspath, sys.argv[1:4])
 CHAIN = f"{FORTOS}/build/x86_64"
 RANDOM, TOGETHER = 24, 3     # programs, by one process
-OWN = ["ir_to_a2", "c_to_a2", "fortran_to_a2"]
+OWN = ["ir_to_a2", "c_to_a2", "store_library", "fortran_to_a2"]
 
 
 def content(*names):
@@ -29,7 +29,8 @@ def content(*names):
 
 
 with open(f"{SOURCE}/fortran/library/files.txt") as names:
-    LIBRARY = content(*[f"{FORTRT}/{name}" for name in names.read().split()])
+    LIBRARY_SOURCE = content(*[f"{FORTRT}/{name}" for name in names.read().split()])
+LIBRARY = content(f"{BUILD}/library.x86_64")
 START = content(f"{SOURCE}/program_start.a2", *[f"{SOURCE}/fortran/library/{name}.a2" for name in ("memory", "system_call_x86_64")])
 
 
@@ -41,9 +42,9 @@ def chain(program, data=b""):
     return run([f"{CHAIN}/starter", program], data)
 
 
-def translate(name, source, program):
-    ours = chain(f"{BUILD}/fortran_to_a2", source + LIBRARY)
-    host = run([f"{BUILD}/host-fortran_to_a2"], source + LIBRARY)
+def translate(name, source, program, library=LIBRARY):
+    ours = chain(f"{BUILD}/fortran_to_a2", source + library)
+    host = run([f"{BUILD}/host-fortran_to_a2"], source + library)
     if ours.returncode or host.returncode:
         sys.exit(f"FAIL: {name}: {(ours.stderr + host.stderr).decode()[-2000:]}")
     if ours.stdout != host.stdout:
@@ -63,6 +64,11 @@ def compare(path):
     program = f"{folder}/program"
     translate(name, content(path), program)
     got = chain(program)
+    if path.startswith(HERE):
+        translate(name, content(path), f"{program}.whole", LIBRARY_SOURCE)
+        whole = chain(f"{program}.whole")
+        if (got.stdout, got.returncode) != (whole.stdout, whole.returncode):
+            sys.exit(f"FAIL: {name}: other output if the library is translated with the program")
     host = run(["gfortran", "-w", "-std=f2018", f"-J{folder}", "-o", f"{program}.host", path, f"{FORTOS}/tests/host/bytes.f90"])
     if host.returncode:
         sys.exit(f"FAIL: {name}: gfortran: {host.stderr.decode()}")
@@ -108,6 +114,8 @@ with tempfile.TemporaryDirectory() as WORK, concurrent.futures.ThreadPoolExecuto
     # Those with stops_ end because an index is outside of its array. ffc does not check this yet, see #1013
     names += [name for name in sorted(glob.glob(f"{FORTOS}/tests/chain/f1/*.f90")) if "/rejected_" not in name and "/stops_" not in name]
     own = dict(zip(OWN, pool.map(lambda name: translate(name, content(f"{BUILD}/{name}.f90"), f"{WORK}/{name}"), OWN)))
+    if run([f"{BUILD}/host-store_library"], LIBRARY_SOURCE).stdout != LIBRARY:
+        sys.exit("FAIL: store_library built with gfortran writes another library")
     first = random.randrange(10**6)
     list(pool.map(compare, names))
     build_generator()

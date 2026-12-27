@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The program collection of FortFront: programs.py BUILD FORTOS FORTRT COLLECTION [AREA] [-l]
+"""The program collection of FortFront: programs.py BUILD FORTOS COLLECTION [AREA] [-l]
 
 Counts the programs that print the same and end with the same status as when gfortran translates them, and shows why ffc rejects the
 others. A program that ffc translates to something wrong is a failure, unless it is in UNDEFINED. -l lists all that are not right. AREA is
@@ -17,8 +17,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 arguments = [a for a in sys.argv[1:] if a != "-l"]
-BUILD, FORTOS, FORTRT, COLLECTION = map(os.path.abspath, arguments[:4])
-AREA = arguments[4] if len(arguments) > 4 else "*"
+BUILD, FORTOS, COLLECTION = map(os.path.abspath, arguments[:3])
+AREA = arguments[3] if len(arguments) > 3 else "*"
 CHAIN = f"{FORTOS}/build/x86_64"
 CACHE = f"{BUILD}/gfortran"
 UNDEFINED = {                                        # the standard leaves the result open
@@ -88,8 +88,7 @@ def content(*paths):
 
 def main():
     os.makedirs(CACHE, exist_ok=True)
-    with open(f"{HERE}/../src/fortran/library/files.txt") as file:
-        library = content(*(f"{FORTRT}/{name}" for name in file.read().split()))
+    library = content(f"{BUILD}/library.x86_64")
     folder = f"{HERE}/../src/fortran/library"
     start = content(f"{HERE}/../src/program_start.a2", f"{folder}/memory.a2", f"{folder}/system_call_x86_64.a2")
     programs = []
