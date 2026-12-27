@@ -79,7 +79,7 @@ subroutine read_groups()
   type(p) :: w, v(3)
   character(100) :: msg
   namelist /g/ n, l, m, x, b, tt, s, sa, z, w, v
-  open (10, file='c.nml')
+  open (10, status='scratch')
   write (10, '(a)') 'junk line', '&other n=99 /', ' &G n = 5, ! comment', ' l(2:4) = 3*7', ' l(6)=1,', &
     'm(:,2) = 4, 5 X=2.5e0 b=t tt=.true. s(2:3)="XY"', 'sa = ''it''''s'', "two"', 'z=(1.0, 2.0)', &
     'w%i=3 w%x = 1.0,2.0', 'v(2)%i = 8, v(2)%x(2)=9', 'v(3) = 1, 2.0, 3.0 /', '&g n=6, l = 1,,3 &end', '&g', 'l=2*,5', &
