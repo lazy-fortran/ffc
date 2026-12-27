@@ -45,21 +45,23 @@ module fortran_values
                             d_lower, d_extent, &
                             d_stride, object, h_none, h_data, h_local, h_value, h_parameter, h_indirect, f_none, &
                             f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure, closure_bytes, &
-                            has_allocatable, has_start
+                            has_allocatable, needs_free, final_of, has_start
   implicit none
   private
   public :: open_values, statement_record, open_statement, close_statement, begin_unit, this_unit, link_place
   public :: write_value, write_as, write_condition, write_address, write_text, write_text_address, write_character, write_length, &
             fix_text, is_one_character, write_home, write_box, write_box_address, write_reference, write_call_of, write_closure, &
             write_box_element, write_presence, write_element_bytes, write_table, write_extension_test
-  public :: store_text, store_value, store_start, store_allocatable, store_pointer, store_new_components, free_box, free_elements, &
+  public :: store_text, store_value, store_start, store_allocatable, store_pointer, store_new_components, free_box, &
+               free_elements, free_name, call_final, make_constant_box, &
             write_box_count, copy_class, write_assignment, assign_masked
   public :: open_address, take_box, load_box_field, add_offset, copy_local, clear, fail_if, take, convert, store_kind_of_box
   public :: prepare, prepare_all, open_loop, close_loop, forget, is_prepared, set_prepared, prepared_count, &
             p_address, p_value, p_text, p_box, index_place, &
             nest_record, open_nest, open_extents, open_loops, close_nest, open_implied_loop, close_implied_loop, is_designator, &
             constant_length, local_length, is_constant
-  public :: add_request, type_request, request, requests, r_table, r_copy, r_free, r_template, r_adapter, request_type, &
+  public :: add_request, type_request, request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_free_parts, &
+               request_type, &
                count_bindings, &
             binding_number, is_new_binding, table_parent, table_copy, table_free, table_template, table_bytes
   public :: interface_or, fill_slots, first_argument, fill_intrinsic_slots, intrinsic_name, is_named, is_library_box, &
@@ -122,6 +124,7 @@ module fortran_values
 
   ! Procedures and data for a type, written at the end
   integer, parameter :: r_table = 1, r_copy = 2, r_free = 3, r_template = 4, r_adapter = 5
+  integer, parameter :: r_free_parts = 6             ! as r_free, without the final procedure of the type itself
   type :: type_request
     integer :: kind, subject, name                   ! subject: a type, for an adapter a procedure
   end type type_request
@@ -1162,6 +1165,8 @@ contains
       call name_of_text('.copy.', symbol(s)%name, number, name)
     case (r_free)
       call name_of_text('.free.', symbol(s)%name, number, name)
+    case (r_free_parts)
+      call name_of_text('.freeparts.', symbol(s)%name, number, name)
     case default
       call name_of_text('.new.', symbol(s)%name, number, name)
     end select
@@ -2765,7 +2770,7 @@ contains
       call add(o_call, t_none, n_assign, 5_int64)
       call forget(before)
     case (b_derived)
-      if (.not. has_allocatable(type)) then
+      if (.not. has_allocatable(type) .and. (is_new .or. .not. needs_free(type))) then
         call load_local(to, t_u64)
         call write_derived(n)
         call add(o_constant, t_u64, 0, bytes_of(type))
@@ -2775,7 +2780,7 @@ contains
       call reserve_local(bytes_of(type), 8, x)
       call add(o_local, t_none, 0, x)
       call write_derived(n)
-      if (is_temporary(n)) then
+      if (is_temporary(n) .or. .not. has_allocatable(type)) then
         call add(o_constant, t_u64, 0, bytes_of(type))
         call add_plain(o_copy_memory, t_none)
       else
@@ -5234,7 +5239,7 @@ contains
       call convert(t_i32, t_i64)
     end if
     call add_plain(o_store, t_i64)
-    is_new = has_allocatable(type)
+    is_new = needs_free(type)
     if (is_new) call free_elements(to, type, symbol(s)%rank)
     call add(o_local, t_none, 0, bounds)
     call add(o_local, t_none, 0, nest%extent)
@@ -5266,7 +5271,7 @@ contains
       call prepare(b)
       return
     end if
-    if (.not. uses_part_of(b, s) .and. .not. has_allocatable(symbol(s)%type)) then
+    if (.not. uses_part_of(b, s) .and. .not. needs_free(symbol(s)%type)) then
       call prepare(b)
       return
     end if
@@ -5331,16 +5336,68 @@ contains
     end do
   end subroutine write_box_count
 
+  subroutine free_name(type, rank, name)             ! of the procedure for one element of an object with this rank
+    integer, intent(in) :: type, rank
+    integer, intent(out) :: name
+    integer :: s, kind
+    kind = r_free
+    if (rank > 0) then
+      s = final_of(type, 0)
+      if (s > 0) then
+        if (.not. symbol(s)%is_elemental) kind = r_free_parts
+      end if
+      if (final_of(type, rank) > 0) kind = r_free_parts
+    end if
+    call request_type(kind, type, name)
+  end subroutine free_name
+
+  subroutine call_final(to, type, rank)              ! the one for whole arrays, if there is one. to: place of the address of a box
+    integer(int64), intent(in) :: to
+    integer, intent(in) :: type, rank
+    integer :: s, form
+    s = final_of(type, rank)
+    if (s == 0) return
+    form = passing_of(entry(scope(symbol(s)%inner)%first)%symbol, .true.)
+    call load_local(to, t_u64)
+    if (form == f_raw) call load_box_field(d_address, t_u64)
+    if (form /= f_box .and. form /= f_raw) call reject(symbol(s)%token, 'final with this argument not supported here')
+    call add(o_call, t_none, int(symbol(s)%place), 1_int64)
+  end subroutine call_final
+
+  subroutine make_constant_box(s, address, to)       ! for an array with constant bounds. to: place of the address of the box
+    integer, intent(in) :: s
+    integer(int64), intent(in) :: address
+    integer(int64), intent(out) :: to
+    integer(int64) :: box, lower, extent, bytes
+    integer :: k
+    call reserve_local(box_bytes(symbol(s)%rank, .false.), 8, box)
+    call copy_local(box + d_address, address, t_u64)
+    bytes = bytes_of(symbol(s)%type)
+    call store_field(box, d_length, bytes)
+    call store_kind_of_box(box, symbol(s)%rank)
+    do k = 1, symbol(s)%rank
+      call find_bounds_of(s, k, lower, extent)
+      call store_field(box, dimension_place(k, d_lower), lower)
+      call store_field(box, dimension_place(k, d_extent), extent)
+      call store_field(box, dimension_place(k, d_stride), bytes)
+      bytes = bytes*extent
+    end do
+    call open_address(to)
+    call add(o_local, t_none, 0, box)
+    call add_plain(o_store, t_u64)
+  end subroutine make_constant_box
+
   subroutine free_elements(to, type, rank)           ! what the components of all elements have, if there are any
     integer(int64), intent(in) :: to
     integer, intent(in) :: type, rank
     integer(int64) :: cursor, rest
     integer :: name
-    call request_type(r_free, type, name)
+    call free_name(type, rank, name)
     call load_local(to, t_u64)
     call load_box_field(d_address, t_u64)
     call add_number(o_not_equal, t_u64, 0_int64)
     call open_block(o_if)
+    if (rank > 0) call call_final(to, type, rank)
     call open_address(cursor)
     call load_local(to, t_u64)
     call load_box_field(d_address, t_u64)
@@ -5360,7 +5417,7 @@ contains
     integer(int64), intent(in) :: to
     integer, intent(in) :: type, rank
     integer(int64) :: free
-    if (has_allocatable(type) .and. .not. types(type)%is_class) call free_elements(to, type, rank)
+    if (needs_free(type) .and. .not. types(type)%is_class) call free_elements(to, type, rank)
     call load_local(to, t_u64)
     call load_box_field(d_address, t_u64)
     call add_number(o_not_equal, t_u64, 0_int64)

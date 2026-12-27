@@ -34,7 +34,7 @@ module fortran_output
                           r_critical_construct, r_print_stmt, r_write_stmt, r_read_stmt, r_open_stmt, r_close_stmt, &
                           r_inquire_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, r_flush_stmt, r_wait_stmt, &
                           r_entry_stmt, r_include_stmt, r_namelist_stmt, r_explicit_shape_spec, &
-                          r_lower_bound, r_final_procedure_stmt, r_stmt_function_stmt, r_specification_part, &
+                          r_lower_bound, r_stmt_function_stmt, r_specification_part, &
                               r_assumed_implied_spec, &
                           r_equivalence_stmt
   use ir, only: t_none, t_i32, t_i64, t_u8, t_u64, o_data, o_end_data, o_zeros, o_constant, o_address, o_local, &
@@ -48,7 +48,7 @@ module fortran_output
   use shared_storage, only: find_groups
   use assembly_calls, only: open_assembly_calls, note_procedure
   use fortran_layout, only: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, &
-                            parameter_count, passing_of, result_form, is_internal, has_allocatable, has_start, &
+                            parameter_count, passing_of, result_form, is_internal, needs_free, final_of, has_start, &
                             write_start, put_variable, storage, group, groups, group_limit, box_bytes, dimension_place, &
                                 is_text, closure_bytes, d_address, d_length, &
                             d_rank, d_lower, d_extent, d_stride, object, h_none, h_data, h_local, h_value, h_parameter, &
@@ -57,7 +57,8 @@ module fortran_output
                             write_value, write_as, write_condition, write_address, write_text, is_one_character, &
                             write_home, write_box, write_box_address, write_reference, write_call_of, write_closure, &
                             write_presence, write_element_bytes, write_table, write_extension_test, store_text, &
-                            store_value, store_start, store_pointer, free_box, write_box_count, write_assignment, &
+                            store_value, store_start, store_pointer, free_box, free_name, call_final, make_constant_box, &
+                                write_box_count, write_assignment, &
                             assign_masked, open_address, load_box_field, add_offset, copy_local, clear, fail_if, take, &
                             convert, store_kind_of_box, prepare, prepare_all, forget, set_prepared, prepared_count, &
                             p_address, index_place, nest_record, open_nest, open_extents, open_loops, close_nest, &
@@ -98,6 +99,9 @@ module fortran_output
   integer :: w_stat, w_source, w_mold, w_errmsg, w_class, w_local, w_default
 
   integer :: image_status(1000), image_statuses = 0  ! variables in x[1, stat=s] whose statement has not been written
+
+  integer :: first_entry, entry_label                ! where the procedure begins, 0: at its beginning
+  integer :: entry_result(100), entry_results = 0
 
 contains
 
@@ -152,8 +156,6 @@ contains
       select case (node(n)%kind)
       case (r_namelist_stmt)
         call reject(node(n)%token, 'namelist not supported here')
-      case (r_final_procedure_stmt)
-        call reject(node(n)%token, 'final not supported here')
       end select
       call refuse_kind(node(n)%type, node(n)%token)
     end do
@@ -274,10 +276,10 @@ contains
   recursive subroutine write_unit(n, program)
     integer, intent(in) :: n, program
     integer :: child
-    if (node(n)%kind == r_main_program) call write_procedure(n, n_start, program)
+    if (node(n)%kind == r_main_program) call write_procedure(n, n_start, program, 0)
     if (node(n)%kind == r_function_subprogram .or. node(n)%kind == r_subroutine_subprogram .or. &
         node(n)%kind == r_separate_module_subprogram) &
-      call write_procedure(n, int(symbol(node(n)%symbol)%place), 0)
+      call write_all_entries(n)
     if (node(n)%kind == r_main_program .or. node(n)%kind == r_function_subprogram .or. node(n)%kind == &
         r_subroutine_subprogram .or. &
         node(n)%kind == r_separate_module_subprogram) call write_statement_functions(n)
@@ -350,14 +352,140 @@ contains
     end do
   end subroutine write_statement_functions
 
-  subroutine write_procedure(n, name, program)       ! program: 0 if this is not the main one
-    integer, intent(in) :: n, name, program
-    integer :: s, child, form
+  ! A procedure with entry statements is written once for each of them. Each begins with a jump to its place
+  subroutine write_all_entries(n)
+    integer, intent(in) :: n
+    integer :: part, child, base, s
+    logical :: has_entry
+    base = node(n)%symbol
+    has_entry = .false.
+    call write_procedure(n, int(symbol(base)%place), 0, 0)
+    part = node(n)%child
+    do while (part > 0)
+      if (node(part)%kind == r_specification_part .or. node(part)%kind == r_execution_part) then
+        child = node(part)%child
+        do while (child > 0)
+          if (node(child)%kind == r_entry_stmt) then
+            has_entry = .true.
+            s = node(child)%symbol
+            if (symbol(base)%result > 0 .and. symbol(s)%result /= symbol(base)%result) then
+              if (result_form(s) /= result_form(base) .or. symbol(symbol(s)%result)%is_allocatable) &
+                call reject(node(child)%token, 'entry with this result not supported here')
+            end if
+            call write_procedure(n, int(symbol(s)%place), 0, child)
+          end if
+          child = node(child)%next
+        end do
+      end if
+      part = node(part)%next
+    end do
+    if (has_entry .and. (child_of_kind(n, r_internal_subprogram_part) > 0 .or. has_statement_function(n))) &
+      call reject(node(n)%token, 'entry and internal procedures not supported here')
+  end subroutine write_all_entries
+
+  subroutine place_missing_arguments(base, s)        ! those that only other entries of the procedure have
+    integer, intent(in) :: base, s
+    integer :: e, d, i, k, way
+    integer(int64) :: zero
+    logical :: is_given
+    type(statement_record) :: statement
+    e = scope(symbol(base)%inner)%first
+    do while (e > 0)
+      d = entry(e)%symbol
+      e = entry(e)%next
+      if (symbol(d)%argument == 0) cycle
+      is_given = .false.
+      i = scope(symbol(s)%inner)%first
+      do k = 1, symbol(s)%arguments                  ! the first names of a procedure
+        if (entry(i)%symbol == d) is_given = .true.
+        i = entry(i)%next
+      end do
+      if (is_given) cycle
+      way = passing_of(d, .not. symbol(base)%is_external)
+      call reserve_local(16_int64, 8, zero)
+      call clear(zero, 16_int64)
+      object(d)%unit = this_unit
+      object(d)%length = -1
+      if (way == f_text .or. way == f_raw_text) object(d)%length = zero + 8
+      object(d)%lower = -1
+      object(d)%home = h_indirect
+      if (way == f_value) object(d)%home = h_local
+      object(d)%place = zero
+      if (way /= f_raw .and. way /= f_raw_text) cycle
+      call add(o_constant, t_i32, 0, 0_int64)        ! never: the bounds can need other arguments
+      call open_block(o_if)
+      call open_statement(statement)
+      call open_raw_array(d)
+      call close_kept(statement)
+      call close_block()
+    end do
+  end subroutine place_missing_arguments
+
+  subroutine share_results(base, s)                  ! the results of all entries have the same memory
+    integer, intent(in) :: base, s
+    integer :: e, r, own
+    own = symbol(s)%result
+    if (own == 0) return
+    e = scope(symbol(base)%inner)%first
+    do while (e > 0)
+      r = entry(e)%symbol
+      if (r /= own .and. is_result_of_entry(r)) object(r) = object(own)
+      e = entry(e)%next
+    end do
+  end subroutine share_results
+
+  function is_result_of_entry(r) result(answer)      ! of the procedure or one of its entries
+    integer, intent(in) :: r
+    logical :: answer
+    integer :: i
+    answer = .false.
+    do i = 1, entry_results
+      if (entry_result(i) == r) answer = .true.
+    end do
+  end function is_result_of_entry
+
+  subroutine find_entry_results(n)
+    integer, intent(in) :: n
+    integer :: part, child
+    entry_results = 0
+    if (symbol(node(n)%symbol)%result == 0) return
+    part = node(n)%child
+    do while (part > 0)
+      if (node(part)%kind == r_specification_part .or. node(part)%kind == r_execution_part) then
+        child = node(part)%child
+        do while (child > 0)
+          if (node(child)%kind == r_entry_stmt) then
+            if (entry_results > size(entry_result) - 2) call reject(node(child)%token, 'too many entries')
+            entry_results = entry_results + 1
+            entry_result(entry_results) = symbol(node(child)%symbol)%result
+          end if
+          child = node(child)%next
+        end do
+      end if
+      part = node(part)%next
+    end do
+    if (entry_results == 0) return
+    entry_results = entry_results + 1
+    entry_result(entry_results) = symbol(node(n)%symbol)%result
+  end subroutine find_entry_results
+
+  subroutine write_procedure(n, name, program, entry_node)       ! program: 0 if this is not the main one. entry_node: 0 for the
+    integer, intent(in) :: n, name, program, entry_node          ! procedure itself
+    integer :: s, base, child, form
     logical :: has_inner
-    s = node(n)%symbol
+    base = node(n)%symbol
+    s = base
+    if (entry_node > 0) s = node(entry_node)%symbol
+    entry_results = 0
+    if (program == 0) call find_entry_results(n)
+    first_entry = entry_node
+    if (entry_node > 0) then
+      labels = labels + 1
+      entry_label = labels
+    end if
     call open_procedure(name)
     call note_procedure(s)
-    call begin_unit(symbol(s)%inner)
+    call begin_unit(symbol(base)%inner)
     units = units + 1
     this_procedure = s
     if (program > 0) then
@@ -370,10 +498,13 @@ contains
     form = f_none
     if (program == 0) form = result_form(s)
     if (program == 0) call place_arguments(s, form, has_inner)
+    if (program == 0) call place_missing_arguments(base, s)
     if (form /= f_none) call open_result(symbol(s)%result, form, has_inner)
     if (program == 0) call open_arguments(s)
-    call open_variables(symbol(s)%inner)
+    call open_variables(symbol(base)%inner)
+    if (entry_results > 0) call share_results(base, s)
     call open_block(o_block)
+    if (entry_node > 0) call add(o_jump, t_none, entry_label, 0_int64)
     child = node(n)%child
     do while (child > 0)
       if (node(child)%kind == r_execution_part) call write_statements(child)
@@ -381,7 +512,7 @@ contains
     end do
     call write_label(node(n)%last)
     call close_block()
-    call free_variables(symbol(s)%inner)
+    call free_variables(symbol(base)%inner)
     if (program > 0 .and. has_transfer) call add(o_call, t_none, n_finish, 0_int64)
     if (form /= f_none) then
       call return_result(symbol(s)%result, form)
@@ -642,7 +773,7 @@ contains
   subroutine renew_argument(d)                       ! intent(out)
     integer, intent(in) :: d
     integer(int64) :: address
-    if (.not. symbol(d)%is_allocatable .and. .not. has_start(symbol(d)%type)) return
+    if (.not. symbol(d)%is_allocatable .and. .not. has_start(symbol(d)%type) .and. .not. needs_free(symbol(d)%type)) return
     if (symbol(d)%is_pointer) return
     if (symbol(d)%is_optional) call write_presence(d)
     if (symbol(d)%is_optional) call open_block(o_if)
@@ -659,9 +790,11 @@ contains
 
   subroutine renew_components(s)                     ! of a variable or each of its elements
     integer, intent(in) :: s
-    integer(int64) :: address, count
+    integer(int64) :: address, count, box
+    logical :: is_ended
     integer :: template, name, k
-    call request_type(r_template, symbol(s)%type, template)
+    if (has_start(symbol(s)%type)) call request_type(r_template, symbol(s)%type, template)
+    is_ended = needs_free(symbol(s)%type) .and. symbol(s)%argument > 0
     call open_address(address)
     call write_home(s)
     if (object(s)%is_box) call load_box_field(d_address, t_u64)
@@ -678,16 +811,29 @@ contains
       call add(o_constant, t_i64, 0, symbol(s)%elements)
     end if
     call add_plain(o_store, t_i64)
+    if (is_ended .and. symbol(s)%rank > 0) then
+      if (object(s)%is_box) then
+        call open_address(box)
+        call write_home(s)
+        call add_plain(o_store, t_u64)
+        call call_final(box, symbol(s)%type, symbol(s)%rank)
+      else if (final_of(symbol(s)%type, symbol(s)%rank) > 0) then
+        call make_constant_box(s, address, box)
+        call call_final(box, symbol(s)%type, symbol(s)%rank)
+      end if
+    end if
     call open_counted_loop(count)
-    if (has_allocatable(symbol(s)%type) .and. symbol(s)%argument > 0) then
-      call request_type(r_free, symbol(s)%type, name)
+    if (is_ended) then
+      call free_name(symbol(s)%type, max(symbol(s)%rank, 0), name)
       call load_local(address, t_u64)
       call add(o_call, t_none, name, 1_int64)
     end if
-    call load_local(address, t_u64)
-    call add(o_address, t_none, template, 0_int64)
-    call add(o_constant, t_u64, 0, bytes_of(symbol(s)%type))
-    call add_plain(o_copy_memory, t_none)
+    if (has_start(symbol(s)%type)) then
+      call load_local(address, t_u64)
+      call add(o_address, t_none, template, 0_int64)
+      call add(o_constant, t_u64, 0, bytes_of(symbol(s)%type))
+      call add_plain(o_copy_memory, t_none)
+    end if
     call change_local(address, t_u64, o_add, bytes_of(symbol(s)%type))
     call close_counted_loop(count)
   end subroutine renew_components
@@ -828,6 +974,7 @@ contains
     answer = symbol(s)%kind == s_variable .and. symbol(s)%argument == 0 .and. .not. symbol(s)%is_saved
     if (answer) answer = symbol(s)%type > 0 .or. symbol(s)%is_procedure
     if (answer .and. this_procedure > 0) answer = symbol(this_procedure)%result /= s
+    if (answer .and. entry_results > 0) answer = .not. is_result_of_entry(s)
   end function is_local
 
   subroutine open_variables(place)                   ! of a scope
@@ -942,7 +1089,7 @@ contains
           call add_plain(o_store, t_u64)
           call free_box(address, symbol(s)%type, symbol(s)%rank)
         else
-          if (has_allocatable(symbol(s)%type)) then
+          if (needs_free(symbol(s)%type)) then
             if (symbol(s)%rank > 0) then
               call open_address(address)
               call write_home(s)
@@ -973,10 +1120,20 @@ contains
   subroutine free_each(s, address)                   ! element of a local array
     integer, intent(in) :: s
     integer(int64), intent(in) :: address
-    integer(int64) :: count, bytes
+    integer(int64) :: count, bytes, box
     integer :: name
     bytes = bytes_of(symbol(s)%type)
-    call request_type(r_free, symbol(s)%type, name)
+    call free_name(symbol(s)%type, symbol(s)%rank, name)
+    if (final_of(symbol(s)%type, symbol(s)%rank) > 0) then
+      if (object(s)%is_box) then
+        call open_address(box)
+        call write_home(s)
+        call add_plain(o_store, t_u64)
+      else
+        call make_constant_box(s, address, box)
+      end if
+      call call_final(box, symbol(s)%type, symbol(s)%rank)
+    end if
     call open_address(count)
     if (object(s)%is_box) then
       call write_bytes_of_box(object(s)%place, symbol(s)%rank)
@@ -1180,7 +1337,7 @@ contains
     call write_label(n)
     select case (node(n)%kind)
     case (r_format_stmt, r_continue_stmt, r_entry_stmt, r_include_stmt, r_data_stmt, r_namelist_stmt, r_equivalence_stmt)
-      if (node(n)%kind == r_entry_stmt) call reject(node(n)%token, 'entry not supported here')
+      if (node(n)%kind == r_entry_stmt .and. n == first_entry) call add(o_label, t_none, entry_label, 0_int64)
     case (r_if_construct)
       call write_if(node(n)%child)
     case (r_do_construct)
