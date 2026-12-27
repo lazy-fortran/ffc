@@ -1117,6 +1117,7 @@ contains
       if (taken) then
         call take(':')
         count = -1
+        if (.not. taken .and. class(s) == c_argument) call error('an array as argument needs (:)')
         if (.not. taken) call constant(count)
         if (count == 0 .or. count < 0 .and. .not. is_allocatable .and. class(s) /= c_argument) call error('unknown size')
         call expect(')')
