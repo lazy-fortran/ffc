@@ -19,6 +19,7 @@ module fortran_output
                 o_label, o_jump, o_switch, o_case, o_copy_memory, add_operation
   use ir_writer, only: local_top, add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local
   use data_image, only: constants
+  use assembly_calls, only: open_assembly_calls, note_procedure
   use fortran_layout, only: lay_out_types, name_symbols, bytes_of, ir_type, variable_bytes, parameter_count, has_allocatable, &
                             has_start, write_start, write_template, write_message, d_address, d_origin, d_lower, d_extent, &
                                 d_stride, &
@@ -50,6 +51,7 @@ contains
     integer :: n, s
     call lay_out_types()
     call name_symbols()
+    call open_assembly_calls()
     labels = 0
     cases = 0
     do s = 1, symbols_used
@@ -87,6 +89,7 @@ contains
     integer :: s, child, result
     s = node(n)%symbol
     call open_procedure(name)
+    call note_procedure(s)
     if (name == n_start) then                        ! the memory of allocatable arrays, see library/memory.a2
       call add_operation(constants, o_data, t_none, n_memory, 8_int64)
       call add_operation(constants, o_zeros, t_none, 0, 512_int64)

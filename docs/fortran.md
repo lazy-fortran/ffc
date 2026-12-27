@@ -14,6 +14,7 @@ cat program_start.a2 library/memory.a2 program.a2 | a2 > program
 | File | Content |
 |---|---|
 | [fortran_layout](../src/fortran/fortran_layout.f90) | sizes, places of components, names in the output, initial values |
+| [assembly_calls](../src/fortran/assembly_calls.f90) | procedures that are not in the program: assembly of FortOS |
 | [fortran_values](../src/fortran/fortran_values.f90) | expressions, addresses, calls |
 | [fortran_output](../src/fortran/fortran_output.f90) | procedures, statements, memory of allocatable arrays |
 
@@ -26,6 +27,10 @@ cat program_start.a2 library/memory.a2 program.a2 | a2 > program
 | derived type | components in their order, each at a multiple of its size. As argument its address |
 | array of constant size | its elements |
 | `allocatable` array, dummy array | a descriptor of 40 bytes: address of the first element or 0, address of the element with index 0, first index, number of elements, distance between two elements |
+
+A procedure that is called and not in the program is assembly of FortOS with the label `x_NAME`. For each one the output has a procedure that passes the arguments in the
+form of F1. Such programs also need [for_assembly.a2](../src/fortran/library/for_assembly.a2). `make test-kernel` translates the kernel of FortOS like this. The kernel then
+builds the whole chain and itself from the seed with the same bytes as on Linux.
 
 `make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
 by gfortran.

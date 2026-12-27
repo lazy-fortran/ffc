@@ -108,6 +108,8 @@ with tempfile.TemporaryDirectory() as work:
     expected = subprocess.run([f"{work}/system"] + given, cwd=f"{work}/empty", stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
     layer = archive({"arguments": "\n".join(["", "program"] + given + [""]).encode(), ".program": modules["system.c"], "bin/sh": modules["sh.c"]}, 0o755)
     got = subprocess.run(LAYER, input=layer, capture_output=True, timeout=60)
+    if not got.stdout:
+        fail("system.c in the Linux layer", got.returncode, got.stderr.decode()[-2000:])
     with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
         printed = tar.extractfile("-").read()
     if (printed, got.returncode) != (expected.stdout, expected.returncode):

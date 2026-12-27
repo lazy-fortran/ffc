@@ -20,6 +20,7 @@ module fortran_values
                 o_add, o_subtract, o_multiply, o_divide, o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, &
                 o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_if, o_else, o_end
   use ir_writer, only: add, add_plain, add_number, reserve_local, load_local
+  use assembly_calls, only: note_call
   use fortran_layout, only: bytes_of, ir_type, is_by_value, parameter_count, write_literal, d_address, d_origin, d_lower, &
                             d_extent, d_stride, descriptor_bytes
   implicit none
@@ -460,6 +461,7 @@ contains
     else
       call write_references(first, count)
     end if
+    call note_call(s, count)
     call add(o_call, type, int(symbol(s)%place), int(count, int64))
   end subroutine write_call
 

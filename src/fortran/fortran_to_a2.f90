@@ -10,6 +10,7 @@ program fortran_to_a2
   use data_image, only: constants, open_data
   use a2_output, only: open_a2, place_empty_data, write_a2, close_a2, a2_text
   use fortran_values, only: open_values
+  use assembly_calls, only: write_assembly_calls
   use fortran_output, only: write_program
   implicit none
   external :: put_byte
@@ -25,6 +26,7 @@ program fortran_to_a2
   call write_program(1)
   call place_empty_data(constants, spelling)
   call write_a2(code, spelling)
+  call write_assembly_calls(a2_text)
   call write_a2(constants, spelling)
   call close_a2()
   do i = 1, a2_text%length
