@@ -74,7 +74,7 @@ def judge(source, library, start):
     if got[1] != output:
         for a, b in zip(got[1].splitlines() + [b""], output.splitlines() + [b""]):
             if a != b:
-                return "wrong", f"{a.decode(errors='replace')!r} instead of {b.decode(errors='replace')!r}"
+                return "wrong", f"{a[:200].decode(errors='replace')!r} instead of {b[:200].decode(errors='replace')!r}"
     return "wrong", f"status {got[0]} instead of {status} {got[2][-60:]}"
 
 
@@ -109,8 +109,6 @@ def main():
             if kind in ("wrong", "rejected"):
                 print(f"{name}: {kind} {why}")
     wrong = [f"{name}: {why}" for (name, _), (kind, why) in zip(programs, results) if kind == "wrong" and name not in UNDEFINED]
-    for line in wrong:
-        print("different", line.encode().hex())
     if wrong or not counts["right"]:
         sys.exit("FAIL: programs:\n" + "\n".join(wrong[:20]))
 
