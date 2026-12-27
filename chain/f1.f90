@@ -101,14 +101,6 @@ contains
     call out_signed('', n)
   end subroutine out_set
 
-  subroutine memory(s, its_base, its_distance)   ! an instruction with an address
-    character(len=*), intent(in) :: s
-    integer, intent(in) :: its_base, its_distance
-    call out(s)
-    call out_hex(its_base)
-    call out_signed(' ', its_distance)
-  end subroutine memory
-
   ! ====== Tokens ======
 
   subroutine read_digits()                       ! kept like a name. _int64 behind them becomes a token of its own
@@ -201,12 +193,6 @@ contains
     call next_token()
   end subroutine take_name
 
-  subroutine expect_word(word)
-    integer, intent(in) :: word
-    call take_word(word)
-    if (.not. taken) call error('another word expected')
-  end subroutine expect_word
-
   subroutine end_of_line()
     if (kind /= k_line .and. kind /= k_end) call error('end of the line expected')
     call next_token()
@@ -285,7 +271,7 @@ contains
   subroutine to_value()                          ! the number to t0
     if (x_type > t_int64 .or. x_size /= 0) call error('number expected')
     if (x == x_constant) call out_set('set t0 ', x_number)
-    if (x == x_place) call memory('load64 t0 t', base, distance)
+    if (x == x_place) call out_memory('load64 t0 t', base, distance)
     x = x_value
   end subroutine to_value
 
@@ -306,8 +292,8 @@ contains
     if (x_size == 0 .and. x_type /= t_text) call error('text or array expected')
     if (x == x_pair) return
     if (is_pair()) then
-      call memory('load64 t1 t', base, distance + 8)
-      call memory('load64 t0 t', base, distance)
+      call out_memory('load64 t1 t', base, distance + 8)
+      call out_memory('load64 t0 t', base, distance)
     else
       call to_address()
       if (x_size == 0) call out_number('set t1 ', x_length)
@@ -363,7 +349,7 @@ contains
     base = 7
     if (class(s) == c_static) base = 6
     if (class(s) == c_argument) then
-      call memory('load64 t0 t', base, distance)
+      call out_memory('load64 t0 t', base, distance)
       base = 0
       distance = 0
       if (x_type == t_text .and. x_size == 0 .and. x_length >= 0) call out_line('load64 t0 t0 0')   ! only the first characters
@@ -431,8 +417,8 @@ contains
       return
     end if
     if (pair) then
-      call memory('load64 t1 t', 2, its_distance + 8)
-      call memory('load64 t2 t', 2, its_distance)
+      call out_memory('load64 t1 t', 2, its_distance + 8)
+      call out_memory('load64 t2 t', 2, its_distance)
       its_distance = 0
     else
       call out_number('set t1 ', count)
@@ -484,15 +470,15 @@ contains
         else if (x_type == t_text .or. x_size /= 0) then
           call to_pair()
           call new_copy(16, copy)
-          call memory('store64 t0 t', 7, copy)
-          call memory('store64 t1 t', 7, copy + 8)
+          call out_memory('store64 t0 t', 7, copy)
+          call out_memory('store64 t1 t', 7, copy + 8)
           call frame_address(copy)
         else if (x == x_place) then
           call to_address()
         else
           call to_value()
           call new_copy(8, copy)
-          call memory('store64 t0 t', 7, copy)
+          call out_memory('store64 t0 t', 7, copy)
           call frame_address(copy)
         end if
         call out_line('push t0')
@@ -593,7 +579,7 @@ contains
       call out_line('call x_len_trim')
     else if (name == w_allocated) then
       if (x_size >= 0 .or. x /= x_place) call error('allocatable array expected')
-      call memory('load64 t0 t', base, distance)
+      call out_memory('load64 t0 t', base, distance)
       call out_zero()
       call out_zero()
     else if (name == w_ichar) then
@@ -603,7 +589,7 @@ contains
     else if (name == w_achar) then
       call to_value()
       call new_copy(8, copy)
-      call memory('store64 t0 t', 7, copy)
+      call out_memory('store64 t0 t', 7, copy)
       x = x_place
       x_type = t_text
       x_length = 1
@@ -803,7 +789,7 @@ contains
       call to_value()
       if (its_base == 0) call out_line('pop t1')
       if (its_base == 0) its_base = 1
-      call memory('store64 t0 t', its_base, its_distance)
+      call out_memory('store64 t0 t', its_base, its_distance)
     end if
   end subroutine assign
 
@@ -872,7 +858,7 @@ contains
       call expression()
       call to_value()
       call new_copy(8, last)
-      call memory('store64 t0 t', 7, last)
+      call out_memory('store64 t0 t', 7, last)
       call take(',')
       step = 1
       if (taken) then
@@ -884,11 +870,11 @@ contains
       call out_line('pop t0')
       call out_number('jump l', top)
       call out_number(':l', cycle_label)
-      call memory('load64 t0 t', its_base, its_distance)
+      call out_memory('load64 t0 t', its_base, its_distance)
       call out_signed('add_number t0 ', step)
       call out_number(':l', top)
-      call memory('store64 t0 t', its_base, its_distance)
-      call memory('load64 t1 t', 7, last)
+      call out_memory('store64 t0 t', its_base, its_distance)
+      call out_memory('load64 t1 t', 7, last)
       if (step > 0) call out_number('jump_less t1 t0 l', exit_label)
       if (step < 0) call out_number('jump_less t0 t1 l', exit_label)
     end if
@@ -911,8 +897,8 @@ contains
     call new_copy(16, copy)
     if (its_type == t_text) call to_pair()
     if (its_type /= t_text) call to_value()
-    call memory('store64 t0 t', 7, copy)
-    call memory('store64 t1 t', 7, copy + 8)
+    call out_memory('store64 t0 t', 7, copy)
+    call out_memory('store64 t1 t', 7, copy + 8)
     call new_label(behind)
     call take_word(w_case)
     do while (taken)
@@ -925,10 +911,10 @@ contains
         call expect('(')
         taken = .false.
         do while (.not. taken)
-          call memory('load64 t0 t', 7, copy)
+          call out_memory('load64 t0 t', 7, copy)
           call out_line('push t0')
           if (its_type == t_text) then
-            call memory('load64 t1 t', 7, copy + 8)
+            call out_memory('load64 t1 t', 7, copy + 8)
             call out_line('push t1')
           end if
           call expression()
@@ -992,7 +978,7 @@ contains
   end subroutine clear_pair
 
   subroutine leave()                             ! the present procedure
-    if (result_symbol /= 0) call memory('load64 t0 t', 7, place(result_symbol))
+    if (result_symbol /= 0) call out_memory('load64 t0 t', 7, place(result_symbol))
     call out_leave()
   end subroutine leave
 
@@ -1145,7 +1131,7 @@ contains
       if (is_allocatable .and. class(s) == c_component) record_owns = 1
       if (class(s) == c_argument) then
         if (its_type == t_text .and. size_of(s) == 0 .and. its_length >= 0) then           ! the argument is not shorter
-          call memory('load64 t0 t', 7, place(s))
+          call out_memory('load64 t0 t', 7, place(s))
           call out_line('load64 t1 t0 8')
           call out_number('set t0 ', its_length)
           call out_line('add_number t1 1')
@@ -1204,7 +1190,7 @@ contains
         call to_value()
         call new_place(s, 1)
         call variable(s)
-        call memory('store64 t0 t', base, distance)
+        call out_memory('store64 t0 t', base, distance)
       end if
     else if (size_of(s) > 0) then
       call expect('[')
