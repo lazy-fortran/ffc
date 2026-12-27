@@ -10,7 +10,7 @@ program ir_to_module
   call open_names(table)
   call open_code(list)
   call read_ir(list, table)
-  call open_module()
+  call open_module(table)
   call write_module(list, table)
   call close_module(table)
 end program ir_to_module

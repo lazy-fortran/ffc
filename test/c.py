@@ -16,7 +16,6 @@ BUILD, CHAIN, FORTRT = map(os.path.abspath, sys.argv[1:4])
 LIBRARY_FOLDER = f"{FORTRT}/../c"
 LIBRARY = [f"library/{name}.c" for name in "start files memory sort text numbers math".split()]
 MODULES = f"{CHAIN}/../../chain/webassembly/run.js"
-WITHOUT_MODULE = {"jumps.c": "longjmp is missing"}
 INVALID = {
     "undeclared name": ("int main(void) {\n  return a;\n}\n", 2),
     "missing semicolon": ("int a\nint b;\n", 2),
@@ -79,11 +78,9 @@ with tempfile.TemporaryDirectory() as work:
             fail(name, program.stderr.decode()[-2000:])
         with open(f"{work}/program", "wb") as file:
             file.write(program.stdout)
-        runs = {"machine code": [f"{CHAIN}/starter", f"{work}/program"]}
-        if name not in WITHOUT_MODULE:
-            with open(f"{work}/program.wasm", "wb") as file:
-                file.write(translate(name, "-W " + commands, files))
-            runs["module"] = ["node", MODULES, f"{work}/program.wasm"]
+        with open(f"{work}/program.wasm", "wb") as file:
+            file.write(translate(name, "-W " + commands, files))
+        runs = {"machine code": [f"{CHAIN}/starter", f"{work}/program"], "module": ["node", MODULES, f"{work}/program.wasm"]}
         subprocess.run(["gcc", "-w", "-O0", "-fsigned-char", "-o", f"{work}/{name}.gcc", name, "-lm"], cwd=f"{HERE}/c", check=True)
         expected = subprocess.run([f"{work}/{name}.gcc"], cwd=work, capture_output=True)
         for kind, command in runs.items():
