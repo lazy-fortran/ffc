@@ -39,6 +39,21 @@ constant 3 is `x*x*x`. As ffc translates the library without optimisation, they 
 
 An index outside of its array is not noticed yet.
 
+## Rules for the source of `fortran_to_a2`
+
+[F1](../chain/f1.f90) translates `fortran_to_a2`, that is its own files and those of FortFront. F1 reads them once from top to bottom and knows less than all of Core. It rejects the following with the line. All other
+programs are translated by `fortran_to_a2` and may use what it knows.
+
+| Not used | Instead |
+|---|---|
+| a function of type `integer(int64)` before its definition | the function stands before its first use |
+| default values of components | assignments, or simple variables with an initial value |
+| `x(i:)`, `x(:j)` | both bounds |
+| names of loops, renaming in `use`, `interface` | |
+| `case default` in front of another `case` | `case default` at the end |
+| `character(len=*), parameter`, `parameter :: a(3) = 0` | the length, one value for each element, for one dimension: `parameter :: a(3) = [1, 2, 3]` |
+| copies and local variables of a type with allocatable components | `intent(inout)` arguments, variables of a module |
+
 ## Representation
 
 | Object | In memory and as argument |

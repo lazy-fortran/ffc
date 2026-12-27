@@ -75,5 +75,5 @@ linker is needed. [program_start.a2](program_start.a2) stands in front of it and
 
 Data take at most 15 MB, so that the stack keeps at least 1 MB.
 
-`make test` builds the compiler with F1 of FortOS and with gfortran, which have to write the same, and compares about 1,000 random operations and
+`make test` builds the compiler from the seed and with gfortran, which have to write the same, and compares about 1,000 random operations and
 60 expressions with values computed in Python, as machine code and as modules run by Node. The [C mode](c.md) has tests of its own.

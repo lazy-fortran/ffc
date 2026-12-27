@@ -61,4 +61,4 @@ Fortran exported by `bind(C)`.
 | [c_types](c/c_types.f90), [c_symbols](c/c_symbols.f90), [c_data](c/c_data.f90) | types, names in scope, initial values |
 | [c_tree](c/c_tree.f90), [c_parser](c/c_parser.f90), [c_output](c/c_output.f90) | expressions, grammar, output |
 
-`make test-c` compares programs, as machine code and as modules, with gcc and the compiler built by F1 with the one built by gfortran, and checks that invalid programs are rejected.
+`make test-c` compares programs, as machine code and as modules, with gcc and the compiler built from the seed with the one built by gfortran, and checks that invalid programs are rejected.

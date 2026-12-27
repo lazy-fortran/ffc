@@ -1,0 +1,232 @@
+! Operations of the programs that F1 translates. They stand behind the text, together with runtime.a2 of fortseed. Arguments and
+! results stand in registers, t0 to t5 change.
+
+:x_get_byte                   ! the argument is the address of a variable
+stack_to t3
+load64 t3 t3 8
+push t3
+call f_get_byte
+pop t3
+store64 t0 t3 0
+return
+:x_put_byte
+stack_to t3
+load64 t3 t3 8
+load64 t0 t3 0
+push t0
+call f_put_byte
+drop 8
+return
+:x_put_error_byte
+stack_to t3
+load64 t3 t3 8
+load64 t0 t3 0
+push t0
+call f_put_error_byte
+drop 8
+return
+:x_stop                       ! t0 = status
+push t0
+call f_stop
+
+:x_ishft32                    ! the same for 32 bits
+set t2 ffffffff
+and t0 t2
+call x_ishft
+extend32 t0
+return
+:x_ishft                      ! t0 = ishft(t0, t1): to the left, to the right if t1 is negative, filled with zeros
+set t2 40
+jump_outside t1 t2 to_the_right
+shift_left t0 t1
+return
+:to_the_right
+set t3 0
+subtract t3 t1
+jump_outside t3 t2 all_out
+shift_right t0 t3
+return
+:all_out
+set t0 0
+return
+
+:x_section                    ! (t3:t0) of t1 elements: t0 = elements before it, t1 = its elements, t3 = 0 if it is outside
+jump_less t0 t3 no_elements
+jump_less t1 t0 section_outside
+add_number t3 ffffffff
+jump_outside t3 t0 section_outside
+subtract t0 t3
+copy t1 t0
+copy t0 t3
+set t3 1
+return
+:no_elements
+set t0 0
+set t1 0
+set t3 1
+return
+:section_outside
+set t3 0
+return
+
+:x_copy                       ! t1 bytes from t0 to t2, a multiple of 8
+add t1 t0                     ! end
+:copy_next
+jump_equal t0 t1 done
+load64 t3 t0 0
+store64 t3 t2 0
+add_number t0 8
+add_number t2 8
+jump copy_next
+:done
+return
+
+:x_assign_text                ! text t0 with length t1 to t2 with length t3, cut or filled with spaces
+jump_less_equal t1 t3 fits
+copy t1 t3
+:fits
+subtract t3 t1                ! spaces
+jump_less t0 t2 from_the_end  ! the texts may overlap
+add t1 t0
+:text_next
+jump_equal t0 t1 spaces
+load8 t4 t0 0
+store8 t4 t2 0
+add_number t0 1
+add_number t2 1
+jump text_next
+:from_the_end
+add t0 t1
+add t2 t1
+push t2
+:text_before
+jump_is t1 0 text_copied
+add_number t0 ffffffff
+add_number t2 ffffffff
+add_number t1 ffffffff
+load8 t4 t0 0
+store8 t4 t2 0
+jump text_before
+:text_copied
+pop t2
+:spaces                       ! t3 spaces to t2
+set t4 20
+add t3 t2
+:space_next
+jump_equal t2 t3 done
+store8 t4 t2 0
+add_number t2 1
+jump space_next
+
+:x_compare_text               ! t0 = -1, 0, 1: text t0, t1 is less, equal, greater than t2, t3
+add t1 t0                     ! ends
+add t3 t2
+:compare_next                 ! the shorter text is filled with spaces
+set t4 20
+set t5 20
+jump_equal t0 t1 left_done
+load8 t4 t0 0
+add_number t0 1
+jump_equal t2 t3 compare_bytes
+:load_right
+load8 t5 t2 0
+add_number t2 1
+:compare_bytes
+jump_equal t4 t5 compare_next
+set t0 1
+jump_less t5 t4 done
+set t0 ffffffffffffffff
+return
+:left_done
+jump_not_equal t2 t3 load_right
+set t0 0
+return
+
+:x_len_trim                   ! t0 = length of the text t0, t1 without the spaces at its end
+jump_is t1 0 trimmed
+copy t2 t0
+add t2 t1
+load8 t2 t2 ffffffff
+jump_is_not t2 20 trimmed
+add_number t1 ffffffff
+jump x_len_trim
+:trimmed
+copy t0 t1
+return
+
+:x_index                      ! t0 = first position of the text t2, t3 in t0, t1, or 0
+subtract t1 t3                ! last start - 1
+push t0
+:index_start
+set t4 0
+jump_less t1 t4 index_none
+set t4 0
+:index_compare
+jump_equal t4 t3 index_found
+copy t5 t0
+add t5 t4
+load8 t5 t5 0
+push t0
+copy t0 t2
+add t0 t4
+load8 t0 t0 0
+equal t5 t0
+pop t0
+add_number t4 1
+jump_is t5 1 index_compare
+add_number t0 1
+add_number t1 ffffffff
+jump index_start
+:index_found
+pop t1
+subtract t0 t1
+add_number t0 1
+return
+:index_none
+drop 8
+set t0 0
+return
+
+! Memory comes from the starter, filled with zeros, in pieces of 1 MB or more, and is never freed.
+!    t6 + 8 unused part of the last piece   10 its end
+:x_allocate                   ! t0 elements with t1 bytes for the pair at t2. t0 = 0 if it is allocated already
+load64 t3 t2 0
+jump_is_not t3 0 allocated_before
+set t3 0
+jump_less_equal t3 t0 count_known
+copy t0 t3                    ! a negative number of elements means 0
+:count_known
+set t3 100000000              ! more elements would leave the range of the product
+jump_less t3 t0 allocated_before
+store64 t0 t2 8
+push t2
+multiply t0 t1
+add_number t0 f
+set t1 4
+shift_right t0 t1
+shift_left t0 t1              ! a multiple of 16, at least 16 would not matter for an empty array
+load64 t1 t6 8
+load64 t2 t6 10
+subtract t2 t1
+jump_less t0 t2 piece_known
+push t0
+add_number t0 100000
+push t0
+load64 t1 t6 0
+load64 t1 t1 18
+call_address t1
+copy t1 t0
+pop t2
+add t2 t1
+store64 t2 t6 10
+pop t0
+:piece_known
+add t0 t1
+store64 t0 t6 8
+pop t2
+store64 t1 t2 0
+copy t0 t1
+return
+:allocated_before
+set t0 0
+return

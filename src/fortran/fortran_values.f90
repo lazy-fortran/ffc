@@ -1860,6 +1860,12 @@ contains
     call add_plain(o_store, t_u64)
   end subroutine step_cursor
 
+  function local_length(place) result(length)        ! the number in local memory at this place
+    integer(int64), intent(in) :: place
+    integer(int64) :: length
+    length = -1 - place
+  end function local_length
+
   ! The length of the elements for store_value: a number, or a place in local memory
   subroutine store_length_of_box(n, box, length)
     integer, intent(in) :: n
@@ -1877,12 +1883,6 @@ contains
     integer(int64) :: length
     length = max(types(type)%length, 0)
   end function constant_length
-
-  function local_length(place) result(length)        ! the number in local memory at this place
-    integer(int64), intent(in) :: place
-    integer(int64) :: length
-    length = -1 - place
-  end function local_length
 
   subroutine write_known_length(length)              ! i32
     integer(int64), intent(in) :: length
@@ -2487,6 +2487,16 @@ contains
     end if
   end subroutine write_reference
 
+  function result_bytes(n) result(bytes)             ! of the local memory that write_call needs for the result
+    integer, intent(in) :: n
+    integer(int64) :: bytes
+    integer :: form
+    form = result_form(interface_or(node(n)%symbol))
+    bytes = 16
+    if (form == f_box) bytes = box_bytes(node(n)%rank, .true.)
+    if (form == f_address) bytes = bytes_of(node(n)%type)
+  end function result_bytes
+
   recursive subroutine write_derived(n)              ! the address of a value of a derived type
     integer, intent(in) :: n
     integer :: slot(12)
@@ -2773,16 +2783,6 @@ contains
     p = interface_of(s)
     if (p == 0) p = s
   end function interface_or
-
-  function result_bytes(n) result(bytes)             ! of the local memory that write_call needs for the result
-    integer, intent(in) :: n
-    integer(int64) :: bytes
-    integer :: form
-    form = result_form(interface_or(node(n)%symbol))
-    bytes = 16
-    if (form == f_box) bytes = box_bytes(node(n)%rank, .true.)
-    if (form == f_address) bytes = bytes_of(node(n)%type)
-  end function result_bytes
 
   ! The actual argument for each dummy argument, 0: missing. object: of a%b(...), 0: none
   subroutine fill_slots(first, s, p, object, slot)
@@ -3507,6 +3507,19 @@ contains
 
   ! ------ Intrinsic procedures with one integer, logical or real value
 
+  function largest(type) result(bits)
+    integer, intent(in) :: type
+    integer(int64) :: bits
+    select case (type)
+    case (t_f32)
+      bits = 2139095039
+    case (t_f64)
+      bits = 9218868437227405311_int64
+    case default
+      bits = ishft(9223372036854775807_int64, 8*type_bytes(type) - 64)
+    end select
+  end function largest
+
   recursive subroutine write_intrinsic(n, type)
     integer, intent(in) :: n, type
     integer :: slot(12)
@@ -3766,19 +3779,6 @@ contains
     call load_local(place, type)
     call add_plain(o_end, t_none)
   end subroutine load_smaller
-
-  function largest(type) result(bits)
-    integer, intent(in) :: type
-    integer(int64) :: bits
-    select case (type)
-    case (t_f32)
-      bits = 2139095039
-    case (t_f64)
-      bits = 9218868437227405311_int64
-    case default
-      bits = ishft(9223372036854775807_int64, 8*type_bytes(type) - 64)
-    end select
-  end function largest
 
   recursive subroutine write_smallest(first, type, operation)    ! for greater: the largest
     integer, intent(in) :: first, type, operation
