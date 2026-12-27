@@ -129,30 +129,29 @@ in Fortran. Where the C library is present, its functions can be used.
 Executables for Linux are static and need no linker. If object files or libraries in C are
 linked, the system linker is called.
 
-## Core and full compiler
+## Small and full compiler
 
-ffc and FortFront are written in [Core](https://github.com/lazy-fortran/standard/blob/main/docs/core.md),
-a subset of Fortran 2008 without classes, pointers, reals and strings of variable length. ffc never
+ffc and FortFront are written in [F1](docs/f1.md), a subset of Fortran 2008 without classes, pointers, reals and strings of variable length. ffc never
 calculates with real numbers itself: constants are computed with integers.
 
 | List | Content | Size target |
 |---|---|---|
-| `core.txt` | front end and translation for Core, features of the kernel (`bind(c)`, `volatile`, small integers, C pointers), machine code for x86-64, assembler for the language of the chain, executable file | 30,000 code lines |
-| `full.txt` | everything else | 120,000 code lines including the core |
+| `small.txt` | front end and translation for F1, features of the kernel (`bind(c)`, `volatile`, small integers, C pointers), machine code for x86-64, assembler for the language of the chain, executable file | 30,000 code lines |
+| `full.txt` | everything else | 120,000 code lines including the small compiler |
 
 A third list, later in `c.txt`, adds the [C mode](docs/c.md) with at most 20,000 lines of its own. At present they are 5,600.
 
 | Part | Written in | Reason |
 |---|---|---|
-| every file of ffc and FortFront, in all three lists | Core | F1 or the core compiler has to translate it. One style for all files |
-| runtime library | Core where possible, Fortran 2018 where the feature itself is implemented, such as `bind(c)`, real numbers and descriptors | translated by the full compiler, never needed by the chain |
+| every file of ffc and FortFront, in all three lists | F1 | the compiler F1 or the small compiler has to translate it. One style for all files |
+| runtime library | F1 where possible, Fortran 2018 where the feature itself is implemented, such as `bind(c)`, real numbers and descriptors | translated by the full compiler, never needed by the chain |
 | fo, dat, FortShell and other programs | Fortran 2023 | users of ffc, not part of it |
 
-Core is ordinary Fortran 2008. Each file compiles without a warning with gfortran as Fortran 2008, 2018 and 2023, and with Flang and LFortran, tested with every
-change. A feature enters Core only if it shortens ffc by more lines than it adds to F1.
+F1 is ordinary Fortran 2008. Each file compiles without a warning with gfortran as Fortran 2008, 2018 and 2023, and with Flang and LFortran, tested with every
+change.
 
-These are lists of files of the same source. Where the core lacks something, a file of the same
-name reports it. The core compiler builds the full one.
+These are lists of files of the same source. Where the small compiler lacks something, a file of the same
+name reports it. The small compiler builds the full one.
 
 The full size is a goal without proof: about half of gfortran's front end and library. It is checked after
 arrays and input/output are complete, the two largest areas.
