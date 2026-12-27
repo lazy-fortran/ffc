@@ -1,6 +1,6 @@
 # Builds the compiler from the seed and with gfortran, and tests it. F1 translates fortran_to_a2, and that one everything else.
 # FortFront and fortrt stand beside ffc, FortOS two folders above, or they are given. fortseed is downloaded at a fixed commit.
-FORTSEED_COMMIT := c2cfd43db20edcba1e8fe5a0580dbc90c56f3039
+FORTSEED_COMMIT := 89612c86b7dcaa684a7391e1d76b49ea1ac65b15
 FORTSEED := build/fortseed-$(FORTSEED_COMMIT)
 SEED = $(FORTSEED)/build/x86_64
 FORTFRONT := ../fortfront/src
@@ -40,10 +40,11 @@ build/fortseed-$(FORTSEED_COMMIT)/f0.a2:
 	git -C $(@D) -c advice.detachedHead=false checkout -q FETCH_HEAD
 $(SEED)/f0: $(FORTSEED)/f0.a2
 	+$(MAKE) -C $(FORTSEED) ARCH=x86_64 all
-$(B)/f1: chain/f1.f90 $(SEED)/f0
+$(FORTSEED)/first_stage.f90 $(FORTSEED)/tests/bytes.f90: $(FORTSEED)/f0.a2
+$(B)/f1: $(FORTSEED)/first_stage.f90 chain/f1.f90 $(SEED)/f0
 	@mkdir -p $(B)
-	$(SEED)/starter $(SEED)/f0 < $< > $@.a2
-	cat $@.a2 $(FORTSEED)/f0_runtime.a2 | $(SEED)/starter $(SEED)/a2 > $@
+	cat $(FORTSEED)/first_stage.f90 chain/f1.f90 | $(SEED)/starter $(SEED)/f0 > $@.a2
+	cat $@.a2 $(FORTSEED)/f0_runtime.a2 $(FORTSEED)/runtime.a2 | $(SEED)/starter $(SEED)/a2 > $@
 $(B)/fortran_to_a2: $(B)/fortran_to_a2.f90 $(B)/f1 chain/f1_runtime.a2
 	$(SEED)/starter $(B)/f1 < $< > $@.a2
 	cat $@.a2 chain/f1_runtime.a2 $(FORTSEED)/runtime.a2 | $(SEED)/starter $(SEED)/a2 > $@
@@ -69,13 +70,17 @@ $(CHAIN)/webassembly/linux: always
 	$(MAKE) -C $(FORTOS) build/x86_64/webassembly/linux
 
 # F1 built by gfortran with all checks writes the same, and its test programs are rejected, stopped or give the right output
-$(B)/host-f1: chain/f1.f90 $(FORTSEED)/tests/bytes.f90
-	@mkdir -p $(B)
-	gfortran -std=f2008 -Wall -Wextra -Werror -Wno-integer-division -fcheck=all -fsanitize=undefined -fno-sanitize-recover -o $@ $^
-$(FORTSEED)/tests/bytes.f90: $(FORTSEED)/f0.a2
+$(B)/host-f1: $(FORTSEED)/first_stage.f90 chain/f1.f90 $(FORTSEED)/tests/bytes.f90
+	@mkdir -p $@-files
+	gfortran -std=f2008 -Wall -Wextra -Werror -Wno-integer-division -fcheck=all -fsanitize=undefined -fno-sanitize-recover -J $@-files -o $@ $^
+# The Fortran of F0 is a part of that of F1, so F1 translates itself
+$(B)/f1-by-f1: $(FORTSEED)/first_stage.f90 chain/f1.f90 $(B)/f1 chain/f1_runtime.a2
+	cat $(FORTSEED)/first_stage.f90 chain/f1.f90 | $(SEED)/starter $(B)/f1 > $@.a2
+	cat $@.a2 chain/f1_runtime.a2 $(FORTSEED)/runtime.a2 | $(SEED)/starter $(SEED)/a2 > $@
 F1_TESTS := $(patsubst test/f1/%.f90,$(B)/f1-tests/%.passed,$(wildcard test/f1/*.f90))
-test-f1: $(F1_TESTS) $(B)/host-f1 $(B)/fortran_to_a2
+test-f1: $(F1_TESTS) $(B)/host-f1 $(B)/fortran_to_a2 $(B)/f1-by-f1
 	$(B)/host-f1 < $(B)/fortran_to_a2.f90 | cmp - $(B)/fortran_to_a2.a2
+	$(SEED)/starter $(B)/f1-by-f1 < $(B)/fortran_to_a2.f90 | cmp - $(B)/fortran_to_a2.a2
 	@echo "F1 translates $(words $(F1_TESTS)) test programs correctly"
 $(B)/f1-tests/rejected_%.passed: test/f1/rejected_%.f90 $(B)/f1
 	@mkdir -p $(@D)
