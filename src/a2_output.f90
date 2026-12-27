@@ -17,9 +17,10 @@ module a2_output
                 o_clear_memory, o_square_root
   implicit none
   private
-  public :: open_a2, place_empty_data, write_a2, close_a2, a2_text
+  public :: open_a2, place_empty_data, write_a2, write_unit, close_a2, a2_text, is_library
 
   type(buffer) :: a2_text                            ! the output
+  logical :: is_library = .false.                    ! labels and names differ from those of a program
 
   integer, parameter :: window = 6, value_limit = 2000, block_limit = 1000
   integer, parameter :: t6 = 6, t7 = 7
@@ -105,12 +106,23 @@ contains
     type(code_list), intent(in) :: list
     type(name_table), intent(in) :: table
     integer :: i, highest
-    logical :: skipped
     highest = 0
-    skipped = .false.
-    condition = 0
     do i = 1, list%count
       if (list%op(i)%code == o_label) highest = max(highest, list%op(i)%a)
+    end do
+    call write_unit(list, 1, list%count, table)
+    label_base = label_base + highest
+  end subroutine write_a2
+
+  subroutine write_unit(list, first, last, table)    ! one procedure or data, or several
+    type(code_list), intent(in) :: list
+    integer, intent(in) :: first, last
+    type(name_table), intent(in) :: table
+    integer :: i
+    logical :: skipped
+    skipped = .false.
+    condition = 0
+    do i = first, last
       if (list%op(i)%code == o_data) in_data = .true.
       if (in_data) then
         if (list%op(i)%code == o_data) skipped = is_empty(list%op(i)%a)
@@ -120,8 +132,7 @@ contains
       end if
       if (list%op(i)%code == o_end_data) in_data = .false.
     end do
-    label_base = label_base + highest
-  end subroutine write_a2
+  end subroutine write_unit
 
   ! ------ Data
 
@@ -244,6 +255,7 @@ contains
     integer, intent(in) :: n
     call put_text(a2_text, word)
     call put_decimal(a2_text, int(n, int64))
+    if (is_library) call put_text(a2_text, 'x')
     call put_byte_to(a2_text, 10)
   end subroutine put_label
 

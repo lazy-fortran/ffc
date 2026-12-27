@@ -1,4 +1,4 @@
-! Reals to integers, signs, powers and constant arrays with a type. Results that every correct library rounds alike
+! Reals to integers, signs, powers and constants as data. Results that every correct library rounds alike
 program real_functions
  use, intrinsic :: iso_fortran_env
  implicit none
@@ -28,6 +28,10 @@ contains
   complex :: e(2) = [complex :: (1, 2), 3]
   character(len=3) :: f(2) = [character(len=2) :: 'abc', 'd']
   integer :: h(2) = [integer :: 2.5, 3]
-  print *, a, b, c, e, f, h
+  integer, parameter :: g(2, 2) = 7, k(-1:5) = [a, 9, a]
+  real(real64) :: m(5) = [b, real(4, real64)]
+  character(*), parameter :: t = 'ab'//('c''d'//"")//'e'
+  character(4) :: u = 'xy'//'z', v(2) = ['12'//'34', 'abcd']
+  print *, a, b, c, e, f, h, g, k, m, t, len(t), u, '|', v
  end subroutine show_constants
 end program real_functions

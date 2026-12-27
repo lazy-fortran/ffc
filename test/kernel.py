@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The kernel of FortOS translated by ffc instead of F1. kernel.py BUILD FORTOS FORTRT
+"""The kernel of FortOS translated by ffc instead of F1. kernel.py BUILD FORTOS
 
 It has to give the same session, and to build the chain and the kernel by F1 from the seed with the same bytes as on Linux. This runs its files,
 shell, processes and the calls of assembly."""
@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BUILD, FORTOS, FORTRT = (os.path.abspath(path) for path in sys.argv[1:4])
+BUILD, FORTOS = (os.path.abspath(path) for path in sys.argv[1:3])
 SOURCE = os.path.join(HERE, "..", "src")
 CHAIN = f"{FORTOS}/build/x86_64"
 
@@ -28,8 +28,7 @@ assembly = subprocess.run(["make", "-s", "-C", FORTOS, "--no-print-directory", "
                           capture_output=True, text=True, check=True, env={k: v for k, v in os.environ.items() if not k.startswith("MAKE")})
 hardware = [f"{FORTOS}/{path}" for path in assembly.stdout.split()]
 library = f"{SOURCE}/fortran/library"
-files = content(f"{library}/files.txt").decode().split()
-status, text, message = run(f"{BUILD}/fortran_to_a2", content(f"{CHAIN}/kernel.f90", *[f"{FORTRT}/{name}" for name in files]))
+status, text, message = run(f"{BUILD}/fortran_to_a2", content(f"{CHAIN}/kernel.f90", f"{BUILD}/library.x86_64"))
 if status:
     sys.exit(f"FAIL: kernel: ffc: {message}")
 status, program, message = run(f"{CHAIN}/a2", content(f"{SOURCE}/program_start.a2", f"{library}/memory.a2", f"{library}/system_call_x86_64.a2") + text +

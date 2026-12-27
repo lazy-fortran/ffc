@@ -1,0 +1,70 @@
+! Translates the modules of the runtime library, which programs then get without reading its source. The output, see stored_library.f90,
+! belongs behind a program for fortran_to_a2. It is made for one processor.
+program store_library
+  use buffers, only: buffer, open_buffer, put_byte_to
+  use fortran_tokens, only: spelling, token
+  use names, only: enter_text
+  use messages, only: is_limited
+  use front_end, only: open_front_end, read_program
+  use tree, only: node
+  use rule_numbers, only: r_module
+  use program_units, only: open_meaning, find_meaning
+  use omp_directives, only: find_directives
+  use module_interfaces, only: open_module_interfaces, write_module_interface
+  use ir, only: open_code
+  use ir_writer, only: code
+  use data_image, only: constants, open_data
+  use a2_output, only: open_a2, is_library
+  use stored_library, only: open_stored_library, write_stored_units
+  use fortran_values, only: open_values
+  use fortran_output, only: write_program
+  implicit none
+  external :: put_byte
+  type(buffer) :: output
+  integer :: n, i
+  is_library = .true.
+  call open_front_end()
+  is_limited = .false.
+  call open_meaning()
+  call open_values()
+  call read_program()
+  call find_directives()
+  call open_module_interfaces()
+  call open_buffer(output, 100000)
+  n = node(1)%child
+  do while (n > 0)
+    if (node(n)%kind == r_module) then
+      if (.not. is_internal_module(node(node(n)%child)%token)) call write_module_interface(n, output)
+    end if
+    n = node(n)%next
+  end do
+  call put_byte_to(output, 0)
+  call find_meaning(1)
+  call open_stored_library()
+  call open_code(code)
+  call open_data()
+  call open_a2()
+  call write_program(1)
+  call write_stored_units(code, constants, spelling, output)
+  do i = 1, output%length
+    call put_byte(ichar(output%c(i)))
+  end do
+
+contains
+
+  ! Only other modules of the library use it, so ffc needs its code, but not its interface
+  function is_internal_module(t) result(answer)      ! t: the word module in front of its name
+    integer, intent(in) :: t
+    logical :: answer
+    character(len=24), parameter :: internal(8) = ['fortrt_constants        ', 'fortrt_many_digits      ', &
+      'fortrt_elementary_tables', 'fortrt_powers_of_ten    ', 'fortrt_number           ', 'fortrt_edit             ', &
+      'fortrt_units            ', 'fortrt_system           ']
+    integer :: i, name
+    answer = .false.
+    do i = 1, 8
+      call enter_text(spelling, internal(i)(1:len_trim(internal(i))), name)
+      if (token(t + 1)%value == name) answer = .true.
+    end do
+  end function is_internal_module
+
+end program store_library

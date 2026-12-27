@@ -15,17 +15,18 @@ vpath %.f90 src
 SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
 IR := ir.f90 ir_text.f90 a2_output.f90
 MODULE := $(FORTOS)/chain/webassembly/module_writer.f90 module_output.f90
-WRITER := ir_writer.f90 data_image.f90 real_numbers.f90 used_procedures.f90
+WRITER := ir_writer.f90 data_image.f90 real_numbers.f90 stored_library.f90 used_procedures.f90
 C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
 FORTRAN := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 front_end.f90 symbols.f90 intrinsics.f90 constant_values.f90 array_sizes.f90 references.f90 constraints.f90 expression_types.f90 shared_names.f90 declarations.f90 labels.f90 transfers.f90 statements.f90 program_units.f90) \
            $(addprefix fortran/,fortran_layout.f90 assembly_calls.f90 fortran_values.f90 fortran_types.f90 fortran_transfer.f90 fortran_output.f90)
-PROGRAMS := ir_to_a2 ir_to_module c_to_a2 fortran_to_a2
+PROGRAMS := ir_to_a2 ir_to_module c_to_a2 store_library fortran_to_a2
 
-all: $(PROGRAMS:%=$(B)/%) $(PROGRAMS:%=$(B)/host-%)
+all: $(PROGRAMS:%=$(B)/%) $(PROGRAMS:%=$(B)/host-%) $(B)/library.x86_64
 
 $(B)/ir_to_a2.f90: $(SHARED) $(IR) ir_to_a2.f90
 $(B)/ir_to_module.f90: $(SHARED) ir.f90 ir_text.f90 $(MODULE) ir_to_module.f90
 $(B)/c_to_a2.f90: $(SHARED) $(IR) $(MODULE) $(WRITER) $(C) c/c_to_a2.f90
+$(B)/store_library.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) $(addprefix $(FORTFRONT)/,directive_lines.f90 omp_directives.f90 module_interfaces.f90) fortran/store_library.f90
 $(B)/fortran_to_a2.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) fortran/fortran_to_a2.f90
 $(B)/%.f90:
 	@mkdir -p $(B)
@@ -48,8 +49,14 @@ $(B)/fortran_to_a2: $(B)/fortran_to_a2.f90 $(B)/f1 chain/f1_runtime.a2
 	cat $@.a2 chain/f1_runtime.a2 $(FORTSEED)/runtime.a2 | $(SEED)/starter $(SEED)/a2 > $@
 LIBRARY := $(addprefix $(FORTRT)/,$(shell cat src/fortran/library/files.txt))
 START := src/program_start.a2 $(addprefix src/fortran/library/,memory.a2 system_call_x86_64.a2)
-$(filter-out %/fortran_to_a2,$(PROGRAMS:%=$(B)/%)): $(B)/%: $(B)/%.f90 $(B)/fortran_to_a2 $(LIBRARY) $(START)
+# The library is translated once. Only the program that does it needs its source, and a test compares both ways
+$(B)/store_library: $(B)/store_library.f90 $(B)/fortran_to_a2 $(LIBRARY) $(START)
 	cat $< $(LIBRARY) | $(SEED)/starter $(B)/fortran_to_a2 > $@.a2
+	cat $(START) $@.a2 | $(SEED)/starter $(SEED)/a2 > $@
+$(B)/library.x86_64: $(B)/store_library $(LIBRARY)
+	cat $(LIBRARY) | $(SEED)/starter $(B)/store_library > $@
+$(filter-out %/fortran_to_a2 %/store_library,$(PROGRAMS:%=$(B)/%)): $(B)/%: $(B)/%.f90 $(B)/fortran_to_a2 $(B)/library.x86_64 $(START)
+	cat $< $(B)/library.x86_64 | $(SEED)/starter $(B)/fortran_to_a2 > $@.a2
 	cat $(START) $@.a2 | $(SEED)/starter $(SEED)/a2 > $@
 
 # By gfortran, with all checks
@@ -95,8 +102,8 @@ test-c: all $(CHAIN)/webassembly/linux
 test-fortran: all
 	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
 test-programs: all
-	python3 test/programs.py $(B) $(FORTOS) $(FORTRT) $(FORTFRONT)/../test/programs
+	python3 test/programs.py $(B) $(FORTOS) $(FORTFRONT)/../test/programs
 test-kernel: all
-	python3 test/kernel.py $(B) $(FORTOS) $(FORTRT)
+	python3 test/kernel.py $(B) $(FORTOS)
 
 .PHONY: all always test test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel

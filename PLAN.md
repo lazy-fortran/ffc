@@ -51,7 +51,7 @@ Done when all tests of step 1 agree on both paths.
 
 - [ ] Time of each stage measured in the tests, with a limit per line.
 - [ ] Machine code directly from the IR instead of A2 text. A2 remains for the chain and as a second judge.
-- [ ] Runtime library translated once, not read with each program.
+- [x] Runtime library translated once, not read with each program. It is still text for A2, not yet machine code.
 - [ ] Results kept per procedure and exchanged in the finished program. Then no link step.
 - [ ] Optimisation in ffc as listed in the [design](DESIGN.md#two-speeds), each pass with its measured gain.
 

@@ -58,7 +58,9 @@ module fortran_output
                             write_character, write_library_call, take_box, write_box_element, copy_class, n_compare, &
                             n_allocate, n_free, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, n_make_result
   use fortran_types, only: write_requests
+  use a2_output, only: is_library
   use used_procedures, only: leave_out_unused
+  use stored_library, only: is_stored
   use fortran_transfer, only: write_transfer_statement, open_transfer_output, transfer_label, transfer_status
   implicit none
   private
@@ -121,6 +123,7 @@ contains
       n = node(n)%next
     end do
     call write_requests()
+    if (is_library) return
     call leave_out_unused(code, constants, spelling%count, n_start)
     call add_operation(constants, o_data, t_none, n_memory, 8_int64)       ! for library/memory.a2
     call add_operation(constants, o_zeros, t_none, 0, 512_int64)
@@ -181,8 +184,10 @@ contains
       if (.not. is_data(s)) cycle
       object(s)%home = h_data
       object(s)%place = symbol(s)%place
+      if (is_stored(int(symbol(s)%place))) cycle
       call write_start(s, is_complete)
       if (is_complete) cycle
+      if (is_library) call reject(symbol(s)%token, 'has to be constant in a library')
       lates = lates + 1
       late(lates) = s
     end do

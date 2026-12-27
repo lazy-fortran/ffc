@@ -8,9 +8,10 @@ module fortran_layout
   use names, only: enter_name, put_name
   use fortran_tokens, only: spelling, token, source_text, statement_of
   use messages, only: reject
+  use a2_output, only: is_library
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
                   e_name, e_named, e_structure
-  use expressions, only: op_subtract, op_power
+  use expressions, only: op_subtract, op_power, op_join
   use rule_numbers, only: r_explicit_shape_spec, r_language_binding_spec
   use symbols, only: symbol, symbols_used, types, scope, entry, b_integer, b_logical, b_character, b_derived, b_real, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
@@ -433,6 +434,7 @@ contains
     own_names = own_names + 1
     long_name%length = 0
     call put_text(long_name, '.')
+    if (is_library) call put_text(long_name, 'x')
     call put_digits(own_names)
     call close_name(long)
     name = int(long)
@@ -447,6 +449,7 @@ contains
     call put_text(long_name, prefix)
     call put_name(long_name, spelling, name)
     if (number > 0) call put_text(long_name, '.')
+    if (is_library) call put_text(long_name, 'x')
     if (number > 0) call put_digits(number)
     call close_name(long)
     place = int(long)
@@ -541,15 +544,18 @@ contains
     case (e_constructor)
       a = first_element(n)
       if (a /= node(n)%child) then                   ! [real :: 1, 2] is one of numbers of the same type
-        base = types(type)%base
-        answer = types(node(n)%type)%base == base .and. types(node(n)%type)%kind == types(type)%kind
-        if (base /= b_integer .and. base /= b_logical .and. base /= b_real .and. base /= b_complex) answer = .false.
+        answer = same_kind(node(n)%type, type)
         if (.not. answer) return
       end if
       do while (a > 0)
-        answer = node(a)%rank == 0 .and. node(a)%kind /= e_implied_do
+        if (constant_behind(a) > 0) then
+          answer = same_kind(node(a)%type, type)
+        else
+          answer = node(a)%rank == 0 .and. node(a)%kind /= e_implied_do
+        end if
         if (.not. answer) return
-        call find_simple_start(a, type, answer)
+        if (constant_behind(a) > 0) call find_simple_start(constant_behind(a), type, answer)
+        if (constant_behind(a) == 0) call find_simple_start(a, type, answer)
         if (.not. answer) return
         a = node(a)%next
       end do
@@ -566,13 +572,42 @@ contains
         if (node(n)%kind == e_complex) call find_plain_real(node(n)%child, answer)
         if (answer) call find_plain_real(node(node(n)%child)%next, answer)
       case (b_character)
-        answer = node(n)%kind == e_literal .and. types(type)%kind == 1 .and. types(type)%length >= 0
+        answer = is_plain_text(n) .and. types(type)%kind == 1 .and. types(type)%length >= 0
         if (answer) answer = types(node(n)%type)%base == b_character
       case (b_derived)
         call find_simple_structure(structure_of(n), type, answer)
       end select
     end select
   end subroutine find_simple_start
+
+  recursive function is_plain_text(n) result(answer) ! 'ab' // 'c'
+    integer, intent(in) :: n
+    logical :: answer
+    answer = node(n)%kind == e_literal .and. types(node(n)%type)%base == b_character .and. types(node(n)%type)%kind == 1
+    if (node(n)%kind == e_parentheses) answer = is_plain_text(node(n)%child)
+    if (node(n)%kind /= e_binary .or. node(n)%symbol /= op_join) return
+    if (is_plain_text(node(n)%child)) answer = is_plain_text(node(node(n)%child)%next)
+  end function is_plain_text
+
+  function same_kind(a, b) result(answer)            ! of numbers or logical values
+    integer, intent(in) :: a, b
+    logical :: answer
+    integer :: base
+    base = types(a)%base
+    answer = base == b_integer .or. base == b_logical .or. base == b_real .or. base == b_complex
+    if (base /= types(b)%base .or. types(a)%kind /= types(b)%kind) answer = .false.
+  end function same_kind
+
+  function constant_behind(n) result(value)          ! the constructor of a constant array that n names, 0: something else
+    integer, intent(in) :: n
+    integer :: value
+    value = 0
+    if (node(n)%kind /= e_name .or. node(n)%rank == 0) return
+    if (symbol(node(n)%symbol)%kind /= s_constant) return
+    value = symbol(node(n)%symbol)%start
+    if (value == 0) return
+    if (node(value)%kind /= e_constructor) value = 0
+  end function constant_behind
 
   function first_element(n) result(a)                ! of a constructor, behind its type
     integer, intent(in) :: n
@@ -759,7 +794,11 @@ contains
       call find_simple_start(value, symbol(s)%type, is_simple)
       if (.not. is_simple) is_complete = .false.
       if (.not. is_simple) return
-      if (node(value)%kind == e_constructor) value = first_element(value)
+      if (node(value)%kind == e_constructor) then
+        i = place
+        call put_elements(i, symbol(s)%type, value, is_complete)
+        return
+      end if
     end if
     bytes = bytes_of(symbol(s)%type)
     if (value == 0 .and. .not. has_start(symbol(s)%type)) return
@@ -768,10 +807,26 @@ contains
         call put_components_image(place + int(i*bytes), symbol(s)%type, is_complete)
       else
         call put_value(place + int(i*bytes), symbol(s)%type, value, is_complete)
-        if (node(start)%kind == e_constructor) value = node(value)%next
       end if
     end do
   end subroutine put_variable
+
+  recursive subroutine put_elements(place, type, n, is_complete)           ! of a constructor. place: also behind them
+    integer(int64), intent(inout) :: place
+    integer, intent(in) :: type, n
+    logical, intent(inout) :: is_complete
+    integer :: a
+    a = first_element(n)
+    do while (a > 0)
+      if (constant_behind(a) > 0) then
+        call put_elements(place, type, constant_behind(a), is_complete)
+      else
+        call put_value(int(place), type, a, is_complete)
+        place = place + bytes_of(type)
+      end if
+      a = node(a)%next
+    end do
+  end subroutine put_elements
 
   recursive subroutine put_components_image(place, type, is_complete)        ! into the open image
     integer, intent(in) :: place, type
@@ -801,20 +856,36 @@ contains
     end do
   end subroutine put_structure
 
+  recursive subroutine put_plain_text(place, length, n, count)             ! count: its characters so far. What is too long is cut
+    integer, intent(in) :: place, length, n
+    integer, intent(inout) :: count
+    integer :: at, byte
+    if (node(n)%kind /= e_literal) then
+      call put_plain_text(place, length, node(n)%child, count)
+      if (node(n)%kind == e_binary) call put_plain_text(place, length, node(node(n)%child)%next, count)
+      return
+    end if
+    at = 0
+    do while (count < length)
+      call get_character(node(n)%token, at, byte)
+      if (at == 0) return
+      call put_byte_in_image(place + count, byte)
+      count = count + 1
+    end do
+  end subroutine put_plain_text
+
   recursive subroutine put_value(place, type, n, is_complete)
     integer, intent(in) :: place, type, n
     logical, intent(inout) :: is_complete
     integer(int64) :: value
     logical :: is_known
-    integer :: i, at, byte
+    integer :: i, at
     select case (types(type)%base)
     case (b_character)
       at = 0
-      do i = 0, types(type)%length - 1               ! filled with spaces or cut
-        byte = 32
-        if (i == 0 .or. at > 0) call get_character(node(n)%token, at, byte)
-        if (at == 0) byte = 32
-        call put_byte_in_image(place + i, byte)
+      call put_plain_text(place, types(type)%length, n, at)
+      do i = at, types(type)%length - 1
+        call put_byte_in_image(place + i, 32)
       end do
     case (b_real)
       call find_real(n, types(type)%kind, value)

@@ -4,13 +4,15 @@
 know yet it rejects with the line.
 
 ```sh
-cat program.f90 $(sed 's|^|fortrt/src/|' src/fortran/library/files.txt) | fortran_to_a2 > program.a2
+cat program.f90 library.x86_64 | fortran_to_a2 > program.a2
 cat src/program_start.a2 src/fortran/library/{memory,system_call_x86_64}.a2 program.a2 | a2 > program
 ```
 
 [FortFront](https://github.com/lazy-fortran/fortfront) reads the source and finds all names, types and errors.
-[fortrt](https://github.com/lazy-fortran/fortrt) is the runtime library, translated with each program. Procedures that
-the program does not use are left out.
+[fortrt](https://github.com/lazy-fortran/fortrt) is the runtime library. [store_library](../src/fortran/store_library.f90) translates it once, when ffc is built, into one file:
+the interfaces of its modules in Fortran, a byte 0, and each procedure as text for A2 with the names that it uses. The program gets the procedures that it needs.
+Translating a small program takes 0.02 s with this file and 0.07 s with the source of the library, which works as well. The file is no part of
+the repository. ffc built from the seed and ffc built by gfortran write the same bytes.
 
 | File | Content |
 |---|---|
@@ -21,6 +23,7 @@ the program does not use are left out.
 | [fortran_transfer](../src/fortran/fortran_transfer.f90) | input and output: calls of the runtime library |
 | [fortran_output](../src/fortran/fortran_output.f90) | procedures, statements, memory of allocatable variables |
 | [used_procedures](../src/used_procedures.f90) | leaves out procedures and data that nothing uses |
+| [stored_library](../src/stored_library.f90) | reads and writes the library that was translated in advance |
 
 ## State
 
