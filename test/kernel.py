@@ -32,7 +32,7 @@ status, text, message = run(f"{BUILD}/fortran_to_a2", content(f"{CHAIN}/kernel.f
 if status:
     sys.exit(f"FAIL: kernel: ffc: {message}")
 status, program, message = run(f"{CHAIN}/a2", content(f"{SOURCE}/program_start.a2", f"{library}/memory.a2", f"{library}/system_call_x86_64.a2") + text +
-                               content(f"{library}/for_assembly.a2", *hardware))
+                               content(*hardware))
 if status:
     sys.exit(f"FAIL: kernel: a2: {message}")
 with tempfile.TemporaryDirectory() as work:

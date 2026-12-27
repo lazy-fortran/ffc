@@ -1,13 +1,13 @@
 # Builds the compiler from the seed and with gfortran, and tests it. F1 translates fortran_to_a2, and that one everything else.
-# FortFront, fortrt and FortOS stand beside ffc, or they are given. fortseed is downloaded at a fixed commit.
+# FortFront and fortrt stand beside ffc, or they are given. fortseed and FortOS are downloaded at fixed commits, or FORTOS is given.
 FORTSEED_COMMIT := 89612c86b7dcaa684a7391e1d76b49ea1ac65b15
 FORTSEED := build/fortseed-$(FORTSEED_COMMIT)
 SEED = $(FORTSEED)/build/x86_64
 FORTFRONT := ../fortfront/src
 FORTRT := ../fortrt/src
-FORTOS := ../fortos
+FORTOS_COMMIT := e77f2dbc9761611e7d287ee84f29457f69061f36
+FORTOS := build/fortos-$(FORTOS_COMMIT)
 CHAIN := $(FORTOS)/build/x86_64
-RUN := $(CHAIN)/starter
 B := build/compiler
 vpath %.f90 src
 .DELETE_ON_ERROR:
@@ -32,12 +32,19 @@ $(B)/%.f90:
 	@mkdir -p $(B)
 	cat $^ > $@
 
-# From the seed
-build/fortseed-$(FORTSEED_COMMIT)/f0.a2:
+define fetch
 	@mkdir -p $(@D)
 	git -C $(@D) init -q
-	git -C $(@D) fetch -q --depth 1 https://github.com/lazy-fortran/fortseed $(FORTSEED_COMMIT)
+	git -C $(@D) fetch -q --depth 1 https://github.com/lazy-fortran/$(1) $(2)
 	git -C $(@D) -c advice.detachedHead=false checkout -q FETCH_HEAD
+endef
+build/fortos-$(FORTOS_COMMIT)/Makefile:
+	$(call fetch,fortos,$(FORTOS_COMMIT))
+$(FORTOS)/chain/webassembly/module_writer.f90 $(FORTOS)/tests/host/bytes.f90: | $(FORTOS)/Makefile
+
+# From the seed
+build/fortseed-$(FORTSEED_COMMIT)/f0.a2:
+	$(call fetch,fortseed,$(FORTSEED_COMMIT))
 $(SEED)/f0: $(FORTSEED)/f0.a2
 	+$(MAKE) -C $(FORTSEED) ARCH=x86_64 all
 $(FORTSEED)/first_stage.f90 $(FORTSEED)/tests/bytes.f90: $(FORTSEED)/f0.a2
@@ -65,9 +72,9 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined -fno-sanitize-recover -J $@-files -o $@ $^
 
-# The Linux layer of FortOS as a module. FortOS knows if it is outdated.
-$(CHAIN)/webassembly/linux: always
-	$(MAKE) -C $(FORTOS) build/x86_64/webassembly/linux
+# FortOS with its Linux layer as a module, for the tests. It knows itself what is outdated.
+fortos: | $(FORTOS)/Makefile
+	+$(MAKE) -C $(FORTOS) all build/x86_64/webassembly/linux
 
 # F1 built by gfortran with all checks writes the same, and its test programs are rejected, stopped or give the right output
 $(B)/host-f1: $(FORTSEED)/first_stage.f90 chain/f1.f90 $(FORTSEED)/tests/bytes.f90
@@ -100,15 +107,15 @@ $(B)/f1-tests/%.passed: $(B)/f1-tests/%.program test/f1/%.expected test/f1/%.inp
 test: test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel
 test-compilers: all
 	sh test/compilers.sh $(B)
-test-ir: all
+test-ir: all fortos
 	python3 test/ir.py $(B) $(CHAIN)
-test-c: all $(CHAIN)/webassembly/linux
+test-c: all fortos
 	python3 test/c.py $(B) $(CHAIN) $(FORTRT)
-test-fortran: all
+test-fortran: all fortos
 	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
-test-programs: all
+test-programs: all fortos
 	python3 test/programs.py $(B) $(FORTOS) $(FORTFRONT)/../test/programs
-test-kernel: all
+test-kernel: all fortos
 	python3 test/kernel.py $(B) $(FORTOS)
 
-.PHONY: all always test test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel
+.PHONY: all fortos test test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel
