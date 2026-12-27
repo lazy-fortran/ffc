@@ -153,10 +153,6 @@ contains
   subroutine refuse_unsupported()                    ! what would otherwise give wrong results without a message
     integer :: n, s
     do n = 1, nodes
-      select case (node(n)%kind)
-      case (r_namelist_stmt)
-        call reject(node(n)%token, 'namelist not supported here')
-      end select
       call refuse_kind(node(n)%type, node(n)%token)
     end do
     do s = 1, symbols_used

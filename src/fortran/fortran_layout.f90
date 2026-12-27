@@ -27,7 +27,7 @@ module fortran_layout
   public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_internal, &
             passing_of, result_form, parameter_count, has_allocatable, needs_free, final_of, has_start, write_start, &
                 write_literal, write_message, &
-            write_format, new_name, name_of_text, find_plain_real, &
+            write_format, write_spelling, new_name, name_of_text, find_plain_real, &
             find_bounds_of, put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
@@ -1148,6 +1148,21 @@ contains
     end do
     call write_image(name, int(len(text), int64), 1)
   end subroutine write_message
+
+  subroutine write_spelling(word, name, length)      ! data with a name of the program
+    integer, intent(in) :: word
+    integer, intent(out) :: name
+    integer(int64), intent(out) :: length
+    integer :: i, first
+    call new_name(name)
+    call open_image()
+    first = spelling%first(word)
+    length = spelling%first(word + 1) - first
+    do i = 0, int(length) - 1
+      call put_byte_in_image(i, ichar(spelling%text%c(first + i)))
+    end do
+    call write_image(name, length, 1)
+  end subroutine write_spelling
 
   subroutine write_format(t, name, length)           ! data with the text behind the word format
     integer, intent(in) :: t

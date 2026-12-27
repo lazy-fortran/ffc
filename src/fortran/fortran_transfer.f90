@@ -5,22 +5,22 @@ module fortran_transfer
   use fortran_tokens, only: spelling, token, k_integer
   use names, only: enter_text
   use messages, only: reject
-  use tree, only: node, e_name, e_literal, e_implied_do
-  use symbols, only: symbol, types, b_character, b_derived
+  use tree, only: node, nodes, e_name, e_literal, e_implied_do
+  use symbols, only: symbol, types, scope, entry, s_component, b_character, b_derived
   use rule_numbers, only: r_input_item, r_output_item, r_io_unit, r_format, r_file_unit_number, r_inquire_stmt, &
                           r_read_stmt, r_open_stmt, r_close_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, &
-                          r_flush_stmt, r_wait_stmt, r_format_stmt
+                          r_flush_stmt, r_wait_stmt, r_format_stmt, r_namelist_stmt, r_namelist_group_object
   use array_sizes, only: is_control
   use expression_types, only: list_components
-  use ir, only: t_none, t_i32, t_i64, t_u64, o_local, o_address, o_constant, o_store, o_call, o_add
+  use ir, only: t_none, t_i32, t_i64, t_u64, o_local, o_address, o_constant, o_store, o_call, o_add, o_load
   use ir_writer, only: add, add_plain, load_local, reserve_local, set_local, change_local, open_counted_loop, &
                        close_counted_loop
   use fortran_layout, only: bytes_of, ir_type, dimension_place, d_lower, d_extent, d_stride, d_length, box_bytes, &
-                            write_format, object
+                            write_format, write_spelling, object
   use fortran_values, only: write_as, write_text, write_box, write_reference, write_address, open_address, &
                             statement_record, open_statement, close_statement, open_implied_loop, close_implied_loop, &
                             prepare, open_nest, close_nest, nest_record, prepared_count, forget, convert, add_offset, &
-                            store_kind_of_box
+                            store_kind_of_box, make_constant_box
   implicit none
   private
   public :: write_transfer_statement, open_transfer_output, transfer_label, transfer_status
@@ -30,11 +30,14 @@ module fortran_transfer
                         o_rewind = 8, o_flush = 9, o_wait = 10, o_length = 11
   integer, parameter :: s_unit = 1, s_format = 2, s_list = 3, s_handled = 7, s_recl = 18, s_newunit = 23, s_iomsg = 25, &
                         s_iolength = 40, specifiers = 43
+  integer, parameter :: b_parent = 12                ! in the description of a namelist
   integer :: word(specifiers), w_iostat, w_err, w_end, w_eor, w_nml
   integer :: n_begin, n_set_number, n_set_text, n_set_internal, n_begin_items, n_item, n_items, n_get_number, n_get_text, n_end
+  integer :: n_part, n_group
 
   ! Labels of the last statement for an error, the end of the file and of the record. 0: none
   integer :: transfer_label(3)
+  integer :: this_group                              ! the namelist group of the statement, 0: none
   integer(int64) :: transfer_status                  ! place of its status
 
 contains
@@ -98,6 +101,8 @@ contains
     call enter_text(spelling, 'fortrt_transfer.get_number', n_get_number)
     call enter_text(spelling, 'fortrt_transfer.get_text', n_get_text)
     call enter_text(spelling, 'fortrt_transfer.finish', n_end)
+    call enter_text(spelling, 'fortrt_namelist.add_part', n_part)
+    call enter_text(spelling, 'fortrt_namelist.transfer_group', n_group)
   end subroutine open_transfer_output
 
   function operation_of(kind) result(operation)
@@ -145,6 +150,7 @@ contains
     call write_number(operation)
     call add(o_call, t_none, n_begin, 1_int64)
     handled = 0
+    this_group = 0
     has_unit = .false.
     do while (child > 0)
       if (node(child)%kind == r_output_item .or. node(child)%kind == r_input_item) exit
@@ -153,6 +159,7 @@ contains
     end do
     if (handled > 0) call set_constant(s_handled, handled)
     if (is_transfer) call add(o_call, t_none, n_begin_items, 0_int64)
+    if (this_group > 0) call write_group(this_group)
     do while (child > 0)
       call write_item(node(child)%child, operation)
       child = node(child)%next
@@ -217,7 +224,11 @@ contains
       return
     end if
     name = token(node(n)%token)%value
-    if (name == w_nml) call reject(node(n)%token, 'namelist not supported here')
+    if (name == w_nml) then
+      this_group = node(child)%symbol
+      call set_constant(s_list, 2)
+      return
+    end if
     if (name == w_err .or. name == w_end .or. name == w_eor) then
       i = 1
       if (name == w_end) i = 2
@@ -280,7 +291,11 @@ contains
       return
     end if
     if (node(child)%kind == e_name) then
-      if (node(child)%type == 0) call reject(node(child)%token, 'namelist not supported here')
+      if (node(child)%type == 0) then
+        this_group = node(child)%symbol
+        call set_constant(s_list, 2)
+        return
+      end if
     end if
     if (node(child)%kind == e_literal) then
       if (token(node(child)%token)%kind == k_integer) then
@@ -300,7 +315,6 @@ contains
 
   subroutine find_format_text(n, name, length)       ! of the statement with this label, in the same procedure
     use fortran_tokens, only: statement, statement_of
-    use tree, only: nodes
     integer, intent(in) :: n
     integer, intent(out) :: name
     integer(int64), intent(out) :: length
@@ -409,6 +423,89 @@ contains
       call add(o_call, t_none, n_item, 3_int64)
     end if
   end subroutine write_item
+
+  subroutine write_group(s)                          ! of a namelist: describes all variables
+    integer, intent(in) :: s
+    integer :: n, child, name
+    integer(int64) :: length
+    logical :: is_here
+    do n = 1, nodes
+      if (node(n)%kind /= r_namelist_stmt .or. node(n)%symbol == 0) cycle
+      is_here = .false.
+      child = node(n)%child
+      do while (child > 0)
+        if (node(child)%kind /= r_namelist_group_object) then
+          is_here = node(child)%symbol == s
+        else if (is_here) then
+          call write_group_variable(node(node(child)%child)%child)
+        end if
+        child = node(child)%next
+      end do
+    end do
+    call write_spelling(symbol(s)%name, name, length)
+    call add(o_address, t_none, name, 0_int64)
+    call add(o_constant, t_i32, 0, length)
+    call add(o_call, t_none, n_group, 2_int64)
+  end subroutine write_group
+
+  subroutine write_group_variable(n)
+    integer, intent(in) :: n
+    integer(int64) :: box, place
+    integer :: type
+    type = node(n)%type
+    if (types(type)%is_class) call reject(node(n)%token, 'class not supported here')
+    call open_address(box)
+    call write_box(n, .false.)
+    call add_plain(o_store, t_u64)
+    call write_part((token(node(n)%token)%value), box, types(type)%base, 1)
+    if (types(type)%base /= b_derived) return
+    call open_address(place)
+    call load_local(box, t_u64)
+    call add_plain(o_load, t_u64)
+    call add_plain(o_store, t_u64)
+    call write_parts(types(type)%symbol, place, 2)
+  end subroutine write_group_variable
+
+  subroutine write_part(word, box, base, level)      ! box: place of its address
+    integer, intent(in) :: word, base, level
+    integer(int64), intent(in) :: box
+    integer :: name
+    integer(int64) :: length
+    call write_spelling(word, name, length)
+    call add(o_address, t_none, name, 0_int64)
+    call add(o_constant, t_i32, 0, length)
+    call load_local(box, t_u64)
+    call write_number(base)
+    call write_number(level)
+    call add(o_call, t_none, n_part, 5_int64)
+  end subroutine write_part
+
+  recursive subroutine write_parts(type, place, level)           ! the components. place: of the address of the first element
+    integer, intent(in) :: type, level
+    integer(int64), intent(in) :: place
+    integer(int64) :: box, address
+    integer :: e, c
+    e = scope(symbol(type)%inner)%first
+    do while (e > 0)
+      c = entry(e)%symbol
+      e = entry(e)%next
+      if (symbol(c)%kind /= s_component) cycle
+      if (symbol(c)%parent > 0) then
+        call make_constant_box(c, place, box)
+        call write_part(symbol(c)%name, box, b_parent, level)
+        call write_parts(symbol(c)%parent, place, level + 1)
+        cycle
+      end if
+      if (object(c)%is_box .or. symbol(c)%is_procedure) call reject(symbol(c)%token, 'component not supported here')
+      call open_address(address)
+      call load_local(place, t_u64)
+      call add_offset(symbol(c)%place)
+      call add_plain(o_store, t_u64)
+      call make_constant_box(c, address, box)
+      call write_part(symbol(c)%name, box, types(symbol(c)%type)%base, level)
+      if (types(symbol(c)%type)%base == b_derived) call write_parts(types(symbol(c)%type)%symbol, address, level + 1)
+    end do
+  end subroutine write_parts
 
   recursive subroutine write_components(type, place, offset)     ! place: of the address of the object that contains them
     integer, intent(in) :: type
