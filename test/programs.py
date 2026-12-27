@@ -29,7 +29,9 @@ UNDEFINED = {                                        # the standard leaves the r
     "formats: e descriptor 3",                       # digits of the exponent for a width of 0, gfortran 14 and 16 differ
     "formats: io implied do print 5"}                # a format without a descriptor for the value: what is printed before the error
 
-TOO_LARGE = "texts: huge intrinsic 2"                # prints 2 GB
+TOO_LARGE = {
+    "texts: huge intrinsic 2",                       # prints 2 GB
+    "allocatable: integer character width"}          # a text of 4 GB, more memory than a CI machine has
 
 
 def run(command, data=b"", folder=None):
@@ -95,7 +97,7 @@ def main():
         for part in open(path, encoding="utf-8").read().split("--- program: ")[1:]:
             name, source = part.split("\n", 1)
             name = f"{os.path.basename(path)[:-4]}: {name}"
-            if name != TOO_LARGE:
+            if name not in TOO_LARGE:
                 programs.append((name, source.encode()))
     with concurrent.futures.ThreadPoolExecutor() as pool:
         results = list(pool.map(lambda p: judge(p[1], library, start), programs))
