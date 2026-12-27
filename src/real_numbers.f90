@@ -10,6 +10,19 @@ module real_numbers
 
 contains
 
+  function integer_part(digit, count, point) result(n)
+    integer, intent(in) :: digit(:), count, point
+    integer(int64) :: n
+    integer :: i
+    n = 0
+    if (point > 17) n = 100000000000000000_int64     ! large enough
+    if (point > 17) return
+    do i = 1, point
+      n = 10*n
+      if (i <= count) n = n + digit(i)
+    end do
+  end function integer_part
+
   ! Digits with a point and an exponent behind e or d. behind: the first character that does not belong to them.
   ! The number is 0.d1 d2 d3 ... times 10**point. It is halved or doubled, exactly, until its integer part has 53 bits
   subroutine read_decimal(text, first, last, value, behind)
@@ -102,19 +115,6 @@ contains
     value = value - two52 + ishft(int(p + 1075, int64), 52)
     if (p + 1075 >= 2047) value = 9218868437227405312_int64
   end subroutine compose
-
-  function integer_part(digit, count, point) result(n)
-    integer, intent(in) :: digit(:), count, point
-    integer(int64) :: n
-    integer :: i
-    n = 0
-    if (point > 17) n = 100000000000000000_int64     ! large enough
-    if (point > 17) return
-    do i = 1, point
-      n = 10*n
-      if (i <= count) n = n + digit(i)
-    end do
-  end function integer_part
 
   function rounds_up(digit, count, point, n) result(r)       ! to the nearest, from the middle to the even one
     integer, intent(in) :: digit(:), count, point

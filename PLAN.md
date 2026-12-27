@@ -34,7 +34,7 @@ a fresh reader can explain any chosen procedure. Otherwise the design is revised
 
 ### 2. FortOS
 
-- [x] The compiler F1 of FortOS builds the core files. ffc builds the kernel.
+- [x] The compiler [F1](chain/f1.f90) builds `fortran_to_a2` from [fortseed](https://github.com/lazy-fortran/fortseed), and that one builds everything else. ffc builds the kernel.
 
 Runs in parallel with step 3 and does not delay it.
 
