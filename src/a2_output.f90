@@ -14,7 +14,7 @@ module a2_output
                 o_multiply, o_divide, o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, &
                 o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_return, &
                 o_block, o_loop, o_if, o_else, o_end, o_branch, o_branch_if, o_label, o_jump, o_switch, o_case, o_copy_memory, &
-                o_clear_memory
+                o_clear_memory, o_square_root
   implicit none
   private
   public :: open_a2, place_empty_data, write_a2, close_a2, a2_text
@@ -462,6 +462,12 @@ contains
         call bytes('49 f7', 3, r)                    ! neg
         call wrap(type, r)
       end if
+    case (o_square_root)
+      call use_values(1)
+      r = register_of(depth)
+      call load_reals(r, r)
+      call real_instruction(type, '0f 51 c1')
+      call bytes('66 49 0f 7e', 0, r)
     case (o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal)
       jump_follows = list%op(i + 1)%code == o_if .or. list%op(i + 1)%code == o_branch_if
       call compare(code, type, jump_follows)

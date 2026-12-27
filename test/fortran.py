@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = f"{HERE}/../src"
 BUILD, FORTOS, FORTRT = map(os.path.abspath, sys.argv[1:4])
 CHAIN = f"{FORTOS}/build/x86_64"
-RANDOM = 24
+RANDOM, TOGETHER = 24, 3     # programs, by one process
 OWN = ["ir_to_a2", "c_to_a2", "fortran_to_a2"]
 
 
@@ -28,8 +28,9 @@ def content(*names):
     return text
 
 
-LIBRARY = content(f"{FORTRT}/fortrt_strings.f90", f"{FORTRT}/fortrt_stop.f90")
-START = content(f"{SOURCE}/program_start.a2", f"{SOURCE}/fortran/library/memory.a2")
+with open(f"{SOURCE}/fortran/library/files.txt") as names:
+    LIBRARY = content(*[f"{FORTRT}/{name}" for name in names.read().split()])
+START = content(f"{SOURCE}/program_start.a2", *[f"{SOURCE}/fortran/library/{name}.a2" for name in ("memory", "system_call_x86_64")])
 
 
 def run(command, data=b""):
@@ -73,10 +74,16 @@ def compare(path):
         sys.exit(f"FAIL: {name}: status {got.returncode} instead of {expected.returncode}")
 
 
+def build_generator():
+    built = run(["gfortran", "-O1", f"-J{WORK}", "-o", f"{WORK}/random_programs", f"{FORTOS}/tests/tools.f90", f"{FORTOS}/tests/chain/random_programs.f90"])
+    if built.returncode:
+        sys.exit(f"FAIL: generator: {built.stderr.decode()}")
+
+
 def test_random_programs(first):
     """The generator of FortOS translates with BUILD/f1 and BUILD/a2, here with ffc behind these names. It adds the library of F1 to the
     text, which the line END separates"""
-    folder = f"{WORK}/random"
+    folder = f"{WORK}/random-{first}"
     os.mkdir(folder)
     with open(f"{folder}/library.f90", "wb") as file:
         file.write(LIBRARY)
@@ -90,13 +97,8 @@ def test_random_programs(first):
         with open(f"{folder}/{name}", "w") as file:
             file.write(f"#!/bin/sh\n{line}\n")
         os.chmod(file.name, 0o755)
-    generator = f"{folder}/random_programs"
-    built = run(["gfortran", "-O1", f"-J{folder}", "-o", generator, f"{FORTOS}/tests/tools.f90",
-                 f"{FORTOS}/tests/chain/random_programs.f90"])
-    if built.returncode:
-        sys.exit(f"FAIL: generator: {built.stderr.decode()}")
-    result = subprocess.run([generator, folder, "f1", str(first), str(RANDOM)], cwd=FORTOS, capture_output=True, timeout=600,
-                            env={**os.environ, "RUN": f"{folder}/run"})
+    result = subprocess.run([f"{WORK}/random_programs", folder, "f1", str(first), str(TOGETHER)], cwd=FORTOS, capture_output=True,
+                            timeout=600, env={**os.environ, "RUN": f"{folder}/run"})
     if result.returncode:
         sys.exit(f"FAIL: random programs: {(result.stdout + result.stderr).decode()[-2000:]}")
 
@@ -108,7 +110,8 @@ with tempfile.TemporaryDirectory() as WORK, concurrent.futures.ThreadPoolExecuto
     own = dict(zip(OWN, pool.map(lambda name: translate(name, content(f"{BUILD}/{name}.f90"), f"{WORK}/{name}"), OWN)))
     first = random.randrange(10**6)
     list(pool.map(compare, names))
-    test_random_programs(first)
+    build_generator()
+    list(pool.map(test_random_programs, range(first, first + RANDOM, TOGETHER)))
     for name in OWN:
         again = chain(f"{WORK}/fortran_to_a2", content(f"{BUILD}/{name}.f90") + LIBRARY)
         if again.stdout != own[name]:

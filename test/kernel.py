@@ -27,11 +27,12 @@ def run(program, text):
 assembly = subprocess.run(["make", "-s", "-C", FORTOS, "--no-print-directory", "--eval", "list-hardware:;@echo $(HARDWARE)", "list-hardware"],
                           capture_output=True, text=True, check=True, env={k: v for k, v in os.environ.items() if not k.startswith("MAKE")})
 hardware = [f"{FORTOS}/{path}" for path in assembly.stdout.split()]
-status, text, message = run(f"{BUILD}/fortran_to_a2", content(f"{CHAIN}/kernel.f90", f"{FORTRT}/fortrt_strings.f90", f"{FORTRT}/fortrt_stop.f90"))
+library = f"{SOURCE}/fortran/library"
+files = content(f"{library}/files.txt").decode().split()
+status, text, message = run(f"{BUILD}/fortran_to_a2", content(f"{CHAIN}/kernel.f90", *[f"{FORTRT}/{name}" for name in files]))
 if status:
     sys.exit(f"FAIL: kernel: ffc: {message}")
-library = f"{SOURCE}/fortran/library"
-status, program, message = run(f"{CHAIN}/a2", content(f"{SOURCE}/program_start.a2", f"{library}/memory.a2") + text +
+status, program, message = run(f"{CHAIN}/a2", content(f"{SOURCE}/program_start.a2", f"{library}/memory.a2", f"{library}/system_call_x86_64.a2") + text +
                                content(f"{library}/for_assembly.a2", *hardware))
 if status:
     sys.exit(f"FAIL: kernel: a2: {message}")

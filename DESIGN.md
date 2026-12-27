@@ -34,7 +34,7 @@ machine code   LLVM IR text   WebAssembly
 | Output | Written by | Purpose |
 |---|---|---|
 | machine code for x86-64, later AArch64 and RISC-V, with executable file | ffc itself | FortOS, fast builds during development, no other program needed |
-| LLVM IR as text | ffc itself, one file | read by LLVM for optimised code, GPUs and all its processors, also by [LIRIC](https://github.com/krystophny/liric) |
+| LLVM IR as text | ffc itself, one file | read by LLVM for the last part of the speed, GPUs and all its processors, also by [LIRIC](https://github.com/krystophny/liric) |
 | WebAssembly | ffc itself | browser, without Emscripten. LLVM as second path |
 
 LLVM IR text is the only connection to foreign code generators. ffc starts them as programs and
@@ -73,10 +73,34 @@ folder that the caller names. Without a folder it translates everything. Files a
   uses it as a second front end. Volatile and atomic access, assembly in the source and jumps to computed
   addresses are added only when a program needs them.
 
-ffc performs the optimisations that need Fortran knowledge: elementwise expressions in one loop,
-no temporary array unless source and target overlap, calls with known interface. Everything
-else is left to LLVM. The own machine code output only assigns registers and is not an
-optimising compiler.
+## Two speeds
+
+Time from an edit to the running program comes first. It has to approach what reading the source and writing the
+result cost on the machine. ffc optimises on request, without any other program, and leaves the last part to LLVM.
+
+| Way | Work | Compared with |
+|---|---|---|
+| development, the default | one pass over the tree and one over the IR, machine code written directly into the file or into memory. No text of assembly in between, no assembler, no linker | LIRIC, TinyCC |
+| optimised, by ffc | the passes below | gfortran `-O2` |
+| optimised, by LLVM | LLVM IR as text | Flang `-O3` |
+
+For the first way:
+
+- Only what changed is translated again: one procedure, kept under its hash. Its code replaces the old one in the finished program, so there is no link step.
+- Procedures are translated in parallel, since each needs only the interfaces of others.
+- The runtime library is translated once and used as machine code. Programs do not read its source.
+- Each stage has a time limit per line in the tests. Exceeding it is a failure like a wrong result.
+
+For the second way, on the IR with the variables of a procedure as values (SSA form), in the order of measured gain:
+
+1. Elementwise expressions in one loop, no temporary array unless source and target overlap, calls with known interface. These need knowledge of Fortran and are always on.
+2. Variables in registers, chosen over the whole procedure.
+3. Small procedures copied to the place of the call, constant and repeated expressions calculated once.
+4. Calculations moved out of loops, addresses of array elements by addition instead of multiplication.
+5. Vector instructions for loops whose iterations are independent by the language or by the checks.
+
+What costs far more effort than it gains stays with LLVM: reordering of loop nests, scheduling for single processors, vectors for irregular loops, GPUs.
+Every program works without LLVM. The passes are separate from the first way and cost it nothing.
 
 ## One mechanism for each difficult area
 
@@ -157,10 +181,11 @@ Compared with the current releases of gfortran, Flang and LFortran:
 | language | at least as many correct results as the better of Flang and LFortran in the test collections of gfortran, LFortran and Flang, and all invalid programs rejected that both reject |
 | programs | LAPACK, FFTW interface, fpm, stdlib, our own codes give the reference results |
 | speed of programs | with LLVM, geometric mean over a public benchmark set at most 1.1 times the time of Flang `-O3` |
-| speed of the compiler | without LLVM, faster than LFortran's fastest path |
+| speed of the compiler | development way: an edit in one procedure runs in less time than with every other Fortran compiler, and the whole program is translated faster than by LIRIC from finished IR |
+| speed of programs without LLVM | geometric mean at most 1.25 times the time of LLVM with the same source |
 | WebAssembly | FortUI and FortShell run in the browser, now built with LFortran |
 | parallel | OpenMP and `do concurrent` on threads and NVIDIA GPUs, images |
 | use | errors with place and reason, debug information, `--json` |
 
 Unlike the others, ffc translates the whole language without any C or C++ program and can be built from machine code.
-Optimised code and GPUs need LLVM. OpenMP threads do not. Several images need a library for PRIF.
+GPUs need LLVM. Optimised code and OpenMP threads do not. Several images need a library for PRIF.

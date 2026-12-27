@@ -1,36 +1,56 @@
 # Fortran mode
 
-`fortran_to_a2` translates a whole Fortran program to the [intermediate representation](ir.md) and from there to the language of A2. It knows
-[Core](https://github.com/lazy-fortran/standard/blob/main/docs/core.md), in which ffc itself is written, and rejects everything else with its line.
+`fortran_to_a2` translates a whole Fortran program to the [intermediate representation](ir.md) and from there to the language of A2. What it does not
+know yet it rejects with the line.
 
-```text
-cat program.f90 fortrt_strings.f90 fortrt_stop.f90 | fortran_to_a2 > program.a2
-cat program_start.a2 library/memory.a2 program.a2 | a2 > program
+```sh
+cat program.f90 $(sed 's|^|fortrt/src/|' src/fortran/library/files.txt) | fortran_to_a2 > program.a2
+cat src/program_start.a2 src/fortran/library/{memory,system_call_x86_64}.a2 program.a2 | a2 > program
 ```
 
 [FortFront](https://github.com/lazy-fortran/fortfront) reads the source and finds all names, types and errors.
-[fortrt](https://github.com/lazy-fortran/fortrt) is the runtime library, translated with each program.
+[fortrt](https://github.com/lazy-fortran/fortrt) is the runtime library, translated with each program. Procedures that
+the program does not use are left out.
 
 | File | Content |
 |---|---|
 | [fortran_layout](../src/fortran/fortran_layout.f90) | sizes, places of components, names in the output, initial values |
 | [assembly_calls](../src/fortran/assembly_calls.f90) | procedures that are not in the program: assembly of FortOS |
 | [fortran_values](../src/fortran/fortran_values.f90) | expressions, addresses, calls |
-| [fortran_output](../src/fortran/fortran_output.f90) | procedures, statements, memory of allocatable arrays |
+| [fortran_types](../src/fortran/fortran_types.f90) | tables of types, copies and release of their components |
+| [fortran_transfer](../src/fortran/fortran_transfer.f90) | input and output: calls of the runtime library |
+| [fortran_output](../src/fortran/fortran_output.f90) | procedures, statements, memory of allocatable variables |
+| [used_procedures](../src/used_procedures.f90) | leaves out procedures and data that nothing uses |
+
+## State
+
+| Area | Works | Rejected |
+|---|---|---|
+| Types | integers and logicals to 8 bytes, reals and complex numbers of 4 and 8 bytes, texts, derived types with components of any kind | reals of 10 and 16 bytes, integers of 16 bytes |
+| Arrays | sections, expressions, masks, `sum`, `maxloc`, `matmul`, `dot_product` and so on, `where`, `forall`, `allocatable`, pointers, assumed rank | `reshape`, `transpose`, `spread`, `pack`, `unpack`, `cshift`, `eoshift` |
+| Procedures | generic names, operators, `optional`, procedure pointers, internal procedures as arguments, classes, `select type` | `final`, statement functions, `entry`, several return labels |
+| Input and output | formats, lists, files, internal units, `inquire`, `iostat` | `namelist`, asynchronous transfer |
+| Functions | those for bits and texts, `sqrt`, `abs`, `min`, `max`, `merge`, `transfer` of single values | `sin`, `exp` and other mathematical ones, real powers, `nint`, `floor`, `mod` of reals, time, random numbers, command line |
+| Older features | labels, computed `goto`, arithmetic `if`, `data` | `common`, `equivalence`, `block data` |
+| Parallel | `do concurrent` in one thread | images, coarrays, OpenMP |
+
+An index outside of its array is not noticed yet.
 
 ## Representation
 
 | Object | In memory and as argument |
 |---|---|
-| `integer`, `logical` | 1 to 8 bytes. As argument with `intent(in)` its value, otherwise its address. An external procedure always gets the address |
+| `integer`, `logical`, `real` | 1 to 8 bytes. As argument with `intent(in)` its value, otherwise its address. An external procedure always gets the address |
 | `character` | its bytes. As argument its address and its length |
 | derived type | components in their order, each at a multiple of its size. As argument its address |
-| array of constant size | its elements |
-| `allocatable` array, dummy array | a descriptor of 40 bytes: address of the first element or 0, address of the element with index 0, first index, number of elements, distance between two elements |
+| array of constant size | its elements. As argument the address of the first one |
+| `allocatable`, `pointer`, class, array `(:)` | the descriptor of `ISO_Fortran_binding.h`: address, bytes of an element, version, rank, then for each dimension first index, number of elements and distance in bytes. For a class the address of the table of the type follows |
+| table of a type | bytes, table of the parent, procedures for copy and release, initial value, procedures bound to the type |
+| procedure as argument or pointer | its address and the address of the variables of the procedure around it |
 
 A procedure that is called and not in the program is assembly of FortOS with the label `x_NAME`. For each one the output has a procedure that passes the arguments in the
 form of F1. Such programs also need [for_assembly.a2](../src/fortran/library/for_assembly.a2). `make test-kernel` translates the kernel of FortOS like this. The kernel then
 builds the whole chain and itself from the seed with the same bytes as on Linux.
 
-`make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
+`make test-programs` compares the collection of FortFront with gfortran and fails for a wrong result. `make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
 by gfortran.

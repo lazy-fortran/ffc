@@ -1,40 +1,98 @@
 ! Where Fortran objects stand in memory: sizes, places of components, names in the output and initial values.
 !
-! symbol%place is the size of a derived type, the distance of a component from the beginning of its type, the name in the output
-! of a procedure or saved variable, the place of a local variable, and the first parameter that belongs to a dummy argument.
+! symbol%place is the size of a derived type, the distance of a component from the beginning of its type, and the name in the output
+! of a procedure or of data. Where a variable of a procedure stands is in object, set by fortran_output.
 module fortran_layout
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_text, put_byte_to
   use names, only: enter_name, put_name
-  use fortran_tokens, only: spelling, token
+  use fortran_tokens, only: spelling, token, source_text, statement_of
   use messages, only: reject
-  use tree, only: node, e_literal, e_name, e_constructor
-  use symbols, only: symbol, symbols_used, types, scope, entry, b_integer, b_logical, b_character, b_derived, s_type, &
-                     s_constant, s_variable, s_subroutine, s_function, intent_in
+  use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_parentheses, e_complex, e_implied_do, e_typed, e_name, &
+                  e_named, e_structure
+  use expressions, only: op_subtract
+  use rule_numbers, only: r_explicit_shape_spec, r_language_binding_spec
+  use symbols, only: symbol, symbols_used, types, scope, entry, b_integer, b_logical, b_character, b_derived, b_real, &
+                     b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
+                     s_component, s_program, intent_in, a_explicit, a_assumed_size, is_procedure_kind
   use constant_values, only: find_value, get_character
-  use ir, only: t_i8, t_i16, t_i32, t_i64
+  use expression_types, only: list_components
+  use real_numbers, only: read_decimal, real_of_integer, real_to_single
+  use ir, only: t_i8, t_i16, t_i32, t_i64, t_f32, t_f64
   use data_image, only: open_image, put_byte_in_image, write_image
   implicit none
   private
-  public :: lay_out_types, name_symbols, bytes_of, alignment_of, ir_type, variable_bytes, is_by_value, parameter_count, &
-            has_allocatable, has_start, write_start, write_template, write_literal, write_message, new_name, d_address, &
-                d_origin, d_lower, &
-            d_extent, d_stride, descriptor_bytes
+  public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_internal, &
+            passing_of, result_form, parameter_count, has_allocatable, has_start, write_start, write_literal, write_message, &
+            write_format, new_name, name_of_text, &
+            find_bounds_of, put_components_image, find_procedure
+  public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
+  public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
+  public :: c_name
+  public :: object_record, object, h_none, h_data, h_local, h_parameter, h_indirect, h_value, closure_bytes, is_box, is_text
 
-  ! The descriptor of an array: address of the first element, 0 if not allocated. Address of the element with the index 0,
-  ! whether there is one or not. Then for each dimension the first index, the number of elements and the distance between two of
-  ! them.
-  integer, parameter :: d_address = 0, d_origin = 8, d_lower = 16, d_extent = 24, d_stride = 32
-  integer, parameter :: descriptor_bytes = 40
+  ! A box is the descriptor of an array, allocatable variable, pointer or class object, as in ISO_Fortran_binding.h: address, bytes of
+  ! an element, version, rank, and for each dimension the first index, the number of elements and the distance between two of them
+  ! in bytes. For class the address of the table of the type stands behind them.
+  integer, parameter :: d_address = 0, d_length = 8, d_version = 16, d_rank = 20, d_dimension = 24
+  integer, parameter :: d_lower = 0, d_extent = 8, d_stride = 16             ! in a dimension
+  integer(int64), parameter :: closure_bytes = 16    ! a procedure as value: its address, variables of the procedure around it
 
+  integer, parameter :: limit = 200                  ! components of a type
+
+  integer, parameter :: h_none = 0
+  integer, parameter :: h_data = 1                   ! place = name
+  integer, parameter :: h_local = 2                  ! in the local memory
+  integer, parameter :: h_value = 3                  ! a parameter with its value
+  integer, parameter :: h_parameter = 4              ! a parameter with its address
+  integer, parameter :: h_indirect = 5               ! its address is in the local memory
+
+  ! How an argument is passed or a result is given back. Beyond f_value the caller supplies memory for the result
+  integer, parameter :: f_none = 0, f_value = 1, f_address = 2
+  integer, parameter :: f_box = 3                    ! the address of a box
+  integer, parameter :: f_text = 4                   ! address and length
+  integer, parameter :: f_raw = 5, f_raw_text = 6    ! the address of the first element, for texts also the length
+  integer, parameter :: f_closure = 7
+
+  type :: object_record
+    integer :: home
+    integer :: unit                                  ! scope of the procedure with this local memory
+    integer(int64) :: place
+    integer(int64) :: offset                         ! in data
+    integer(int64) :: length                         ! place of the length of a text in the local memory, -1: not there
+    integer(int64) :: lower                          ! place of the lower bounds of an assumed-shape array, -1: they are 1
+    logical :: is_box                                ! the object is found through a box, which is what stands at the home
+  end type object_record
+  type(object_record), allocatable :: object(:)      ! for each symbol
+
+  integer, allocatable :: c_name(:)                  ! for each symbol: of a procedure with bind(c), otherwise 0
   type(buffer) :: long_name
   integer :: own_names                               ! so far
 
 contains
 
-  function ir_type(type) result(t)                   ! of an integer or logical value
+  subroutine open_objects()
+    integer :: s
+    allocate (object(symbols_used))
+    do s = 1, symbols_used
+      object(s)%home = h_none
+      object(s)%unit = 0
+      object(s)%place = 0
+      object(s)%offset = 0
+      object(s)%length = -1
+      object(s)%lower = -1
+      object(s)%is_box = is_box(s)
+    end do
+  end subroutine open_objects
+
+  function ir_type(type) result(t)                   ! of an integer, logical or real value, of a part of a complex one
     integer, intent(in) :: type
     integer :: t
+    if (types(type)%base == b_real .or. types(type)%base == b_complex) then
+      t = t_f64
+      if (types(type)%kind == 4) t = t_f32
+      return
+    end if
     select case (types(type)%kind)
     case (1)
       t = t_i8
@@ -47,14 +105,25 @@ contains
     end select
   end function ir_type
 
-  function bytes_of(type) result(bytes)              ! of one value
+  function is_value_type(type) result(answer)        ! one register holds a value
+    integer, intent(in) :: type
+    logical :: answer
+    answer = types(type)%base == b_integer .or. types(type)%base == b_logical .or. types(type)%base == b_real
+  end function is_value_type
+
+  function bytes_of(type) result(bytes)              ! of one value. -1 and below: a text whose length is not constant
     integer, intent(in) :: type
     integer(int64) :: bytes
     select case (types(type)%base)
     case (b_character)
       bytes = types(type)%length
+      if (bytes > 0) bytes = bytes*types(type)%kind
     case (b_derived)
       bytes = symbol(types(type)%symbol)%place
+    case (b_complex)
+      bytes = 2*types(type)%kind
+    case (b_any, b_nothing)
+      bytes = 0
     case default
       bytes = types(type)%kind
     end select
@@ -65,53 +134,173 @@ contains
     integer :: alignment
     alignment = 8
     if (types(type)%base == b_character) alignment = 1
-    if (types(type)%base == b_integer .or. types(type)%base == b_logical) alignment = types(type)%kind
+    if (is_value_type(type) .or. types(type)%base == b_complex) alignment = min(types(type)%kind, 8)
   end function alignment_of
 
-  function variable_bytes(s) result(bytes)
+  function box_bytes(rank, is_class) result(bytes)
+    integer, intent(in) :: rank
+    logical, intent(in) :: is_class
+    integer(int64) :: bytes
+    bytes = dimension_place(rank + 1, 0)
+    if (is_class) bytes = bytes + 8
+  end function box_bytes
+
+  function dimension_place(dimension, field) result(place)
+    integer, intent(in) :: dimension, field
+    integer :: place
+    place = d_dimension + 24*(dimension - 1) + field
+  end function dimension_place
+
+  ! Allocatable, pointer, class, or an array whose bounds are only known when the program runs
+  function is_box(s) result(answer)
+    integer, intent(in) :: s
+    logical :: answer
+    answer = .false.
+    if (symbol(s)%kind /= s_variable .and. symbol(s)%kind /= s_component .and. symbol(s)%kind /= s_constant) return
+    if (symbol(s)%is_procedure) return
+    answer = symbol(s)%is_allocatable .or. symbol(s)%is_pointer
+    if (symbol(s)%rank /= 0 .and. symbol(s)%elements < 0) answer = .true.
+    if (symbol(s)%type > 0) then
+      if (types(symbol(s)%type)%is_class .or. types(symbol(s)%type)%base == b_any) answer = .true.
+      if (symbol(s)%rank /= 0 .and. types(symbol(s)%type)%length < 0) answer = .true.
+    end if
+  end function is_box
+
+  function variable_bytes(s) result(bytes)           ! of what stands at the home of the object
     integer, intent(in) :: s
     integer(int64) :: bytes
-    bytes = descriptor_bytes
-    if (.not. symbol(s)%is_allocatable) bytes = symbol(s)%elements*bytes_of(symbol(s)%type)
+    if (symbol(s)%is_procedure) then
+      bytes = closure_bytes
+    else if (is_box(s)) then
+      bytes = box_bytes(symbol(s)%rank, types(symbol(s)%type)%is_class)
+    else
+      bytes = symbol(s)%elements*max(bytes_of(symbol(s)%type), 0_int64)
+    end if
   end function variable_bytes
 
   subroutine lay_out_types()                         ! a type is declared before it is used in another one
-    integer :: s, e, alignment
+    integer :: s, c, e, alignment
     integer(int64) :: top
     do s = 1, symbols_used
-      if (symbol(s)%kind /= s_type) cycle
+      if (symbol(s)%kind /= s_type .or. symbol(s)%inner == 0) cycle
       top = 0
+      if (symbol(s)%token == 0) top = 8              ! c_ptr
       e = scope(symbol(s)%inner)%first
       do while (e /= 0)
-        alignment = 8
-        if (.not. symbol(entry(e)%symbol)%is_allocatable) alignment = alignment_of(symbol(entry(e)%symbol)%type)
-        top = alignment*((top + alignment - 1)/alignment)
-        symbol(entry(e)%symbol)%place = top
-        top = top + variable_bytes(entry(e)%symbol)
+        c = entry(e)%symbol
+        if (symbol(c)%kind == s_component) then
+          alignment = 8
+          if (.not. is_box(c) .and. .not. symbol(c)%is_procedure) alignment = alignment_of(symbol(c)%type)
+          top = alignment*((top + alignment - 1)/alignment)
+          symbol(c)%place = top
+          top = top + variable_bytes(c)
+        end if
         e = entry(e)%next
       end do
       symbol(s)%place = 8*((top + 7)/8)
+      if (symbol(s)%is_fixed) symbol(s)%place = 8    ! the number of an enumerator
     end do
   end subroutine lay_out_types
 
-  ! ------ Procedures and arguments
+  ! The bounds of dimension k of an array that is no box
+  subroutine find_bounds_of(s, k, lower, extent)
+    integer, intent(in) :: s, k
+    integer(int64), intent(out) :: lower, extent
+    integer :: n, bound, i
+    logical :: is_known
+    integer(int64) :: upper
+    lower = symbol(s)%lower
+    extent = symbol(s)%elements
+    if (symbol(s)%rank <= 1 .and. symbol(s)%shape /= a_explicit) return
+    if (symbol(s)%bounds == 0) return
+    n = node(symbol(s)%bounds)%child
+    i = 0
+    do while (n > 0)
+      if (node(n)%kind /= 0) i = i + 1
+      if (i == k .and. node(n)%kind /= 0) exit
+      n = node(n)%next
+    end do
+    if (n == 0) return
+    if (node(n)%kind /= r_explicit_shape_spec) return
+    lower = 1
+    bound = node(n)%child
+    if (node(bound)%next > 0) then
+      call find_value(node(bound)%child, lower, is_known)
+      bound = node(bound)%next
+    end if
+    call find_value(node(bound)%child, upper, is_known)
+    extent = max(upper - lower + 1, 0_int64)
+  end subroutine find_bounds_of
 
-  ! Such an argument is passed as a value. A procedure outside of modules gets addresses, because callers need not know its
-  ! interface
-  function is_by_value(s) result(answer)             ! a dummy argument
+  ! ------ Arguments
+
+  ! Callers of a procedure that they know pass single values of arguments that it cannot change. is_known: such a caller
+  function passing_of(s, is_known) result(form)
+    integer, intent(in) :: s                         ! a dummy argument
+    logical, intent(in) :: is_known
+    integer :: form
+    logical :: is_plain
+    is_plain = .not. symbol(s)%is_allocatable .and. .not. symbol(s)%is_pointer .and. &
+               (symbol(s)%shape == a_explicit .or. symbol(s)%shape == a_assumed_size)
+    form = f_address
+    if (is_procedure_kind(s) .or. symbol(s)%is_procedure) then
+      form = f_closure
+    else if (symbol(s)%type == 0) then
+      form = f_none
+    else if (symbol(s)%rank > 0 .and. is_plain .and. .not. types(symbol(s)%type)%is_class) then
+      form = f_raw
+      if (is_text(s)) form = f_raw_text
+    else if (is_box(s)) then
+      form = f_box
+    else if (is_text(s)) then
+      form = f_text
+    else if (is_value_type(symbol(s)%type) .and. .not. symbol(s)%is_optional) then
+      if (symbol(s)%is_value) form = f_value
+      if (is_known .and. symbol(s)%intent == intent_in .and. .not. symbol(s)%is_target) form = f_value
+    end if
+  end function passing_of
+
+  function is_text(s) result(answer)
     integer, intent(in) :: s
     logical :: answer
-    answer = symbol(s)%intent == intent_in .and. symbol(s)%rank == 0
-    if (types(symbol(s)%type)%base /= b_integer .and. types(symbol(s)%type)%base /= b_logical) answer = .false.
-    if (symbol(scope(symbol(s)%scope)%owner)%is_external) answer = .false.
-  end function is_by_value
+    answer = .false.
+    if (is_procedure_kind(s) .or. symbol(s)%is_procedure) return
+    if (symbol(s)%type > 0) answer = types(symbol(s)%type)%base == b_character
+  end function is_text
 
-  function parameter_count(s) result(count)          ! for a dummy argument. A text needs length and address
+  function parameter_count(s) result(count)          ! for a dummy argument
     integer, intent(in) :: s
-    integer :: count
+    integer :: count, form
     count = 1
-    if (types(symbol(s)%type)%base == b_character .and. symbol(s)%rank == 0) count = 2
+    form = passing_of(s, .true.)
+    if (form == f_text .or. form == f_raw_text) count = 2
+    if (form == f_none) count = 0
   end function parameter_count
+
+  function result_form(s) result(form)               ! of a procedure: f_none, f_value, f_address or f_box
+    integer, intent(in) :: s
+    integer :: form, r
+    form = f_none
+    if (symbol(s)%type == 0) return
+    form = f_box
+    r = symbol(s)%result
+    if (r > 0) then
+      if (is_box(r) .or. symbol(r)%rank > 0) return
+    end if
+    if (types(symbol(s)%type)%base == b_character) return
+    form = f_address
+    if (is_value_type(symbol(s)%type)) form = f_value
+  end function result_form
+
+  function is_internal(s) result(answer)             ! a procedure within another one, whose variables it can use
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: owner
+    answer = .false.
+    if (symbol(s)%is_external .or. .not. is_procedure_kind(s)) return
+    owner = scope(symbol(s)%scope)%owner
+    if (owner > 0) answer = is_procedure_kind(owner) .or. symbol(owner)%kind == s_program
+  end function is_internal
 
   ! ------ Names in the output: module.procedure. A program begins with the procedure start
 
@@ -120,25 +309,96 @@ contains
     logical :: is_data
     call open_buffer(long_name, 300)
     own_names = 0
+    call find_c_names()
+    call find_late_bounds()
     do s = 1, symbols_used
       if (symbol(s)%token == 0) cycle
       is_data = symbol(s)%argument == 0 .and. (symbol(s)%kind == s_variable .and. symbol(s)%is_saved .or. &
-                                               symbol(s)%kind == s_constant .and. (symbol(s)%rank > 0 .or. is_text(s)))
+                                               symbol(s)%kind == s_constant .and. .not. symbol(s)%is_known)
       if (.not. is_data .and. symbol(s)%kind /= s_subroutine .and. symbol(s)%kind /= s_function) cycle
       long_name%length = 0
-      if (symbol(s)%is_external) call put_text(long_name, '.')          ! no name in assembly begins like this
-      if (.not. symbol(s)%is_external) call put_owner(symbol(s)%scope)
+      if (c_name(s) /= 0) then
+        call put_text(long_name, '.')
+        call put_name(long_name, spelling, c_name(s))
+        call close_name(symbol(s)%place)
+        cycle
+      end if
+      if (symbol(s)%is_external .and. .not. is_data) then
+        call put_text(long_name, '.')                ! no name in assembly begins like this
+      else
+        call put_owner(symbol(s)%scope)
+      end if
       call put_name(long_name, spelling, symbol(s)%name)
+      if (scope(symbol(s)%scope)%is_block .and. is_data) then    ! several blocks can have the same names
+        call put_text(long_name, '.')
+        call put_digits(symbol(s)%scope)
+      end if
       call close_name(symbol(s)%place)
+      if (.not. is_data .and. symbol(s)%kind /= s_constant) call share_name(s)
     end do
   end subroutine name_symbols
 
-  function is_text(s) result(answer)
+  subroutine find_c_names()                          ! bind(c), bind(c, name = 'x'): a procedure has the same name everywhere
+    integer :: n, s, at, byte
+    allocate (c_name(symbols_used))
+    do s = 1, symbols_used
+      c_name(s) = 0
+    end do
+    do n = 1, nodes
+      if (node(n)%kind /= r_language_binding_spec) cycle
+      do s = 1, symbols_used
+        if (.not. is_procedure_kind(s) .or. symbol(s)%token == 0) cycle
+        if (statement_of(symbol(s)%token) /= statement_of(node(n)%token)) cycle
+        c_name(s) = symbol(s)%name
+        if (node(n)%child == 0) cycle
+        if (node(node(n)%child)%kind /= e_literal) call reject(node(n)%token, 'name for C not supported here')
+        long_name%length = 0
+        at = 0
+        do
+          call get_character(node(node(n)%child)%token, at, byte)
+          if (at == 0) exit
+          call put_byte_to(long_name, byte)
+        end do
+        call enter_name(spelling, long_name%c(1:long_name%length), c_name(s))
+      end do
+    end do
+  end subroutine find_c_names
+
+  subroutine find_late_bounds()                      ! real :: x(product([2, 3])) in the main program: made when it starts
+    integer :: s, owner
+    do s = 1, symbols_used
+      if (symbol(s)%kind /= s_variable .or. .not. symbol(s)%is_saved) cycle
+      if (symbol(s)%rank < 1 .or. symbol(s)%elements >= 0 .or. symbol(s)%is_allocatable .or. symbol(s)%is_pointer) cycle
+      owner = scope(symbol(s)%scope)%owner
+      if (owner > 0) then
+        if (symbol(owner)%kind == s_program .and. symbol(s)%start == 0) then
+          symbol(s)%is_saved = .false.
+          cycle
+        end if
+      end if
+      call reject(symbol(s)%token, 'bounds not supported here')
+    end do
+  end subroutine find_late_bounds
+
+  subroutine share_name(s)                           ! the body of a module procedure in a submodule has the name of the interface
     integer, intent(in) :: s
+    integer :: owner, i
+    owner = scope(symbol(s)%scope)%owner
+    if (owner == 0) return
+    if (symbol(owner)%kind /= s_module) return
+    if (symbol(owner)%parent == 0) return
+    do i = 1, s - 1
+      if (symbol(i)%name == symbol(s)%name .and. symbol(i)%is_module_procedure .and. is_procedure_kind(i)) then
+        if (is_ancestor(scope(symbol(i)%scope)%owner, owner)) symbol(s)%place = symbol(i)%place
+      end if
+    end do
+  end subroutine share_name
+
+  function is_ancestor(module, submodule) result(answer)         ! or another submodule of the same module
+    integer, intent(in) :: module, submodule
     logical :: answer
-    answer = .false.
-    if (symbol(s)%type > 0) answer = types(symbol(s)%type)%base == b_character
-  end function is_text
+    answer = module == symbol(submodule)%parent .or. symbol(module)%parent == symbol(submodule)%parent
+  end function is_ancestor
 
   recursive subroutine put_owner(place)
     integer, intent(in) :: place
@@ -150,6 +410,16 @@ contains
     call put_text(long_name, '.')
   end subroutine put_owner
 
+  subroutine put_digits(number)
+    integer, intent(in) :: number
+    integer :: digits
+    digits = number
+    do while (digits > 0)
+      call put_byte_to(long_name, 48 + mod(digits, 10))
+      digits = digits/10
+    end do
+  end subroutine put_digits
+
   subroutine close_name(name)
     integer(int64), intent(out) :: name
     integer :: n
@@ -160,30 +430,82 @@ contains
   subroutine new_name(name)                          ! data without a name in the program
     integer, intent(out) :: name
     integer(int64) :: long
-    integer :: digits
     own_names = own_names + 1
     long_name%length = 0
     call put_text(long_name, '.')
-    digits = own_names
-    do while (digits > 0)
-      call put_byte_to(long_name, 48 + mod(digits, 10))
-      digits = digits/10
-    end do
+    call put_digits(own_names)
     call close_name(long)
     name = int(long)
   end subroutine new_name
 
+  subroutine name_of_text(prefix, name, number, place)           ! prefix, a name of the program, a number if it is not 0
+    character(len=*), intent(in) :: prefix
+    integer, intent(in) :: name, number
+    integer, intent(out) :: place
+    integer(int64) :: long
+    long_name%length = 0
+    call put_text(long_name, prefix)
+    call put_name(long_name, spelling, name)
+    if (number > 0) call put_text(long_name, '.')
+    if (number > 0) call put_digits(number)
+    call close_name(long)
+    place = int(long)
+  end subroutine name_of_text
+
+  ! A procedure of the runtime library by its name and what is written behind it: sin and _r8. 0: none
+  subroutine find_procedure(name, suffix, s)
+    integer, intent(in) :: name
+    character(len=*), intent(in) :: suffix
+    integer, intent(out) :: s
+    integer(int64) :: long
+    integer :: i
+    long_name%length = 0
+    call put_name(long_name, spelling, name)
+    call put_text(long_name, suffix)
+    call close_name(long)
+    do i = symbols_used, 1, -1                       ! the library stands behind the program
+      if (symbol(i)%name == int(long) .and. is_procedure_kind(i)) then
+        s = i
+        if (.not. symbol(i)%is_external .and. is_in_library(i)) return
+      end if
+    end do
+    s = 0
+  end subroutine find_procedure
+
+  function is_in_library(s) result(answer)           ! in a module fortrt_...
+    integer, intent(in) :: s
+    logical :: answer
+    character(len=7), parameter :: beginning = 'fortrt_'
+    integer :: owner, first, i
+    answer = .false.
+    owner = scope(symbol(s)%scope)%owner
+    if (owner == 0) return
+    if (symbol(owner)%kind /= s_module) return
+    first = spelling%first(symbol(owner)%name)
+    if (spelling%first(symbol(owner)%name + 1) - first < len(beginning)) return
+    do i = 1, len(beginning)
+      if (spelling%text%c(first + i - 1) /= beginning(i:i)) return
+    end do
+    answer = .true.
+  end function is_in_library
+
   ! ------ Initial values
 
-  function has_allocatable(type) result(answer)
+  recursive function has_allocatable(type) result(answer)
     integer, intent(in) :: type
     logical :: answer
-    integer :: e
+    integer :: e, s
     answer = .false.
     if (types(type)%base /= b_derived) return
+    if (symbol(types(type)%symbol)%inner == 0) return
     e = scope(symbol(types(type)%symbol)%inner)%first
     do while (e /= 0)
-      if (symbol(entry(e)%symbol)%is_allocatable) answer = .true.
+      s = entry(e)%symbol
+      if (symbol(s)%kind == s_component .and. .not. symbol(s)%is_procedure) then
+        if (symbol(s)%is_allocatable) answer = .true.
+        if (.not. symbol(s)%is_pointer .and. .not. answer) answer = has_allocatable(symbol(s)%type)
+      end if
+      if (answer) return
       e = entry(e)%next
     end do
   end function has_allocatable
@@ -194,75 +516,261 @@ contains
     integer :: e, s
     answer = .false.
     if (types(type)%base /= b_derived) return
+    if (symbol(types(type)%symbol)%inner == 0) return
     e = scope(symbol(types(type)%symbol)%inner)%first
     do while (e /= 0)
       s = entry(e)%symbol
-      if (symbol(s)%start > 0 .or. symbol(s)%is_allocatable) answer = .true.
-      if (has_start(symbol(s)%type)) answer = .true.
+      if (symbol(s)%kind == s_component) then
+        if (symbol(s)%start > 0 .or. symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure) answer = .true.
+        if (.not. answer) answer = has_start(symbol(s)%type)
+      end if
+      if (answer) return
       e = entry(e)%next
     end do
   end function has_start
 
-  subroutine write_start(s)                          ! the data of a saved variable or constant array
+  ! The bytes of such a value are known now. Other values are calculated when the program starts
+  recursive subroutine find_simple_start(n, type, answer)          ! can the value stand in the data?
+    integer, intent(in) :: n, type                   ! the value, the type of the variable
+    logical, intent(out) :: answer
+    integer :: a, base
+    integer(int64) :: value
+    base = types(type)%base
+    answer = .false.
+    select case (node(n)%kind)
+    case (e_constructor)
+      a = node(n)%child
+      do while (a > 0)
+        answer = node(a)%rank == 0 .and. node(a)%kind /= e_typed .and. node(a)%kind /= e_implied_do
+        if (.not. answer) return
+        call find_simple_start(a, type, answer)
+        if (.not. answer) return
+        a = node(a)%next
+      end do
+      answer = .true.
+    case default
+      if (node(n)%rank > 0) return
+      select case (base)
+      case (b_integer, b_logical)
+        call find_value(n, value, answer)
+        if (types(node(n)%type)%base /= base) answer = .false.
+      case (b_real)
+        call find_plain_real(n, answer)
+      case (b_complex)
+        if (node(n)%kind == e_complex) call find_plain_real(node(n)%child, answer)
+        if (answer) call find_plain_real(node(node(n)%child)%next, answer)
+      case (b_character)
+        answer = node(n)%kind == e_literal .and. types(type)%kind == 1 .and. types(type)%length >= 0
+        if (answer) answer = types(node(n)%type)%base == b_character
+      case (b_derived)
+        call find_simple_structure(structure_of(n), type, answer)
+      end select
+    end select
+  end subroutine find_simple_start
+
+  recursive function structure_of(n) result(value)   ! the constructor behind the name of a constant
+    integer, intent(in) :: n
+    integer :: value
+    value = n
+    if (node(n)%kind /= e_name) return
+    if (symbol(node(n)%symbol)%kind /= s_constant .or. symbol(node(n)%symbol)%start == 0) return
+    value = structure_of(symbol(node(n)%symbol)%start)
+  end function structure_of
+
+  recursive subroutine find_simple_structure(n, type, answer)
+    integer, intent(in) :: n, type
+    logical, intent(out) :: answer
+    integer :: component(limit)
+    integer :: count, i, s, value
+    answer = .false.
+    if (node(n)%kind /= e_structure) return
+    s = types(type)%symbol
+    if (node(n)%symbol /= s .or. symbol(s)%parent > 0 .or. symbol(s)%is_fixed) return
+    count = 0
+    call list_components(s, component, count)
+    do i = 1, count
+      s = component(i)
+      value = value_of_component(n, s, i)
+      if (value == 0) then
+        answer = .true.
+      else if (is_box(s) .or. symbol(s)%is_procedure) then
+        answer = types(node(value)%type)%base == b_nothing
+      else
+        answer = symbol(s)%rank == 0 .or. node(value)%rank == 0 .or. node(value)%kind == e_constructor
+        if (answer) call find_simple_start(value, symbol(s)%type, answer)
+      end if
+      if (.not. answer) return
+    end do
+    answer = .true.
+  end subroutine find_simple_structure
+
+  function value_of_component(n, s, number) result(value)        ! t(1, b = 2). 0: not given
+    integer, intent(in) :: n, s, number
+    integer :: value, a, i
+    value = 0
+    i = 0
+    a = node(node(n)%child)%next
+    do while (a > 0)
+      i = i + 1
+      if (node(a)%kind == e_named) then
+        if (token(node(a)%token)%value == symbol(s)%name) value = node(a)%child
+      else if (i == number) then
+        value = a
+      end if
+      a = node(a)%next
+    end do
+  end function value_of_component
+
+  recursive subroutine find_plain_real(n, answer)
+    integer, intent(in) :: n
+    logical, intent(out) :: answer
+    integer(int64) :: value
+    answer = .false.
+    select case (node(n)%kind)
+    case (e_unary, e_parentheses)
+      call find_plain_real(node(n)%child, answer)
+    case (e_literal)
+      answer = types(node(n)%type)%base == b_real
+    end select
+    if (.not. answer .and. types(node(n)%type)%base == b_integer) call find_value(n, value, answer)
+  end subroutine find_plain_real
+
+  recursive subroutine find_real(n, kind, bits)      ! of a plain one, as the kind of the variable
+    integer, intent(in) :: n, kind
+    integer(int64), intent(out) :: bits
+    integer(int64) :: value, double
+    integer :: first, last, behind
+    logical :: is_known
+    double = 0
+    if (node(n)%kind == e_unary) then
+      call find_real(node(n)%child, kind, bits)
+      if (node(n)%symbol == op_subtract) bits = ieor(bits, ishft(1_int64, 8*kind - 1))
+      return
+    else if (node(n)%kind == e_parentheses) then
+      call find_real(node(n)%child, kind, bits)
+      return
+    else if (types(node(n)%type)%base == b_integer) then
+      call find_value(n, value, is_known)
+      call real_of_integer(value, .false., double)
+    else
+      first = token(node(n)%token)%place
+      last = first + token(node(n)%token)%length - 1
+      call read_decimal(source_text%c, first, last, double, behind)
+      if (types(node(n)%type)%kind == 4 .and. kind == 8) then    ! x = 0.1 has the digits of the shorter number
+        call real_to_single(double, value)
+        call widen(value, double)
+      end if
+    end if
+    bits = double
+    if (kind == 4) call real_to_single(double, bits)
+  end subroutine find_real
+
+  subroutine widen(single, double)                   ! bits of a real number with 32 bits to those with 64
+    integer(int64), intent(in) :: single
+    integer(int64), intent(out) :: double
+    integer(int64) :: exponent, fraction
+    exponent = iand(ishft(single, -23), 255_int64)
+    fraction = iand(single, 8388607_int64)
+    if (exponent == 0 .and. fraction /= 0) then
+      exponent = 1
+      do while (fraction < 8388608)
+        fraction = 2*fraction
+        exponent = exponent - 1
+      end do
+      fraction = fraction - 8388608
+    else if (exponent == 0) then
+      double = 0
+      return
+    end if
+    if (exponent == 255) exponent = 2047 - 896
+    double = ior(ishft(exponent + 896, 52), ishft(fraction, 29))
+  end subroutine widen
+
+  subroutine write_start(s, is_complete)             ! the data of a saved variable or constant
     integer, intent(in) :: s
+    logical, intent(out) :: is_complete              ! otherwise a value has to be calculated when the program starts
     call open_image()
-    call put_variable(0, s)
+    is_complete = .true.
+    call put_variable(0, s, symbol(s)%start, is_complete)
     call write_image(int(symbol(s)%place), variable_bytes(s), 8)
   end subroutine write_start
 
-  subroutine write_template(type, name)              ! a new variable of a derived type
-    integer, intent(in) :: type
-    integer, intent(out) :: name
-    call new_name(name)
-    call open_image()
-    call put_components(0, type)
-    call write_image(name, bytes_of(type), 8)
-  end subroutine write_template
-
-  recursive subroutine put_variable(place, s)
-    integer, intent(in) :: place, s
+  recursive subroutine put_variable(place, s, start, is_complete)          ! start: its value, 0: none
+    integer, intent(in) :: place, s, start
+    logical, intent(inout) :: is_complete
     integer(int64) :: i, bytes
     integer :: value
-    if (symbol(s)%is_allocatable) return
-    bytes = bytes_of(symbol(s)%type)
-    value = symbol(s)%start
+    logical :: is_simple
+    value = start
+    if (is_box(s) .or. symbol(s)%is_procedure) then
+      if (is_box(s)) then
+        call put_number(place + d_length, 8, max(bytes_of(symbol(s)%type), 0_int64))
+        call put_number(place + d_version, 4, 1_int64)
+        call put_number(place + d_rank, 4, int(symbol(s)%rank, int64))
+      end if
+      if (value > 0) then
+        if (types(node(value)%type)%base /= b_nothing) is_complete = .false.
+      end if
+      return
+    end if
+    if (symbol(s)%elements > 0 .and. bytes_of(symbol(s)%type) < 0) then
+      is_complete = .false.
+      return
+    end if
     if (value > 0) then
+      call find_simple_start(value, symbol(s)%type, is_simple)
+      if (.not. is_simple) is_complete = .false.
+      if (.not. is_simple) return
       if (node(value)%kind == e_constructor) value = node(value)%child
     end if
+    bytes = bytes_of(symbol(s)%type)
     if (value == 0 .and. .not. has_start(symbol(s)%type)) return
     do i = 0, symbol(s)%elements - 1
       if (value == 0) then
-        call put_components(place + int(i*bytes), symbol(s)%type)
+        call put_components_image(place + int(i*bytes), symbol(s)%type, is_complete)
       else
-        call put_value(place + int(i*bytes), symbol(s)%type, value)
-        if (node(symbol(s)%start)%kind == e_constructor) value = node(value)%next
+        call put_value(place + int(i*bytes), symbol(s)%type, value, is_complete)
+        if (node(start)%kind == e_constructor) value = node(value)%next
       end if
     end do
   end subroutine put_variable
 
-  recursive subroutine put_components(place, type)
+  recursive subroutine put_components_image(place, type, is_complete)        ! into the open image
     integer, intent(in) :: place, type
+    logical, intent(inout) :: is_complete
     integer :: e
     e = scope(symbol(types(type)%symbol)%inner)%first
     do while (e /= 0)
-      call put_variable(place + int(symbol(entry(e)%symbol)%place), entry(e)%symbol)
+      if (symbol(entry(e)%symbol)%kind == s_component) &
+        call put_variable(place + int(symbol(entry(e)%symbol)%place), entry(e)%symbol, symbol(entry(e)%symbol)%start, &
+                          is_complete)
       e = entry(e)%next
     end do
-  end subroutine put_components
+  end subroutine put_components_image
 
-  recursive subroutine put_value(place, type, n)
+  recursive subroutine put_structure(place, n, is_complete)
+    integer, intent(in) :: place, n
+    logical, intent(inout) :: is_complete
+    integer :: component(limit)
+    integer :: count, i, s, value
+    count = 0
+    call list_components(node(n)%symbol, component, count)
+    do i = 1, count
+      s = component(i)
+      value = value_of_component(n, s, i)
+      if (value == 0) value = symbol(s)%start
+      call put_variable(place + int(symbol(s)%place), s, value, is_complete)
+    end do
+  end subroutine put_structure
+
+  recursive subroutine put_value(place, type, n, is_complete)
     integer, intent(in) :: place, type, n
+    logical, intent(inout) :: is_complete
     integer(int64) :: value
     logical :: is_known
     integer :: i, at, byte
-    if (types(type)%base == b_character) then
-      if (node(n)%kind == e_name) then
-        if (symbol(node(n)%symbol)%kind == s_constant .and. node(n)%rank == 0) then
-          call put_value(place, type, symbol(node(n)%symbol)%start)
-          return
-        end if
-      end if
-      if (node(n)%kind /= e_literal) call reject(node(n)%token, 'value not supported')
+    select case (types(type)%base)
+    case (b_character)
       at = 0
       do i = 0, types(type)%length - 1               ! filled with spaces or cut
         byte = 32
@@ -270,22 +778,41 @@ contains
         if (at == 0) byte = 32
         call put_byte_in_image(place + i, byte)
       end do
-      return
-    end if
-    call find_value(n, value, is_known)
-    if (.not. is_known) call reject(node(n)%token, 'has to be constant')
-    do i = 1, types(type)%kind
-      call put_byte_in_image(place + i - 1, int(iand(ishft(value, 8 - 8*i), 255_int64)))
-    end do
+    case (b_real)
+      call find_real(n, types(type)%kind, value)
+      call put_number(place, types(type)%kind, value)
+    case (b_complex)
+      call find_real(node(n)%child, types(type)%kind, value)
+      call put_number(place, types(type)%kind, value)
+      call find_real(node(node(n)%child)%next, types(type)%kind, value)
+      call put_number(place + types(type)%kind, types(type)%kind, value)
+    case (b_derived)
+      call put_structure(place, structure_of(n), is_complete)
+    case default
+      call find_value(n, value, is_known)
+      if (.not. is_known) call reject(node(n)%token, 'has to be constant')
+      call put_number(place, types(type)%kind, value)
+    end select
   end subroutine put_value
 
-  subroutine write_literal(n, name)                  ! a text
+  subroutine put_number(place, count, value)
+    integer, intent(in) :: place, count
+    integer(int64), intent(in) :: value
+    integer :: i
+    do i = 1, count
+      call put_byte_in_image(place + i - 1, int(iand(ishft(value, 8 - 8*i), 255_int64)))
+    end do
+  end subroutine put_number
+
+  subroutine write_literal(n, name)                  ! a text or a real number
     integer, intent(in) :: n
     integer, intent(out) :: name
+    logical :: is_complete
     call new_name(name)
     call open_image()
-    call put_value(0, node(n)%type, n)
-    call write_image(name, bytes_of(node(n)%type), 1)
+    is_complete = .true.
+    call put_value(0, node(n)%type, n, is_complete)
+    call write_image(name, bytes_of(node(n)%type), alignment_of(node(n)%type))
   end subroutine write_literal
 
   subroutine write_message(text, name)               ! data with a text of the compiler
@@ -299,5 +826,37 @@ contains
     end do
     call write_image(name, int(len(text), int64), 1)
   end subroutine write_message
+
+  subroutine write_format(t, name, length)           ! data with the text behind the word format
+    integer, intent(in) :: t
+    integer, intent(out) :: name
+    integer(int64), intent(out) :: length
+    integer :: i, k, last, count
+    call new_name(name)
+    call open_image()
+    count = 0
+    i = token(t)%place
+    last = i + token(t)%length - 1
+    do while (i <= last)
+      if (source_text%c(i) == '&') then              ! perhaps the end of the line
+        k = i + 1
+        do while (source_text%c(k) == ' ' .or. source_text%c(k) == achar(13))
+          k = k + 1
+        end do
+        if (source_text%c(k) == achar(10)) then
+          do while (source_text%c(k) == ' ' .or. source_text%c(k) == achar(10) .or. source_text%c(k) == achar(13))
+            k = k + 1
+          end do
+          i = k
+          if (source_text%c(i) == '&') i = i + 1
+        end if
+      end if
+      call put_byte_in_image(count, ichar(source_text%c(i)))
+      count = count + 1
+      i = i + 1
+    end do
+    length = count
+    call write_image(name, length, 1)
+  end subroutine write_format
 
 end module fortran_layout

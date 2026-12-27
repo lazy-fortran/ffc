@@ -1,8 +1,8 @@
-! Translates a Fortran program into the language of A2. Input: the program and behind it fortrt_strings.f90 and
-! fortrt_stop.f90 of fortrt. In front of the
-! output belong program_start.a2 and library/memory.a2.
+! Translates a Fortran program into the language of A2. Input: the program and behind it the modules of fortrt that library/files.txt
+! lists. In front of the output belong program_start.a2 and library/memory.a2.
 program fortran_to_a2
   use fortran_tokens, only: spelling
+  use messages, only: is_limited
   use front_end, only: open_front_end, read_program
   use program_units, only: open_meaning, find_meaning
   use ir, only: open_code
@@ -16,6 +16,7 @@ program fortran_to_a2
   external :: put_byte
   integer :: i
   call open_front_end()
+  is_limited = .false.
   call open_meaning()
   call open_values()
   call read_program()

@@ -202,6 +202,13 @@ def operations():
                 p.code.append(f"convert {type_} {to}")
                 p.check(to, r)
                 done(f"convert {type_} {to} {a}")
+    for type_ in REALS:
+        for _ in range(8):
+            a = abs(some(type_))
+            p.value(type_, a)
+            p.code.append(f"square_root {type_}")
+            p.check(type_, single(a ** 0.5) if type_ == "f32" else a ** 0.5)
+            done(f"square_root {type_} {a}")
     return p.text(), what
 
 
