@@ -11,7 +11,11 @@
 ! parts, which goes to the part whose number is in the variable state. A jump forward leaves the blocks between and needs no state.
 ! A block that is entered from outside is dissolved, and its ends become parts too. Jumps into loops need nothing else.
 !
-! Source: WebAssembly Core Specification 2.0.
+! setjmp, here a call of save_place: a part begins behind it, and the procedure receives an exception with the place and the value of
+! longjmp, here restore_place. If the place is its own, it goes on at the part that the place names, otherwise it passes the
+! exception on. Values that lie on the stack during the call are kept in memory.
+!
+! Source: WebAssembly Core Specification 2.0, exceptions from 3.0.
 module module_output
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_byte_to
@@ -39,13 +43,13 @@ module module_output
                         i_add32 = 106, i_subtract32 = 107, i_multiply32 = 108, i_and32 = 113, i_add64 = 124, i_subtract64 = 125, &
                         i_multiply64 = 126, i_low = 167, i_with_sign = 172, i_without_sign = 173, i_demote = 182, i_promote = 187, &
                         i_bits32 = 188, i_bits64 = 189, i_real32 = 190, i_real64 = 191, i_extend8 = 192, i_extend16 = 193, &
-                        i_load64 = 41, i_store64 = 55, i_more = 252
+                        i_load64 = 41, i_store64 = 55, i_more = 252, i_throw = 8, i_try = 31
   integer, parameter :: no_value = 64
   ! Classes of values, and their names in a module
   integer, parameter :: c_i32 = 1, c_i64 = 2, c_f32 = 3, c_f64 = 4
   integer, parameter :: class_code(4) = [127, 126, 125, 124]
   ! Variables of each procedure. Global ones: 0 sp, 1 t0
-  integer, parameter :: frame = 0, state = 1, target = 2, spare(4) = [3, 4, 5, 6]
+  integer, parameter :: frame = 0, state = 1, target = 2, received = 3, spare(4) = [4, 5, 6, 7]
   ! Procedures from outside: read, write, error, more, stop
   integer, parameter :: imports = 5
 
@@ -54,6 +58,8 @@ module module_output
   integer, allocatable :: empty_place(:)             ! of large empty data, from 1
   integer, allocatable :: in_table(:)                ! names of the procedures whose address is used
   integer :: procedures, table_entries
+  integer :: save_name, restore_name                 ! save_place and restore_place
+  logical :: has_places                              ! the module uses them
   type(buffer) :: data
   integer :: empty_bytes
 
@@ -73,12 +79,15 @@ module module_output
   integer, allocatable :: root(:)                    ! of a structure: the next one that is not dissolved
   integer, allocatable :: parts(:), last_part(:)     ! of a structure: their number, the present one, from 0
   integer, allocatable :: level(:), loop_level(:)    ! of a structure: how deep it and the loop around its parts stand
+  integer, allocatable :: part_level(:)              ! and what is directly around the parts
   integer, allocatable :: part(:)                    ! that begins at the operation, or behind the cases of a switch
   integer, allocatable :: depth_at(:)                ! of a structure: values below it
   logical, allocatable :: is_low(:)                  ! the operation makes an address for a load or store
   integer, allocatable :: label_at(:)
   integer :: deep                                    ! open blocks of the module
   integer :: arguments                               ! most of a call
+  integer :: saves, kept                             ! calls of save_place, most values below one of them
+  integer :: kept_at                                 ! their distance from the frame
   integer :: here                                    ! the innermost structure
 
   type :: case_table                                 ! neighbouring numbers of a switch. They follow the parts in the table of the root
@@ -93,7 +102,8 @@ module module_output
 
 contains
 
-  subroutine open_module()
+  subroutine open_module(table)
+    type(name_table), intent(inout) :: table
     integer, parameter :: room = 4096
     integer :: i
     allocate (function_of(room), place_of(room), table_place(room), empty_place(room), in_table(room), patch(room), cases(room))
@@ -104,7 +114,10 @@ contains
     table_entries = 0
     patches = 0
     empty_bytes = 0
+    has_places = .false.
     call open_buffer(data, 65536)
+    call enter_text(table, 'save_place', save_name)
+    call enter_text(table, 'restore_place', restore_name)
   end subroutine open_module
 
   subroutine forget_name(i)
@@ -247,11 +260,12 @@ contains
     type(code_list), intent(in) :: list
     integer :: i, highest
     if (allocated(inside)) then
-      deallocate (inside, closing, is_dissolved, root, parts, last_part, level, loop_level, part, depth_at, is_low, label_at)
+      deallocate (inside, closing, is_dissolved, root, parts, last_part, level, loop_level, part_level, part)
+      deallocate (depth_at, is_low, label_at)
     end if
     allocate (inside(list%count), closing(list%count), is_dissolved(list%count), root(list%count), parts(list%count))
     allocate (last_part(list%count), level(list%count), loop_level(list%count), part(list%count), depth_at(list%count))
-    allocate (is_low(list%count))
+    allocate (is_low(list%count), part_level(list%count))
     highest = 0
     do i = 1, list%count
       closing(i) = 0
@@ -298,6 +312,19 @@ contains
         s = inside(s)
       end do
     end do
+    saves = 0
+    do i = first, last
+      if (list%op(i)%code /= o_call) cycle
+      if (list%op(i)%a == save_name .or. list%op(i)%a == restore_name) has_places = .true.
+      if (list%op(i)%a /= save_name) cycle
+      saves = saves + 1
+      s = inside(i)                                  ! the exception can come from anywhere in the procedure
+      do while (s /= first)
+        if (list%op(s)%type /= t_none) call fail('setjmp in a conditional expression')
+        is_dissolved(s) = .true.
+        s = inside(s)
+      end do
+    end do
     do i = first, last                               ! both sides of an if would need their own parts
       if (list%op(i)%code /= o_label) cycle
       s = inside(i)
@@ -338,6 +365,8 @@ contains
         here = inside(here)
       case (o_label)
         call add_part(i, root(here))
+      case (o_call)
+        if (list%op(i)%a == save_name) call add_part(i, root(here))
       case (o_switch)
         call find_tables(list, i)
       end select
@@ -466,6 +495,7 @@ contains
     case (o_call, o_call_address)
       if (code == o_call_address) call drop_values(1)
       call drop_values(int(list%op(i)%n))
+      if (part(i) > 0) kept = max(kept, depth)
       arguments = max(arguments, int(list%op(i)%n))
       if (type /= t_none) call add_value(type, i)
     case (o_return)
@@ -586,7 +616,7 @@ contains
   subroutine go_to_part(instruction, s, p)
     integer, intent(in) :: instruction, s, p
     if (p > last_part(s)) then
-      call two(instruction, deep - (loop_level(s) + parts(s) - p))
+      call two(instruction, deep - (part_level(s) + parts(s) - p))
     else
       call number32(p)
       call two(i_set, state)
@@ -617,6 +647,14 @@ contains
     call two(i_loop, no_value)
     deep = deep + 1
     loop_level(s) = deep
+    if (list%op(s)%code == o_procedure .and. saves > 0) then
+      call two(i_block, 5)                           ! ends with the place and the value of an exception
+      call two(i_try, no_value)
+      call two(1, 0)
+      call two(0, 0)
+      deep = deep + 2
+    end if
+    part_level(s) = deep
     count = parts(s)
     do p = 1, parts(s)
       call two(i_block, no_value)
@@ -650,9 +688,76 @@ contains
   subroutine close_parts(s)
     integer, intent(in) :: s
     if (parts(s) == 0) return
+    if (part_level(s) /= loop_level(s)) call receive(s)
     call put(i_end)
     deep = deep - 1
   end subroutine close_parts
+
+  subroutine receive(s)                              ! an exception, with place and value on the stack
+    integer, intent(in) :: s
+    call number64(0_int64)
+    call put(i_return)
+    call two(i_end, i_unreachable)
+    call put(i_end)
+    deep = deep - 2
+    call put(i_low)
+    call two(i_set, received)
+    call two(i_tee, spare(c_i64))
+    call put(i_low)
+    call memory(i_load64, 0_int64)
+    call two(i_get, frame)
+    call put(i_without_sign)
+    call put(i_not_equal64)
+    call two(i_if, no_value)
+    call two(i_get, spare(c_i64))
+    call two(i_get, received)
+    call put(i_with_sign)
+    call two(i_throw, 0)
+    call put(i_end)
+    call two(i_get, spare(c_i64))
+    call put(i_low)
+    call memory(i_load64, 8_int64)
+    call put(i_low)
+    call two(i_set, state)
+    call two(i_branch, deep - loop_level(s))
+  end subroutine receive
+
+  ! The place, an address on the stack, gets the frame and the part behind the call. The result is 0 now, later that of the exception
+  subroutine save_place(i)
+    integer, intent(in) :: i
+    integer :: d, class
+    call to_class((value_type(depth)), c_i32)
+    call two(i_tee, target)
+    call two(i_get, frame)
+    call put(i_without_sign)
+    call memory(i_store64, 0_int64)
+    call two(i_get, target)
+    call number64(int(part(i), int64))
+    call memory(i_store64, 8_int64)
+    do d = depth - 1, 1, -1
+      class = class_on_stack(d)
+      call two(i_set, spare(class))
+      call two(i_get, frame)
+      call two(i_get, spare(class))
+      call memory(53 + class, kept_at + 8_int64*(d - 1))
+    end do
+    call number32(0)
+    call two(i_set, received)
+    call begin_part(root(here), part(i))
+    do d = 1, depth - 1
+      call two(i_get, frame)
+      call memory(39 + class_on_stack(d), kept_at + 8_int64*(d - 1))
+    end do
+    call two(i_get, received)
+  end subroutine save_place
+
+  function class_on_stack(d) result(c)               ! an address can be shortened already
+    integer, intent(in) :: d
+    integer :: c
+    c = class_of(value_type(d))
+    if (value_from(d) == 0) return
+    if (is_low(value_from(d))) c = c_i32
+  end function class_on_stack
 
   ! ------ Operations
 
@@ -663,6 +768,7 @@ contains
     call find_structures(list, first, last)
     call find_parts(list, first, last)
     arguments = 0
+    kept = 0
     depth = 0
     here = first
     do i = first, last
@@ -673,11 +779,12 @@ contains
     function_of(list%op(first)%a) = procedures
     call open_part(body)
     call put_number(4)                               ! the variables by their classes
-    call two(4, class_code(c_i32))
+    call two(5, class_code(c_i32))
     call two(1, class_code(c_i64))
     call two(1, class_code(c_f32))
     call two(1, class_code(c_f64))
-    bytes = 8*arguments + int(iand(list%op(first)%n + 7, -8_int64))
+    kept_at = 8*arguments + int(iand(list%op(first)%n + 7, -8_int64))
+    bytes = kept_at + 8*kept
     call two(i_get_global, 0)
     call put(i_low)
     if (bytes > 0) then
@@ -798,8 +905,12 @@ contains
       call convert(list%op(i)%a, type)
       call shorten(i, type)
     case (o_call, o_call_address)
-      call write_call(list%op(i))
-      call shorten(i, type)
+      if (part(i) > 0) then
+        call save_place(i)
+      else
+        call write_call(list%op(i))
+        call shorten(i, type)
+      end if
     case (o_return)
       if (type == t_none) call number64(0_int64)
       if (type /= t_none) call to_result(value_type(depth))
@@ -1115,8 +1226,7 @@ contains
     call system_procedure(table, 'write_error_byte', 2)
     call system_procedure(table, 'get_memory', 3)
     call system_procedure(table, 'stop_program', 4)
-    call system_procedure(table, 'save_place', 5)
-    call system_procedure(table, 'restore_place', 6)
+    call system_procedure(table, 'restore_place', 5)
     do while (mod(data%length, 16) /= 0)
       call put_byte_to(data, 0)
     end do
@@ -1141,7 +1251,7 @@ contains
     call write_bytes(head + 1, bytes_so_far())
   end subroutine close_module
 
-  ! What a program gets from outside, as a procedure with its argument in memory. A return to an earlier place does not exist yet
+  ! What a program gets from outside, as a procedure with its argument in memory. The last one throws the exception
   subroutine system_procedure(table, text, operation)
     type(name_table), intent(inout) :: table
     character(len=*), intent(in) :: text
@@ -1154,13 +1264,18 @@ contains
     function_of(name) = procedures
     call open_part(body)
     call put(0)
-    if (operation >= 1 .and. operation <= 4) then
+    if (operation >= 1 .and. (operation < imports .or. has_places)) then
       call two(i_get_global, 0)
       call put(i_low)
       call memory(i_load64, 0_int64)
     end if
     if (operation < imports) call two(i_call, operation)
-    if (operation == 6) call put(i_unreachable)
+    if (operation == imports .and. has_places) then
+      call two(i_get_global, 0)
+      call put(i_low)
+      call memory(i_load64, 8_int64)
+      call two(i_throw, 0)
+    end if
     if (operation /= 0 .and. operation /= 3) call number64(0_int64)
     call put(i_end)
     call close_part(body)
@@ -1232,8 +1347,10 @@ contains
   subroutine write_head(bodies)                      ! everything in front of the procedures, whose bytes are given
     integer, intent(in) :: bodies
     integer, parameter :: magic(8) = [0, 97, 115, 109, 1, 0, 0, 0]
-    ! Types: 0 every procedure of ffc and read, 1 write, error, stop, 2 more, 3 run
-    integer, parameter :: types = 4, type_text(15) = [96, 0, 1, 126, 96, 1, 126, 0, 96, 1, 126, 1, 126, 96, 0]
+    ! Types: 0 every procedure of ffc and read, 1 write, error, stop, 2 more, 3 run, 4 the exception, 5 a block that receives it
+    integer, parameter :: types = 6
+    integer, parameter :: type_text(26) = [96, 0, 1, 126, 96, 1, 126, 0, 96, 1, 126, 1, 126, 96, 0, 0, 96, 2, 126, 126, 0, &
+                                           96, 0, 2, 126, 126]
     integer :: place, i
     do i = 1, size(magic)
       call put(magic(i))
@@ -1243,7 +1360,6 @@ contains
     do i = 1, size(type_text)
       call put(type_text(i))
     end do
-    call put(0)
     call close_part(place)
     call open_section(2, place)
     call put_number(imports + 1)
@@ -1268,6 +1384,12 @@ contains
     call two(1, 112)
     call two(0, table_entries + 1)
     call close_part(place)
+    if (has_places) then
+      call open_section(13, place)
+      call put(1)
+      call two(0, 4)
+      call close_part(place)
+    end if
     call open_section(6, place)
     call put(2)
     do i = 1, 2

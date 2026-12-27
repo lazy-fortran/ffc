@@ -17,7 +17,7 @@ The first file of the archive holds the commands, separated by blanks or lines:
 | `-I FOLDER`, `-D NAME[=VALUE]` | as usual, for the files behind it |
 | `-N` | forgets the folders and definitions |
 | `-E`, `-R` | writes the tokens after the preprocessor, or the intermediate representation |
-| `-W` | writes a [WebAssembly module](ir.md) instead. Lua 5.4 and SQLite 3.51 run in this form, `longjmp` is missing |
+| `-W` | writes a [WebAssembly module](ir.md) instead. Lua 5.4 and SQLite 3.51 run in this form |
 
 ## Language
 
@@ -27,6 +27,8 @@ flexible arrays, macros with a variable number of arguments. The types have the 
 
 Missing are arrays of variable length, compound literals, complex numbers, numbers of 80 bits (`long double` is `double`) and the extensions of GCC, such as
 statements in expressions and assembly.
+
+`setjmp` may stand anywhere except in `?:`, `&&` and `||` of a WebAssembly module.
 
 An invalid program is rejected with file and line. The mode has no warnings: it is made for programs that another compiler has already checked.
 

@@ -81,7 +81,7 @@ design of the largest area is revised first.
 Runs in parallel with the other steps, because FortOS compiles and runs C and Fortran programs in the browser with it.
 
 - [x] Own output from the IR for both languages. Lua and SQLite, compiled from C, run as modules.
-- [ ] `longjmp`: an exception that the procedure with `setjmp` receives. It goes on at the part behind the call.
+- [x] `longjmp`: an exception that the procedure with `setjmp` receives. It goes on at the part behind the call.
 - [ ] Numbers and types of the instructions generated from the specification, one table for FortOS and ffc.
 - [ ] Fortran programs, with memory in Fortran in fortrt.
 - [ ] Option for ISO C alone. C11 as far as Python needs it: compound literals, `_Generic`, atomics, thread storage.

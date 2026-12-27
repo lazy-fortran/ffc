@@ -68,7 +68,7 @@ linker is needed. [program_start.a2](program_start.a2) stands in front of it and
 | local memory and parameters | in memory, on a stack below `sp` |
 | procedures | one type for all: no parameters, an `i64` as result. A call through an address of another type works as on a processor |
 | labels, `jump`, `switch` | the smallest block around all jumps to its labels becomes a loop with a table of its parts. This includes jumps into loops |
-| `save_place`, `restore_place` | missing. A return to an earlier place ends the program |
+| `save_place`, `restore_place` for `setjmp`, `longjmp` | an exception of WebAssembly 3.0, which the procedure with the place receives. Only modules that use them need a browser with it: Chrome 137, Firefox 131, Safari 18.4, Node 24.15 |
 
 Data take at most 15 MB, so that the stack keeps at least 1 MB.
 

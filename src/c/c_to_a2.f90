@@ -39,7 +39,7 @@ program c_to_a2
   call open_texts()
   call open_parser()
   call open_a2()
-  call open_module()
+  call open_module(words)
   only_preprocess = .false.
   only_represent = .false.
   is_module = .false.
