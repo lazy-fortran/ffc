@@ -14,7 +14,8 @@ module fortran_values
   use symbols, only: symbol, types, scope, entry, b_integer, b_logical, b_character, s_constant
   use intrinsics, only: i_iand, i_ior, i_ieor, i_ishft, i_mod, i_min, i_max, i_abs, i_int, i_ichar, i_achar, i_index, i_len, &
                         i_len_trim, i_size, i_allocated
-  use expression_types, only: find_value, part
+  use constant_values, only: find_value
+  use expression_types, only: part
   use ir, only: t_none, t_i32, t_i64, t_u8, t_u64, type_bytes, o_constant, o_address, o_local, o_parameter, o_load, o_store, &
                 o_add, o_subtract, o_multiply, o_divide, o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, &
                 o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_if, o_else, o_end
