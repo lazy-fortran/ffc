@@ -19,8 +19,8 @@ The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfro
 
 ## Build and test
 
-On Linux x86-64 with gfortran, gcc and Python for the tests. FortFront, fortrt and FortOS stand beside ffc, or `FORTFRONT`, `FORTRT` and
-`FORTOS` give their places. FortOS has to be built before.
+On Linux x86-64 with gfortran, gcc and Python for the tests. FortFront and fortrt stand beside ffc, or `FORTFRONT` and `FORTRT`
+give their places. The build downloads fortseed and FortOS at fixed commits.
 
 ```sh
 make -j -O test

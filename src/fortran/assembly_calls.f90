@@ -1,6 +1,5 @@
-! A procedure that the program calls but does not contain is assembly of FortOS. It expects arguments like those of F1: each is 16 bytes, with the
-! address on top and the number of elements or characters below, and the last argument is on top of the others. An allocatable array is an
-! address and a number of elements. t6 is the address of the data, which begin with the table of operations. The label is x_NAME.
+! A procedure that the program calls but does not contain is assembly of FortOS. It expects arguments like those of F1, see docs/f1.md: each is
+! the address of 8 bytes with a number, or of an address and a number of elements or characters. The last argument is on top of the others. t6 is the address of the data, which begin with the table of operations. The label is x_NAME.
 !
 ! For each of them the output has one procedure with the name that ffc calls. It converts the arguments and calls the assembly.
 module assembly_calls
@@ -9,7 +8,7 @@ module assembly_calls
   use names, only: put_name
   use fortran_tokens, only: spelling
   use messages, only: reject
-  use symbols, only: symbol, scope, entry, types, b_character
+  use symbols, only: symbol, scope, entry, types, b_character, intent_in
   use fortran_layout, only: d_address, d_length, d_lower, d_extent, d_stride, dimension_place, bytes_of, c_name
   implicit none
   private
@@ -88,7 +87,9 @@ contains
         call push_argument(out, entry(e)%symbol, place, copy)
         e = entry(e)%next
       else
-        call push_address(out, place)
+        call with_number(out, 'load64 t0 t7', place)
+        call line(out, 'push t0')
+        place = place + 8
       end if
     end do
     call put_text(out, 'call x_')
@@ -102,7 +103,7 @@ contains
     do i = 1, arguments
       copy = copy - 16
       if (is_known) then
-        call store_array(out, entry(e)%symbol, place, copy)
+        call store_argument(out, entry(e)%symbol, place, copy)
         e = entry(e)%next
       end if
     end do
@@ -116,52 +117,46 @@ contains
     integer, intent(in) :: a
     integer(int64), intent(inout) :: place
     integer(int64), intent(in) :: copy
-    if (symbol(a)%is_allocatable) then
+    if (symbol(a)%rank > 0) then
+      if (types(symbol(a)%type)%base /= b_character .and. bytes_of(symbol(a)%type) /= 8) &
+        call reject(symbol(a)%token, 'array of these elements not supported in assembly')
       call with_number(out, 'load64 t1 t7', place)
       call with_number(out, 'load64 t0 t1', int(d_address, int64))
       call with_number(out, 'store64 t0 t7', copy)
       call with_number(out, 'load64 t0 t1', int(dimension_place(1, d_extent), int64))
       call with_number(out, 'store64 t0 t7', copy + 8)
-      call line(out, 'copy t0 t7')
-      call with_number(out, 'add_number t0', copy)
-      call line(out, 'push t0')
-      call line(out, 'push t0')
-    else if (symbol(a)%rank > 0) then
-      call with_number(out, 'load64 t1 t7', place)
-      call with_number(out, 'load64 t0 t1', int(dimension_place(1, d_extent), int64))
-      call line(out, 'push t0')
-      call with_number(out, 'load64 t0 t1', int(d_address, int64))
-      call line(out, 'push t0')
     else if (types(symbol(a)%type)%base == b_character) then
       call with_number(out, 'load32 t0 t7', place)
-      call line(out, 'push t0')
+      call with_number(out, 'store64 t0 t7', copy + 8)
       place = place + 8
       call with_number(out, 'load64 t0 t7', place)
-      call line(out, 'push t0')
+      call with_number(out, 'store64 t0 t7', copy)
     else
-      call push_address(out, place)
-      return
+      call with_number(out, 'load64 t1 t7', place)
+      if (bytes_of(symbol(a)%type) == 8) then
+        call line(out, 'load64 t0 t1 0')
+      else if (bytes_of(symbol(a)%type) /= 4) then
+        call reject(symbol(a)%token, 'argument of this type not supported in assembly')
+      else
+        call line(out, 'load32 t0 t1 0')
+        call line(out, 'extend32 t0')
+      end if
+      call with_number(out, 'store64 t0 t7', copy)
     end if
+    call line(out, 'copy t0 t7')
+    call with_number(out, 'add_number t0', copy)
+    call line(out, 'push t0')
     place = place + 8
   end subroutine push_argument
 
-  subroutine push_address(out, place)
-    type(buffer), intent(inout) :: out
-    integer(int64), intent(inout) :: place
-    call with_number(out, 'load64 t0 t7', place)
-    call line(out, 'push t0')
-    call line(out, 'push t0')
-    place = place + 8
-  end subroutine push_address
-
-  subroutine store_array(out, a, place, copy)        ! an allocatable one, as the assembly has left it. t0 is the result
+  subroutine store_argument(out, a, place, copy)     ! what the assembly has changed. t0 is the result
     type(buffer), intent(inout) :: out
     integer, intent(in) :: a
     integer(int64), intent(inout) :: place
     integer(int64), intent(in) :: copy
     integer(int64) :: bytes
+    bytes = bytes_of(symbol(a)%type)
     if (symbol(a)%is_allocatable) then
-      bytes = bytes_of(symbol(a)%type)
       call with_number(out, 'load64 t1 t7', place)
       call with_number(out, 'load64 t2 t7', copy)
       call with_number(out, 'store64 t2 t1', int(d_address, int64))
@@ -174,9 +169,17 @@ contains
       call with_number(out, 'store64 t2 t1', int(d_length, int64))
     else if (symbol(a)%rank == 0 .and. types(symbol(a)%type)%base == b_character) then
       place = place + 8
+    else if (symbol(a)%rank == 0 .and. symbol(a)%intent /= intent_in) then
+      call with_number(out, 'load64 t1 t7', place)
+      call with_number(out, 'load64 t2 t7', copy)
+      if (bytes == 8) then
+        call line(out, 'store64 t2 t1 0')
+      else
+        call line(out, 'store32 t2 t1 0')
+      end if
     end if
     place = place + 8
-  end subroutine store_array
+  end subroutine store_argument
 
   ! ------ Lines
 

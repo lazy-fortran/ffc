@@ -59,7 +59,7 @@ An index outside of its array is not noticed yet.
 | procedure as argument or pointer | its address and the address of the variables of the procedure around it |
 
 A procedure that is called and not in the program is assembly of FortOS with the label `x_NAME`. For each one the output has a procedure that passes the arguments in the
-form of F1. Such programs also need [for_assembly.a2](../src/fortran/library/for_assembly.a2). `make test-kernel` translates the kernel of FortOS like this. The kernel then
+[form of F1](f1.md#procedures-in-assembly). `make test-kernel` translates the kernel of FortOS like this. The kernel then
 builds the whole chain and itself from the seed with the same bytes as on Linux.
 
 `make test-programs` compares the collection of FortFront with gfortran and fails for a wrong result. `make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and

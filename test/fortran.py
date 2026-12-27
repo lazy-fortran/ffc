@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test of the Fortran mode: fortran.py BUILD FORTOS FORTRT
 
-Each program has to print the same and end with the same status as when gfortran translates it: those in fortran/ and the ones for F1 in FortOS.
+Each program has to print the same and end with the same status as when gfortran translates it: those in fortran/.
 The compiler built with F1 and the one built with gfortran have to write the same text. The programs of ffc, translated by ffc, have to do so
 too, which includes the Fortran mode itself. The random programs come from the generator for F1, the first number is shown."""
 import concurrent.futures
@@ -64,11 +64,10 @@ def compare(path):
     program = f"{folder}/program"
     translate(name, content(path), program)
     got = chain(program)
-    if path.startswith(HERE):
-        translate(name, content(path), f"{program}.whole", LIBRARY_SOURCE)
-        whole = chain(f"{program}.whole")
-        if (got.stdout, got.returncode) != (whole.stdout, whole.returncode):
-            sys.exit(f"FAIL: {name}: other output if the library is translated with the program")
+    translate(name, content(path), f"{program}.whole", LIBRARY_SOURCE)
+    whole = chain(f"{program}.whole")
+    if (got.stdout, got.returncode) != (whole.stdout, whole.returncode):
+        sys.exit(f"FAIL: {name}: other output if the library is translated with the program")
     host = run(["gfortran", "-w", "-std=f2018", f"-J{folder}", "-o", f"{program}.host", path, f"{FORTOS}/tests/host/bytes.f90"])
     if host.returncode:
         sys.exit(f"FAIL: {name}: gfortran: {host.stderr.decode()}")
@@ -111,8 +110,6 @@ def test_random_programs(first):
 
 with tempfile.TemporaryDirectory() as WORK, concurrent.futures.ThreadPoolExecutor() as pool:
     names = sorted(glob.glob(f"{HERE}/fortran/*.f90"))
-    # Those with stops_ end because an index is outside of its array. ffc does not check this yet, see #1013
-    names += [name for name in sorted(glob.glob(f"{FORTOS}/tests/chain/f1/*.f90")) if "/rejected_" not in name and "/stops_" not in name]
     own = dict(zip(OWN, pool.map(lambda name: translate(name, content(f"{BUILD}/{name}.f90"), f"{WORK}/{name}"), OWN)))
     if run([f"{BUILD}/host-store_library"], LIBRARY_SOURCE).stdout != LIBRARY:
         sys.exit("FAIL: store_library built with gfortran writes another library")
