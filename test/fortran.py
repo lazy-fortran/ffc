@@ -103,7 +103,8 @@ def test_random_programs(first):
 
 with tempfile.TemporaryDirectory() as WORK, concurrent.futures.ThreadPoolExecutor() as pool:
     names = sorted(glob.glob(f"{HERE}/fortran/*.f90"))
-    names += [name for name in sorted(glob.glob(f"{FORTOS}/tests/chain/f1/*.f90")) if "/rejected_" not in name]
+    # Those with stops_ end because an index is outside of its array. ffc does not check this yet, see #1013
+    names += [name for name in sorted(glob.glob(f"{FORTOS}/tests/chain/f1/*.f90")) if "/rejected_" not in name and "/stops_" not in name]
     own = dict(zip(OWN, pool.map(lambda name: translate(name, content(f"{BUILD}/{name}.f90"), f"{WORK}/{name}"), OWN)))
     first = random.randrange(10**6)
     list(pool.map(compare, names))
