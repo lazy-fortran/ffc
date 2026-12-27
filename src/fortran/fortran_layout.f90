@@ -8,9 +8,9 @@ module fortran_layout
   use names, only: enter_name, put_name
   use fortran_tokens, only: spelling, token, source_text, statement_of
   use messages, only: reject
-  use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_parentheses, e_complex, e_implied_do, e_typed, e_name, &
-                  e_named, e_structure
-  use expressions, only: op_subtract
+  use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
+                  e_name, e_named, e_structure
+  use expressions, only: op_subtract, op_power
   use rule_numbers, only: r_explicit_shape_spec, r_language_binding_spec
   use symbols, only: symbol, symbols_used, types, scope, entry, b_integer, b_logical, b_character, b_derived, b_real, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
@@ -24,7 +24,7 @@ module fortran_layout
   private
   public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_internal, &
             passing_of, result_form, parameter_count, has_allocatable, has_start, write_start, write_literal, write_message, &
-            write_format, new_name, name_of_text, &
+            write_format, new_name, name_of_text, find_plain_real, &
             find_bounds_of, put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
@@ -539,9 +539,15 @@ contains
     answer = .false.
     select case (node(n)%kind)
     case (e_constructor)
-      a = node(n)%child
+      a = first_element(n)
+      if (a /= node(n)%child) then                   ! [real :: 1, 2] is one of numbers of the same type
+        base = types(type)%base
+        answer = types(node(n)%type)%base == base .and. types(node(n)%type)%kind == types(type)%kind
+        if (base /= b_integer .and. base /= b_logical .and. base /= b_real .and. base /= b_complex) answer = .false.
+        if (.not. answer) return
+      end if
       do while (a > 0)
-        answer = node(a)%rank == 0 .and. node(a)%kind /= e_typed .and. node(a)%kind /= e_implied_do
+        answer = node(a)%rank == 0 .and. node(a)%kind /= e_implied_do
         if (.not. answer) return
         call find_simple_start(a, type, answer)
         if (.not. answer) return
@@ -567,6 +573,15 @@ contains
       end select
     end select
   end subroutine find_simple_start
+
+  function first_element(n) result(a)                ! of a constructor, behind its type
+    integer, intent(in) :: n
+    integer :: a
+    a = node(n)%child
+    if (a > 0) then
+      if (node(a)%kind == e_typed) a = node(a)%next
+    end if
+  end function first_element
 
   recursive function structure_of(n) result(value)   ! the constructor behind the name of a constant
     integer, intent(in) :: n
@@ -624,16 +639,35 @@ contains
   recursive subroutine find_plain_real(n, answer)
     integer, intent(in) :: n
     logical, intent(out) :: answer
-    integer(int64) :: value
+    integer(int64) :: value, base
+    integer :: b
     answer = .false.
     select case (node(n)%kind)
     case (e_unary, e_parentheses)
       call find_plain_real(node(n)%child, answer)
     case (e_literal)
       answer = types(node(n)%type)%base == b_real
+    case (e_binary)                                  ! 2.0**(-54): a power of a power of 2
+      b = node(node(n)%child)%next
+      if (node(n)%symbol == op_power .and. types(node(n)%type)%base == b_real .and. types(node(b)%type)%base == b_integer) then
+        call find_plain_real(node(n)%child, answer)
+        if (answer) call find_value(b, value, answer)
+        if (answer) call find_real(node(n)%child, 8, base)
+        if (answer) answer = is_power_of_2(base, value)
+      end if
     end select
     if (.not. answer .and. types(node(n)%type)%base == b_integer) call find_value(n, value, answer)
   end subroutine find_plain_real
+
+  ! Of the bits of a real number, and also with this exponent
+  function is_power_of_2(bits, exponent) result(answer)
+    integer(int64), intent(in) :: bits, exponent
+    logical :: answer
+    integer(int64) :: own
+    own = ishft(bits, -52) - 1023                    ! above 1024 for negative numbers
+    answer = iand(bits, ishft(1_int64, 52) - 1) == 0 .and. own >= -1022 .and. own <= 1023 .and. abs(exponent) <= 1100
+    if (answer) answer = abs(own*exponent) <= 1022
+  end function is_power_of_2
 
   recursive subroutine find_real(n, kind, bits)      ! of a plain one, as the kind of the variable
     integer, intent(in) :: n, kind
@@ -652,6 +686,10 @@ contains
     else if (types(node(n)%type)%base == b_integer) then
       call find_value(n, value, is_known)
       call real_of_integer(value, .false., double)
+    else if (node(n)%kind == e_binary) then
+      call find_real(node(n)%child, 8, double)
+      call find_value(node(node(n)%child)%next, value, is_known)
+      double = ishft((ishft(double, -52) - 1023)*value + 1023, 52)
     else
       first = token(node(n)%token)%place
       last = first + token(node(n)%token)%length - 1
@@ -721,7 +759,7 @@ contains
       call find_simple_start(value, symbol(s)%type, is_simple)
       if (.not. is_simple) is_complete = .false.
       if (.not. is_simple) return
-      if (node(value)%kind == e_constructor) value = node(value)%child
+      if (node(value)%kind == e_constructor) value = first_element(value)
     end if
     bytes = bytes_of(symbol(s)%type)
     if (value == 0 .and. .not. has_start(symbol(s)%type)) return

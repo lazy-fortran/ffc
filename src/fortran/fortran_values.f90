@@ -38,7 +38,8 @@ module fortran_values
   use assembly_calls, only: note_call
   use fortran_layout, only: bytes_of, ir_type, is_value_type, is_box, box_bytes, dimension_place, find_bounds_of, &
                             write_literal, write_message, find_procedure, name_of_text, is_internal, passing_of, &
-                            result_form, parameter_count, d_address, d_length, d_version, d_rank, d_lower, d_extent, &
+                            find_plain_real, result_form, parameter_count, d_address, d_length, d_version, d_rank, &
+                            d_lower, d_extent, &
                             d_stride, object, h_none, h_data, h_local, h_value, h_parameter, h_indirect, f_none, &
                             f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure, closure_bytes, &
                             has_allocatable, has_start
@@ -549,6 +550,16 @@ contains
     integer :: i, s, name
     logical :: is_known
     integer :: slot(2)
+    if (types(node(n)%type)%base == b_real) then
+      call find_plain_real(n, is_known)
+      if (is_known) then
+        call write_literal(n, name)
+        call add(o_address, t_none, name, 0_int64)
+        call add_plain(o_load, ir_type(node(n)%type))
+        call convert(ir_type(node(n)%type), type)
+        return
+      end if
+    end if
     is_known = .false.
     if (types(node(b)%type)%base == b_integer) call find_value(b, value, is_known)
     if (is_known .and. value >= 1 .and. value <= 3) then
@@ -564,10 +575,12 @@ contains
     end if
     call enter_text(spelling, 'power', name)
     if (types(node(b)%type)%base == b_integer) then
-      if (type_is_real(type)) call find_procedure(name, '_r8_i8', s)
+      if (type == t_f32) call find_procedure(name, '_r4_i8', s)
+      if (type == t_f64) call find_procedure(name, '_r8_i8', s)
       if (.not. type_is_real(type)) call find_procedure(name, '_i8_i8', s)
     else
-      call find_procedure(name, '_r8_r8', s)
+      if (type == t_f32) call find_procedure(name, '_r4_r4', s)
+      if (type == t_f64) call find_procedure(name, '_r8_r8', s)
     end if
     if (s == 0) call reject(node(n)%token, 'power not supported here')
     slot(1) = a
@@ -3370,6 +3383,7 @@ contains
     integer, intent(out) :: s
     integer :: name, base
     name = intrinsic_name(n)
+    call find_generic_name(n, name)
     base = types(node(a)%type)%base
     s = 0
     select case (base)
@@ -3387,6 +3401,22 @@ contains
     if (s == 0) call find_procedure(name, '_any', s)
     if (s == 0) call reject(node(n)%token, 'not supported here')
   end subroutine find_library
+
+  ! That of the old names, which are for one type each: dexp is exp
+  subroutine find_generic_name(n, name)
+    integer, intent(in) :: n
+    integer, intent(inout) :: name
+    if (is_named(n, 'dexp') .or. is_named(n, 'cexp')) call enter_text(spelling, 'exp', name)
+    if (is_named(n, 'alog') .or. is_named(n, 'dlog') .or. is_named(n, 'clog')) call enter_text(spelling, 'log', name)
+    if (is_named(n, 'dsin') .or. is_named(n, 'csin')) call enter_text(spelling, 'sin', name)
+    if (is_named(n, 'dcos') .or. is_named(n, 'ccos')) call enter_text(spelling, 'cos', name)
+    if (is_named(n, 'csqrt')) call enter_text(spelling, 'sqrt', name)
+    if (is_named(n, 'dint')) call enter_text(spelling, 'aint', name)
+    if (is_named(n, 'dnint')) call enter_text(spelling, 'anint', name)
+    if (is_named(n, 'idnint')) call enter_text(spelling, 'nint', name)
+    if (is_named(n, 'amod') .or. is_named(n, 'dmod')) call enter_text(spelling, 'mod', name)
+    if (is_named(n, 'cabs')) call enter_text(spelling, 'abs', name)
+  end subroutine find_generic_name
 
   subroutine add_library_name(n, s)                  ! the same without arguments
     integer, intent(in) :: n
@@ -3604,11 +3634,16 @@ contains
     case (i_huge)
       call add(o_constant, type, 0, largest(type))
     case default
-      if (is_named(n, 'sqrt')) then
+      if (is_named(n, 'sqrt') .or. is_named(n, 'dsqrt')) then
         call write_as(a, type)
         call add_plain(o_square_root, type)
-      else if (is_named(n, 'dble') .or. is_named(n, 'dfloat')) then
+      else if (is_named(n, 'dble') .or. is_named(n, 'dfloat') .or. is_named(n, 'float') .or. is_named(n, 'sngl') .or. &
+               is_named(n, 'ifix') .or. is_named(n, 'idint')) then
         call write_as(a, type)
+      else if (is_named(n, 'dabs') .or. is_named(n, 'iabs')) then
+        call write_absolute(a, type)
+      else if (is_named(n, 'sign') .or. is_named(n, 'dsign') .or. is_named(n, 'isign')) then
+        call write_sign(a, b, type)
       else if (is_named(n, 'tiny')) then
         value = 8388608
         if (type == t_f64) value = 4503599627370496_int64
@@ -3803,6 +3838,38 @@ contains
     call load_local(place, type)
     call add_plain(o_end, t_none)
   end subroutine write_absolute
+
+  recursive subroutine write_sign(a, b, type)        ! a with the sign of b
+    integer, intent(in) :: a, b, type
+    integer(int64) :: first, second
+    integer :: bits
+    call open_address(first)
+    call write_absolute(a, type)
+    call add_plain(o_store, type)
+    call open_address(second)
+    call write_as(b, type)
+    call add_plain(o_store, type)
+    if (type_is_real(type)) then
+      bits = t_i64
+      if (type == t_f32) bits = t_i32
+      call add(o_local, t_none, 0, first)
+      call load_local(first, bits)
+      call load_local(second, bits)
+      call add_number(o_and, bits, ishft(-1_int64, 8*type_bytes(type) - 1))
+      call add_plain(o_or, bits)
+      call add_plain(o_store, bits)
+      call load_local(first, type)
+      return
+    end if
+    call load_local(second, type)
+    call add_number(o_less, type, 0_int64)
+    call add_plain(o_if, type)
+    call load_local(first, type)
+    call add_plain(o_negate, type)
+    call add_plain(o_else, t_none)
+    call load_local(first, type)
+    call add_plain(o_end, t_none)
+  end subroutine write_sign
 
   ! shiftl and the others: the count is from 0 to the number of bits, which gives 0 or only the sign
   recursive subroutine write_plain_shift(a, b, type, rule)
