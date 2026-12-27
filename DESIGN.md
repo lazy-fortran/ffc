@@ -61,7 +61,7 @@ folder that the caller names. Without a folder it translates everything. Files a
 - Types: `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, later `f128`. Complex numbers and strings are pairs.
 - About 60 operations for a stack of values. Each has a type field, so there is one `add` and not one per type.
 - Structured control: `block`, `loop`, `if`, and a jump out of a block, as in WebAssembly. Labels and jumps exist for `goto` and
-  `switch` of C. The output for WebAssembly converts them to a loop with a selector.
+  `switch` of C. The output for WebAssembly converts them to a loop with a selector around the smallest block that contains the jumps.
 - Loops and addresses carry what the source guarantees in each case: independent iterations (`do concurrent`, array
   expressions), arguments that do not overlap because one is changed and none is `target` or `pointer`,
   contiguous memory. LLVM receives this as attributes.

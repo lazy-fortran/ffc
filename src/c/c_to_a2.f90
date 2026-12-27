@@ -1,7 +1,7 @@
-! Translates a C program into the language of A2. The input is an archive in the tar format with all files. The first one contains the
+! Translates a C program into the language of A2 or a WebAssembly module. The input is an archive in the tar format with all files. The first one contains the
 ! commands, separated by spaces or lines: -I FOLDER, -D NAME or NAME=VALUE, -N to forget folders and
 ! definitions for the files that follow, -E for the preprocessor alone, -R for the
-! intermediate representation, and the C files in their order.
+! intermediate representation, -W for a WebAssembly module, and the C files in their order.
 program c_to_a2
   use buffers, only: buffer, open_buffer, put_byte_to
   use names, only: enter_name, put_name
@@ -11,6 +11,7 @@ program c_to_a2
   use ir, only: open_code
   use ir_text, only: write_ir
   use a2_output, only: open_a2, write_a2, close_a2, a2_text
+  use module_output, only: open_module, write_module, close_module
   use c_symbols, only: write_tentative, check_defined
   use data_image, only: constants, open_data
   use c_data, only: open_texts
@@ -18,9 +19,13 @@ program c_to_a2
   use c_parser, only: open_parser, read_unit
   use c_preprocessor, only: open_preprocessor, folders, add_folder, define_text, preprocess, tokens, token_count
   implicit none
-  external :: put_byte
+  interface                                          ! as in bytes_of_module
+    subroutine put_byte(byte)
+      integer, intent(in) :: byte
+    end subroutine put_byte
+  end interface
   integer :: first, last, command, part              ! part: behind its -N
-  logical :: only_preprocess, only_represent
+  logical :: only_preprocess, only_represent, is_module
   type(buffer) :: out
 
   call open_words()
@@ -34,8 +39,10 @@ program c_to_a2
   call open_texts()
   call open_parser()
   call open_a2()
+  call open_module()
   only_preprocess = .false.
   only_represent = .false.
+  is_module = .false.
   last = file_first(1) - 1
   call open_part()
   do
@@ -49,6 +56,8 @@ program c_to_a2
       only_preprocess = .true.
     else if (command == ichar('R')) then
       only_represent = .true.
+    else if (command == ichar('W')) then
+      is_module = .true.
     else
       call next_command()
     end if
@@ -60,12 +69,13 @@ program c_to_a2
     call write_unit()
     if (.not. only_represent) then
       call check_defined()
-      call close_a2()
+      if (is_module) call close_module(words)
+      if (.not. is_module) call close_a2()
     end if
   end if
   if (only_preprocess .or. only_represent) then
     call write_out(out)
-  else
+  else if (.not. is_module) then
     call write_out(a2_text)
   end if
 
@@ -173,6 +183,9 @@ contains
     if (only_represent) then
       call write_ir(code, words, out)
       call write_ir(constants, words, out)
+    else if (is_module) then
+      call write_module(code, words)
+      call write_module(constants, words)
     else
       call write_a2(code, words)
       call write_a2(constants, words)

@@ -2,7 +2,7 @@
 """Tests of the intermediate representation and its output for A2: ir.py BUILD CHAIN [SEED]
 
 Every operation with every type, with values computed here, and the programs in ir/. Each one is translated by the
-compiler from the chain and by the one from gfortran, which have to write the same."""
+compiler from the chain and by the one from gfortran, which have to write the same. Node runs the modules."""
 import glob
 import math
 import os
@@ -14,6 +14,7 @@ import tempfile
 
 BUILD, CHAIN = map(os.path.abspath, sys.argv[1:3])
 HERE = os.path.dirname(os.path.abspath(__file__))
+MODULES = f"{CHAIN}/../../chain/webassembly/run.js"
 SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6)
 random.seed(SEED)
 WORK = tempfile.TemporaryDirectory()
@@ -29,18 +30,30 @@ def run(program, text):
     return done.returncode, done.stdout, done.stderr
 
 
-def execute(name, text):
-    status, a2, message = run(f"{BUILD}/ir_to_a2", text.encode())
-    host = subprocess.run([f"{BUILD}/host-ir_to_a2"], input=text.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    if status or host.returncode or a2 != host.stdout:
+def translate(name, translator, text):
+    status, output, message = run(f"{BUILD}/{translator}", text.encode())
+    host = subprocess.run([f"{BUILD}/host-{translator}"], input=text.encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if status or host.returncode or output != host.stdout:
         sys.exit(f"{name}: not translated, or not the same by the chain and by gfortran\n{message.decode()}{host.stderr.decode()}")
-    status, code, message = run(f"{CHAIN}/a2", START + a2)
+    return output
+
+
+def execute(name, text):
+    """Runs as machine code and as WebAssembly module, with the same output"""
+    status, code, message = run(f"{CHAIN}/a2", START + translate(name, "ir_to_a2", text))
     if status:
         sys.exit(f"{name}: A2 rejects {message.decode()}")
     program = f"{WORK.name}/{name}"
     with open(program, "wb") as file:
         file.write(code)
-    return run(program, b"")
+    with open(f"{program}.wasm", "wb") as file:
+        file.write(translate(name, "ir_to_module", text))
+    done = run(program, b"")
+    module = subprocess.run(["node", MODULES, f"{program}.wasm"], stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+    if (module.returncode, module.stdout, module.stderr) != done:
+        sys.exit(f"{name}, seed {SEED}: as module status {module.returncode}, output {module.stdout[:200]} {module.stderr.decode()[-2000:]}\n"
+                 f"as machine code {done[0]}, {done[1][:200]}")
+    return done
 
 
 def wrap(type_, n):

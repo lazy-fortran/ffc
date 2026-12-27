@@ -146,8 +146,7 @@ load i32
 call write_byte 1
 constant i32 10
 call write_byte 1
-constant i32 0                ! jump backwards with values on the stack only between the labels
-local 0
+local 0                       ! jump backwards out of an if
 constant i32 3
 store i32
 label 7
@@ -165,7 +164,6 @@ load i32
 if
 jump 7
 end
-discard
 constant i32 10
 call write_byte 1
 end_procedure

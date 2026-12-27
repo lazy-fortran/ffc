@@ -56,5 +56,21 @@ next operation follows. A label stands where no value is on the stack.
 [a2_output.f90](a2_output.f90) writes the language of [A2](https://github.com/lazy-fortran/standard/blob/main/docs/assembly.md), so A2 resolves all names and no
 linker is needed. [program_start.a2](program_start.a2) stands in front of it and calls the procedure `start`. `ir_to_a2` translates the text form.
 
+## Output for WebAssembly
+
+[module_output.f90](module_output.f90) writes a module for the interface of [FortOS](https://github.com/lazy-fortran/fortos/tree/main/chain/webassembly).
+`ir_to_module` translates the text form. The stack of values and the blocks are those of the intermediate representation.
+
+| Part | In the module |
+|---|---|
+| integers up to 32 bits, larger ones, real numbers | `i32`, `i64`, `f32` and `f64` |
+| addresses | `i64` with sizes as on Linux, shortened to 32 bits for each load and store |
+| local memory and parameters | in memory, on a stack below `sp` |
+| procedures | one type for all: no parameters, an `i64` as result. A call through an address of another type works as on a processor |
+| labels, `jump`, `switch` | the smallest block around all jumps to its labels becomes a loop with a table of its parts. This includes jumps into loops |
+| `save_place`, `restore_place` | missing. A return to an earlier place ends the program |
+
+Data take at most 15 MB, so that the stack keeps at least 1 MB.
+
 `make test` builds the compiler with F1 of FortOS and with gfortran, which have to write the same, and compares about 1,000 random operations and
-60 expressions with values computed in Python. The [C mode](c.md) has tests of its own.
+60 expressions with values computed in Python, as machine code and as modules run by Node. The [C mode](c.md) has tests of its own.
