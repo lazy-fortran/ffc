@@ -161,6 +161,7 @@ contains
     call enter_text(spelling, 'fortrt_boxes.make_result', n_make_result)
     call enter_text(spelling, 'fortrt_transfer.finish_program', n_finish)
     call enter_text(spelling, 'fortrt_stop.end_text', n_end_text)
+    requests = 0
   end subroutine open_values
 
   subroutine begin_unit(place)                       ! of a procedure with this scope
@@ -174,7 +175,6 @@ contains
     if (allocated(prepared)) return
     allocate (prepared(nodes), prepared_kind(nodes), prepared_place(nodes))
     prepared_count = 0
-    requests = 0
     do i = 1, nodes
       prepared_kind(i) = 0
     end do
@@ -2689,6 +2689,8 @@ contains
         call open_nest(value, node(value)%rank, nest)
       else
         nest%rank = 1
+        nest%outer_index = index_place
+        call reserve_local(8_int64, 8, nest%index)
         call reserve_local(8_int64, 8, nest%extent)
         call set_local(nest%extent, t_i64, symbol(s)%elements)
         call open_loops(nest)
