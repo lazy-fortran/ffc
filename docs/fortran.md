@@ -32,7 +32,7 @@ the repository. ffc built from the seed and ffc built by gfortran write the same
 | Types | integers and logicals to 8 bytes, reals and complex numbers of 4 and 8 bytes, texts, derived types with components of any kind | reals of 10 and 16 bytes, integers of 16 bytes |
 | Arrays | sections, expressions, masks, `sum`, `maxloc`, `matmul`, `dot_product` and so on, `where`, `forall`, `allocatable`, pointers, assumed rank | `reshape`, `transpose`, `spread`, `pack`, `unpack`, `cshift`, `eoshift` |
 | Procedures | generic names, operators, `optional`, procedure pointers, internal procedures as arguments, classes, `select type` | `final`, statement functions, `entry`, several return labels |
-| Input and output | formats, lists, files, internal units, `inquire`, `iostat` | `namelist`, asynchronous transfer |
+| Input and output | formats, lists, `namelist`, files, internal units, `inquire`, `iostat` | asynchronous transfer |
 | Functions | those for bits and texts, `sqrt`, `exp`, `log`, `sin`, `cos`, powers, `nint`, `floor`, `mod`, `sign`, `abs`, `min`, `max`, `merge`, `transfer` of single values | `tan`, `atan2`, `gamma` and other mathematical ones, those of complex numbers, time, random numbers, command line |
 | Older features | labels, computed `goto`, arithmetic `if`, `data` | `common`, `equivalence`, `block data` |
 | Parallel | `do concurrent` in one thread | images, coarrays, OpenMP |
