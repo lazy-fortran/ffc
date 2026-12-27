@@ -10,7 +10,7 @@ module assembly_calls
   use fortran_tokens, only: spelling
   use messages, only: reject
   use symbols, only: symbol, scope, entry, types, b_character
-  use fortran_layout, only: d_address, d_origin, d_lower, d_extent, d_stride, bytes_of
+  use fortran_layout, only: d_address, d_length, d_lower, d_extent, d_stride, dimension_place, bytes_of, c_name
   implicit none
   private
   public :: open_assembly_calls, note_call, note_procedure, write_assembly_calls
@@ -31,7 +31,7 @@ contains
     integer :: i
     if (.not. symbol(s)%is_external) return
     do i = 1, calls
-      if (symbol(outside(i))%name == symbol(s)%name) return
+      if (symbol(outside(i))%place == symbol(s)%place) return
     end do
     if (calls == outside_limit) call reject(symbol(s)%token, 'too many external procedures')
     calls = calls + 1
@@ -42,10 +42,10 @@ contains
   subroutine note_procedure(s)
     integer, intent(in) :: s
     if (s == 0) return
-    if (.not. symbol(s)%is_external) return
+    if (.not. symbol(s)%is_external .and. c_name(s) == 0) return
     if (procedures == outside_limit) call reject(symbol(s)%token, 'too many external procedures')
     procedures = procedures + 1
-    inside(procedures) = symbol(s)%name
+    inside(procedures) = int(symbol(s)%place)
   end subroutine note_procedure
 
   subroutine write_assembly_calls(out)
@@ -55,7 +55,7 @@ contains
     do i = 1, calls
       is_inside = .false.
       do k = 1, procedures
-        if (inside(k) == symbol(outside(i))%name) is_inside = .true.
+        if (inside(k) == symbol(outside(i))%place) is_inside = .true.
       end do
       if (.not. is_inside) call write_bridge(out, outside(i), given(i))
     end do
@@ -120,7 +120,7 @@ contains
       call with_number(out, 'load64 t1 t7', place)
       call with_number(out, 'load64 t0 t1', int(d_address, int64))
       call with_number(out, 'store64 t0 t7', copy)
-      call with_number(out, 'load64 t0 t1', int(d_extent, int64))
+      call with_number(out, 'load64 t0 t1', int(dimension_place(1, d_extent), int64))
       call with_number(out, 'store64 t0 t7', copy + 8)
       call line(out, 'copy t0 t7')
       call with_number(out, 'add_number t0', copy)
@@ -128,7 +128,7 @@ contains
       call line(out, 'push t0')
     else if (symbol(a)%rank > 0) then
       call with_number(out, 'load64 t1 t7', place)
-      call with_number(out, 'load64 t0 t1', int(d_extent, int64))
+      call with_number(out, 'load64 t0 t1', int(dimension_place(1, d_extent), int64))
       call line(out, 'push t0')
       call with_number(out, 'load64 t0 t1', int(d_address, int64))
       call line(out, 'push t0')
@@ -165,14 +165,13 @@ contains
       call with_number(out, 'load64 t1 t7', place)
       call with_number(out, 'load64 t2 t7', copy)
       call with_number(out, 'store64 t2 t1', int(d_address, int64))
-      call with_number(out, 'add_number t2', -bytes)
-      call with_number(out, 'store64 t2 t1', int(d_origin, int64))
       call with_number(out, 'load64 t2 t7', copy + 8)
-      call with_number(out, 'store64 t2 t1', int(d_extent, int64))
+      call with_number(out, 'store64 t2 t1', int(dimension_place(1, d_extent), int64))
       call line(out, 'set t2 1')
-      call with_number(out, 'store64 t2 t1', int(d_lower, int64))
+      call with_number(out, 'store64 t2 t1', int(dimension_place(1, d_lower), int64))
       call with_number(out, 'set t2', bytes)
-      call with_number(out, 'store64 t2 t1', int(d_stride, int64))
+      call with_number(out, 'store64 t2 t1', int(dimension_place(1, d_stride), int64))
+      call with_number(out, 'store64 t2 t1', int(d_length, int64))
     else if (symbol(a)%rank == 0 .and. types(symbol(a)%type)%base == b_character) then
       place = place + 8
     end if

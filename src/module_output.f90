@@ -27,6 +27,7 @@ module module_output
                 o_multiply, o_divide, o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, &
                 o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_return, &
                 o_block, o_loop, o_if, o_else, o_end, o_branch, o_branch_if, o_label, o_jump, o_switch, o_case, o_copy_memory, &
+                o_square_root, &
                 o_clear_memory
   implicit none
   private
@@ -492,7 +493,7 @@ contains
     case (o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal)
       call drop_values(2)
       call add_value(t_i32, i)
-    case (o_negate, o_convert)
+    case (o_negate, o_convert, o_square_root)
       call drop_values(1)
       call add_value(type, i)
     case (o_call, o_call_address)
@@ -903,6 +904,9 @@ contains
         call put(154)
       end select
       call shorten(i, type)
+    case (o_square_root)
+      if (type == t_f32) call put(145)
+      if (type == t_f64) call put(159)
     case (o_convert)
       call to_class((value_type(depth)), class_of(list%op(i)%a))
       call convert(list%op(i)%a, type)

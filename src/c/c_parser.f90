@@ -14,7 +14,8 @@ module c_parser
                      w_va_arg, w_alignof, w_offsetof, last_keyword, w_function_name, w_main, order_of
   use c_tokens, only: stop_with, stop_with_name, k_end, k_name, k_number, k_character, k_text, k_symbol, message_file, &
                       message_line
-  use c_numbers, only: read_integer, read_character, read_real, read_text, is_real_number, real_to_single
+  use c_numbers, only: read_integer, read_character, read_real, read_text, is_real_number
+  use real_numbers, only: real_to_single
   use c_preprocessor, only: tokens, token_count
   use c_types, only: types, open_types, pointer_to, array_of, new_type, add_member, close_record, member, find_member, &
                      add_parameter, parameter_types, is_integer, is_arithmetic, is_scalar, is_record, is_pointer, promoted, &

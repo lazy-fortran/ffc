@@ -13,7 +13,8 @@ module c_tree
   use c_words, only: p_not, p_complement, p_times, p_divide, p_modulo, p_plus, p_minus, p_left, p_right, p_less, p_greater, &
                      p_less_equal, p_greater_equal, p_equal, p_not_equal, p_and, p_xor, p_either
   use c_tokens, only: stop_with
-  use c_numbers, only: sum_of, difference_of, product_of, is_below, quotient_of, shifted_right, real_of_integer, real_to_single
+  use c_numbers, only: sum_of, difference_of, product_of, is_below, quotient_of, shifted_right
+  use real_numbers, only: real_of_integer, real_to_single
   implicit none
   private
   public :: c_node, node, node_count, new_node, make_constant, make_load, make_address_of, make_member, make_value, convert, &

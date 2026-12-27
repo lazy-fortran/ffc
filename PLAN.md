@@ -49,6 +49,12 @@ Runs in parallel with step 3 and does not delay it.
 
 Done when all tests of step 1 agree on both paths.
 
+- [ ] Time of each stage measured in the tests, with a limit per line.
+- [ ] Machine code directly from the IR instead of A2 text. A2 remains for the chain and as a second judge.
+- [ ] Runtime library translated once, not read with each program.
+- [ ] Results kept per procedure and exchanged in the finished program. Then no link step.
+- [ ] Optimisation in ffc as listed in the [design](DESIGN.md#two-speeds), each pass with its measured gain.
+
 - [ ] Folder `back/` without use of `c/` and `fortran/`, checked by a test.
 - [ ] Calling convention of the system, object files, lines in DWARF.
 - [ ] Fortran interfaces from C headers, sizes and offsets compared with the compiler of the system.
@@ -56,6 +62,9 @@ Done when all tests of step 1 agree on both paths.
       at present 124,000 lines with headers in 44 ms.
 
 ### 4. Language by area
+
+The state of each area is in [docs/fortran.md](docs/fortran.md#state). Next: functions that make a new shape, mathematical functions, `namelist`,
+`common` and `equivalence`, `final`, statement functions.
 
 One area at a time, complete before the next. First real numbers and arrays, then in the order of the number
 of programs that an area makes work. Areas: real and complex numbers, arrays, strings of
@@ -66,7 +75,7 @@ Procedures for several types come from two features with one mechanism: requirem
 for each type. Templates come first. [Traits](https://github.com/lazy-fortran/standard/blob/main/docs/traits-proposal.md) follow as an extension when their syntax is settled,
 with the method tables of classes for a choice while the program runs.
 
-After arrays, a numerical loop must reach the speed of Flang with LLVM.
+After arrays, a numerical loop must reach the speed of Flang with LLVM, and at most 1.25 times its time with the optimisation of ffc.
 
 **Decision C**, after arrays and input/output: extrapolate the size. Above 120,000 lines the
 design of the largest area is revised first.
@@ -101,7 +110,7 @@ The code generator for AArch64 follows after step 4, RISC-V only for FortOS and 
 - One edit and its tests take about 5 s.
 - A test compares output with gfortran or with the standard. A new test fails without the change.
 - The IR text allows tests of the front half without output and of the output without source.
-- The programs in `test/programs` of FortFront are the collection for the language. Each change runs those of its area.
+- The programs in `test/programs` of FortFront are the collection for the language. `make test-programs` runs them all and fails for a wrong result.
 - Randomly generated programs run on both output paths and are compared.
 
 ## Ownership
