@@ -2,7 +2,8 @@
 """Test of the C mode: c.py BUILD CHAIN FORTRT
 
 Each program in c/ has to print the same and end with the same status as when gcc translates it. The compiler built with F1 and the one built
-with gfortran, which checks every index, have to write the same text. The same holds for the program as WebAssembly module, run by Node. Invalid programs have to be rejected with the right line."""
+with gfortran, which checks every index, have to write the same text. The same holds for the program as WebAssembly module, run by Node. linux/system.c uses files, processes and
+signals: it has to do the same in the Linux layer of FortOS as on Linux with gcc. Invalid programs have to be rejected with the right line."""
 import io
 import os
 import subprocess
@@ -14,8 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 C = f"{HERE}/../src"
 BUILD, CHAIN, FORTRT = map(os.path.abspath, sys.argv[1:4])
 LIBRARY_FOLDER = f"{FORTRT}/../c"
-LIBRARY = [f"library/{name}.c" for name in "start files memory sort text numbers math".split()]
+LINUX = [f"library/{name}.c" for name in "linux/start linux/streams linux/files linux/processes linux/users".split()]
+LIBRARY = [f"library/{name}.c" for name in "start files memory sort text numbers math time".split()]
 MODULES = f"{CHAIN}/../../chain/webassembly/run.js"
+LAYER = ["node", f"{CHAIN}/../../chain/webassembly/linux.js", f"{CHAIN}/webassembly/linux"]
 INVALID = {
     "undeclared name": ("int main(void) {\n  return a;\n}\n", 2),
     "missing semicolon": ("int a\nint b;\n", 2),
@@ -27,12 +30,13 @@ INVALID = {
 }
 
 
-def archive(files):
+def archive(files, mode=0o644):
     output = io.BytesIO()
     with tarfile.open(fileobj=output, mode="w", format=tarfile.USTAR_FORMAT) as tar:
         for name, data in files.items():
             entry = tarfile.TarInfo(name)
             entry.size = len(data)
+            entry.mode = mode
             tar.addfile(entry, io.BytesIO(data))
     return output.getvalue()
 
@@ -95,8 +99,21 @@ with tempfile.TemporaryDirectory() as work:
                 if a != b:
                     fail(name, "as", kind, f"\n{a}\n{b} by gcc")
             fail(name, "as", kind, "status", got.returncode, "instead of", expected.returncode)
+    flags = "-W -I library/include "
+    modules = {name: translate(name, flags + " ".join([name] + LINUX + LIBRARY[2:]), {name: content(f"{HERE}/linux/{name}")} | headers)
+               for name in ("system.c", "sh.c")}
+    subprocess.run(["gcc", "-w", "-O0", "-D_GNU_SOURCE", "-o", f"{work}/system", f"{HERE}/linux/system.c"], check=True)
+    os.mkdir(f"{work}/empty")
+    given = ["one", "two words"]
+    expected = subprocess.run([f"{work}/system"] + given, cwd=f"{work}/empty", stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+    layer = archive({"arguments": "\n".join(["", "program"] + given + [""]).encode(), ".program": modules["system.c"], "bin/sh": modules["sh.c"]}, 0o755)
+    got = subprocess.run(LAYER, input=layer, capture_output=True, timeout=60)
+    with tarfile.open(fileobj=io.BytesIO(got.stdout)) as tar:
+        printed = tar.extractfile("-").read()
+    if (printed, got.returncode) != (expected.stdout, expected.returncode):
+        fail("system.c in the Linux layer", got.returncode, printed.decode(), "\nby gcc", expected.returncode, expected.stdout.decode())
     for name, (text, line) in INVALID.items():
         got = chain(f"{BUILD}/c_to_a2", archive({"commands": b"a.c", "a.c": text.encode()}))
         if got.returncode == 0 or (line and f"a.c:{line}:" not in got.stderr.decode()):
             fail(name, got.returncode, got.stderr.decode())
-print(f"C: {len(names)} programs as with gcc, {len(INVALID)} invalid ones rejected")
+print(f"C: {len(names)} programs as with gcc, 1 in the Linux layer, {len(INVALID)} invalid ones rejected")

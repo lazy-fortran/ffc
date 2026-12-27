@@ -37,12 +37,16 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined -fno-sanitize-recover -J $@-files -o $@ $^
 
+# The Linux layer of FortOS as a module
+$(CHAIN)/webassembly/linux:
+	$(MAKE) -C $(FORTOS) build/x86_64/webassembly/linux
+
 test: test-compilers test-ir test-c test-fortran
 test-compilers: all
 	sh test/compilers.sh $(B)
 test-ir: all
 	python3 test/ir.py $(B) $(CHAIN)
-test-c: all
+test-c: all $(CHAIN)/webassembly/linux
 	python3 test/c.py $(B) $(CHAIN) $(FORTRT)
 test-fortran: all
 	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
