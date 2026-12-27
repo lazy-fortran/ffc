@@ -13,7 +13,8 @@ module fortran_layout
                   e_name, e_named, e_structure, e_element, e_substring, e_member, e_empty
   use expressions, only: op_subtract, op_power, op_join
   use rule_numbers, only: r_explicit_shape_spec, r_language_binding_spec
-  use symbols, only: symbol, symbols_used, types, scope, entry, b_integer, b_logical, b_character, b_derived, b_real, &
+  use symbols, only: symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, b_logical, b_character, &
+               b_derived, b_real, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
                      s_component, s_program, s_generic, intent_in, a_explicit, a_assumed_size, is_procedure_kind
   use constant_values, only: find_value, get_character
@@ -24,7 +25,8 @@ module fortran_layout
   implicit none
   private
   public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_internal, &
-            passing_of, result_form, parameter_count, has_allocatable, has_start, write_start, write_literal, write_message, &
+            passing_of, result_form, parameter_count, has_allocatable, needs_free, final_of, has_start, write_start, &
+                write_literal, write_message, &
             write_format, new_name, name_of_text, find_plain_real, &
             find_bounds_of, put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
@@ -614,6 +616,50 @@ contains
       e = entry(e)%next
     end do
   end function has_allocatable
+
+  recursive function needs_free(type) result(answer) ! something is to be done when a value ends
+    integer, intent(in) :: type
+    logical :: answer
+    answer = has_allocatable(type)
+    if (.not. answer) answer = has_final(type)
+  end function needs_free
+
+  recursive function has_final(type) result(answer)
+    integer, intent(in) :: type
+    logical :: answer
+    integer :: e, s
+    answer = .false.
+    if (types(type)%base /= b_derived) return
+    answer = symbol(types(type)%symbol)%first_specific > 0
+    if (answer .or. symbol(types(type)%symbol)%inner == 0) return
+    e = scope(symbol(types(type)%symbol)%inner)%first
+    do while (e /= 0 .and. .not. answer)
+      s = entry(e)%symbol
+      if (symbol(s)%kind == s_component .and. .not. symbol(s)%is_procedure .and. .not. symbol(s)%is_pointer) &
+        answer = has_final(symbol(s)%type)
+      e = entry(e)%next
+    end do
+  end function has_final
+
+  function final_of(type, rank) result(s)            ! the procedure for an object of this rank, 0: none
+    integer, intent(in) :: type, rank
+    integer :: s, i, f, d
+    s = 0
+    if (types(type)%base /= b_derived) return
+    i = symbol(types(type)%symbol)%first_specific
+    do while (i > 0)
+      f = find_outward(specific(i)%scope, specific(i)%name)
+      if (f == 0) call reject(symbol(types(type)%symbol)%token, 'final: no such procedure')
+      if (symbol(f)%kind == s_generic) f = symbol(f)%result
+      if (f > 0) then
+        if (symbol(f)%kind /= s_subroutine .or. symbol(f)%arguments /= 1) &
+          call reject(symbol(types(type)%symbol)%token, 'final: a subroutine with one argument is needed')
+        d = entry(scope(symbol(f)%inner)%first)%symbol
+        if (symbol(d)%rank == rank .or. symbol(d)%rank < 0 .and. s == 0) s = f
+      end if
+      i = specific(i)%next
+    end do
+  end function final_of
 
   recursive function has_start(type) result(answer)  ! a new variable of this type has a value
     integer, intent(in) :: type

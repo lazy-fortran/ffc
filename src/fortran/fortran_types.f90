@@ -10,10 +10,11 @@ module fortran_types
   use ir_writer, only: add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local, &
                        change_local, set_local, open_block, close_block, open_counted_loop, close_counted_loop
   use data_image, only: constants, open_image, write_image
-  use fortran_layout, only: bytes_of, ir_type, has_allocatable, has_start, put_components_image, passing_of, &
+  use fortran_layout, only: bytes_of, ir_type, has_allocatable, needs_free, final_of, has_start, put_components_image, passing_of, &
                             result_form, parameter_count, is_internal, wanted, wanted_name, wanted_count, d_address, &
                                 d_length, dimension_place, f_value
-  use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, r_adapter, add_request, request_type, &
+  use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_free_parts, free_name, &
+               call_final, make_constant_box, add_request, request_type, &
                count_bindings, &
                             is_new_binding, binding_number, open_address, load_box_field, add_offset, free_box, &
                             copy_class, begin_unit, n_allocate, write_box_count
@@ -40,7 +41,9 @@ contains
       case (r_copy)
         call write_copy(request(i)%subject, request(i)%name)
       case (r_free)
-        call write_free(request(i)%subject, request(i)%name)
+        call write_free(request(i)%subject, request(i)%name, .true.)
+      case (r_free_parts)
+        call write_free(request(i)%subject, request(i)%name, .false.)
       case (r_template)
         call write_template(request(i)%subject, request(i)%name)
       case default
@@ -64,7 +67,7 @@ contains
       if (symbol(s)%parent > 0) call request_type(r_table, symbol(symbol(s)%parent)%type, parent)
       count = count_bindings(s)
       if (has_allocatable(type)) call request_type(r_copy, type, copy)
-      if (has_allocatable(type)) call request_type(r_free, type, free)
+      if (needs_free(type)) call request_type(r_free, type, free)
       if (has_start(type)) call request_type(r_template, type, template)
     end if
     call add_operation(constants, o_data, t_none, name, 8_int64)
@@ -172,6 +175,13 @@ contains
     if (answer) answer = has_allocatable(symbol(s)%type)
   end function is_part_with_memory
 
+  function is_part_to_end(s) result(answer)
+    integer, intent(in) :: s
+    logical :: answer
+    answer = symbol(s)%kind == s_component .and. .not. symbol(s)%is_pointer .and. .not. symbol(s)%is_procedure
+    if (answer) answer = needs_free(symbol(s)%type)
+  end function is_part_to_end
+
   subroutine open_part(address, s, place)            ! the address of a component into a new local variable
     integer(int64), intent(in) :: address
     integer, intent(in) :: s
@@ -192,7 +202,15 @@ contains
     if (to >= 0) call open_part(to, s, target)
     call reserve_local(8_int64, 8, rest)
     call set_local(rest, t_i64, symbol(s)%elements)
-    if (to < 0) call request_type(r_free, symbol(s)%type, name)
+    if (to < 0) then
+      call free_name(symbol(s)%type, symbol(s)%rank, name)
+      if (symbol(s)%rank > 0) then
+        if (final_of(symbol(s)%type, symbol(s)%rank) > 0) then
+          call make_constant_box(s, source, target)
+          call call_final(target, symbol(s)%type, symbol(s)%rank)
+        end if
+      end if
+    end if
     if (to >= 0) call request_type(r_copy, symbol(s)%type, name)
     call open_counted_loop(rest)
     if (to >= 0) call load_local(target, t_u64)
@@ -265,19 +283,26 @@ contains
     call close_block()
   end subroutine copy_component
 
-  subroutine write_free(type, name)                  ! what the components of a value have
+  subroutine write_free(type, name, with_final)      ! what the components of a value have
     integer, intent(in) :: type, name
+    logical, intent(in) :: with_final
     integer(int64) :: from, box
     integer :: e, s
     call open_procedure(name)
     call store_parameter(0, from)
+    s = 0
+    if (with_final) s = final_of(type, 0)
+    if (s > 0) then
+      call load_local(from, t_u64)
+      call add(o_call, t_none, int(symbol(s)%place), 1_int64)
+    end if
     e = scope(symbol(types(type)%symbol)%inner)%first
     do while (e > 0)
       s = entry(e)%symbol
       if (is_own_memory(s)) then
         call open_part(from, s, box)
         call free_box(box, symbol(s)%type, symbol(s)%rank)
-      else if (is_part_with_memory(s)) then
+      else if (is_part_to_end(s)) then
         call visit_parts(s, from, -1_int64)
       end if
       e = entry(e)%next
