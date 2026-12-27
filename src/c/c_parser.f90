@@ -3,7 +3,6 @@
 module c_parser
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_byte_to
-  use names, only: enter_name
   use ir, only: t_none, t_i32, t_i64, t_u8, t_u32, t_u64, t_f32, o_constant, o_local, o_parameter, o_load, o_store, o_return, &
                 o_block, o_loop, o_if, o_else, o_end, o_branch, o_branch_if, o_label, o_jump, o_switch, o_case, o_clear_memory
   use c_words, only: words, p_open, p_close, p_index, p_end_index, p_begin, p_end, p_semicolon, p_comma, p_colon, p_question, &

@@ -8,8 +8,8 @@ module a2_output
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_byte_to, put_text, put_decimal, put_hexadecimal, put_buffer
   use names, only: name_table, put_name
-  use ir, only: operation, code_list, type_bytes, type_is_signed, type_is_real, t_none, t_i8, t_i16, t_i32, t_i64, t_u8, t_u16, &
-                t_u32, t_u64, t_f32, t_f64, o_procedure, o_end_procedure, o_data, o_end_data, o_zeros, o_constant, o_address, &
+  use ir, only: operation, code_list, type_bytes, type_is_signed, type_is_real, t_none, t_i8, t_i16, t_i32, t_u8, t_u16, &
+                t_u32, t_u64, t_f32, o_procedure, o_end_procedure, o_data, o_end_data, o_zeros, o_constant, o_address, &
                 o_procedure_address, o_local, o_parameter, o_load, o_store, o_assign, o_duplicate, o_discard, o_add, o_subtract, &
                 o_multiply, o_divide, o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, &
                 o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_return, &
