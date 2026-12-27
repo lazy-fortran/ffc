@@ -7,7 +7,7 @@ module fortran_output
   use symbols, only: symbol, symbols_used, types, scope, entry, b_character, b_derived, s_variable, s_constant, intent_out
   use intrinsics, only: i_achar, i_move_alloc
   use constant_values, only: find_value, get_character
-  use expression_types, only: part
+  use array_sizes, only: part
   use rule_numbers, only: r_main_program, r_execution_part, r_module_subprogram_part, r_internal_subprogram_part, &
                           r_function_subprogram, r_subroutine_subprogram, r_block, r_if_stmt, r_if_construct, r_if_then_stmt, &
                           r_else_if_stmt, r_else_stmt, r_do_construct, r_case_construct, r_assignment_stmt, r_call_stmt, &
