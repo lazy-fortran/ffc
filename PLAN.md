@@ -82,7 +82,7 @@ design of the largest area is revised first.
 
 ### 7. Parity
 
-- [ ] OpenMP, `do concurrent` on GPUs, images, debug information, macOS and Windows.
+- [ ] OpenMP on threads, tested with LLVM's library and with that of fortrt. `do concurrent` on GPUs, images, debug information, macOS and Windows.
 - [ ] Rows of the table in the design, one test each.
 
 The code generator for AArch64 follows after step 4, RISC-V only for FortOS and at the end.

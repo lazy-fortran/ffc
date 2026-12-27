@@ -90,7 +90,7 @@ optimising compiler.
 | memory of allocatables | one list of things to free per scope |
 | modules | interface file as text, compatible between ffc versions by a version number |
 | parallel images | calls of the common interface for coarray libraries (PRIF), which Flang uses too |
-| OpenMP, `do concurrent`, GPU | parallel region in the IR. Threads and devices through LLVM, OpenMP threads through its runtime library |
+| OpenMP, `do concurrent`, GPU | parallel region in the IR. Threads through calls named as in LLVM's OpenMP library, the same with and without LLVM. [fortrt](https://github.com/lazy-fortran/fortrt) supplies them where LLVM is absent. Devices through LLVM |
 
 ## Runtime library
 
@@ -163,4 +163,4 @@ Compared with the current releases of gfortran, Flang and LFortran:
 | use | errors with place and reason, debug information, `--json` |
 
 Unlike the others, ffc translates the whole language without any C or C++ program and can be built from machine code.
-Optimised code, GPUs and OpenMP need LLVM. Several images need a library for PRIF.
+Optimised code and GPUs need LLVM. OpenMP threads do not. Several images need a library for PRIF.
