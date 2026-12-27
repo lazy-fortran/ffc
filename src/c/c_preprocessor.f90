@@ -534,6 +534,7 @@ contains
   ! ------ Directives
 
   recursive subroutine obey()                        ! behind # in a file
+    integer(int64) :: value
     integer :: s, at, last, name
     s = sources
     at = source_at(s)
@@ -556,7 +557,8 @@ contains
       if (at == last) call stop_with('#ifdef without a name')
       call open_condition((macro_with_name(pool(at + 1)%value) > 0) .eqv. (name == w_ifdef))
     case (w_if)
-      call open_condition(condition_value(at + 1, last))
+      call evaluate(at + 1, last, value)
+      call open_condition(value /= 0)
     case (w_elif, w_else)
       if (conditions == source_conditions(s)) call stop_with('#else without #if')
       condition_state(conditions) = -1
@@ -615,6 +617,7 @@ contains
 
   ! Goes to the next #elif, #else or #endif that belongs to this condition and decides there
   recursive subroutine skip_group()
+    integer(int64) :: value
     integer :: s, i, depth, last, name
     s = sources
     depth = 0
@@ -645,7 +648,8 @@ contains
             last = last + 1
           end do
           message_line = pool(i)%line
-          if (condition_value(i + 1, last)) exit
+          call evaluate(i + 1, last, value)
+          if (value /= 0) exit
         end if
       end if
     end do
@@ -776,14 +780,6 @@ contains
   end function part_is
 
   ! ------ Expressions of #if (6.10.1), with 64 bits
-
-  recursive function condition_value(at, last) result(r)
-    integer, intent(in) :: at, last
-    logical :: r
-    integer(int64) :: value
-    call evaluate(at, last, value)
-    r = value /= 0
-  end function condition_value
 
   recursive subroutine evaluate(at, last, value)
     integer, intent(in) :: at, last

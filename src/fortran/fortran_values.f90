@@ -246,7 +246,7 @@ contains
     logical :: is_known
     integer :: s
     s = node(array)%symbol
-    bytes = element_bytes(array)
+    call find_element_bytes(array, bytes)
     call write_address(array)
     if (is_descriptor(s)) then
       if (index == 0) call load_descriptor(d_address, t_u64)
@@ -265,12 +265,12 @@ contains
     call add_offset(value*bytes)
   end subroutine write_element
 
-  function element_bytes(array) result(bytes)
+  subroutine find_element_bytes(array, bytes)
     integer, intent(in) :: array
-    integer(int64) :: bytes
+    integer(int64), intent(out) :: bytes
     bytes = bytes_of(node(array)%type)
     if (bytes < 0) call reject(node(array)%token, 'arrays of texts of unknown length not supported')
-  end function element_bytes
+  end subroutine find_element_bytes
 
   ! ------ Arrays as arguments
 
@@ -296,7 +296,7 @@ contains
         return
       end if
     end if
-    bytes = element_bytes(array)
+    call find_element_bytes(array, bytes)
     call reserve_local(int(descriptor_bytes, int64), 8, place)
     call add(o_local, t_none, 0, place + d_address)
     call write_element(array, first)

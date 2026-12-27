@@ -11,6 +11,7 @@ program c_to_a2
   use ir, only: open_code
   use ir_text, only: write_ir
   use a2_output, only: open_a2, write_a2, close_a2, a2_text
+  use bytes_of_module, only: put, bytes_so_far, write_bytes
   use module_output, only: open_module, write_module, close_module
   use c_symbols, only: write_tentative, check_defined
   use data_image, only: constants, open_data
@@ -19,11 +20,6 @@ program c_to_a2
   use c_parser, only: open_parser, read_unit
   use c_preprocessor, only: open_preprocessor, folders, add_folder, define_text, preprocess, tokens, token_count
   implicit none
-  interface                                          ! as in bytes_of_module
-    subroutine put_byte(byte)
-      integer, intent(in) :: byte
-    end subroutine put_byte
-  end interface
   integer :: first, last, command, part              ! part: behind its -N
   logical :: only_preprocess, only_represent, is_module
   type(buffer) :: out
@@ -194,10 +190,12 @@ contains
 
   subroutine write_out(b)
     type(buffer), intent(in) :: b
-    integer :: i
+    integer :: i, before
+    before = bytes_so_far()
     do i = 1, b%length
-      call put_byte(ichar(b%c(i)))
+      call put(ichar(b%c(i)))
     end do
+    call write_bytes(before + 1, bytes_so_far())
   end subroutine write_out
 
 end program c_to_a2
