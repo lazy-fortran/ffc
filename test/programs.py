@@ -29,6 +29,8 @@ UNDEFINED = {                                        # the standard leaves the r
     "formats: e descriptor 3",                       # digits of the exponent for a width of 0, gfortran 14 and 16 differ
     "formats: io implied do print 5"}                # a format without a descriptor for the value: what is printed before the error
 
+TOO_LARGE = "texts: huge intrinsic 2"                # prints 2 GB
+
 
 def run(command, data=b"", folder=None):
     try:
@@ -74,7 +76,7 @@ def judge(source, library, start):
     if got[1] != output:
         for a, b in zip(got[1].splitlines() + [b""], output.splitlines() + [b""]):
             if a != b:
-                return "wrong", f"{a.decode(errors='replace')!r} instead of {b.decode(errors='replace')!r}"
+                return "wrong", f"{a[:200].decode(errors='replace')!r} instead of {b[:200].decode(errors='replace')!r}"
     return "wrong", f"status {got[0]} instead of {status} {got[2][-60:]}"
 
 
@@ -92,7 +94,9 @@ def main():
     for path in sorted(glob.glob(f"{COLLECTION}/{AREA}.txt")):
         for part in open(path, encoding="utf-8").read().split("--- program: ")[1:]:
             name, source = part.split("\n", 1)
-            programs.append((f"{os.path.basename(path)[:-4]}: {name}", source.encode()))
+            name = f"{os.path.basename(path)[:-4]}: {name}"
+            if name != TOO_LARGE:
+                programs.append((name, source.encode()))
     with concurrent.futures.ThreadPoolExecutor() as pool:
         results = list(pool.map(lambda p: judge(p[1], library, start), programs))
     counts = collections.Counter(kind for kind, _ in results)

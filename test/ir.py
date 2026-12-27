@@ -165,8 +165,11 @@ def operations():
                 if type_ in REALS and operation in ("remainder", "and", "or", "xor", "shift_left", "shift_right"):
                     continue
                 a, b = some(type_), some(type_)
-                if operation in ("divide", "remainder") and (b == 0 or (b == -1 and a == -(1 << 63))):
-                    b = 1.0 if type_ in REALS else 1
+                # the smallest number divided by -1 does not fit, WebAssembly stops
+                if operation in ("divide", "remainder") and type_ in INTEGERS and (b == 0 or (b == -1 and a == -(1 << (BITS[type_] - 1)))):
+                    b = 1
+                if operation == "divide" and type_ in REALS and b == 0:
+                    b = 1.0
                 if operation.startswith("shift"):
                     b = random.randrange(BITS[type_])
                 if random.random() < 0.2 and not operation.startswith("shift") and (a or operation not in ("divide", "remainder")):
