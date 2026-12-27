@@ -30,7 +30,7 @@ Operations take their operands from a stack of values and put the result there. 
 | `load T` | address | value |
 | `store T`, `assign T` | address, value | none, the value |
 | `duplicate`, `discard` | value | value twice, none |
-| `add subtract multiply divide remainder` `T` | a, b | rounded toward zero for integers |
+| `add subtract multiply divide remainder` `T` | a, b | rounded toward zero for integers. The smallest integer divided by -1 has no defined result |
 | `and or xor shift_left shift_right` `T` | a, b | integers. `shift_right` keeps the sign of signed types |
 | `negate T` | a | -a |
 | `square_root T` | a | real types |
