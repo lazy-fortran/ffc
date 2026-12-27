@@ -3,10 +3,9 @@
 
 Each program has to print the same and end with the same status as when gfortran translates it: those in fortran/ and the ones for F1 in FortOS.
 The compiler built with F1 and the one built with gfortran have to write the same text. The programs of ffc, translated by ffc, have to do so
-too, which includes the Fortran mode itself. The random programs come from the generator for F1, their numbers are shown."""
+too, which includes the Fortran mode itself. The random programs come from the generator for F1, the first number is shown."""
 import concurrent.futures
 import glob
-import importlib.util
 import os
 import random
 import subprocess
@@ -74,15 +73,32 @@ def compare(path):
         sys.exit(f"FAIL: {name}: status {got.returncode} instead of {expected.returncode}")
 
 
-def random_programs(first):
-    sys.argv = ["", CHAIN, "f1"]
-    place = importlib.util.spec_from_file_location("random_programs", f"{FORTOS}/tests/chain/random_programs.py")
-    generator = importlib.util.module_from_spec(place)
-    place.loader.exec_module(generator)
-    for number in range(first, first + RANDOM):
-        with open(f"{WORK}/random{number}.f90", "w") as file:
-            file.write(generator.program(random.Random(number)))
-        yield file.name
+def test_random_programs(first):
+    """The generator of FortOS translates with BUILD/f1 and BUILD/a2, here with ffc behind these names. It adds the library of F1 to the
+    text, which the line END separates"""
+    folder = f"{WORK}/random"
+    os.mkdir(folder)
+    with open(f"{folder}/library.f90", "wb") as file:
+        file.write(LIBRARY)
+    with open(f"{folder}/start.a2", "wb") as file:
+        file.write(START)
+    scripts = {
+        "f1": f"cat - {folder}/library.f90 | {CHAIN}/starter {BUILD}/fortran_to_a2 && echo '; END'",
+        "a2": f"sed '/^; END$/,$d' | cat {folder}/start.a2 - | {CHAIN}/starter {CHAIN}/a2",
+        "run": f'case $1 in {folder}/f1 | {folder}/a2) exec "$1";; *) exec {CHAIN}/starter "$1";; esac'}
+    for name, line in scripts.items():
+        with open(f"{folder}/{name}", "w") as file:
+            file.write(f"#!/bin/sh\n{line}\n")
+        os.chmod(file.name, 0o755)
+    generator = f"{folder}/random_programs"
+    built = run(["gfortran", "-O1", f"-J{folder}", "-o", generator, f"{FORTOS}/tests/tools.f90",
+                 f"{FORTOS}/tests/chain/random_programs.f90"])
+    if built.returncode:
+        sys.exit(f"FAIL: generator: {built.stderr.decode()}")
+    result = subprocess.run([generator, folder, "f1", str(first), str(RANDOM)], cwd=FORTOS, capture_output=True, timeout=600,
+                            env={**os.environ, "RUN": f"{folder}/run"})
+    if result.returncode:
+        sys.exit(f"FAIL: random programs: {(result.stdout + result.stderr).decode()[-2000:]}")
 
 
 with tempfile.TemporaryDirectory() as WORK, concurrent.futures.ThreadPoolExecutor() as pool:
@@ -90,7 +106,8 @@ with tempfile.TemporaryDirectory() as WORK, concurrent.futures.ThreadPoolExecuto
     names += [name for name in sorted(glob.glob(f"{FORTOS}/tests/chain/f1/*.f90")) if "/rejected_" not in name]
     own = dict(zip(OWN, pool.map(lambda name: translate(name, content(f"{BUILD}/{name}.f90"), f"{WORK}/{name}"), OWN)))
     first = random.randrange(10**6)
-    list(pool.map(compare, names + list(random_programs(first))))
+    list(pool.map(compare, names))
+    test_random_programs(first)
     for name in OWN:
         again = chain(f"{WORK}/fortran_to_a2", content(f"{BUILD}/{name}.f90") + LIBRARY)
         if again.stdout != own[name]:

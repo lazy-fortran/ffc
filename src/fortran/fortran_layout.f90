@@ -11,7 +11,7 @@ module fortran_layout
   use tree, only: node, e_literal, e_name, e_constructor
   use symbols, only: symbol, symbols_used, types, scope, entry, b_integer, b_logical, b_character, b_derived, s_type, &
                      s_constant, s_variable, s_subroutine, s_function, intent_in
-  use expression_types, only: find_value, get_character
+  use constant_values, only: find_value, get_character
   use ir, only: t_i8, t_i16, t_i32, t_i64
   use data_image, only: open_image, put_byte_in_image, write_image
   implicit none
