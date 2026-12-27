@@ -15,7 +15,8 @@ program real_functions
   if(n>=0) print *,3**n,(-2)**n,2_int64**(n*10)
   print *,1.5d0**n,(-1.5)**n,(-1)**n,1**n,2.0**(-10),2d0**(-1022)
  end do
- print '(4f9.5)', exp(1.0), log(2.0), sin(1.0), cos(1.0), exp(1d0), log(2d0), sin(1d0), cos(1d0), dexp(-1d0), alog(3.0), dsin(2d0), 2.0**0.5
+ print '(4f9.5)', exp(1.0), log(2.0), sin(1.0), cos(1.0), exp(1d0), log(2d0), sin(1d0), cos(1d0), &
+   dexp(-1d0), alog(3.0), dsin(2d0), 2.0**0.5
  print '(3f12.6)', exp(x(1:3)), y(1:3)**2.0, abs(x(1:2))**p(1:2), 1.5d0**(-2.5d0)
  print *, amod(5.0, 3.0), float(3), dabs(-1d0), dsqrt(4d0), sign(3, -1), idnint(2.5d0)
  call show_constants()
