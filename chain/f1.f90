@@ -1,34 +1,21 @@
-! F1: translates the part of Fortran in which the compiler ffc is written to A2, in one pass. Written in the Fortran of F0.
+! F1: translates the part of Fortran in which the compiler ffc is written to A2, in one pass. Written in the Fortran of F0, on top
+! of first_stage.f90.
 !
-! It knows modules, integer, logical, character and derived types, arrays of constant size and allocatable ones, and the usual
-! statements. What it does not know is rejected. That the types of numbers and arguments agree in detail is left to other compilers,
-! which translate the same source as a test. Every index, every section and every division is checked while the program runs.
+! docs/f1.md defines this part and says who checks what.
 !
-! The translated program: t6 = variables of modules and of the main program, t7 = frame of the present procedure.
-!   Every integer and logical has 8 bytes, a character 1. A record or array fills up a multiple of 8.
-!   Values are computed in t0, the right side of an operator in t1. Memory is never freed.
+! The translated program:
+!   Every integer and logical has 8 bytes, a character 1. A record or array fills up a multiple of 8. Memory is never freed.
 !   A pair is an address and a length or number of elements. An allocatable array is a pair in memory, and a value that is a
 !   text or a part of an array is a pair in t0 and t1.
 !   An argument has 8 bytes: the address of the variable or of a copy, or of a pair for a text or array.
 !   Initial values are assigned when the program starts: these pieces of code are linked by the labels i0, i1, ...
 program f1
+  use first_stage
   implicit none
-  external :: get_byte, put_byte, put_error_byte
 
-  ! The source: the words of the language, then the program, then a negative number
-  integer, parameter :: line_end = 10, quote = 39, source_limit = 4000000
-  integer :: source(source_limit), length, at, line        ! at = next character, line = its line
+  integer, parameter :: k_operator = 5           ! a token like .and., value is the word between the points
 
-  ! The present token. Others are the character c + 256, two characters: c + 256 + 256*d
-  integer, parameter :: k_end = 0, k_line = 1, k_number = 2, k_name = 3, k_text = 4, k_operator = 5
-  integer :: kind, value                         ! value: number of the name or of the word between points, length of the text
-  integer :: token_line, taken                   ! taken = result of take
-  integer :: parts, part(3)                      ! of a number: 9 digits each, the first part may have less
-  integer, parameter :: text_limit = 2000
-  integer :: text(text_limit)
-
-  ! Names. The first ones in the order in which they are entered below
-  integer, parameter :: name_limit = 20000, hash_limit = 16384
+  ! The words of the language, in the order of enter_words
   integer, parameter :: w_program = 1, w_module = 2, w_use = 3, w_only = 4, w_implicit = 5, w_private = 6, w_public = 7
   integer, parameter :: w_external = 8, w_contains = 9, w_end = 10, w_recursive = 11, w_subroutine = 12, w_function = 13
   integer, parameter :: w_result = 14, w_integer = 15, w_logical = 16, w_character = 17, w_type = 18, w_len = 19
@@ -38,8 +25,7 @@ program f1
   integer, parameter :: w_true = 39, w_false = 40, w_and = 41, w_or = 42, w_not = 43, w_eqv = 44, w_neqv = 45
   integer, parameter :: w_size = 46, w_allocated = 47, w_ichar = 48, w_achar = 49, w_int = 50, w_abs = 51, w_len_trim = 52
   integer, parameter :: w_index = 53, w_iand = 54, w_ior = 55, w_ieor = 56, w_ishft = 57, w_mod = 58, w_min = 59, w_max = 60
-  integer, parameter :: w_out = 61
-  integer :: names, name_first(name_limit), name_length(name_limit), name_next(name_limit), hash_name(hash_limit)
+  integer, parameter :: w_out = 61, w_pure = 62
   integer :: meaning(name_limit)                 ! the symbol that a name means at this place, or 0
 
   ! Symbols. The components of a type stand directly behind it
@@ -56,7 +42,7 @@ program f1
   integer :: place(symbol_limit)                 ! distance or value of a constant. 1: procedure with its body, 2: external
 
   integer :: unit, scope_first                   ! symbols behind scope_first belong to the present unit or procedure
-  integer :: globals, frame, record_bytes, record_owns, labels
+  integer :: globals, frame, record_bytes, record_owns
   integer :: starts                              ! number of the next piece of code for initial values
   integer :: result_symbol, exit_label, cycle_label
 
@@ -65,42 +51,34 @@ program f1
   integer :: x                                   ! one of these: x_number, t0, in memory at base + distance, t0 and t1
   integer :: x_number, x_type, x_size, x_length  ! as in size_of and length_of
   integer :: base, distance                      ! base: 0, 6 or 7 for t0, t6 or t7
-  integer :: allocating                          ! 1: an index at the end is the new size of an array
-
-  integer, parameter :: line_limit = 100000
-  integer :: line_checked(line_limit)            ! 1 if a check of this line can stop the program
+  logical :: allocating                          ! an index at the end is the new size of an array
   integer :: i
 
-  names = 0
-  length = 0
+  call begin()
+  call enter_words('program module use only implicit private public external contains end recursive subroutine function ')
+  call enter_words('result integer logical character type len parameter allocatable intent if then else do ')
+  call enter_words('while exit cycle return stop call select case default allocate deallocate move_alloc ')
+  call enter_words('true false and or not eqv neqv size allocated ichar achar int abs len_trim index iand ior ieor ishft mod ')
+  call enter_words('min max out pure ')
+  call read_tokens()
+  do i = 1, names
+    meaning(i) = 0
+  end do
   symbols = t_text
-  labels = 0
   starts = 0
   frame = 0
-  allocating = 0
+  allocating = .false.
   record_bytes = 0
   record_owns = 0
-  kind = k_end
   globals = 512                                  ! table of operations and memory of the runtime
-  call enter('program module use only implicit private public external contains end recursive subroutine function ')
-  call enter('result integer logical character type len parameter allocatable intent if then else do ')
-  call enter('while exit cycle return stop call select case default allocate deallocate move_alloc ')
-  call enter('true false and or not eqv neqv size allocated ichar achar int abs len_trim index iand ior ieor ishft mod min max ')
-  call enter('out ')
-  call read_source()
-  at = 1
-  line = 1
-  do i = 1, w_out
-    call next_token()
-  end do
+  call go_to(1)
+  if (kind == k_line) call next_token()
   call out_line('jump memory')
   call out_line(':start')
   call out_line('push t7')
   call out_line('stack_to t7')
   call out_line('reserve 1000')
   call out_line('jump i0')
-  kind = k_line
-  call next_token()
   do while (kind /= k_end)
     call program_unit()
   end do
@@ -108,66 +86,13 @@ program f1
   call out_line('call main')
   call out_line('set t0 0')
   call out_line('jump x_stop')
-  call out_line(':memory')
-  call out_line('copy t5 t0')
-  call out_number('set t0 ', globals)
-  call out_line('load64 t1 t5 18')
-  call out_line('call_address t1')
-  call out_line('copy t6 t0')
-  call out_line('store64 t5 t6 0')
-  call out_line('jump start')
-  call write_checks()
+  call out_end(globals)
 
 contains
 
   ! ====== Output ======
 
-  subroutine out(s)
-    character(len=*), intent(in) :: s
-    integer :: i
-    do i = 1, len(s)
-      call put_byte(ichar(s(i:i)))
-    end do
-  end subroutine out
-
-  subroutine out_line(s)
-    character(len=*), intent(in) :: s
-    call out(s)
-    call put_byte(line_end)
-  end subroutine out_line
-
-  recursive subroutine out_hex(n)                ! 0 or more
-    integer, intent(in) :: n
-    integer :: digit
-    if (n > 15) call out_hex(n/16)
-    digit = mod(n, 16)
-    if (digit < 10) then
-      call put_byte(ichar('0') + digit)
-    else
-      call put_byte(ichar('a') + digit - 10)
-    end if
-  end subroutine out_hex
-
-  subroutine out_number(s, n)                    ! an instruction with a number at its end
-    character(len=*), intent(in) :: s
-    integer, intent(in) :: n
-    call out(s)
-    call out_hex(n)
-    call put_byte(line_end)
-  end subroutine out_number
-
-  subroutine out_signed(s, n)                    ! the same with 32 bits
-    character(len=*), intent(in) :: s
-    integer, intent(in) :: n
-    integer :: shift
-    call out(s)
-    do shift = 28, 0, -4
-      call out_hex(iand(ishft(n, -shift), 15))
-    end do
-    call put_byte(line_end)
-  end subroutine out_signed
-
-  subroutine out_set(s, n)                       ! the same with 64 bits
+  subroutine out_set(s, n)                       ! an instruction with 64 bits at its end
     character(len=*), intent(in) :: s
     integer, intent(in) :: n
     call out(s)
@@ -183,254 +108,90 @@ contains
     call out_signed(' ', its_distance)
   end subroutine memory
 
-  subroutine out_check(s)                        ! a jump out of the program, which then shows the line
-    character(len=*), intent(in) :: s
-    call out_number(s, token_line)
-    line_checked(token_line) = 1
-  end subroutine out_check
-
-  subroutine write_checks()
-    integer :: i
-    do i = 1, line
-      if (line_checked(i) == 1) then
-        call out_number(':c', i)
-        call out_number('set t3 ', i)
-        call out_line('jump x_outside')
-      end if
-    end do
-  end subroutine write_checks
-
-  ! ====== Errors ======
-
-  subroutine error(reason)
-    character(len=*), intent(in) :: reason
-    integer :: i
-    call error_text('line ')
-    call error_number(token_line)
-    call error_text(': ')
-    call error_text(reason)
-    if (kind == k_name) then
-      call error_text(', near: ')
-      do i = 1, name_length(value)
-        call put_error_byte(source(name_first(value) + i - 1))
-      end do
-    end if
-    call put_error_byte(line_end)
-    stop 1
-  end subroutine error
-
-  subroutine error_text(s)
-    character(len=*), intent(in) :: s
-    integer :: i
-    do i = 1, len(s)
-      call put_error_byte(ichar(s(i:i)))
-    end do
-  end subroutine error_text
-
-  recursive subroutine error_number(n)
-    integer, intent(in) :: n
-    if (n > 9) call error_number(n/10)
-    call put_error_byte(ichar('0') + mod(n, 10))
-  end subroutine error_number
-
-  subroutine limit(n, most)
-    integer, intent(in) :: n, most
-    if (n > most) call error('program too large')
-  end subroutine limit
-
   ! ====== Tokens ======
 
-  subroutine add_source(c)
-    integer, intent(in) :: c
-    length = length + 1
-    call limit(length, source_limit - 1)
-    source(length) = c
-  end subroutine add_source
-
-  subroutine enter(s)
-    character(len=*), intent(in) :: s
-    integer :: i
-    do i = 1, len(s)
-      call add_source(ichar(s(i:i)))
-    end do
-  end subroutine enter
-
-  subroutine read_source()
-    integer :: c
-    call get_byte(c)
-    do while (c >= 0)
-      call add_source(c)
-      call get_byte(c)
-    end do
-    source(length + 1) = -1
-  end subroutine read_source
-
-  function is_digit(c) result(r)
-    integer, intent(in) :: c
-    integer :: r
-    r = 0
-    if (c >= ichar('0') .and. c <= ichar('9')) r = 1
-  end function is_digit
-
-  function is_letter(c) result(r)                ! also a digit or underscore behind one
-    integer, intent(in) :: c
-    integer :: r
-    r = is_digit(c)
-    if (c >= ichar('a') .and. c <= ichar('z') .or. c == ichar('_')) r = 1
-  end function is_letter
-
-  subroutine read_name()                         ! value = its number, a new one if it is unknown
-    integer :: first, hash, i
+  subroutine read_digits()                       ! kept like a name. _int64 behind them becomes a token of its own
+    integer :: first, name
     first = at
-    hash = 0
-    do while (is_letter(source(at)) == 1)
-      hash = iand(31*hash + source(at), hash_limit - 1)
+    do while (is_digit(source(at)))
       at = at + 1
     end do
-    value = hash_name(hash + 1)
-    do while (value /= 0)
-      if (name_length(value) == at - first) then
-        do i = 1, at - first
-          if (source(name_first(value) + i - 1) /= source(first + i - 1)) exit
-        end do
-        if (i > at - first) return
-      end if
-      value = name_next(value)
-    end do
-    names = names + 1
-    call limit(names, name_limit)
-    name_first(names) = first
-    name_length(names) = at - first
-    name_next(names) = hash_name(hash + 1)
-    hash_name(hash + 1) = names
-    meaning(names) = 0
-    value = names
-  end subroutine read_name
+    call keep(first, at - 1, name)
+    call add_token(k_number, name)
+  end subroutine read_digits
 
-  subroutine read_number()                       ! digits, perhaps _int64
+  subroutine read_word()
     integer :: first, i
     first = at
-    do while (is_digit(source(at)) == 1)
-      at = at + 1
-    end do
-    parts = 1
-    part(1) = 0
+    call read_name()
     do i = first, at - 1
-      if (i > first .and. mod(at - i, 9) == 0) then
-        parts = parts + 1
-        if (parts > 3) call error('number too large')
-        part(parts) = 0
-      end if
-      part(parts) = 10*part(parts) + (source(i) - ichar('0'))
+      if (source(i) >= ichar('A') .and. source(i) <= ichar('Z')) call error('capital letter')
     end do
-    value = 0
-    if (is_letter(source(at)) == 1) call read_name()       ! value /= 0: _int64
-  end subroutine read_number
+  end subroutine read_word
 
-  subroutine read_text(mark)
+  subroutine read_operator()                     ! .and.
+    at = at + 1
+    call read_word()
+    token_kind(tokens) = k_operator
+    if (source(at) /= ichar('.') .or. token_value(tokens) < w_true .or. token_value(tokens) > w_neqv) call error('unknown operator')
+    at = at + 1
+  end subroutine read_operator
+
+  subroutine read_text(mark)                     ! one quote replaces two of them in the source
     integer, intent(in) :: mark
-    value = 0
+    integer :: first, last, name
+    at = at + 1
+    first = at
+    last = at - 1
     do while (source(at) /= mark .or. source(at + 1) == mark)
       if (source(at) < 32) call error('quote missing')
       if (source(at) == mark) at = at + 1
-      value = value + 1
-      call limit(value, text_limit)
-      text(value) = source(at)
+      last = last + 1
+      source(last) = source(at)
       at = at + 1
     end do
     at = at + 1
+    call keep(first, last, name)
+    call add_token(k_text, name)
   end subroutine read_text
 
-  subroutine next_token()
-    integer :: c, d, continued
-    continued = 0
-    if (kind == k_line) continued = 1            ! empty lines are no tokens
+  subroutine read_tokens()
+    integer :: c
+    logical :: continued                         ! the end of this line is no token
+    continued = .true.
+    call read_source()
     c = source(at)
-    do while (c == ichar(' ') .or. c == ichar('&') .or. c == ichar('!') .or. c == line_end .and. continued == 1)
-      at = at + 1
-      if (c == line_end) line = line + 1
-      if (c == ichar('&')) continued = 1
-      if (c == ichar('!')) then
-        do while (source(at) /= line_end .and. source(at) >= 0)
-          at = at + 1
-        end do
+    do while (c >= 0)
+      if (c == ichar(' ')) then
+        at = at + 1
+      else if (c == ichar('!')) then
+        call skip_line()
+      else if (c == ichar('&')) then
+        continued = .true.
+        at = at + 1
+      else if (c == line_end) then
+        if (.not. continued) call add_token(k_line, 0)
+        continued = .true.                       ! nor are the ends of empty lines
+        line = line + 1
+        at = at + 1
+      else
+        continued = .false.
+        if (is_digit(c)) then
+          call read_digits()
+        else if (is_letter(c)) then
+          call read_word()
+        else if (c == ichar('.')) then
+          call read_operator()
+        else if (c == quote .or. c == ichar('"')) then
+          call read_text(c)
+        else
+          call read_symbol('== /= <= >= :: ')
+        end if
       end if
       c = source(at)
     end do
-    token_line = line
-    call limit(line, line_limit)
-    kind = k_end
-    if (c < 0) return
-    if (is_digit(c) == 1) then
-      kind = k_number
-      call read_number()
-      return
-    end if
-    if (is_letter(c) == 1) then
-      kind = k_name
-      call read_name()
-      return
-    end if
-    at = at + 1
-    d = source(at)
-    if (c == line_end) then
-      kind = k_line
-      line = line + 1
-    else if (c == quote .or. c == ichar('"')) then
-      kind = k_text
-      call read_text(c)
-    else if (c == ichar('.')) then
-      kind = k_operator
-      call read_name()
-      if (source(at) /= c .or. value < w_true .or. value > w_neqv) call error('unknown operator')
-      at = at + 1
-    else
-      kind = c + 256
-      if (d == ichar('=') .and. (c == d .or. c == ichar('/') .or. c == ichar('<') .or. c == ichar('>')) &
-        .or. d == ichar(':') .and. c == d) then
-        kind = kind + 256*d
-        at = at + 1
-      end if
-    end if
-  end subroutine next_token
-
-  function is(s) result(r)                       ! 1 if this symbol of one or two characters stands here
-    character(len=*), intent(in) :: s
-    integer :: r, wanted
-    wanted = ichar(s(1:1)) + 256
-    if (len(s) == 2) wanted = wanted + 256*ichar(s(len(s):len(s)))
-    r = 0
-    if (kind == wanted) r = 1
-  end function is
-
-  function is_word(word) result(r)
-    integer, intent(in) :: word
-    integer :: r
-    r = 0
-    if (kind == k_name .and. value == word) r = 1
-  end function is_word
-
-  subroutine take(s)                             ! taken = 1 if this symbol stood here
-    character(len=*), intent(in) :: s
-    taken = is(s)
-    if (taken == 1) call next_token()
-  end subroutine take
-
-  subroutine expect(s)
-    character(len=*), intent(in) :: s
-    call take(s)
-    if (taken == 1) return
-    call error_text('missing: ')
-    call error_text(s)
-    call error_text('  ')
-    call error('syntax')
-  end subroutine expect
-
-  subroutine take_word(word)                     ! taken = 1 if this word stood here
-    integer, intent(in) :: word
-    taken = is_word(word)
-    if (taken == 1) call next_token()
-  end subroutine take_word
+    call add_token(k_end, 0)
+  end subroutine read_tokens
 
   subroutine take_name(name)
     integer, intent(out) :: name
@@ -442,7 +203,7 @@ contains
   subroutine expect_word(word)
     integer, intent(in) :: word
     call take_word(word)
-    if (taken == 0) call error('another word expected')
+    if (.not. taken) call error('another word expected')
   end subroutine expect_word
 
   subroutine end_of_line()
@@ -450,12 +211,12 @@ contains
     call next_token()
   end subroutine end_of_line
 
-  subroutine skip_line()
+  subroutine skip_statement()
     do while (kind /= k_line .and. kind /= k_end)
       call next_token()
     end do
     call next_token()
-  end subroutine skip_line
+  end subroutine skip_statement
 
   ! ====== Symbols ======
 
@@ -488,19 +249,13 @@ contains
     end do
   end subroutine leave_scope
 
-  function bytes(its_type, its_length) result(r) ! of one element
+  pure function bytes(its_type, its_length) result(r) ! of one element
     integer, intent(in) :: its_type, its_length
     integer :: r
     r = 8
     if (its_type == t_text) r = its_length
     if (its_type > t_text) r = length_of(its_type)
   end function bytes
-
-  subroutine new_label(label)
-    integer, intent(out) :: label
-    labels = labels + 1
-    label = labels
-  end subroutine new_label
 
   subroutine new_copy(its_bytes, its_distance)   ! space in the frame
     integer, intent(in) :: its_bytes
@@ -541,16 +296,15 @@ contains
     distance = 0
   end subroutine to_address
 
-  function is_pair() result(r)                   ! 1 if the place holds a pair
-    integer :: r
-    r = 0
-    if (x_size < 0 .or. x_size == 0 .and. x_length < 0) r = 1
+  pure function is_pair() result(yes)                   ! the place holds a pair
+    logical :: yes
+    yes = x_size < 0 .or. x_size == 0 .and. x_length < 0
   end function is_pair
 
   subroutine to_pair()                           ! a text or array to t0 and t1
     if (x_size == 0 .and. x_type /= t_text) call error('text or array expected')
     if (x == x_pair) return
-    if (is_pair() == 1) then
+    if (is_pair()) then
       call memory('load64 t1 t', base, distance + 8)
       call memory('load64 t0 t', base, distance)
     else
@@ -561,40 +315,34 @@ contains
     x = x_pair
   end subroutine to_pair
 
-  subroutine text_constant()                     ! its bytes stand between the instructions
-    integer :: label, i
-    call new_label(label)
-    call out_number('jump l', label)
-    call out_number(':d', label)
-    do i = 1, value
-      call out_hex(text(i)/16)
-      call out_hex(mod(text(i), 16))
-      call out_line('')
-    end do
-    call out_number(':l', label)
-    call out_number('address t0 d', label)
-    call out_number('set t1 ', value)
-    x = x_pair
-    x_type = t_text
-    x_size = 0
-    x_length = value
+  subroutine number_constant()                   ! 9 digits after the other, so that every part has less than 32 bits
+    integer :: number, i, part
+    logical :: long
+    number = value
     call next_token()
-  end subroutine text_constant
-
-  subroutine number_constant()
-    integer :: i
-    x_number = part(1)
     call set_value(x_constant, t_integer)
-    if (value /= 0) x_type = t_int64
-    if (parts > 1) then
-      call to_value()
-      do i = 2, parts
-        call out_line('set t1 3b9aca00')         ! 10**9
-        call out_line('multiply t0 t1')
-        call out_signed('add_number t0 ', part(i))
-      end do
+    if (kind == k_name) then
+      if (source(name_first(value)) /= ichar('_')) call error('operator expected')
+      call next_token()                          ! _int64
+      x_type = t_int64
     end if
-    call next_token()
+    if (name_length(number) > 19) call error('number too large')
+    long = .false.
+    part = 0
+    do i = 1, name_length(number)
+      part = 10*part + source(name_first(number) + i - 1) - ichar('0')
+      if (mod(name_length(number) - i, 9) == 0) then
+        x_number = part
+        part = 0
+        if (long) call out_line('set t1 3b9aca00')         ! 10**9
+        if (long) call out_line('multiply t0 t1')
+        if (long) call out_signed('add_number t0 ', x_number)
+        if (.not. long .and. i < name_length(number)) then
+          call to_value()
+          long = .true.
+        end if
+      end if
+    end do
   end subroutine number_constant
 
   recursive subroutine variable(s)               ! with everything behind its name
@@ -619,11 +367,11 @@ contains
       distance = 0
       if (x_type == t_text .and. x_size == 0 .and. x_length >= 0) call out_line('load64 t0 t0 0')   ! only the first characters
     end if
-    do while (is('(') == 1 .or. is('%') == 1)
-      if (is('(') == 1) then
+    do while (is('(') .or. is('%'))
+      if (is('(')) then
         call next_token()
         call element()
-      else
+      else                                       ! %
         call next_token()
         if (x_type <= t_text .or. x_size /= 0 .or. x /= x_place) call error('no component')
         do i = x_type + 1, x_type + size_of(x_type)
@@ -640,7 +388,8 @@ contains
   end subroutine variable
 
   recursive subroutine element()                 ! or a section (i:j), or the new size of an array. Behind the parenthesis
-    integer :: its_type, its_size, its_length, its_base, its_distance, pair, count, its_bytes, is_section, is_new
+    integer :: its_type, its_size, its_length, its_base, its_distance, count, its_bytes
+    logical :: pair, is_section, is_new
     its_type = x_type
     its_size = x_size
     its_length = x_length
@@ -648,7 +397,7 @@ contains
     its_distance = distance
     pair = is_pair()
     is_new = allocating
-    allocating = 0
+    allocating = .false.
     if (x_size == 0 .and. x_type /= t_text) call error('no array')
     if (x /= x_place) call error('a section has no elements here')
     count = its_size
@@ -659,35 +408,35 @@ contains
     call expression()
     call to_value()
     is_section = is(':')
-    if (is_section == 1) then
+    if (is_section) then
       call out_line('push t0')
       call next_token()
       call expression()
       call to_value()
       call out_line('pop t3')
     end if
-    if (its_size == 0 .and. is_section == 0) call error('a text has only sections')
+    if (its_size == 0 .and. .not. is_section) call error('a text has only sections')
     if (its_base == 0) call out_line('pop t2')
     if (its_base /= 0) call out_number('copy t2 t', its_base)
     call expect(')')
     allocating = is_new
-    if (is_new == 1 .and. (is(',') == 1 .or. is(')') == 1)) then
-      if (its_size >= 0 .or. is_section == 1) call error('not allocatable')
+    if (is_new .and. (is(',') .or. is(')'))) then
+      if (its_size >= 0 .or. is_section) call error('not allocatable')
       call out_signed('add_number t2 ', its_distance)
       call out_number('set t1 ', its_bytes)
       call out_line('call x_allocate')
       call out_check('jump_is t0 0 c')
-      allocating = 0
+      allocating = .false.
       return
     end if
-    if (pair == 1) then
+    if (pair) then
       call memory('load64 t1 t', 2, its_distance + 8)
       call memory('load64 t2 t', 2, its_distance)
       its_distance = 0
     else
       call out_number('set t1 ', count)
     end if
-    if (is_section == 1) then
+    if (is_section) then
       call out_line('call x_section')
       call out_check('jump_is t3 0 c')
     else
@@ -705,7 +454,7 @@ contains
     x_type = its_type
     x_size = 0
     x_length = its_length
-    if (is_section == 1) then
+    if (is_section) then
       call to_address()
       x = x_pair
       x_size = its_size
@@ -724,12 +473,12 @@ contains
     signature = 1                                ! one number for the kinds of all arguments
     count = 0
     call take('(')
-    if (taken == 1) then
+    if (taken) then
       call take(')')
-      do while (taken == 0)
+      do while (.not. taken)
         call expression()
         signature = mod(31*signature + argument_kind(x_type, x_size, x_length), 60000011)
-        if (x == x_place .and. is_pair() == 1) then
+        if (x == x_place .and. is_pair()) then
           call to_address()
         else if (x_type == t_text .or. x_size /= 0) then
           call to_pair()
@@ -747,7 +496,7 @@ contains
         end if
         call out_line('push t0')
         count = count + 1
-        if (is(')') == 0) call expect(',')
+        if (.not. is(')')) call expect(',')
         call take(')')
       end do
     end if
@@ -760,7 +509,7 @@ contains
     call set_value(x_value, type_of(s))
   end subroutine arguments
 
-  function argument_kind(its_type, its_size, its_length) result(r)
+  pure function argument_kind(its_type, its_size, its_length) result(r)
     integer, intent(in) :: its_type, its_size, its_length
     integer :: r
     r = 2*its_type
@@ -797,13 +546,16 @@ contains
     if (kind == k_number) then
       call number_constant()
     else if (kind == k_text) then
-      call text_constant()
+      call out_text(value, '')
+      call set_value(x_pair, t_text)
+      x_length = name_length(value)
+      call next_token()
     else if (kind == k_operator) then
       if (value > w_false) call error('unexpected operator')
       x_number = w_false - value
       call set_value(x_constant, t_integer)
       call next_token()
-    else if (is('(') == 1) then
+    else if (is('(')) then
       call next_token()
       call expression()
       call expect(')')
@@ -817,7 +569,7 @@ contains
       else
         call procedure_symbol(name, s)
         if (class(s) == c_procedure) then
-          if (is('(') == 0) call error('unknown name')
+          if (.not. is('(')) call error('unknown name')
           call arguments(s)
         else
           call variable(s)
@@ -841,8 +593,8 @@ contains
     else if (name == w_allocated) then
       if (x_size >= 0 .or. x /= x_place) call error('allocatable array expected')
       call memory('load64 t0 t', base, distance)
-      call equals_zero()
-      call equals_zero()
+      call out_zero()
+      call out_zero()
     else if (name == w_ichar) then
       if (x_size /= 0) call error('one character expected')
       call to_pair()
@@ -860,7 +612,7 @@ contains
     else if (name == w_int) then
       call to_value()
       call take(',')
-      if (taken == 1) then
+      if (taken) then
         call next_token()                        ! int64
         its_type = t_int64
       else
@@ -889,7 +641,7 @@ contains
       call out_line('call x_index')
     else
       call to_value()
-      do while (is(',') == 1)                    ! min and max may have more than two
+      do while (is(','))                    ! min and max may have more than two
         call next_token()
         call out_line('push t0')
         its_type = x_type
@@ -902,38 +654,25 @@ contains
     call set_value(x_value, its_type)
   end subroutine intrinsic_function
 
-  subroutine equals_zero()                       ! 1 for 0, 0 for everything else
-    call out_line('set t1 0')
-    call out_line('equal t0 t1')
-  end subroutine equals_zero
-
-  function level() result(r)                     ! of the operator that stands here, 0 if there is none
+  pure function level() result(r)                     ! of the operator that stands here, 0 if there is none
     integer :: r
     r = 0
     if (kind == k_operator .and. value >= w_eqv) r = 1
     if (kind == k_operator .and. value == w_or) r = 2
     if (kind == k_operator .and. value == w_and) r = 3
-    if (is('==') == 1 .or. is('/=') == 1) r = 5
-    if (is('<') == 1 .or. is('>') == 1 .or. is('<=') == 1 .or. is('>=') == 1) r = 5
-    if (is('+') == 1 .or. is('-') == 1) r = 6
-    if (is('*') == 1 .or. is('/') == 1) r = 7
+    if (is('==') .or. is('/=')) r = 5
+    if (is('<') .or. is('>') .or. is('<=') .or. is('>=')) r = 5
+    if (is('+') .or. is('-')) r = 6
+    if (is('*') .or. is('/')) r = 7
   end function level
 
   subroutine operate(operator, its_type, left, left_number)          ! left side: a constant, or pushed. Right side: x
     integer, intent(in) :: operator, its_type, left, left_number
-    integer :: c, d, label, right, result_type
+    integer :: label, result_type
     if (its_type /= x_type .and. (its_type > t_int64 .or. x_type > t_int64) .or. x_type > t_text) call error('different types')
-    right = x
-    c = operator
-    d = 0
-    if (operator >= 256) then
-      c = mod(operator, 256)
-      d = operator/256 - 1                       ! the second character, 0 if there is none
-    end if
     result_type = t_integer
-    if (operator < 256 .or. d == 0 .and. c /= ichar('<') .and. c /= ichar('>')) then           ! no comparison
-      if (its_type == t_int64 .or. x_type == t_int64) result_type = t_int64
-    end if
+    if ((its_type == t_int64 .or. x_type == t_int64) .and. operator < 512 .and. operator /= ichar('<') + 256 &
+      .and. operator /= ichar('>') + 256) result_type = t_int64                                    ! no comparison
     if (x_type == t_text) then
       call to_pair()
       call out_line('copy t2 t0')
@@ -952,8 +691,8 @@ contains
       if (left /= x_constant) call out_line('pop t0')
     end if
     call set_value(x_value, result_type)
-    if ((c == ichar('/') .and. d == 0 .or. operator == w_mod) .and. right /= x_constant) call out_check('jump_is t1 0 c')
-    if (operator == w_mod) call out_line('remainder t0 t1')
+    if (operator >= 256) call out_operator(operator)
+    if (operator == w_mod) call out_operator(ichar('%') + 256)
     if (operator == w_and .or. operator == w_iand) call out_line('and t0 t1')
     if (operator == w_or .or. operator == w_ior) call out_line('or t0 t1')
     if (operator == w_neqv .or. operator == w_ieor) call out_line('xor t0 t1')
@@ -967,22 +706,12 @@ contains
       call out_line('copy t0 t1')
       call out_number(':l', label)
     end if
-    if (operator < 256) return
-    if (c == ichar('*')) call out_line('multiply t0 t1')
-    if (c == ichar('+')) call out_line('add t0 t1')
-    if (c == ichar('-')) call out_line('subtract t0 t1')
-    if (c == ichar('/') .and. d == 0) call out_line('divide t0 t1')
-    if (c == ichar('=') .or. c == ichar('/') .and. d /= 0) call out_line('equal t0 t1')
-    if (c == ichar('<') .and. d == 0 .or. c == ichar('>') .and. d /= 0) call out_line('less t0 t1')
-    if (c == ichar('<') .and. d /= 0 .or. c == ichar('>') .and. d == 0) call out_line('less_equal t0 t1')
-    if (c == ichar('>') .or. c == ichar('/') .and. d /= 0) call equals_zero()
   end subroutine operate
 
-  function is_small(n) result(r)                 ! 1 if a product with another such number has at most 32 bits
+  pure function is_small(n) result(yes)                 ! a product with another such number has at most 32 bits
     integer, intent(in) :: n
-    integer :: r
-    r = 0
-    if (n > -30000 .and. n < 30000) r = 1
+    logical :: yes
+    yes = n > -30000 .and. n < 30000
   end function is_small
 
   recursive subroutine binary(least)             ! operators of this level and higher ones
@@ -992,8 +721,8 @@ contains
       call next_token()
       call binary(5)
       call to_value()
-      call equals_zero()
-    else if (is('-') == 1) then
+      call out_zero()
+    else if (is('-')) then
       call next_token()
       call binary(7)
       if (x == x_constant) then
@@ -1027,7 +756,7 @@ contains
       call next_token()
       call binary(present + 1)
       if (left == x_constant .and. x == x_constant .and. present >= 6 .and. operator /= ichar('/') + 256 &
-        .and. is_small(left_number) == 1 .and. is_small(x_number) == 1) then
+        .and. is_small(left_number) .and. is_small(x_number)) then
         if (operator == ichar('+') + 256) x_number = left_number + x_number
         if (operator == ichar('-') + 256) x_number = left_number - x_number
         if (operator == ichar('*') + 256) x_number = left_number*x_number
@@ -1097,7 +826,7 @@ contains
     call new_label(other)
     call condition(other)
     call take_word(w_then)
-    if (taken == 0) then
+    if (.not. taken) then
       call simple_statement()
       call out_number(':l', other)
       return
@@ -1107,11 +836,11 @@ contains
     call out_number('jump l', behind)
     call out_number(':l', other)
     call take_word(w_else)
-    if (taken == 1 .and. is_word(w_if) == 1) then
+    if (taken .and. is_word(w_if)) then
       call next_token()
       call if_statement()
     else
-      if (taken == 1) call block()
+      if (taken) call block()
       call end_of(w_if)
     end if
     call out_number(':l', behind)
@@ -1123,10 +852,10 @@ contains
     old_cycle = cycle_label
     call new_label(exit_label)
     call new_label(cycle_label)
-    if (kind == k_line .or. is_word(w_while) == 1) then
+    if (kind == k_line .or. is_word(w_while)) then
       call out_number(':l', cycle_label)
       call take_word(w_while)
-      if (taken == 1) call condition(exit_label)
+      if (taken) call condition(exit_label)
     else
       call take_name(name)
       if (meaning(name) == 0) call error('unknown name')
@@ -1145,7 +874,7 @@ contains
       call memory('store64 t0 t', 7, last)
       call take(',')
       step = 1
-      if (taken == 1) then
+      if (taken) then
         call expression()
         if (x /= x_constant .or. x_number == 0) call error('constant expected')
         step = x_number
@@ -1185,16 +914,16 @@ contains
     call memory('store64 t1 t', 7, copy + 8)
     call new_label(behind)
     call take_word(w_case)
-    do while (taken == 1)
+    do while (taken)
       call new_label(next)
       call take_word(w_default)
-      if (taken == 1) then
+      if (taken) then
         next = 0
       else
         call new_label(body)
         call expect('(')
-        taken = 0
-        do while (taken == 0)
+        taken = .false.
+        do while (.not. taken)
           call memory('load64 t0 t', 7, copy)
           call out_line('push t0')
           if (its_type == t_text) then
@@ -1204,7 +933,7 @@ contains
           call expression()
           call operate(256 + ichar('=') + 256*ichar('='), its_type, x_value, 0)
           call out_number('jump_is t0 1 l', body)
-          if (is(')') == 0) call expect(',')
+          if (.not. is(')')) call expect(',')
           call take(')')
         end do
         call out_number('jump l', next)
@@ -1214,7 +943,7 @@ contains
       call out_number('jump l', behind)
       if (next /= 0) call out_number(':l', next)
       call take_word(w_case)
-      if (taken == 1 .and. next == 0) call error('case default has to be the last one')
+      if (taken .and. next == 0) call error('case default has to be the last one')
     end do
     call end_of(w_select)
     call out_number(':l', behind)
@@ -1225,14 +954,14 @@ contains
     integer :: name, count
     count = 0
     call expect('(')
-    taken = 0
-    do while (taken == 0)
-      if (word == w_allocate) allocating = 1
+    taken = .false.
+    do while (.not. taken)
+      if (word == w_allocate) allocating = .true.
       call take_name(name)
       if (meaning(name) == 0) call error('unknown name')
       call variable(meaning(name))
       if (word == w_allocate) then
-        if (allocating == 1) call error('size expected')
+        if (allocating) call error('size expected')
       else
         if (x_size >= 0 .or. x /= x_place) call error('allocatable array expected')
         call to_address()
@@ -1249,7 +978,7 @@ contains
           call clear_pair()
         end if
       end if
-      if (is(')') == 0) call expect(',')
+      if (.not. is(')')) call expect(',')
       call take(')')
     end do
     if (word == w_move_alloc .and. count /= 2) call error('two arrays expected')
@@ -1263,9 +992,7 @@ contains
 
   subroutine leave()                             ! the present procedure
     if (result_symbol /= 0) call memory('load64 t0 t', 7, place(result_symbol))
-    call out_line('stack_from t7')
-    call out_line('pop t7')
-    call out_line('return')
+    call out_leave()
   end subroutine leave
 
   recursive subroutine simple_statement()
@@ -1303,18 +1030,18 @@ contains
 
   recursive subroutine block()                   ! up to a line with end, else, case or contains
     if (kind == k_line) call next_token()
-    do while (is_word(w_end) == 0 .and. is_word(w_else) == 0 .and. is_word(w_case) == 0 .and. is_word(w_contains) == 0)
+    do while (.not. is_word(w_end) .and. .not. is_word(w_else) .and. .not. is_word(w_case) .and. .not. is_word(w_contains))
       call take_word(w_if)
-      if (taken == 1) then
+      if (taken) then
         call if_statement()
       else
         call take_word(w_do)
-        if (taken == 1) then
+        if (taken) then
           call do_statement()
         else
           call take_word(w_select)
-          if (taken == 1) call select_statement()
-          if (taken == 0) call simple_statement()
+          if (taken) call select_statement()
+          if (.not. taken) call simple_statement()
         end if
       end if
       call end_of_line()
@@ -1335,23 +1062,23 @@ contains
     its_type = t_integer
     its_length = 0
     call take_word(w_integer)
-    if (taken == 1) then
+    if (taken) then
       call take('(')
-      if (taken == 0) return
+      if (.not. taken) return
       its_type = t_int64
       call next_token()
     else
       call take_word(w_logical)
-      if (taken == 1) return
+      if (taken) return
       call take_word(w_character)
-      if (taken == 1) then
+      if (taken) then
         its_type = t_text
         call expect('(')
         call expect_word(w_len)
         call expect('=')
         call take('*')
         its_length = -1
-        if (taken == 0) call constant(its_length)
+        if (.not. taken) call constant(its_length)
       else
         call expect_word(w_type)
         call expect('(')
@@ -1367,16 +1094,17 @@ contains
 
   subroutine declaration(its_class)              ! one line
     integer, intent(in) :: its_class
-    integer :: its_type, its_length, is_parameter, is_allocatable, is_out, name, s, count
-    is_parameter = 0
-    is_allocatable = 0
-    is_out = 0
+    integer :: its_type, its_length, name, s, count
+    logical :: is_parameter, is_allocatable, is_out
+    is_parameter = .false.
+    is_allocatable = .false.
+    is_out = .false.
     call type_specification(its_type, its_length)
     call take(',')
-    do while (taken == 1)
+    do while (taken)
       call take_name(name)
-      if (name == w_parameter) is_parameter = 1
-      if (name == w_allocatable) is_allocatable = 1
+      if (name == w_parameter) is_parameter = .true.
+      if (name == w_allocatable) is_allocatable = .true.
       if (name == w_intent) then
         call expect('(')
         is_out = is_word(w_out)
@@ -1388,8 +1116,8 @@ contains
       call take(',')
     end do
     call expect('::')
-    taken = 1
-    do while (taken == 1)
+    taken = .true.
+    do while (taken)
       call take_name(name)
       s = 0
       if (its_class == c_local .and. meaning(name) > scope_first) s = meaning(name)
@@ -1399,21 +1127,21 @@ contains
       length_of(s) = its_length
       count = 1
       call take('(')
-      if (taken == 1) then
+      if (taken) then
         call take(':')
         count = -1
-        if (taken == 0) call constant(count)
-        if (count == 0 .or. count < 0 .and. is_allocatable == 0 .and. class(s) /= c_argument) call error('unknown size')
+        if (.not. taken) call constant(count)
+        if (count == 0 .or. count < 0 .and. .not. is_allocatable .and. class(s) /= c_argument) call error('unknown size')
         call expect(')')
         size_of(s) = count
       end if
-      if (is_allocatable == 1 .and. size_of(s) >= 0) call error('allocatable needs (:)')
+      if (is_allocatable .and. size_of(s) >= 0) call error('allocatable needs (:)')
       if (its_type > t_text) then
-        if (owns(its_type) == 1 .and. (class(s) == c_local .or. is_out == 1)) call error('allocatable components are not freed')
+        if (owns(its_type) == 1 .and. (class(s) == c_local .or. is_out)) call error('allocatable components are not freed')
         if (owns(its_type) == 1 .and. class(s) == c_component) record_owns = 1
       end if
-      if (is_allocatable == 1 .and. is_out == 1) call error('intent(inout) for an allocatable argument')
-      if (is_allocatable == 1 .and. class(s) == c_component) record_owns = 1
+      if (is_allocatable .and. is_out) call error('intent(inout) for an allocatable argument')
+      if (is_allocatable .and. class(s) == c_component) record_owns = 1
       if (class(s) == c_argument) then
         if (its_type == t_text .and. size_of(s) == 0 .and. its_length >= 0) then           ! the argument is not shorter
           call memory('load64 t0 t', 7, place(s))
@@ -1424,14 +1152,14 @@ contains
         end if
       else
         if (its_length < 0) call error('unknown length')
-        if (is_parameter == 0 .or. its_type > t_int64 .or. size_of(s) /= 0) call new_place(s, count)
+        if (.not. is_parameter .or. its_type > t_int64 .or. size_of(s) /= 0) call new_place(s, count)
         call take('=')
-        if (taken == 1) then
-          if (its_class == c_component .or. its_class == c_local .and. is_parameter == 0) call error('no initial value here')
+        if (taken) then
+          if (its_class == c_component .or. its_class == c_local .and. .not. is_parameter) call error('no initial value here')
           call initial_value(s, is_parameter)
-        else if (is_parameter == 1) then
+        else if (is_parameter) then
           call error('value expected')
-        else if (its_class == c_local .and. is_allocatable == 1) then
+        else if (its_class == c_local .and. is_allocatable) then
           call frame_address(place(s))
           call clear_pair()
         end if
@@ -1462,10 +1190,11 @@ contains
   end subroutine new_place
 
   subroutine initial_value(s, is_parameter)      ! a constant, or code that assigns it
-    integer, intent(in) :: s, is_parameter
+    integer, intent(in) :: s
+    logical, intent(in) :: is_parameter
     integer :: i, count
     if (unit_of(s) /= 0) call out_number(':i', starts)
-    if (is_parameter == 1 .and. type_of(s) <= t_int64 .and. size_of(s) == 0) then
+    if (is_parameter .and. type_of(s) <= t_int64 .and. size_of(s) == 0) then
       call expression()
       if (x == x_constant) then
         place(s) = x_number
@@ -1500,14 +1229,14 @@ contains
   subroutine type_definition()                   ! behind the word type
     integer :: s, name
     call take(',')
-    if (taken == 1) call next_token()            ! public or private
+    if (taken) call next_token()            ! public or private
     call expect('::')
     call take_name(name)
     call new_symbol(name, c_type, s)
     call end_of_line()
     record_bytes = 0
     record_owns = 0
-    do while (is_word(w_end) == 0)
+    do while (.not. is_word(w_end))
       call declaration(c_component)
     end do
     size_of(s) = symbols - s
@@ -1518,18 +1247,24 @@ contains
     call end_of_line()
   end subroutine type_definition
 
-  subroutine use_statement()                     ! use NAME, only: a, b
+  subroutine use_statement()                     ! use NAME or use NAME, only: a, b
     integer :: module_name, name, s
     call take(',')
-    if (taken == 1) then                         ! use, intrinsic :: iso_fortran_env, only: int64
-      call skip_line()
+    if (taken) then                         ! use, intrinsic :: iso_fortran_env, only: int64
+      call skip_statement()
       return
     end if
     call take_name(module_name)
-    call expect(',')
-    call expect_word(w_only)
+    if (kind == k_line) then                ! everything in the module
+      do s = t_text + 1, symbols
+        if (unit_of(s) == module_name .and. class(s) /= c_component) meaning(symbol_name(s)) = s
+      end do
+    else
+      call expect(',')
+      call expect_word(w_only)
+    end if
     taken = is(':')
-    do while (taken == 1)
+    do while (taken)
       call next_token()
       call take_name(name)
       do s = symbols, t_text + 1, -1
@@ -1545,8 +1280,8 @@ contains
   subroutine external_statement()
     integer :: name, s
     call expect('::')
-    taken = 1
-    do while (taken == 1)
+    taken = .true.
+    do while (taken)
       call take_name(name)
       call new_symbol(name, c_procedure, s)
       place(s) = 2
@@ -1555,34 +1290,32 @@ contains
     call end_of_line()
   end subroutine external_statement
 
-  function is_declaration() result(r)            ! type can also be the name of a variable
-    integer :: r
-    r = 0
-    if (is_word(w_type) == 1 .and. source(at) == ichar(' ') .and. source(at + 1) == ichar('=')) return
-    if (kind == k_name .and. value >= w_integer .and. value <= w_type) r = 1
+  pure function is_declaration() result(yes)            ! type can also be the name of a variable
+    logical :: yes
+    yes = kind == k_name .and. value >= w_integer .and. value <= w_type
+    if (is_word(w_type) .and. token_kind(token + 1) == ichar('=') + 256) yes = .false.
   end function is_declaration
 
   subroutine specification(its_class)            ! up to the first line that is no declaration
     integer, intent(in) :: its_class
-    integer :: more, c
-    more = 1
-    do while (more == 1)
-      c = source(at)
-      if (is_declaration() == 1 .and. is_word(w_type) == 1 .and. c /= ichar('(')) then
+    logical :: more
+    more = .true.
+    do while (more)
+      if (is_declaration() .and. is_word(w_type) .and. token_kind(token + 1) /= ichar('(') + 256) then
         call next_token()
         call type_definition()
-      else if (is_declaration() == 1) then
+      else if (is_declaration()) then
         call declaration(its_class)
-      else if (is_word(w_use) == 1) then
+      else if (is_word(w_use)) then
         call next_token()
         call use_statement()
-      else if (is_word(w_external) == 1) then
+      else if (is_word(w_external)) then
         call next_token()
         call external_statement()
-      else if (is_word(w_implicit) == 1 .or. is_word(w_private) == 1 .or. is_word(w_public) == 1) then
-        call skip_line()
+      else if (is_word(w_implicit) .or. is_word(w_private) .or. is_word(w_public)) then
+        call skip_statement()
       else
-        more = 0
+        more = .false.
       end if
     end do
   end subroutine specification
@@ -1604,9 +1337,10 @@ contains
 
   subroutine procedure_unit()
     integer :: word, name, s, a, end_name, old_first, first, last, label, signature, result_name, i
+    call take_word(w_pure)
     call take_word(w_recursive)
     word = value
-    if (is_word(w_subroutine) == 0 .and. is_word(w_function) == 0) call error('procedure expected')
+    if (.not. is_word(w_subroutine) .and. .not. is_word(w_function)) call error('procedure expected')
     call next_token()
     call take_name(name)
     s = meaning(name)
@@ -1620,10 +1354,10 @@ contains
     first = symbols + 1
     call expect('(')
     call take(')')
-    do while (taken == 0)
+    do while (.not. taken)
       call take_name(a)
       call new_symbol(a, c_argument, i)
-      if (is(')') == 0) call expect(',')
+      if (.not. is(')')) call expect(',')
       call take(')')
     end do
     last = symbols
@@ -1668,7 +1402,7 @@ contains
   subroutine program_unit()
     integer :: word, name, label, i
     word = value
-    if (is_word(w_module) == 0 .and. is_word(w_program) == 0) call error('module or program expected')
+    if (.not. is_word(w_module) .and. .not. is_word(w_program)) call error('module or program expected')
     call next_token()
     call take_name(unit)
     call end_of_line()
@@ -1685,8 +1419,8 @@ contains
       call end_body(label)
     end if
     call take_word(w_contains)
-    if (taken == 1) call end_of_line()
-    do while (is_word(w_end) == 0)
+    if (taken) call end_of_line()
+    do while (.not. is_word(w_end))
       call procedure_unit()
     end do
     call end_of(word)
