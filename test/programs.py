@@ -109,6 +109,8 @@ def main():
             if kind in ("wrong", "rejected"):
                 print(f"{name}: {kind} {why}")
     wrong = [f"{name}: {why}" for (name, _), (kind, why) in zip(programs, results) if kind == "wrong" and name not in UNDEFINED]
+    for line in wrong:
+        print("different", line.encode().hex())
     if wrong or not counts["right"]:
         sys.exit("FAIL: programs:\n" + "\n".join(wrong[:20]))
 
