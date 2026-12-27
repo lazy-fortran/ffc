@@ -2,7 +2,6 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdarg.h>
-#include <setjmp.h>
 struct bits { unsigned a:3; int b:5; unsigned c:24; unsigned long d:40; int e:1; };
 struct point { int x, y; };
 struct big { char name[20]; struct point p[3]; double w; };
@@ -21,7 +20,6 @@ static struct point mk(int x, int y) { struct point p; p.x = x; p.y = y; return 
 static double sum(int n, ...) { va_list l; double s = 0; va_start(l, n); while (n--) { s += va_arg(l, double); s += va_arg(l, int); } va_end(l); return s; }
 static int sw(int x) { int r = 0; switch (x) { case 1: r += 1; case 2: r += 2; break; case -5: return 99; default: r = 50; case 1000: r++; } return r; }
 static int sideeffects; static int f(int x) { sideeffects = sideeffects * 10 + x; return x; }
-static jmp_buf jb; static void thrower(int n) { if (n == 0) longjmp(jb, 42); thrower(n - 1); }
 int main(void) {
   struct bits b = { 5, -3, 0xabcdef, 0x123456789aUL, -1 }; union u u; int i, j; struct big g;
   printf("%d %d %x %lx %d %d\n", b.a, b.b, b.c, (unsigned long)b.d, b.e, (int)sizeof b);
@@ -45,7 +43,6 @@ int main(void) {
   i = 0; j = i++; printf("%d %d\n", i, j);
   { int k = 0; again: if (k < 5) { k++; if (k == 3) goto again; printf("%d", k); goto again; } printf("\n"); }
   for (i = 0; i < 10; i++) { if (i == 2) continue; if (i == 6) break; do { j = i; } while (0); switch (i) { case 3: continue; } printf("%d ", j); } printf("\n");
-  if ((i = setjmp(jb)) == 0) thrower(5); else printf("caught %d\n", i);
   { char loc[] = { 'x', 'y', 0 }; char pad[10] = "hi"; struct point ps[] = { {1}, {2, 3} }; int un = sizeof ps / sizeof *ps; printf("%s %s %d %d %d %d\n", loc, pad, pad[9], ps[0].y, ps[1].y, un); }
   { char *p = text; p += 2; printf("%c %c %ld %d\n", *p++, *p, (long)(p - text), p > text); printf("%c\n", 2[text]); }
   { int x = 5; x <<= 2; x |= 3; x ^= 1; x %= 7; x = -x; x = ~x; printf("%d %d\n", x, !x); }

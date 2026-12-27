@@ -1,12 +1,14 @@
 ! The intermediate representation as text: one operation per line, see docs/ir.md.
 module ir_text
   use, intrinsic :: iso_fortran_env, only: int64
-  use buffers, only: buffer, put_byte_to, put_text, put_decimal
+  use buffers, only: buffer, open_buffer, put_byte_to, put_text, put_decimal
   use names, only: name_table, enter_name, put_name
   use ir, only: code_list, add_operation, operation_count, operation_name, operation_form, type_count, type_name, t_none
   implicit none
   private
-  public :: write_ir, read_ir_line
+  public :: write_ir, read_ir
+
+  type(buffer) :: line, message
 
 contains
 
@@ -43,6 +45,42 @@ contains
     integer, intent(in) :: t
     call put_text(out, type_name(t)(1:len_trim(type_name(t))))
   end subroutine put_type
+
+  subroutine read_ir(list, table)                    ! the whole input
+    type(code_list), intent(inout) :: list
+    type(name_table), intent(inout) :: table
+    external :: get_byte
+    integer :: byte, lines
+    logical :: correct
+    call open_buffer(line, 200)
+    lines = 0
+    call get_byte(byte)
+    do while (byte >= 0)
+      if (byte /= 10) call put_byte_to(line, byte)
+      if (byte == 10) then
+        lines = lines + 1
+        call read_ir_line(line%c(1:line%length), list, table, correct)
+        if (.not. correct) call reject(lines)
+        line%length = 0
+      end if
+      call get_byte(byte)
+    end do
+  end subroutine read_ir
+
+  subroutine reject(lines)
+    integer, intent(in) :: lines
+    external :: put_error_byte
+    integer :: k
+    call open_buffer(message, 200)
+    call put_text(message, 'line ')
+    call put_decimal(message, int(lines, int64))
+    call put_text(message, ' is not an operation')
+    call put_byte_to(message, 10)
+    do k = 1, message%length
+      call put_error_byte(ichar(message%c(k)))
+    end do
+    stop 1
+  end subroutine reject
 
   ! Adds the operation in a line. Empty lines and text behind ! have no meaning
   subroutine read_ir_line(line, list, table, correct)
