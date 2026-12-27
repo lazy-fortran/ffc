@@ -34,7 +34,7 @@ a fresh reader can explain any chosen procedure. Otherwise the design is revised
 
 ### 2. FortOS
 
-- [ ] The compiler F1 of FortOS builds the core files. Kernel shell built by ffc.
+- [x] The compiler F1 of FortOS builds the core files. ffc builds the kernel.
 
 Runs in parallel with step 3 and does not delay it.
 

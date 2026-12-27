@@ -14,7 +14,7 @@ MODULE := $(FORTOS)/chain/webassembly/module_writer.f90 module_output.f90
 WRITER := ir_writer.f90 data_image.f90
 C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
 FORTRAN := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 front_end.f90 symbols.f90 intrinsics.f90 constant_values.f90 array_sizes.f90 references.f90 constraints.f90 expression_types.f90 shared_names.f90 declarations.f90 labels.f90 transfers.f90 statements.f90 program_units.f90) \
-           $(addprefix fortran/,fortran_layout.f90 fortran_values.f90 fortran_output.f90)
+           $(addprefix fortran/,fortran_layout.f90 assembly_calls.f90 fortran_values.f90 fortran_output.f90)
 PROGRAMS := ir_to_a2 ir_to_module c_to_a2 fortran_to_a2
 
 all: $(PROGRAMS:%=$(B)/%) $(PROGRAMS:%=$(B)/host-%)
@@ -37,11 +37,11 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined -fno-sanitize-recover -J $@-files -o $@ $^
 
-# The Linux layer of FortOS as a module
-$(CHAIN)/webassembly/linux:
+# The Linux layer of FortOS as a module. FortOS knows if it is outdated.
+$(CHAIN)/webassembly/linux: always
 	$(MAKE) -C $(FORTOS) build/x86_64/webassembly/linux
 
-test: test-compilers test-ir test-c test-fortran
+test: test-compilers test-ir test-c test-fortran test-kernel
 test-compilers: all
 	sh test/compilers.sh $(B)
 test-ir: all
@@ -50,5 +50,7 @@ test-c: all $(CHAIN)/webassembly/linux
 	python3 test/c.py $(B) $(CHAIN) $(FORTRT)
 test-fortran: all
 	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
+test-kernel: all
+	python3 test/kernel.py $(B) $(FORTOS) $(FORTRT)
 
-.PHONY: all test test-compilers test-ir test-c test-fortran
+.PHONY: all always test test-compilers test-ir test-c test-fortran test-kernel

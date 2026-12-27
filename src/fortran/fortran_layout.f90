@@ -126,6 +126,7 @@ contains
                                                symbol(s)%kind == s_constant .and. (symbol(s)%rank > 0 .or. is_text(s)))
       if (.not. is_data .and. symbol(s)%kind /= s_subroutine .and. symbol(s)%kind /= s_function) cycle
       long_name%length = 0
+      if (symbol(s)%is_external) call put_text(long_name, '.')          ! no name in assembly begins like this
       if (.not. symbol(s)%is_external) call put_owner(symbol(s)%scope)
       call put_name(long_name, spelling, symbol(s)%name)
       call close_name(symbol(s)%place)
