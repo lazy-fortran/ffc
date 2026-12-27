@@ -4,7 +4,6 @@ program store_library
   use buffers, only: buffer, open_buffer, put_byte_to
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
-  use messages, only: is_limited
   use front_end, only: open_front_end, read_program
   use tree, only: node
   use rule_numbers, only: r_module
@@ -24,7 +23,6 @@ program store_library
   integer :: n, i
   is_library = .true.
   call open_front_end()
-  is_limited = .false.
   call open_meaning()
   call open_values()
   call read_program()

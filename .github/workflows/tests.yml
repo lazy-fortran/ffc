@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {repository: lazy-fortran/fortrt, path: lazy-fortran/fortrt}
       - uses: actions/checkout@v4
-        with: {repository: lazy-fortran/fortos, path: fortos}
+        with: {repository: lazy-fortran/fortos, path: lazy-fortran/fortos}
       - name: gfortran 14 as gfortran
         run: |
           mkdir -p "$HOME/bin" && ln -s "$(command -v gfortran-14)" "$HOME/bin/gfortran" && echo "$HOME/bin" >> "$GITHUB_PATH"
@@ -28,5 +28,5 @@ jobs:
         with: {github-token: "${{ github.token }}"}
       - uses: actions/setup-node@v4        # exceptions of WebAssembly 3.0
         with: {node-version: 24}
-      - run: make -C fortos -j4
+      - run: make -C lazy-fortran/fortos -j4
       - run: make -C lazy-fortran/ffc -j4 -O test
