@@ -11,8 +11,10 @@ module fortran_types
                        change_local, set_local, open_block, close_block, open_counted_loop, close_counted_loop
   use data_image, only: constants, open_image, write_image
   use fortran_layout, only: bytes_of, ir_type, has_allocatable, has_start, put_components_image, passing_of, &
-                            result_form, parameter_count, is_internal, d_address, d_length, dimension_place, f_value
-  use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, request_type, count_bindings, &
+                            result_form, parameter_count, is_internal, wanted, wanted_name, wanted_count, d_address, &
+                                d_length, dimension_place, f_value
+  use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, r_adapter, add_request, request_type, &
+               count_bindings, &
                             is_new_binding, binding_number, open_address, load_box_field, add_offset, free_box, &
                             copy_class, begin_unit, n_allocate, write_box_count
   implicit none
@@ -24,7 +26,12 @@ contains
   subroutine write_requests()                        ! writing one can bring others
     integer :: i
     i = 0
-    do while (i < requests)
+    do
+      do while (wanted_count > 0)
+        call add_request(r_adapter, wanted(wanted_count), wanted_name(wanted_count))
+        wanted_count = wanted_count - 1
+      end do
+      if (i == requests) exit
       i = i + 1
       call begin_unit(0)
       select case (request(i)%kind)

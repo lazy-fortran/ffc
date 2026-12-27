@@ -4,7 +4,7 @@ module fortran_output
   use fortran_tokens, only: spelling, token, statement, statement_of, k_integer
   use names, only: enter_text
   use messages, only: reject
-  use tree, only: node, nodes, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_member, e_images
+  use tree, only: node, nodes, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_member, e_images, e_named
   use symbols, only: symbol, symbols_used, types, scope, entry, find_outward, b_real, b_complex, b_logical, &
                      b_character, b_any, b_integer, b_nothing, &
                      s_variable, s_constant, intent_out, a_assumed, a_assumed_size
@@ -26,11 +26,17 @@ module fortran_output
                           r_concurrent_locality, r_loop_control, r_associate_construct, r_association, &
                           r_block_construct, r_select_type_construct, r_select_rank_construct, r_type_guard_stmt, &
                           r_select_rank_case_stmt, r_selector, r_allocation, r_alloc_opt, r_dealloc_opt, &
+                          r_sync_all_stmt, r_sync_images_stmt, r_sync_memory_stmt, r_sync_team_stmt, r_form_team_stmt, &
+                          r_event_post_stmt, r_event_wait_stmt, r_event_wait_spec, r_until_spec, r_form_team_spec, &
+                              r_lock_stmt, r_unlock_stmt, &
+                          r_lock_stat, r_sync_stat, r_fail_image_stmt, r_coarray_association, r_change_team_construct, &
                           r_allocate_object, r_stop_code, r_data_stmt, r_data_stmt_object, r_data_stmt_value, &
                           r_critical_construct, r_print_stmt, r_write_stmt, r_read_stmt, r_open_stmt, r_close_stmt, &
                           r_inquire_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, r_flush_stmt, r_wait_stmt, &
-                          r_entry_stmt, r_include_stmt, r_namelist_stmt, r_equivalence_stmt, r_explicit_shape_spec, &
-                          r_lower_bound, r_common_stmt, r_block_data, r_final_procedure_stmt, r_stmt_function_stmt
+                          r_entry_stmt, r_include_stmt, r_namelist_stmt, r_explicit_shape_spec, &
+                          r_lower_bound, r_final_procedure_stmt, r_stmt_function_stmt, r_specification_part, &
+                              r_assumed_implied_spec, &
+                          r_equivalence_stmt
   use ir, only: t_none, t_i32, t_i64, t_u8, t_u64, o_data, o_end_data, o_zeros, o_constant, o_address, o_local, &
                 o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, o_xor, o_equal, &
                 o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_return, o_block, o_loop, o_if, &
@@ -38,11 +44,13 @@ module fortran_output
   use ir_writer, only: code, local_top, depth, add, add_plain, add_number, open_procedure, close_procedure, &
                        reserve_local, load_local, set_local, change_local, open_block, close_block, branch, &
                        open_counted_loop, close_counted_loop
-  use data_image, only: constants
+  use data_image, only: constants, open_image, write_image
+  use shared_storage, only: find_groups
   use assembly_calls, only: open_assembly_calls, note_procedure
   use fortran_layout, only: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, &
                             parameter_count, passing_of, result_form, is_internal, has_allocatable, has_start, &
-                            write_start, box_bytes, dimension_place, is_text, closure_bytes, d_address, d_length, &
+                            write_start, put_variable, storage, group, groups, group_limit, box_bytes, dimension_place, &
+                                is_text, closure_bytes, d_address, d_length, &
                             d_rank, d_lower, d_extent, d_stride, object, h_none, h_data, h_local, h_value, h_parameter, &
                             h_indirect, f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   use fortran_values, only: statement_record, open_statement, close_statement, begin_unit, this_unit, link_place, &
@@ -83,10 +91,13 @@ module fortran_output
   integer, allocatable :: late(:)                    ! saved variables whose first value has to be calculated
   integer :: lates
 
+  integer :: group_unit(group_limit)                 ! the procedure that has reserved the memory of the group
   logical :: has_transfer                            ! the program reads or writes
   integer :: this_procedure                          ! 0: the main program
   integer(int64), parameter :: large = 65536         ! larger local variables are no part of the stack
   integer :: w_stat, w_source, w_mold, w_errmsg, w_class, w_local, w_default
+
+  integer :: image_status(1000), image_statuses = 0  ! variables in x[1, stat=s] whose statement has not been written
 
 contains
 
@@ -101,7 +112,9 @@ contains
     call enter_text(spelling, 'local', w_local)
     call enter_text(spelling, 'default', w_default)
     call refuse_unsupported()
+    call leave_out_images()
     call lay_out_types()
+    call find_groups(program)
     call name_symbols()
     call open_objects()
     call open_assembly_calls()
@@ -122,6 +135,9 @@ contains
       call write_unit(n, program)
       n = node(n)%next
     end do
+    do n = 1, image_statuses
+      if (image_status(n) > 0) call reject(node(image_status(n))%token, 'stat of an image not supported here')
+    end do
     call write_requests()
     if (is_library) return
     call leave_out_unused(code, constants, spelling%count, n_start)
@@ -134,26 +150,52 @@ contains
     integer :: n, s
     do n = 1, nodes
       select case (node(n)%kind)
-      case (r_common_stmt)
-        call reject(node(n)%token, 'common not supported here')
-      case (r_equivalence_stmt)
-        call reject(node(n)%token, 'equivalence not supported here')
-      case (r_block_data)
-        call reject(node(n)%token, 'block data not supported here')
       case (r_namelist_stmt)
         call reject(node(n)%token, 'namelist not supported here')
       case (r_final_procedure_stmt)
         call reject(node(n)%token, 'final not supported here')
-      case (r_stmt_function_stmt)
-        if (node(n)%symbol > 0) call reject(node(n)%token, 'statement function not supported here')
       end select
       call refuse_kind(node(n)%type, node(n)%token)
     end do
     do s = 1, symbols_used
-      if (symbol(s)%corank /= 0) call reject(symbol(s)%token, 'coarray not supported here')
       call refuse_kind(symbol(s)%type, symbol(s)%token)
     end do
   end subroutine refuse_unsupported
+
+  subroutine leave_out_images()                      ! a program has one image, so a[1] is a
+    integer :: n, a, next
+    do n = 1, nodes
+      if (node(n)%kind /= e_images) cycle
+      a = node(n)%child
+      if (a == 0) cycle
+      next = node(a)%next
+      do while (next > 0)
+        if (node(next)%kind == e_named) then
+          if (token(node(next)%token)%value == w_stat) then
+            if (image_statuses == size(image_status)) call reject(node(next)%token, 'too many stat= of images')
+            image_statuses = image_statuses + 1
+            image_status(image_statuses) = node(next)%child
+          end if
+        end if
+        next = node(next)%next
+      end do
+      next = node(n)%next
+      node(n) = node(a)
+      node(n)%next = next
+    end do
+  end subroutine leave_out_images
+
+  subroutine clear_image_statuses(n)                 ! x[1, stat=s] in the statement n
+    integer, intent(in) :: n
+    integer :: i, t
+    do i = 1, image_statuses
+      if (image_status(i) == 0) cycle
+      t = node(image_status(i))%token
+      if (t < node(n)%token .or. t >= node(n)%behind) cycle
+      call set_status(image_status(i))
+      image_status(i) = 0
+    end do
+  end subroutine clear_image_statuses
 
   subroutine refuse_kind(type, t)
     integer, intent(in) :: type, t
@@ -180,18 +222,46 @@ contains
     logical :: is_complete
     lates = 0
     allocate (late(symbols_used))
+    do s = 1, groups
+      group_unit(s) = 0
+    end do
     do s = 1, symbols_used
       if (.not. is_data(s)) cycle
       object(s)%home = h_data
       object(s)%place = symbol(s)%place
       if (is_stored(int(symbol(s)%place))) cycle
+      if (storage(s)%group > 0) then
+        object(s)%place = group(storage(s)%group)%name
+        object(s)%offset = storage(s)%offset
+        cycle
+      end if
       call write_start(s, is_complete)
       if (is_complete) cycle
       if (is_library) call reject(symbol(s)%token, 'has to be constant in a library')
       lates = lates + 1
       late(lates) = s
     end do
+    call write_groups()
   end subroutine write_data
+
+  subroutine write_groups()                          ! data of variables that share memory
+    integer :: g, s
+    logical :: is_complete
+    do g = 1, groups
+      if (.not. group(g)%is_saved) cycle
+      call open_image()
+      do s = 1, symbols_used
+        if (storage(s)%group /= g) cycle
+        if (.not. is_data(s)) cycle
+        is_complete = .true.
+        call put_variable(int(storage(s)%offset), s, symbol(s)%start, is_complete)
+        if (is_complete) cycle
+        lates = lates + 1
+        late(lates) = s
+      end do
+      call write_image(group(g)%name, group(g)%behind - group(g)%first, 8)
+    end do
+  end subroutine write_groups
 
   function is_data(s) result(answer)
     integer, intent(in) :: s
@@ -208,6 +278,9 @@ contains
     if (node(n)%kind == r_function_subprogram .or. node(n)%kind == r_subroutine_subprogram .or. &
         node(n)%kind == r_separate_module_subprogram) &
       call write_procedure(n, int(symbol(node(n)%symbol)%place), 0)
+    if (node(n)%kind == r_main_program .or. node(n)%kind == r_function_subprogram .or. node(n)%kind == &
+        r_subroutine_subprogram .or. &
+        node(n)%kind == r_separate_module_subprogram) call write_statement_functions(n)
     child = node(n)%child
     do while (child > 0)
       select case (node(child)%kind)
@@ -220,6 +293,62 @@ contains
   end subroutine write_unit
 
   ! ------ Procedures
+
+  function has_statement_function(n) result(answer)  ! in its declarations
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: part, f
+    answer = .false.
+    part = child_of_kind(n, r_specification_part)
+    if (part == 0) return
+    f = node(part)%child
+    do while (f > 0)
+      if (node(f)%kind == r_stmt_function_stmt .and. node(f)%symbol > 0) answer = .true.
+      f = node(f)%next
+    end do
+  end function has_statement_function
+
+  subroutine write_statement_functions(n)            ! f(x) = x + 1 in the declarations of n: like an internal function
+    integer, intent(in) :: n
+    integer :: part, f, s, value, form
+    integer(int64) :: place
+    type(statement_record) :: statement
+    part = child_of_kind(n, r_specification_part)
+    if (part == 0) return
+    f = node(part)%child
+    do while (f > 0)
+      if (node(f)%kind == r_stmt_function_stmt .and. node(f)%symbol > 0) then
+        s = node(f)%symbol
+        value = node(f)%last
+        call open_procedure(int(symbol(s)%place))
+        call begin_unit(symbol(s)%inner)
+        units = units + 1
+        this_procedure = s
+        form = result_form(s)
+        call place_arguments(s, form, .false.)
+        call open_statement(statement)
+        if (form == f_value) then
+          call open_address(place)
+          call write_as(value, ir_type(symbol(s)%type))
+          call add_plain(o_store, ir_type(symbol(s)%type))
+          call close_statement(statement)
+          call load_local(place, ir_type(symbol(s)%type))
+          call add_plain(o_return, ir_type(symbol(s)%type))
+        else if (form == f_address) then
+          call open_address(place)
+          call load_parameter(0_int64)
+          call add_plain(o_store, t_u64)
+          call store_value(place, symbol(s)%type, constant_length(symbol(s)%type), value, .true.)
+          call close_statement(statement)
+          call add_plain(o_return, t_none)
+        else
+          call reject(node(f)%token, 'statement function not supported here')
+        end if
+        call close_procedure()
+      end if
+      f = node(f)%next
+    end do
+  end subroutine write_statement_functions
 
   subroutine write_procedure(n, name, program)       ! program: 0 if this is not the main one
     integer, intent(in) :: n, name, program
@@ -237,7 +366,7 @@ contains
       call run_data_statements(program)
     end if
     loops = 0
-    has_inner = child_of_kind(n, r_internal_subprogram_part) > 0
+    has_inner = child_of_kind(n, r_internal_subprogram_part) > 0 .or. has_statement_function(n)
     form = f_none
     if (program == 0) form = result_form(s)
     if (program == 0) call place_arguments(s, form, has_inner)
@@ -324,6 +453,19 @@ contains
     call add_plain(o_load, t_u64)
   end subroutine load_parameter
 
+  subroutine check_length(s)                         ! of a text(n) that gets a shorter one, whose neighbours would be changed
+    integer, intent(in) :: s
+    if (types(symbol(s)%type)%length <= 0) return
+    call add(o_parameter, t_none, 0, object(s)%place - 1)
+    call add_plain(o_load, t_i32)
+    call add_number(o_less, t_i32, int(types(symbol(s)%type)%length, int64))
+    if (symbol(s)%is_optional) then
+      call write_presence(s)
+      call add_plain(o_and, t_i32)
+    end if
+    call fail_if('the text given for an argument is too short')
+  end subroutine check_length
+
   subroutine open_arguments(s)                       ! bounds of arrays, and new values for intent(out)
     integer, intent(in) :: s
     integer :: e, d, i, way
@@ -334,6 +476,7 @@ contains
       d = entry(e)%symbol
       way = passing_of(d, .not. symbol(s)%is_external)
       call open_statement(statement)
+      if (way == f_text) call check_length(d)
       if (way == f_raw .or. way == f_raw_text) call open_raw_array(d)
       if (way == f_box .and. symbol(d)%rank > 0 .and. symbol(d)%shape == a_assumed) call store_lower_bounds(d)
       if (symbol(d)%intent == intent_out .and. way /= f_value .and. way /= f_closure) call renew_argument(d)
@@ -406,7 +549,10 @@ contains
     before = prepared_count
     stride = box + d_length
     n = 0
-    if (symbol(s)%bounds > 0) n = node(symbol(s)%bounds)%child
+    if (symbol(s)%bounds > 0) then
+      n = node(symbol(s)%bounds)%child
+      if (node(symbol(s)%bounds)%kind == r_assumed_implied_spec) n = symbol(s)%bounds    ! a(*), a(0:*)
+    end if
     do k = 1, symbol(s)%rank
       do while (n > 0)
         if (node(n)%kind /= 0) exit
@@ -703,12 +849,23 @@ contains
   subroutine open_variable(s)                        ! allocatable arrays are not allocated, components have their initial values
     integer, intent(in) :: s
     integer(int64) :: bytes
+    integer :: g
     object(s)%unit = this_unit
     object(s)%home = h_local
     object(s)%length = -1
     if (symbol(s)%is_procedure) then
       call reserve_local(closure_bytes, 8, object(s)%place)
       call clear(object(s)%place, closure_bytes)
+      return
+    end if
+    if (storage(s)%group > 0) then                   ! the first one of the group brings the memory for all
+      g = storage(s)%group
+      if (group_unit(g) /= this_unit) then
+        call reserve_local(group(g)%behind - group(g)%first, 8, group(g)%place)
+        group_unit(g) = this_unit
+      end if
+      object(s)%place = group(g)%place + storage(s)%offset
+      if (has_start(symbol(s)%type)) call renew_components(s)
       return
     end if
     if (object(s)%is_box) then
@@ -847,7 +1004,8 @@ contains
       call open_address(address)
       call write_home(s)
       call add_plain(o_store, t_u64)
-      call store_start(s, address, symbol(s)%start)
+      if (symbol(s)%start > 0) call store_start(s, address, symbol(s)%start)
+      if (symbol(s)%start == 0) call renew_components(s)
       call close_statement(statement)
     end do
   end subroutine calculate_data
@@ -1037,7 +1195,7 @@ contains
       call write_block(n)
     case (r_select_type_construct, r_select_rank_construct)
       call write_type_selection(n)
-    case (r_critical_construct)
+    case (r_critical_construct, r_change_team_construct)
       call write_critical(n)
     case (r_exit_stmt)
       call leave(n, .true.)
@@ -1051,6 +1209,7 @@ contains
       call write_jump(node(n)%child)
     case default
       call open_statement(around)
+      call clear_image_statuses(n)
       call write_action(n)
       call close_statement(around)
       if (is_transfer(node(n)%kind)) call jump_behind_transfer()
@@ -1123,6 +1282,16 @@ contains
       call write_allocations(n)
     case (r_deallocate_stmt)
       call write_deallocations(n)
+    case (r_sync_all_stmt, r_sync_images_stmt, r_sync_memory_stmt, r_sync_team_stmt)
+      call clear_status(n)
+    case (r_form_team_stmt)
+      call clear_status(n)
+    case (r_event_post_stmt, r_event_wait_stmt)
+      call write_event(n, child)
+    case (r_lock_stmt, r_unlock_stmt)
+      call write_lock(n, child)
+    case (r_fail_image_stmt)
+      call write_stop(0, .true.)
     case default
       call reject(node(n)%token, 'statement not supported here')
     end select
@@ -1260,6 +1429,20 @@ contains
     call forget(before)
   end subroutine write_statement_call
 
+  function is_collective(n) result(answer)           ! the value of the only image is already the result
+    integer, intent(in) :: n
+    logical :: answer
+    answer = is_named(n, 'co_sum') .or. is_named(n, 'co_max') .or. is_named(n, 'co_min') .or. is_named(n, 'co_broadcast') .or. &
+             is_named(n, 'co_reduce')
+  end function is_collective
+
+  function status_place(n) result(place)             ! of the argument stat
+    integer, intent(in) :: n
+    integer :: place
+    place = 3
+    if (is_named(n, 'co_reduce')) place = 4
+  end function status_place
+
   recursive subroutine write_intrinsic_call(n)
     integer, intent(in) :: n
     integer :: slot(12)
@@ -1273,6 +1456,10 @@ contains
     end if
     if (is_named(n, 'c_f_pointer')) then
       call write_c_pointer(slot(1), slot(2), slot(3))
+      return
+    end if
+    if (is_collective(n)) then
+      if (slot(status_place(n)) > 0) call set_status(slot(status_place(n)))
       return
     end if
     a = 1
@@ -2294,15 +2481,115 @@ contains
     call free_variables(node(n)%symbol)
   end subroutine write_block
 
-  recursive subroutine write_critical(n)
+  ! ------ Images: there is one, so no statement waits
+
+  recursive subroutine write_critical(n)             ! critical or change team, whose coarrays have other names
     integer, intent(in) :: n
     integer :: child
-    child = node(n)%child
+    type(statement_record) :: around
+    call open_statement(around)
+    call clear_status(node(n)%child)
+    child = node(node(n)%child)%child
     do while (child > 0)
-      if (node(child)%kind == r_block) call write_statements(child)
+      if (node(child)%kind == r_coarray_association) then
+        if (node(child)%symbol == 0) call reject(node(child)%token, 'another name for a coarray not supported here')
+        call name_object(node(child)%symbol, node(node(child)%child)%next)
+      end if
       child = node(child)%next
     end do
+    call open_block(o_block)
+    call open_construct(node(n)%child, construct_name(node(n)%child), depth, 0, 0)
+    child = node(node(n)%child)%next
+    do while (child > 0)
+      if (node(child)%kind == r_block) call write_statements(child)
+      if (node(child)%next == 0) then
+        call write_label(child)
+        call clear_status(child)
+      end if
+      child = node(child)%next
+    end do
+    loops = loops - 1
+    call close_block()
+    call close_statement(around)
   end subroutine write_critical
+
+  subroutine clear_status(n)                         ! stat = 0, if it is asked for. It can stand in the parts of parts
+    integer, intent(in) :: n
+    integer :: status
+    status = status_of(n)
+    if (status > 0) call set_status(status)
+  end subroutine clear_status
+
+  recursive function status_of(n) result(status)
+    integer, intent(in) :: n
+    integer :: status, child
+    status = 0
+    child = node(n)%child
+    do while (child > 0 .and. status == 0)
+      if (node(child)%kind == r_sync_stat .or. node(child)%kind == r_lock_stat) then
+        if (token(node(child)%token)%value == w_stat .and. node(child)%child > 0) then
+          status = node(child)%child
+          if (node(status)%kind == r_sync_stat) status = node(status)%child
+        end if
+      else if (node(child)%kind == r_event_wait_spec .or. node(child)%kind == r_form_team_spec) then
+        status = status_of(child)
+      end if
+      child = node(child)%next
+    end do
+  end function status_of
+
+  subroutine write_event(n, event)                   ! its first component counts the posts
+    integer, intent(in) :: n, event
+    integer(int64) :: place
+    integer :: child, limit
+    limit = 0
+    child = node(event)%next
+    do while (child > 0)
+      if (node(child)%kind == r_until_spec) limit = node(child)%child
+      child = node(child)%next
+    end do
+    call open_address(place)
+    call write_address(event)
+    call add_plain(o_store, t_u64)
+    call load_local(place, t_u64)
+    call load_local(place, t_u64)
+    call add_plain(o_load, t_i64)
+    if (node(n)%kind == r_event_post_stmt) then
+      call add_number(o_add, t_i64, 1_int64)
+    else if (limit > 0) then
+      call write_as(limit, t_i64)
+      call add_plain(o_subtract, t_i64)
+    else
+      call add_number(o_subtract, t_i64, 1_int64)
+    end if
+    call add_plain(o_store, t_i64)
+    call clear_status(n)
+  end subroutine write_event
+
+  subroutine write_lock(n, lock)                     ! its first component is 1 if it is locked
+    integer, intent(in) :: n, lock
+    integer :: child, got
+    child = node(lock)%next
+    got = 0
+    do while (child > 0)
+      if (node(child)%kind == r_lock_stat .and. node(child)%child > 0 .and. token(node(child)%token)%value /= w_stat .and. &
+          token(node(child)%token)%value /= w_errmsg) got = node(child)%child
+      child = node(child)%next
+    end do
+    if (got > 0) then                                ! acquired_lock =
+      call write_address(got)
+      call write_address(lock)
+      call add_plain(o_load, t_i64)
+      call add_number(o_equal, t_i64, 0_int64)
+      call convert(t_i32, ir_type(node(got)%type))
+      call add_plain(o_store, ir_type(node(got)%type))
+    end if
+    call write_address(lock)
+    if (node(n)%kind == r_lock_stmt) call add(o_constant, t_i64, 0, 1_int64)
+    if (node(n)%kind /= r_lock_stmt) call add(o_constant, t_i64, 0, 0_int64)
+    call add_plain(o_store, t_i64)
+    call clear_status(n)
+  end subroutine write_lock
 
   ! Guards in the order of their choice: type is, then class is with the type that extends most others, then default
   recursive subroutine write_type_selection(n)
@@ -2507,7 +2794,7 @@ contains
     loop_scope(loops) = place
   end subroutine open_construct
 
-  subroutine free_blocks(last)                       ! what the variables of blocks have, from the innermost one to the one behind last
+  subroutine free_blocks(last)
     integer, intent(in) :: last
     integer :: i
     do i = loops, last + 1, -1

@@ -10,17 +10,17 @@ module fortran_layout
   use messages, only: reject
   use a2_output, only: is_library
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
-                  e_name, e_named, e_structure
+                  e_name, e_named, e_structure, e_element, e_substring, e_member, e_empty
   use expressions, only: op_subtract, op_power, op_join
   use rule_numbers, only: r_explicit_shape_spec, r_language_binding_spec
   use symbols, only: symbol, symbols_used, types, scope, entry, b_integer, b_logical, b_character, b_derived, b_real, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
-                     s_component, s_program, intent_in, a_explicit, a_assumed_size, is_procedure_kind
+                     s_component, s_program, s_generic, intent_in, a_explicit, a_assumed_size, is_procedure_kind
   use constant_values, only: find_value, get_character
   use expression_types, only: list_components
   use real_numbers, only: read_decimal, real_of_integer, real_to_single
-  use ir, only: t_i8, t_i16, t_i32, t_i64, t_f32, t_f64
-  use data_image, only: open_image, put_byte_in_image, write_image
+  use ir, only: t_i8, t_i16, t_i32, t_i64, t_f32, t_f64, o_address, o_procedure_address
+  use data_image, only: open_image, put_byte_in_image, put_address_in_image, write_image
   implicit none
   private
   public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_internal, &
@@ -30,6 +30,9 @@ module fortran_layout
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   public :: c_name
+  public :: is_null, put_variable, storage, group, groups, group_limit, open_storage, find_place, needs_adapter, wanted, &
+               wanted_name, &
+               wanted_count
   public :: object_record, object, h_none, h_data, h_local, h_parameter, h_indirect, h_value, closure_bytes, is_box, is_text
 
   ! A box is the descriptor of an array, allocatable variable, pointer or class object, as in ISO_Fortran_binding.h: address, bytes of
@@ -65,6 +68,25 @@ module fortran_layout
     logical :: is_box                                ! the object is found through a box, which is what stands at the home
   end type object_record
   type(object_record), allocatable :: object(:)      ! for each symbol
+
+  ! Variables with common memory, found by shared_storage
+  type :: storage_record
+    integer :: group                                 ! 0: memory of its own
+    integer(int64) :: offset
+  end type storage_record
+  type(storage_record), allocatable :: storage(:)    ! for each symbol
+  type :: group_record
+    integer(int64) :: first, behind                  ! the first byte and the one behind the last, relative to a variable
+    integer :: name                                  ! of the data in the output
+    logical :: is_saved
+    integer(int64) :: place                          ! in the local memory
+  end type group_record
+  integer, parameter :: group_limit = 5000
+  type(group_record) :: group(group_limit)
+  integer :: groups
+
+  integer, parameter :: wanted_limit = 1000          ! procedures whose adapter stands in initial values
+  integer :: wanted(wanted_limit), wanted_name(wanted_limit), wanted_count
 
   integer, allocatable :: c_name(:)                  ! for each symbol: of a procedure with bind(c), otherwise 0
   type(buffer) :: long_name
@@ -305,11 +327,90 @@ contains
 
   ! ------ Names in the output: module.procedure. A program begins with the procedure start
 
+  subroutine open_storage()                          ! before the first name
+    integer :: s
+    call open_buffer(long_name, 300)
+    own_names = 0
+    wanted_count = 0
+    groups = 0
+    allocate (storage(symbols_used))
+    do s = 1, symbols_used
+      storage(s)%group = 0
+      storage(s)%offset = 0
+    end do
+  end subroutine open_storage
+
+  ! The variable s that a designator with constant indices is a part of, and the bytes in front of this part
+  recursive subroutine find_place(n, s, offset, is_known)
+    integer, intent(in) :: n
+    integer, intent(out) :: s
+    integer(int64), intent(out) :: offset
+    logical, intent(out) :: is_known
+    integer :: a, i, k, c
+    integer(int64) :: index, lower, extent, bytes
+    logical :: is_constant
+    s = 0
+    offset = 0
+    is_known = .false.
+    if (node(n)%kind == e_name) then
+      s = node(n)%symbol
+      is_known = symbol(s)%kind == s_variable
+      return
+    end if
+    if (node(n)%kind /= e_element .and. node(n)%kind /= e_substring .and. node(n)%kind /= e_member) return
+    a = node(n)%child
+    call find_place(a, s, offset, is_known)
+    if (.not. is_known) return
+    c = s                                            ! the object with its bounds: a variable or component
+    if (node(a)%kind == e_member .or. node(a)%kind == e_name) c = node(a)%symbol
+    is_known = .false.
+    if (c == 0) return
+    if (is_box(c)) return
+    if (node(n)%kind == e_member) then
+      if (node(n)%symbol == 0 .or. node(a)%rank > 0) return
+      offset = offset + symbol(node(n)%symbol)%place
+      is_known = .true.
+      return
+    end if
+    i = node(a)%next
+    if (node(n)%kind == e_substring) then            ! t(2:3)
+      index = 1
+      if (node(node(i)%child)%kind /= e_empty) call find_value(node(i)%child, index, is_constant)
+      if (node(node(i)%child)%kind /= e_empty .and. .not. is_constant) return
+      offset = offset + index - 1
+      is_known = .true.
+      return
+    end if
+    bytes = bytes_of(symbol(c)%type)
+    k = 0
+    do while (i > 0)
+      k = k + 1
+      call find_value(i, index, is_constant)
+      if (.not. is_constant) return
+      call find_bounds_of(c, k, lower, extent)
+      offset = offset + (index - lower)*bytes
+      bytes = bytes*extent
+      i = node(i)%next
+    end do
+    is_known = .true.
+  end subroutine find_place
+
+  function needs_adapter(s) result(answer)           ! it gets values where a caller who only knows the interface gives addresses
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: e, i
+    answer = .false.
+    if (symbol(s)%is_external .or. symbol(s)%arguments <= 0) return
+    e = scope(symbol(s)%inner)%first
+    do i = 1, symbol(s)%arguments
+      if (passing_of(entry(e)%symbol, .true.) /= passing_of(entry(e)%symbol, .false.)) answer = .true.
+      e = entry(e)%next
+    end do
+  end function needs_adapter
+
   subroutine name_symbols()
     integer :: s
     logical :: is_data
-    call open_buffer(long_name, 300)
-    own_names = 0
     call find_c_names()
     call find_late_bounds()
     do s = 1, symbols_used
@@ -407,7 +508,8 @@ contains
     s = scope(place)%owner
     if (s == 0) return
     if (.not. symbol(s)%is_external) call put_owner(symbol(s)%scope)
-    call put_name(long_name, spelling, symbol(s)%name)
+    if (symbol(s)%name > 0) call put_name(long_name, spelling, symbol(s)%name)
+    if (symbol(s)%name == 0) call put_digits(place)  ! block data without a name
     call put_text(long_name, '.')
   end subroutine put_owner
 
@@ -782,7 +884,7 @@ contains
         call put_number(place + d_rank, 4, int(symbol(s)%rank, int64))
       end if
       if (value > 0) then
-        if (types(node(value)%type)%base /= b_nothing) is_complete = .false.
+        if (.not. is_null(value)) call put_target(place, s, value, is_complete)
       end if
       return
     end if
@@ -810,6 +912,71 @@ contains
       end if
     end do
   end subroutine put_variable
+
+  function is_null(n) result(answer)                 ! null(). The name of a procedure has no type
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (node(n)%type > 0) answer = types(node(n)%type)%base == b_nothing
+  end function is_null
+
+  subroutine put_target(place, s, n, is_complete)    ! of a pointer: the address of saved data or of a procedure
+    integer, intent(in) :: place, s, n
+    logical, intent(inout) :: is_complete
+    integer :: target, name, k
+    integer(int64) :: offset, bytes, lower, extent
+    logical :: is_known
+    is_known = .false.
+    if (symbol(s)%is_procedure) then
+      if (node(n)%kind == e_name) then
+        target = node(n)%symbol
+        if (symbol(target)%kind == s_generic) target = symbol(target)%result
+        if (target > 0) is_known = is_procedure_kind(target)
+        if (is_known) is_known = .not. is_internal(target) .and. .not. symbol(target)%is_external
+      end if
+      if (.not. is_known) then
+        is_complete = .false.
+        return
+      end if
+      name = int(symbol(target)%place)
+      if (needs_adapter(target)) call want_adapter(target, name)
+      call put_address_in_image(place, name, 0_int64, o_procedure_address)
+      call put_number(place + 8, 8, 0_int64)
+      return
+    end if
+    if (symbol(s)%is_pointer) call find_place(n, target, offset, is_known)
+    if (is_known) is_known = symbol(target)%is_saved .and. .not. is_box(target) .and. .not. types(symbol(s)%type)%is_class
+    if (is_known .and. node(n)%rank > 0) is_known = node(n)%kind == e_name
+    if (.not. is_known) then
+      is_complete = .false.
+      return
+    end if
+    name = int(symbol(target)%place)
+    if (storage(target)%group > 0) then
+      name = group(storage(target)%group)%name
+      offset = offset + storage(target)%offset
+    end if
+    call put_address_in_image(place + d_address, name, offset, o_address)
+    bytes = bytes_of(node(n)%type)
+    call put_number(place + d_length, 8, bytes)
+    do k = 1, node(n)%rank
+      call find_bounds_of(target, k, lower, extent)
+      call put_number(place + dimension_place(k, d_lower), 8, lower)
+      call put_number(place + dimension_place(k, d_extent), 8, extent)
+      call put_number(place + dimension_place(k, d_stride), 8, bytes)
+      bytes = bytes*extent
+    end do
+  end subroutine put_target
+
+  subroutine want_adapter(s, name)
+    integer, intent(in) :: s
+    integer, intent(out) :: name
+    call name_of_text('.adapt.', symbol(s)%name, s, name)
+    if (wanted_count == wanted_limit) call reject(symbol(s)%token, 'too many procedures in initial values')
+    wanted_count = wanted_count + 1
+    wanted(wanted_count) = s
+    wanted_name(wanted_count) = name
+  end subroutine want_adapter
 
   recursive subroutine put_elements(place, type, n, is_complete)           ! of a constructor. place: also behind them
     integer(int64), intent(inout) :: place

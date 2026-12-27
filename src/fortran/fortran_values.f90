@@ -9,6 +9,7 @@ module fortran_values
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
   use messages, only: reject
+  use rule_numbers, only: r_lower_cobound, r_upper_cobound
   use tree, only: node, nodes, e_name, e_literal, e_unary, e_binary, e_member, e_empty, e_parentheses, e_element, &
                   e_part, e_substring, e_call, e_intrinsic, e_constructor, e_typed, e_implied_do, e_complex, e_choice, &
                   e_section, e_named, e_structure, e_images, e_alternate
@@ -19,7 +20,8 @@ module fortran_values
                      s_binding, s_intrinsic, s_function, a_assumed_size, a_explicit, a_assumed, intent_in, intent_out
   use intrinsics, only: intrinsic, argument, c_elemental, c_reduction, i_iand, i_ior, i_ieor, i_ishft, i_mod, i_min, &
                         i_max, i_abs, i_int, i_ichar, i_achar, i_index, i_len, i_len_trim, i_size, i_allocated, &
-                        i_shape, i_lbound, i_ubound, i_matmul, i_maxloc, i_minloc, i_findloc, i_transfer, &
+                        i_shape, i_lcobound, i_ucobound, i_coshape, i_this_image, i_no_images, i_image_index, i_lbound, &
+                            i_ubound, i_matmul, i_maxloc, i_minloc, i_findloc, i_transfer, &
                         i_dot_product, i_present, i_associated, i_not, i_shiftl, i_shiftr, i_shifta, i_char, i_iachar, &
                         i_ibset, i_ibclr, i_btest, i_merge, i_logical, i_trim, i_real, i_sum, i_product, i_maxval, &
                         i_minval, i_count, i_any, i_all, i_new_line, i_rank, i_c_sizeof, i_storage, i_huge
@@ -37,7 +39,8 @@ module fortran_values
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
   use fortran_layout, only: bytes_of, ir_type, is_value_type, is_box, box_bytes, dimension_place, find_bounds_of, &
-                            write_literal, write_message, find_procedure, name_of_text, is_internal, passing_of, &
+                            write_literal, write_message, find_procedure, needs_adapter, is_null, name_of_text, is_internal, &
+                                passing_of, &
                             find_plain_real, result_form, parameter_count, d_address, d_length, d_version, d_rank, &
                             d_lower, d_extent, &
                             d_stride, object, h_none, h_data, h_local, h_value, h_parameter, h_indirect, f_none, &
@@ -56,7 +59,8 @@ module fortran_values
             p_address, p_value, p_text, p_box, index_place, &
             nest_record, open_nest, open_extents, open_loops, close_nest, open_implied_loop, close_implied_loop, is_designator, &
             constant_length, local_length, is_constant
-  public :: type_request, request, requests, r_table, r_copy, r_free, r_template, r_adapter, request_type, count_bindings, &
+  public :: add_request, type_request, request, requests, r_table, r_copy, r_free, r_template, r_adapter, request_type, &
+               count_bindings, &
             binding_number, is_new_binding, table_parent, table_copy, table_free, table_template, table_bytes
   public :: interface_or, fill_slots, first_argument, fill_intrinsic_slots, intrinsic_name, is_named, is_library_box, &
              find_library, &
@@ -126,7 +130,7 @@ module fortran_values
   integer :: requests
 
   ! The names for one type each, in front of that for all types
-  integer, parameter :: old_count = 90
+  integer, parameter :: old_count = 91
   integer :: old_name(old_count), generic_name(old_count), last_name, last_generic
 
 contains
@@ -1594,7 +1598,7 @@ contains
     do while (a > 0)
       if (node(a)%kind == e_named) then
         call prepare(node(a)%child)
-      else if (types(node(a)%type)%base /= b_procedure .and. types(node(a)%type)%base /= b_nothing) then
+      else if (types(node(a)%type)%base /= b_procedure .and. .not. is_null(a)) then
         call prepare(a)
       end if
       a = node(a)%next
@@ -2676,7 +2680,7 @@ contains
     integer :: before
     if (symbol(s)%is_procedure) then
       call load_local(address, t_u64)
-      if (types(node(value)%type)%base == b_nothing) then
+      if (is_null(value)) then
         call add(o_constant, t_u64, 0, closure_bytes)
         call add_plain(o_clear_memory, t_none)
       else
@@ -2684,7 +2688,7 @@ contains
         call add(o_constant, t_u64, 0, closure_bytes)
         call add_plain(o_copy_memory, t_none)
       end if
-    else if (types(node(value)%type)%base == b_nothing) then
+    else if (is_null(value)) then
       return                                         ! the template has it
     else if (symbol(s)%is_pointer) then
       call store_pointer(address, value, symbol(s)%rank, types(symbol(s)%type)%is_class)
@@ -3033,7 +3037,7 @@ contains
     is_missing = a == 0
     if (.not. is_missing) then
       if (node(a)%type <= 0) call reject(node(a)%token, 'argument not supported here')
-      is_missing = types(node(a)%type)%base == b_nothing .and. .not. symbol(d)%is_pointer .and. .not. symbol(d)%is_procedure
+      is_missing = is_null(a) .and. .not. symbol(d)%is_pointer .and. .not. symbol(d)%is_procedure
     end if
     if (is_missing) then
       call add(o_constant, t_u64, 0, 0_int64)
@@ -3122,7 +3126,7 @@ contains
     integer(int64) :: box
     logical :: as_class
     as_class = types(symbol(d)%type)%is_class .or. types(symbol(d)%type)%base == b_any
-    if (types(node(a)%type)%base == b_nothing) then
+    if (is_null(a)) then
       call reserve_local(box_bytes(max(symbol(d)%rank, 0), .true.), 8, box)
       call clear(box, box_bytes(max(symbol(d)%rank, 0), .true.))
       call store_kind_of_box(box, max(symbol(d)%rank, 0))
@@ -3214,7 +3218,7 @@ contains
     integer :: s, name
     call reserve_local(closure_bytes, 8, place)
     s = node(n)%symbol
-    if (types(node(n)%type)%base == b_nothing) then
+    if (is_null(n)) then
       call clear(place, closure_bytes)
       call add(o_local, t_none, 0, place)
       return
@@ -3252,19 +3256,6 @@ contains
     call find_procedure(name, '_r4', s)
     if (s == 0) call reject(node(n)%token, 'not supported as an argument')
   end subroutine find_intrinsic_procedure
-
-  function needs_adapter(s) result(answer)           ! it gets values where a caller who only knows the interface gives addresses
-    integer, intent(in) :: s
-    logical :: answer
-    integer :: e, i
-    answer = .false.
-    if (symbol(s)%is_external .or. symbol(s)%arguments <= 0) return
-    e = scope(symbol(s)%inner)%first
-    do i = 1, symbol(s)%arguments
-      if (passing_of(entry(e)%symbol, .true.) /= passing_of(entry(e)%symbol, .false.)) answer = .true.
-      e = entry(e)%next
-    end do
-  end function needs_adapter
 
   subroutine request_adapter(s, name)
     integer, intent(in) :: s
@@ -3467,7 +3458,7 @@ contains
     call enter_pairs('dcosh cosh,dtanh tanh,dsqrt sqrt,csqrt sqrt,dint aint,dnint anint,idnint nint,amod mod,', count)
     call enter_pairs('dmod mod,cabs abs,dabs abs,iabs abs,cdabs abs,cdexp exp,cdlog log,cdsqrt sqrt,cdsin sin,', count)
     call enter_pairs('cdcos cos,dsign sign,isign sign,ddim dim,idim dim,amax0 max,amax1 max,dmax1 max,max0 max,', count)
-    call enter_pairs('max1 max,amin0 min,amin1 min,dmin1 min,min0 min,min1 min,dconjg conjg,dcmplx cmplx,', count)
+    call enter_pairs('max1 max,amin0 min,amin1 min,dmin1 min,min0 min,min1 min,dconjg conjg,dcmplx cmplx,complex cmplx,', count)
     call enter_pairs('imag aimag,dimag aimag,imagpart aimag,dreal real,realpart real,dfloat dble,float dble,', count)
     call enter_pairs('sngl dble,ifix dble,idint dble,derf erf,derfc erfc,dgamma gamma,algama log_gamma,', count)
     call enter_pairs('dlgama log_gamma,alngam log_gamma,dasinh asinh,dacosh acosh,datanh atanh,besj0 bessel_j0,', count)
@@ -3685,6 +3676,12 @@ contains
     case (i_lbound, i_ubound)
       call write_one_bound(a, b, intrinsic(node(n)%symbol)%rule)
       call convert(t_i64, type)
+    case (i_lcobound, i_ucobound, i_this_image)
+      call write_cobound(a, b, intrinsic(node(n)%symbol)%rule)
+      call convert(t_i64, type)
+    case (i_image_index)
+      call write_image_index(a, b)
+      call convert(t_i64, type)
     case (i_rank)
       if (node(a)%rank < 0) then
         call write_box_address(a)
@@ -3708,7 +3705,10 @@ contains
     case (i_huge)
       call add(o_constant, type, 0, largest(type))
     case default
-      if (is_named(n, 'sqrt')) then
+      if (is_named(n, 'loc')) then
+        call write_reference(a)
+        call convert(t_u64, type)
+      else if (is_named(n, 'sqrt')) then
         call write_as(a, type)
         call add_plain(o_square_root, type)
       else if (is_named(n, 'dble') .or. is_named(n, 'real')) then
@@ -4242,6 +4242,118 @@ contains
     end do
   end subroutine write_one_bound
 
+  ! The bounds of a coarray in brackets. The last upper one belongs to the only image, so it is the lower one
+  recursive subroutine write_cobound(a, dim, rule)   ! i64. a = 0: this_image()
+    integer, intent(in) :: a, dim, rule
+    integer(int64) :: value
+    integer :: k, s
+    logical :: is_known
+    s = 0
+    if (a > 0) then
+      s = node(a)%symbol
+      if (types(node(a)%type)%base == b_derived .and. s > 0) then
+        if (symbol(s)%corank == 0) s = 0             ! this_image(team)
+      end if
+    end if
+    if (s == 0) then
+      call add(o_constant, t_i64, 0, 1_int64)
+      return
+    end if
+    value = 1
+    is_known = .true.
+    if (dim > 0) call find_value(dim, value, is_known)
+    if (is_known) then
+      call write_cobound_of(s, int(value), rule)
+      return
+    end if
+    do k = 1, symbol(s)%corank - 1
+      call write_as(dim, t_i32)
+      call add_number(o_equal, t_i32, int(k, int64))
+      call add_plain(o_if, t_i64)
+      call write_cobound_of(s, k, rule)
+      call add_plain(o_else, t_none)
+    end do
+    call write_cobound_of(s, symbol(s)%corank, rule)
+    do k = 1, symbol(s)%corank - 1
+      call add_plain(o_end, t_none)
+    end do
+  end subroutine write_cobound
+
+  recursive subroutine write_cobound_of(s, k, rule)  ! rule: i_lcobound, i_ucobound, i_this_image or i_coshape
+    integer, intent(in) :: s, k, rule
+    integer :: n, i, lower, upper
+    lower = 0
+    upper = 0
+    i = 1
+    n = 0
+    if (symbol(s)%cobounds > 0) n = node(symbol(s)%cobounds)%child
+    do while (n > 0)
+      if (node(n)%kind == r_lower_cobound .and. i == k) lower = node(n)%child
+      if (node(n)%kind == r_upper_cobound) then
+        if (i == k) upper = node(n)%child
+        i = i + 1
+      end if
+      n = node(n)%next
+    end do
+    if (upper == 0) then
+      if (rule == i_coshape .or. lower == 0) call add(o_constant, t_i64, 0, 1_int64)
+      if (rule /= i_coshape .and. lower > 0) call write_as(lower, t_i64)
+      return
+    end if
+    if (rule == i_ucobound .or. rule == i_coshape) call write_as(upper, t_i64)
+    if (rule == i_ucobound) return
+    if (lower > 0) call write_as(lower, t_i64)
+    if (lower == 0) call add(o_constant, t_i64, 0, 1_int64)
+    if (rule /= i_coshape) return
+    call add_plain(o_subtract, t_i64)
+    call add_number(o_add, t_i64, 1_int64)
+  end subroutine write_cobound_of
+
+  recursive subroutine write_all_cobounds(n, a, box)
+    integer, intent(in) :: n, a
+    integer(int64), intent(in) :: box
+    integer(int64) :: extent
+    integer :: type, k, corank
+    type = ir_type(node(n)%type)
+    corank = 0                                       ! no image has failed or stopped
+    if (intrinsic(node(n)%symbol)%rule /= i_no_images) corank = symbol(node(a)%symbol)%corank
+    call reserve_local(8_int64, 8, extent)
+    call set_local(extent, t_i64, int(corank, int64))
+    call store_field(box, d_length, int(type_bytes(type), int64))
+    call take_box(box, 1, extent)
+    do k = 1, corank
+      call load_local(box + d_address, t_u64)
+      call add_offset(int(type_bytes(type)*(k - 1), int64))
+      call write_cobound_of(node(a)%symbol, k, intrinsic(node(n)%symbol)%rule)
+      call convert(t_i64, type)
+      call add_plain(o_store, type)
+    end do
+  end subroutine write_all_cobounds
+
+  recursive subroutine write_image_index(a, sub)     ! i64. 1 if these are the lower bounds, otherwise there is no such image
+    integer, intent(in) :: a, sub
+    integer(int64) :: box
+    integer :: k
+    call open_address(box)
+    call write_box(sub, .false.)
+    call add_plain(o_store, t_u64)
+    call add(o_constant, t_i64, 0, 1_int64)
+    do k = 1, symbol(node(a)%symbol)%corank
+      call load_local(box, t_u64)
+      call load_box_field(d_address, t_u64)
+      call load_local(box, t_u64)
+      call load_box_field(dimension_place(1, d_stride), t_u64)
+      call add_number(o_multiply, t_u64, int(k - 1, int64))
+      call add_plain(o_add, t_u64)
+      call add_plain(o_load, ir_type(node(sub)%type))
+      call convert(ir_type(node(sub)%type), t_i64)
+      call write_cobound_of(node(a)%symbol, k, i_lcobound)
+      call add_plain(o_equal, t_i64)
+      call convert(t_i32, t_i64)
+      call add_plain(o_and, t_i64)
+    end do
+  end subroutine write_image_index
+
   recursive subroutine write_all_bounds(n, a, box)   ! shape, lbound and ubound of an array
     integer, intent(in) :: n, a
     integer(int64), intent(in) :: box
@@ -4281,6 +4393,8 @@ contains
     select case (intrinsic(node(n)%symbol)%rule)
     case (i_shape, i_lbound, i_ubound)
       call write_all_bounds(n, slot(1), box)
+    case (i_lcobound, i_ucobound, i_coshape, i_this_image, i_no_images)
+      call write_all_cobounds(n, slot(1), box)
     case (i_matmul)
       call write_matmul(n, slot(1), slot(2), box)
     case (i_transfer)
@@ -5364,7 +5478,7 @@ contains
     integer, intent(in) :: value, rank
     logical, intent(in) :: is_class
     integer(int64) :: box
-    if (types(node(value)%type)%base == b_nothing) then
+    if (is_null(value)) then
       call load_local(to, t_u64)
       call add(o_constant, t_u64, 0, 0_int64)
       call add_plain(o_store, t_u64)
