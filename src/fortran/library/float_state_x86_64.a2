@@ -1,0 +1,12 @@
+! The register of the processor with the flags, the rounding and the halting of real arithmetic. A2 has no such instructions, so they
+! stand here as bytes. Parameter from +8: the address of 8 bytes.
+:get_float_state
+stack_to t0
+load64 t0 t0 8
+41 0f ae 18                             ! stmxcsr [r8]
+return
+:set_float_state
+stack_to t0
+load64 t0 t0 8
+41 0f ae 10                             ! ldmxcsr [r8]
+return

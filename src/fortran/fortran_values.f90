@@ -16,7 +16,7 @@ module fortran_values
                          op_greater, op_greater_equal, op_and, op_or, op_equivalent, op_not_equal
   use symbols, only: symbol, types, scope, entry, unit_scope, b_integer, b_logical, b_character, b_real, b_complex, &
                      b_derived, b_any, b_nothing, b_procedure, s_constant, s_variable, s_component, s_generic, &
-                     s_binding, s_intrinsic, a_assumed_size, a_explicit, a_assumed, intent_in, intent_out
+                     s_binding, s_intrinsic, s_function, a_assumed_size, a_explicit, a_assumed, intent_in, intent_out
   use intrinsics, only: intrinsic, argument, c_elemental, c_reduction, i_iand, i_ior, i_ieor, i_ishft, i_mod, i_min, &
                         i_max, i_abs, i_int, i_ichar, i_achar, i_index, i_len, i_len_trim, i_size, i_allocated, &
                         i_shape, i_lbound, i_ubound, i_matmul, i_maxloc, i_minloc, i_findloc, i_transfer, &
@@ -58,7 +58,8 @@ module fortran_values
             constant_length, local_length, is_constant
   public :: type_request, request, requests, r_table, r_copy, r_free, r_template, r_adapter, request_type, count_bindings, &
             binding_number, is_new_binding, table_parent, table_copy, table_free, table_template, table_bytes
-  public :: interface_or, fill_slots, first_argument, fill_intrinsic_slots, intrinsic_name, is_named, find_library, &
+  public :: interface_or, fill_slots, first_argument, fill_intrinsic_slots, intrinsic_name, is_named, is_library_box, &
+             find_library, &
             write_library_call, write_result_call, &
             add_library_name
   public :: n_assign, n_compare, n_fail, n_allocate, n_free, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, n_make_result
@@ -68,6 +69,7 @@ module fortran_values
              n_write_error_byte, n_stop, n_start, n_memory, n_take, n_mark, n_release, n_system, n_gather, n_scatter, &
              n_is_same, n_keep_text, n_refit, n_make, n_make_result, n_finish, n_end_text
   integer :: w_get_byte, w_put_byte, w_put_error_byte, w_take_memory, w_give_memory, w_copy_memory, w_system_call, w_box, w_dim
+  integer :: w_get_state, w_set_state, n_get_state, n_set_state
 
   integer :: this_unit                               ! scope of the procedure that is written
   integer(int64) :: link_place                       ! of the address of the local memory of the procedure around it
@@ -123,9 +125,15 @@ module fortran_values
   type(type_request) :: request(request_limit)
   integer :: requests
 
+  ! The names for one type each, in front of that for all types
+  integer, parameter :: old_count = 90
+  integer :: old_name(old_count), generic_name(old_count), last_name, last_generic
+
 contains
 
   subroutine open_values()                           ! before the tokens are read
+    last_name = 0
+    call enter_old_names()
     call enter_text(spelling, 'fortrt_strings.assign', n_assign)
     call enter_text(spelling, 'fortrt_strings.compare', n_compare)
     call enter_text(spelling, 'fortrt_strings.find', n_find)
@@ -141,6 +149,10 @@ contains
     call enter_text(spelling, 'write_error_byte', n_write_error_byte)
     call enter_text(spelling, 'stop_program', n_stop)
     call enter_text(spelling, 'linux', n_system)
+    call enter_text(spelling, 'get_float_state', n_get_state)
+    call enter_text(spelling, 'set_float_state', n_set_state)
+    call enter_text(spelling, 'fortrt_get_float_state', w_get_state)
+    call enter_text(spelling, 'fortrt_set_float_state', w_set_state)
     call enter_text(spelling, 'start', n_start)
     call enter_text(spelling, 'ffc_memory', n_memory)
     call enter_text(spelling, 'get_byte', w_get_byte)
@@ -749,13 +761,13 @@ contains
     logical :: is_done
     call fill_intrinsic_slots(n, slot)
     a = slot(1)
-    if (is_named(n, 'conjg') .or. is_named(n, 'dconjg')) then
+    if (is_named(n, 'conjg')) then
       call write_complex(a, type, place)
       call add(o_local, t_none, 0, place + type_bytes(type))
       call load_local(place + type_bytes(type), type)
       call add_plain(o_negate, type)
       call add_plain(o_store, type)
-    else if (is_named(n, 'cmplx') .or. is_named(n, 'dcmplx')) then
+    else if (is_named(n, 'cmplx')) then
       b = slot(2)
       call write_complex(a, type, place)
       if (b > 0) then
@@ -766,7 +778,7 @@ contains
     else
       call write_reduction_or_nothing(n, slot, place, is_done)
       if (is_done) return
-      if (node(n)%symbol == i_merge) then
+      if (intrinsic(node(n)%symbol)%rule == i_merge) then
         call write_condition(slot(3))
         call open_block(o_if)
         call write_complex(a, type, place)
@@ -913,6 +925,7 @@ contains
     select case (node(n)%kind)
     case (e_name)
       answer = .not. is_constant(n) .and. .not. is_procedure_value(n)
+      if (symbol(node(n)%symbol)%kind == s_constant .and. symbol(node(n)%symbol)%token == 0) answer = .false.
     case (e_member)
       answer = node(n)%symbol > 0
       if (.not. answer) answer = is_part_address(n)
@@ -2078,22 +2091,24 @@ contains
     call close_block()
   end subroutine close_implied_loop
 
-  subroutine write_kinds(n, box)                     ! integer_kinds and the like: two digits for each element
+  subroutine write_kinds(n, box)                     ! integer_kinds, ieee_all and the like: two digits for each element
     integer, intent(in) :: n
     integer(int64), intent(in) :: box
     integer(int64) :: extent, value, i
-    integer :: s
+    integer :: s, type
+    type = t_i32
+    if (types(node(n)%type)%base == b_derived) type = t_i64
     s = node(n)%symbol
     call reserve_local(8_int64, 8, extent)
     call set_local(extent, t_i64, symbol(s)%elements)
-    call store_field(box, d_length, 4_int64)
+    call store_field(box, d_length, int(type_bytes(type), int64))
     call take_box(box, 1, extent)
     value = symbol(s)%value
     do i = 0, symbol(s)%elements - 1
       call load_local(box + d_address, t_u64)
-      call add_offset(4*i)
-      call add(o_constant, t_i32, 0, mod(value, 100_int64))
-      call add_plain(o_store, t_i32)
+      call add_offset(type_bytes(type)*i)
+      call add(o_constant, type, 0, mod(value, 100_int64))
+      call add_plain(o_store, type)
       value = value/100
     end do
   end subroutine write_kinds
@@ -2522,12 +2537,12 @@ contains
     case (e_structure)
       call reserve_local(bytes_of(node(n)%type), 8, place)
       call write_structure(n, place)
-    case (e_name)                                    ! c_null_ptr
-      call reserve_local(bytes_of(node(n)%type), 8, place)
-      call clear(place, bytes_of(node(n)%type))
+    case (e_name)                                    ! c_null_ptr, ieee_inexact
+      call reserve_local(8_int64, 8, place)
+      call set_local(place, t_i64, symbol(node(n)%symbol)%value)
     case (e_intrinsic)
       call fill_intrinsic_slots(n, slot)
-      if (node(n)%symbol == i_merge) then
+      if (intrinsic(node(n)%symbol)%rule == i_merge) then
         call write_condition(slot(3))
         call add_plain(o_if, t_u64)
         call write_derived(slot(1))
@@ -2837,6 +2852,15 @@ contains
       call write_system_call(symbol(s)%name, first)
       return
     end if
+    if (symbol(s)%name == 0 .and. symbol(s)%kind == s_function) then       ! two values of an intrinsic module: a number each
+      call write_reference(first)
+      call add_plain(o_load, t_i64)
+      call write_reference(node(first)%next)
+      call add_plain(o_load, t_i64)
+      if (symbol(s)%value == 0) call add_plain(o_equal, t_i64)
+      if (symbol(s)%value /= 0) call add_plain(o_not_equal, t_i64)
+      return
+    end if
     p = interface_or(s)
     if (symbol(p)%arguments > argument_limit) call reject(node(n)%token, 'too many arguments')
     is_member = .false.
@@ -2932,7 +2956,8 @@ contains
     integer, intent(in) :: name
     logical :: answer
     answer = name == w_get_byte .or. name == w_put_byte .or. name == w_put_error_byte .or. name == w_take_memory .or. &
-             name == w_give_memory .or. name == w_copy_memory .or. name == w_system_call
+             name == w_give_memory .or. name == w_copy_memory .or. name == w_system_call .or. &
+             name == w_get_state .or. name == w_set_state
   end function is_system_call
 
   ! What every program of the chain can use, and operations for the runtime library
@@ -2964,6 +2989,10 @@ contains
       call write_as(node(a)%next, t_i64)
       call write_as(node(node(a)%next)%next, t_i64)
       call add_plain(o_copy_memory, t_none)
+    else if (name == w_get_state .or. name == w_set_state) then            ! an address
+      call write_address(a)
+      if (name == w_get_state) call add(o_call, t_none, n_get_state, 1_int64)
+      if (name == w_set_state) call add(o_call, t_none, n_set_state, 1_int64)
     else                                             ! number and six arguments, result
       call write_system_arguments(a, 1)
     end if
@@ -3385,7 +3414,6 @@ contains
     integer, intent(out) :: s
     integer :: name, base
     name = intrinsic_name(n)
-    call find_generic_name(n, name)
     base = types(node(a)%type)%base
     s = 0
     select case (base)
@@ -3399,43 +3427,72 @@ contains
     case (b_logical)
       call find_procedure(name, '_l', s)
     end select
+    if (base == b_integer .and. types(node(a)%type)%kind == 4) call find_procedure(name, '_i4', s)
     if (s == 0 .and. (base == b_integer .or. base == b_logical)) call find_procedure(name, '_i8', s)
     if (s == 0) call find_procedure(name, '_any', s)
-    if (s == 0) call reject(node(n)%token, 'not supported here')
+    if (s == 0) call reject(node(node(n)%child)%token, 'not supported here')
   end subroutine find_library
-
-  ! That of the old names, which are for one type each: dexp is exp
-  subroutine find_generic_name(n, name)
-    integer, intent(in) :: n
-    integer, intent(inout) :: name
-    if (is_named(n, 'dexp') .or. is_named(n, 'cexp')) call enter_text(spelling, 'exp', name)
-    if (is_named(n, 'alog') .or. is_named(n, 'dlog') .or. is_named(n, 'clog')) call enter_text(spelling, 'log', name)
-    if (is_named(n, 'dsin') .or. is_named(n, 'csin')) call enter_text(spelling, 'sin', name)
-    if (is_named(n, 'dcos') .or. is_named(n, 'ccos')) call enter_text(spelling, 'cos', name)
-    if (is_named(n, 'csqrt')) call enter_text(spelling, 'sqrt', name)
-    if (is_named(n, 'dint')) call enter_text(spelling, 'aint', name)
-    if (is_named(n, 'dnint')) call enter_text(spelling, 'anint', name)
-    if (is_named(n, 'idnint')) call enter_text(spelling, 'nint', name)
-    if (is_named(n, 'amod') .or. is_named(n, 'dmod')) call enter_text(spelling, 'mod', name)
-    if (is_named(n, 'cabs')) call enter_text(spelling, 'abs', name)
-  end subroutine find_generic_name
 
   subroutine add_library_name(n, s)                  ! the same without arguments
     integer, intent(in) :: n
     integer, intent(out) :: s
     call find_procedure(intrinsic_name(n), '_any', s)
-    if (s == 0) call reject(node(n)%token, 'not supported here')
+    if (s == 0) call reject(node(node(n)%child)%token, 'not supported here')
   end subroutine add_library_name
 
-  function intrinsic_name(n) result(name)            ! whatever the program calls it
+  function intrinsic_name(n) result(name)            ! whatever the program calls it. The name for all types: exp for dexp
     integer, intent(in) :: n
-    integer :: name, s
+    integer :: name, s, i
     name = token(node(node(n)%child)%token)%value
     s = node(node(n)%child)%symbol
     if (s > 0) then
       if (symbol(s)%kind == s_intrinsic) name = symbol(s)%name
     end if
+    if (name == last_name) then
+      name = last_generic
+      return
+    end if
+    last_name = name
+    do i = 1, size(old_name)
+      if (old_name(i) == last_name) name = generic_name(i)
+    end do
+    last_generic = name
   end function intrinsic_name
+
+  subroutine enter_old_names()
+    integer :: count
+    count = 0
+    call enter_pairs('alog log,dlog log,clog log,alog10 log10,dlog10 log10,dexp exp,cexp exp,dsin sin,csin sin,', count)
+    call enter_pairs('dcos cos,ccos cos,dtan tan,dasin asin,dacos acos,datan atan,datan2 atan2,dsinh sinh,', count)
+    call enter_pairs('dcosh cosh,dtanh tanh,dsqrt sqrt,csqrt sqrt,dint aint,dnint anint,idnint nint,amod mod,', count)
+    call enter_pairs('dmod mod,cabs abs,dabs abs,iabs abs,cdabs abs,cdexp exp,cdlog log,cdsqrt sqrt,cdsin sin,', count)
+    call enter_pairs('cdcos cos,dsign sign,isign sign,ddim dim,idim dim,amax0 max,amax1 max,dmax1 max,max0 max,', count)
+    call enter_pairs('max1 max,amin0 min,amin1 min,dmin1 min,min0 min,min1 min,dconjg conjg,dcmplx cmplx,', count)
+    call enter_pairs('imag aimag,dimag aimag,imagpart aimag,dreal real,realpart real,dfloat dble,float dble,', count)
+    call enter_pairs('sngl dble,ifix dble,idint dble,derf erf,derfc erfc,dgamma gamma,algama log_gamma,', count)
+    call enter_pairs('dlgama log_gamma,alngam log_gamma,dasinh asinh,dacosh acosh,datanh atanh,besj0 bessel_j0,', count)
+    call enter_pairs('dbesj0 bessel_j0,besj1 bessel_j1,dbesj1 bessel_j1,besy0 bessel_y0,dbesy0 bessel_y0,', count)
+    call enter_pairs('besy1 bessel_y1,dbesy1 bessel_y1,besjn bessel_jn,dbesjn bessel_jn,besyn bessel_yn,', count)
+    call enter_pairs('dbesyn bessel_yn,zabs abs,zexp exp,zlog log,zsqrt sqrt,zsin sin,zcos cos,lshift shiftl,', count)
+    call enter_pairs('rshift shifta,', count)
+  end subroutine enter_old_names
+
+  subroutine enter_pairs(text, count)                ! an old name, a blank, the new name, a comma
+    character(len=*), intent(in) :: text
+    integer, intent(inout) :: count
+    integer :: first, blank, i
+    first = 1
+    blank = 1
+    do i = 1, len(text)
+      if (text(i:i) == ' ') blank = i
+      if (text(i:i) == ',') then
+        count = count + 1
+        call enter_text(spelling, text(first:blank - 1), old_name(count))
+        call enter_text(spelling, text(blank + 1:i - 1), generic_name(count))
+        first = i + 1
+      end if
+    end do
+  end subroutine enter_pairs
 
   function is_named(n, text) result(answer)          ! an intrinsic procedure
     integer, intent(in) :: n
@@ -3525,9 +3582,10 @@ contains
   recursive subroutine write_intrinsic(n, type)
     integer, intent(in) :: n, type
     integer :: slot(12)
-    integer :: a, b, own, bits
+    integer :: a, b, own, bits, kind
     integer(int64) :: value, place
-    logical :: is_done
+    logical :: is_done, is_complex
+    is_complex = .false.
     call fill_intrinsic_slots(n, slot)
     a = slot(1)
     b = slot(2)
@@ -3535,6 +3593,7 @@ contains
     own = t_i32
     if (a > 0) then
       if (is_value_type(node(a)%type)) own = ir_type(node(a)%type)
+      is_complex = types(node(a)%type)%base == b_complex
     end if
     call write_reduction_or_nothing(n, slot, -1_int64, is_done)
     if (is_done) return
@@ -3649,15 +3708,14 @@ contains
     case (i_huge)
       call add(o_constant, type, 0, largest(type))
     case default
-      if (is_named(n, 'sqrt') .or. is_named(n, 'dsqrt')) then
+      if (is_named(n, 'sqrt')) then
         call write_as(a, type)
         call add_plain(o_square_root, type)
-      else if (is_named(n, 'dble') .or. is_named(n, 'dfloat') .or. is_named(n, 'float') .or. is_named(n, 'sngl') .or. &
-               is_named(n, 'ifix') .or. is_named(n, 'idint')) then
+      else if (is_named(n, 'dble') .or. is_named(n, 'real')) then
         call write_as(a, type)
-      else if (is_named(n, 'dabs') .or. is_named(n, 'iabs')) then
+      else if (is_named(n, 'abs') .and. .not. is_complex) then
         call write_absolute(a, type)
-      else if (is_named(n, 'sign') .or. is_named(n, 'dsign') .or. is_named(n, 'isign')) then
+      else if (is_named(n, 'sign')) then
         call write_sign(a, b, type)
       else if (is_named(n, 'tiny')) then
         value = 8388608
@@ -3667,12 +3725,18 @@ contains
         value = 872415232
         if (type == t_f64) value = 4372995238176751616_int64
         call add(o_constant, type, 0, value)
-      else if (is_named(n, 'aimag') .or. is_named(n, 'imag') .or. is_named(n, 'dimag') .or. is_named(n, 'imagpart')) then
+      else if (is_named(n, 'aimag')) then
         call reserve_local(16_int64, 8, place)
         call write_complex(a, type, place)
         call load_local(place + type_bytes(type), type)
-      else if (is_named(n, 'dreal') .or. is_named(n, 'realpart')) then
-        call write_as(a, type)
+      else if (is_named(n, 'max') .or. is_named(n, 'min')) then
+        kind = type                                  ! max1 compares real numbers and gives an integer
+        if (type_is_real(own)) kind = own
+        if (is_named(n, 'min')) call write_smallest(node(node(n)%child)%next, kind, o_less)
+        if (is_named(n, 'max')) call write_smallest(node(node(n)%child)%next, kind, o_greater)
+        call convert(kind, type)
+      else if (is_named(n, 'maskr') .or. is_named(n, 'maskl') .or. is_named(n, 'dshiftl') .or. is_named(n, 'dshiftr')) then
+        call write_bit_pattern(n, slot, type)
       else if (is_named(n, 'dprod')) then
         call write_two(a, b, type, o_multiply)
       else if (is_named(n, 'lge')) then
@@ -3769,6 +3833,22 @@ contains
     call add(o_call, ir_type(symbol(s)%type), int(symbol(s)%place), 1_int64)
     call convert(ir_type(symbol(s)%type), type)
   end subroutine write_bit_function
+
+  recursive subroutine write_bit_pattern(n, slot, type)          ! of the library, which gets the number of bits last
+    integer, intent(in) :: n, type
+    integer, intent(in) :: slot(:)
+    integer :: s, count, i
+    count = intrinsic(node(n)%symbol)%count
+    if (is_named(n, 'maskl') .or. is_named(n, 'maskr')) count = 1
+    if (.not. is_named(n, 'maskr')) call add(o_constant, t_i64, 0, 8_int64*type_bytes(type))
+    do i = count, 1, -1
+      call write_as(slot(i), t_i64)
+    end do
+    if (.not. is_named(n, 'maskr')) count = count + 1
+    call find_procedure(intrinsic_name(n), '_i8', s)
+    call add(o_call, t_i64, int(symbol(s)%place), int(count, int64))
+    call convert(t_i64, type)
+  end subroutine write_bit_pattern
 
   subroutine load_smaller(place, type, most)         ! the local number, but not more than a constant
     integer(int64), intent(in) :: place, most
@@ -4206,8 +4286,7 @@ contains
     case (i_transfer)
       call write_transferred_array(slot, box)
     case default                                     ! a subroutine of the library, with the box of the result first
-      call find_procedure(intrinsic_name(n), '_any', s)
-      if (s == 0) call reject(node(n)%token, 'not supported here')
+      call find_library(n, slot(1), s)
       if (has_allocatable(node(n)%type)) call reject(node(n)%token, 'allocatable components not supported here')
       count = 1
       first = scope(symbol(s)%inner)%first

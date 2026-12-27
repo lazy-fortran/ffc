@@ -31,7 +31,7 @@ def content(*names):
 with open(f"{SOURCE}/fortran/library/files.txt") as names:
     LIBRARY_SOURCE = content(*[f"{FORTRT}/{name}" for name in names.read().split()])
 LIBRARY = content(f"{BUILD}/library.x86_64")
-START = content(f"{SOURCE}/program_start.a2", *[f"{SOURCE}/fortran/library/{name}.a2" for name in ("memory", "system_call_x86_64")])
+START = content(f"{SOURCE}/program_start.a2", *[f"{SOURCE}/fortran/library/{name}.a2" for name in ("memory", "system_call_x86_64", "float_state_x86_64")])
 
 
 def run(command, data=b""):
