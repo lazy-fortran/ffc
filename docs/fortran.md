@@ -51,7 +51,7 @@ programs are translated by `fortran_to_a2` and may use what it knows.
 | `x(i:)`, `x(:j)` | both bounds |
 | names of loops, renaming in `use`, `interface` | |
 | `case default` in front of another `case` | `case default` at the end |
-| `character(len=*), parameter`, `parameter :: a(3) = 0` | the length, one value for each element |
+| `character(len=*), parameter`, `parameter :: a(3) = 0` | the length, one value for each element, for one dimension: `parameter :: a(3) = [1, 2, 3]` |
 | copies and local variables of a type with allocatable components | `intent(inout)` arguments, variables of a module |
 
 ## Representation
