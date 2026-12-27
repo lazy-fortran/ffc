@@ -25,7 +25,8 @@ program f1
   integer, parameter :: w_true = 39, w_false = 40, w_and = 41, w_or = 42, w_not = 43, w_eqv = 44, w_neqv = 45
   integer, parameter :: w_size = 46, w_allocated = 47, w_ichar = 48, w_achar = 49, w_int = 50, w_abs = 51, w_len_trim = 52
   integer, parameter :: w_index = 53, w_iand = 54, w_ior = 55, w_ieor = 56, w_ishft = 57, w_mod = 58, w_min = 59, w_max = 60
-  integer, parameter :: w_out = 61, w_pure = 62
+  integer, parameter :: w_out = 61, w_pure = 62, w_interface = 63, w_import = 64
+  integer, parameter :: w_get_byte = 65, w_put_error_byte = 67
   integer :: meaning(name_limit)                 ! the symbol that a name means at this place, or 0
 
   ! Symbols. The components of a type stand directly behind it
@@ -59,7 +60,7 @@ program f1
   call enter_words('result integer logical character type len parameter allocatable intent if then else do ')
   call enter_words('while exit cycle return stop call select case default allocate deallocate move_alloc ')
   call enter_words('true false and or not eqv neqv size allocated ichar achar int abs len_trim index iand ior ieor ishft mod ')
-  call enter_words('min max out pure ')
+  call enter_words('min max out pure interface import get_byte put_byte put_error_byte ')
   call read_tokens()
   do i = 1, names
     meaning(i) = 0
@@ -1283,6 +1284,7 @@ contains
     taken = .true.
     do while (taken)
       call take_name(name)
+      if (name < w_get_byte .or. name > w_put_error_byte) call error('an interface is needed')
       call new_symbol(name, c_procedure, s)
       place(s) = 2
       call take(',')
@@ -1296,7 +1298,36 @@ contains
     if (is_word(w_type) .and. token_kind(token + 1) == ichar('=') + 256) yes = .false.
   end function is_declaration
 
-  subroutine specification(its_class)            ! up to the first line that is no declaration
+  pure function ends_with(name, s) result(yes)
+    integer, intent(in) :: name
+    character(len=*), intent(in) :: s
+    logical :: yes
+    integer :: i, before_end
+    before_end = name_first(name) + name_length(name) - len(s) - 1
+    yes = name_length(name) >= len(s)
+    if (.not. yes) return
+    do i = 1, len(s)
+      if (source(before_end + i) /= ichar(s(i:i))) yes = .false.
+    end do
+  end function ends_with
+
+  recursive subroutine interface_block()         ! heads of procedures in assembly
+    integer :: word, s, first, last, old_first
+    if (.not. ends_with(unit, '_ffi')) call error('interface outside of a module NAME_ffi')
+    call end_of_line()
+    do while (.not. is_word(w_end))
+      old_first = scope_first
+      call procedure_head(word, s, first, last)
+      call specification(c_local)
+      call compare_head(word, s, first, last)
+      call end_of_procedure(word, s, old_first)
+      place(s) = 2
+    end do
+    call end_of(w_interface)
+    call end_of_line()
+  end subroutine interface_block
+
+  recursive subroutine specification(its_class)  ! up to the first line that is no declaration
     integer, intent(in) :: its_class
     logical :: more
     more = .true.
@@ -1312,7 +1343,10 @@ contains
       else if (is_word(w_external)) then
         call next_token()
         call external_statement()
-      else if (is_word(w_implicit) .or. is_word(w_private) .or. is_word(w_public)) then
+      else if (is_word(w_interface) .and. its_class == c_static) then
+        call next_token()
+        call interface_block()
+      else if (is_word(w_import) .or. is_word(w_implicit) .or. is_word(w_private) .or. is_word(w_public)) then
         call skip_statement()
       else
         more = .false.
@@ -1335,8 +1369,9 @@ contains
     call out_number('jump l', label)
   end subroutine end_body
 
-  subroutine procedure_unit()
-    integer :: word, name, s, a, end_name, old_first, first, last, label, signature, result_name, i
+  subroutine procedure_head(word, s, first, last)          ! its symbol and those of its arguments, which open its scope
+    integer, intent(out) :: word, s, first, last
+    integer :: name, i
     call take_word(w_pure)
     call take_word(w_recursive)
     word = value
@@ -1349,14 +1384,13 @@ contains
     end if
     if (s == 0) call new_symbol(name, c_procedure, s)
     place(s) = 1
-    old_first = scope_first
     scope_first = symbols
     first = symbols + 1
     call expect('(')
     call take(')')
     do while (.not. taken)
-      call take_name(a)
-      call new_symbol(a, c_argument, i)
+      call take_name(name)
+      call new_symbol(name, c_argument, last)
       if (.not. is(')')) call expect(',')
       call take(')')
     end do
@@ -1368,14 +1402,17 @@ contains
     if (word == w_function) then
       call expect_word(w_result)
       call expect('(')
-      call take_name(result_name)
-      call new_symbol(result_name, c_local, result_symbol)
+      call take_name(name)
+      call new_symbol(name, c_local, result_symbol)
       call expect(')')
     end if
     frame = 0
     call end_of_line()
-    call begin_body(label)
-    call specification(c_local)
+  end subroutine procedure_head
+
+  subroutine compare_head(word, s, first, last)  ! with the calls before it
+    integer, intent(in) :: word, s, first, last
+    integer :: signature, i
     signature = 1
     do i = first, last
       if (type_of(i) == 0) call error('an argument without a type')
@@ -1387,16 +1424,31 @@ contains
       if (type_of(s) == 0) type_of(s) = type_of(result_symbol)
       if (type_of(s) /= type_of(result_symbol) .or. type_of(s) > t_int64) call error('another result than before')
     end if
-    call block()
+  end subroutine compare_head
+
+  subroutine end_of_procedure(word, s, old_first)
+    integer, intent(in) :: word, s, old_first
+    integer :: name
     call end_of(word)
-    call take_name(end_name)
-    if (end_name /= name) call error('another name than at the beginning')
+    call take_name(name)
+    if (name /= symbol_name(s)) call error('another name than at the beginning')
     if (kind /= k_end) call end_of_line()
+    call leave_scope(scope_first)
+    scope_first = old_first
+  end subroutine end_of_procedure
+
+  subroutine procedure_unit()
+    integer :: word, s, first, last, label, old_first
+    old_first = scope_first
+    call procedure_head(word, s, first, last)
+    call begin_body(label)
+    call specification(c_local)
+    call compare_head(word, s, first, last)
+    call block()
     call leave()
     call out_procedure(':', s)
     call end_body(label)
-    call leave_scope(scope_first)
-    scope_first = old_first
+    call end_of_procedure(word, s, old_first)
   end subroutine procedure_unit
 
   subroutine program_unit()
