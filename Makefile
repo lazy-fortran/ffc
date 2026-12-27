@@ -56,7 +56,7 @@ $(B)/fortran_to_a2: $(B)/fortran_to_a2.f90 $(B)/f1 chain/f1_runtime.a2
 	$(SEED)/starter $(B)/f1 < $< > $@.a2
 	cat $@.a2 chain/f1_runtime.a2 $(FORTSEED)/runtime.a2 | $(SEED)/starter $(SEED)/a2 > $@
 LIBRARY := $(addprefix $(FORTRT)/,$(shell cat src/fortran/library/files.txt))
-START := src/program_start.a2 $(addprefix src/fortran/library/,memory.a2 system_call_x86_64.a2)
+START := src/program_start.a2 $(addprefix src/fortran/library/,memory.a2 system_call_x86_64.a2 float_state_x86_64.a2)
 # The library is translated once. Only the program that does it needs its source, and a test compares both ways
 $(B)/store_library: $(B)/store_library.f90 $(B)/fortran_to_a2 $(LIBRARY) $(START)
 	cat $< $(LIBRARY) | $(SEED)/starter $(B)/fortran_to_a2 > $@.a2
@@ -115,7 +115,19 @@ test-fortran: all fortos
 	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
 test-programs: all fortos
 	python3 test/programs.py $(B) $(FORTOS) $(FORTFRONT)/../test/programs
+# The collection of FortFront and the test suites of gfortran and LFortran, if they stand beside ffc. Results in build/suites
+GCC_TESTS := ../gcc/gcc/testsuite/gfortran.dg
+LFORTRAN_TESTS := ../lfortran/integration_tests
+SUITES := programs $(if $(wildcard $(GCC_TESTS)),gcc) $(if $(wildcard $(LFORTRAN_TESTS)),lfortran)
+test-suites: $(SUITES:%=test-suite-%)
+test-suite-programs: FOLDER = $(FORTFRONT)/../test/programs
+test-suite-gcc: FOLDER = $(GCC_TESTS)
+test-suite-lfortran: FOLDER = $(LFORTRAN_TESTS)
+test-suite-%: $(B)/bin/test_suites
+	$< $(B) $(CHAIN) src build/suites $* $(FOLDER) $(ONLY)
+$(B)/bin/test_suites: test/fpm.toml $(wildcard test/src/*.f90 test/app/*.f90) | all fortos
+	cd test && fpm install --prefix ../$(B)
 test-kernel: all fortos
 	python3 test/kernel.py $(B) $(FORTOS)
 
-.PHONY: all fortos test test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel
+.PHONY: all fortos test test-suites test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel

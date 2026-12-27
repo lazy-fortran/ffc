@@ -1,5 +1,6 @@
 fortrt_temporaries.f90
 fortrt_boxes.f90
+fortrt_shapes.f90
 fortrt_strings.f90
 fortrt_stop.f90
 fortrt_intrinsics.f90
@@ -7,9 +8,17 @@ fortrt_constants.f90
 fortrt_many_digits.f90
 fortrt_elementary_tables.f90
 fortrt_elementary.f90
+fortrt_model.f90
+fortrt_pairs.f90
+fortrt_mathematics.f90
+fortrt_ieee.f90
+fortrt_complex.f90
 fortrt_powers_of_ten.f90
 fortrt_number.f90
 fortrt_edit.f90
 fortrt_system.f90
 fortrt_units.f90
+fortrt_clock.f90
+fortrt_random.f90
+fortrt_command.f90
 fortrt_transfer.f90

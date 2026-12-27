@@ -22,6 +22,8 @@ AREA = arguments[3] if len(arguments) > 3 else "*"
 CHAIN = f"{FORTOS}/build/x86_64"
 CACHE = f"{BUILD}/gfortran"
 UNDEFINED = {                                        # the standard leaves the result open
+    "real_numbers: if inside do loop",               # prints a random number
+    "real_numbers: intrinsics timing",               # prints times
     "arrays: control flow associate construct",      # prints variables without a value
     "statements: undefined var segfault",            # the same
     "statements: if condition identifiers",          # compares variables without a value
@@ -90,7 +92,7 @@ def main():
     os.makedirs(CACHE, exist_ok=True)
     library = content(f"{BUILD}/library.x86_64")
     folder = f"{HERE}/../src/fortran/library"
-    start = content(f"{HERE}/../src/program_start.a2", f"{folder}/memory.a2", f"{folder}/system_call_x86_64.a2")
+    start = content(f"{HERE}/../src/program_start.a2", f"{folder}/memory.a2", f"{folder}/system_call_x86_64.a2", f"{folder}/float_state_x86_64.a2")
     programs = []
     for path in sorted(glob.glob(f"{COLLECTION}/{AREA}.txt")):
         for part in open(path, encoding="utf-8").read().split("--- program: ")[1:]:

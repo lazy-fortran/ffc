@@ -1,7 +1,7 @@
 ! Translates the modules of the runtime library, which programs then get without reading its source. The output, see stored_library.f90,
 ! belongs behind a program for fortran_to_a2. It is made for one processor.
 program store_library
-  use buffers, only: buffer, open_buffer, put_byte_to
+  use buffers, only: buffer, open_buffer, put_byte_to, put_text
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
   use front_end, only: open_front_end, read_program
@@ -29,6 +29,8 @@ program store_library
   call find_directives()
   call open_module_interfaces()
   call open_buffer(output, 100000)
+  call put_text(output, '!$fo language(2023)')       ! the program in front of it can have another one
+  call put_byte_to(output, 10)
   n = node(1)%child
   do while (n > 0)
     if (node(n)%kind == r_module) then

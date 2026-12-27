@@ -54,7 +54,7 @@ module fortran_output
                             convert, store_kind_of_box, prepare, prepare_all, forget, set_prepared, prepared_count, &
                             p_address, index_place, nest_record, open_nest, open_extents, open_loops, close_nest, &
                             constant_length, local_length, request_type, r_table, r_free, r_template, table_template, &
-                            interface_or, fill_intrinsic_slots, is_named, find_library, add_library_name, &
+                            interface_or, fill_intrinsic_slots, is_named, is_library_box, find_library, add_library_name, &
                             write_character, write_library_call, take_box, write_box_element, copy_class, n_compare, &
                             n_allocate, n_free, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, n_make_result
   use fortran_types, only: write_requests
@@ -1263,7 +1263,7 @@ contains
   recursive subroutine write_intrinsic_call(n)
     integer, intent(in) :: n
     integer :: slot(12)
-    integer :: s, i, a
+    integer :: s, i, a, e
     type(nest_record) :: nest
     call fill_intrinsic_slots(n, slot)
     if (intrinsic(node(n)%symbol)%rule == i_move_alloc) then
@@ -1281,14 +1281,15 @@ contains
     end do
     if (slot(a) > 0) call find_library(n, slot(a), s)
     if (slot(a) == 0) call add_library_name(n, s)
-    a = 0
-    if (is_named(n, 'random_number') .or. is_named(n, 'mvbits')) then      ! for each element
-      do i = 1, size(slot)
-        if (slot(i) > 0) then
-          if (node(slot(i))%rank > 0) a = slot(i)
-        end if
-      end do
-    end if
+    a = 0                                            ! for each element, if the library has only the procedure for one
+    e = scope(symbol(s)%inner)%first
+    do i = 1, symbol(s)%arguments
+      if (slot(i) > 0) then
+        if (node(slot(i))%rank > 0 .and. symbol(entry(e)%symbol)%rank == 0 .and. &
+            .not. is_library_box(symbol(entry(e)%symbol)%type)) a = slot(i)
+      end if
+      e = entry(e)%next
+    end do
     if (a > 0) then
       do i = 1, size(slot)
         if (slot(i) > 0) call prepare(slot(i))

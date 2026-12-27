@@ -5,7 +5,7 @@ know yet it rejects with the line.
 
 ```sh
 cat program.f90 library.x86_64 | fortran_to_a2 > program.a2
-cat src/program_start.a2 src/fortran/library/{memory,system_call_x86_64}.a2 program.a2 | a2 > program
+cat src/program_start.a2 src/fortran/library/{memory,system_call_x86_64,float_state_x86_64}.a2 program.a2 | a2 > program
 ```
 
 [FortFront](https://github.com/lazy-fortran/fortfront) reads the source and finds all names, types and errors.
@@ -62,5 +62,5 @@ A procedure that is called and not in the program is assembly of FortOS with the
 [form of F1](f1.md#procedures-in-assembly). `make test-kernel` translates the kernel of FortOS like this. The kernel then
 builds the whole chain and itself from the seed with the same bytes as on Linux.
 
-`make test-programs` compares the collection of FortFront with gfortran and fails for a wrong result. `make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
+`make test-suites` runs the collection of FortFront and, where their sources stand beside ffc, the test suites of gfortran and LFortran. `make test-suite-gcc ONLY=pdt` repeats the programs of one suite whose name or last result contains the word. `make test-programs` compares the collection of FortFront with gfortran and fails for a wrong result. `make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
 by gfortran.
