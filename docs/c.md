@@ -17,7 +17,7 @@ The first file of the archive holds the commands, separated by blanks or lines:
 | `-I FOLDER`, `-D NAME[=VALUE]` | as usual, for the files behind it |
 | `-N` | forgets the folders and definitions |
 | `-E`, `-R` | writes the tokens after the preprocessor, or the intermediate representation |
-| `-W` | writes a [WebAssembly module](ir.md) instead. Lua 5.4 and SQLite 3.51 run in this form |
+| `-W` | writes a [WebAssembly module](ir.md) instead. Lua 5.4 and SQLite 3.51 run in this form. For SQLite the compiler takes 1 s and 280 MB |
 
 ## Language
 
@@ -37,6 +37,17 @@ An invalid program is rejected with file and line. The mode has no warnings: it 
 The [library](https://github.com/lazy-fortran/fortrt/tree/main/c) in fortrt contains the functions of the standard that GCC and binutils use, on top of the five operations of a program. A program reads the files of an archive
 and writes an archive of the files it changed. The first file holds the arguments, `-` is the standard output. Any other input is the standard
 input.
+
+A program gets one of two lower parts of this library, by the files that stand in the commands:
+
+| Files | A program runs |
+|---|---|
+| `start.c files.c` | anywhere, with an archive as input and output as above |
+| `linux/*.c` | in the Linux layer of FortOS, also in a browser, with its files, processes, pipes, signals and terminal. Only as a module |
+
+The second one contains the functions of POSIX that Lua, SQLite and similar programs use. It calls the system by `_ffc_linux(number, 6 arguments)`
+with the numbers and structures of Linux on x86-64. There is no `fork`: a module cannot copy itself, so programs start others with
+`posix_spawn`, `system` or `popen`. Lua 5.4 and the shell of SQLite 3.51 run unchanged, with real files.
 
 The library is in C, because ffc translates C before it translates Fortran. Its files are replaced one by one by
 Fortran exported by `bind(C)`.

@@ -50,14 +50,17 @@ module module_output
   integer, parameter :: class_code(4) = [127, 126, 125, 124]
   ! Variables of each procedure. Global ones: 0 sp, 1 t0
   integer, parameter :: frame = 0, state = 1, target = 2, received = 3, spare(4) = [4, 5, 6, 7]
-  ! Procedures from outside: read, write, error, more, stop
-  integer, parameter :: imports = 5
+  ! Procedures from outside: read, write, error, more, stop, and linux if the program calls it
+  integer, parameter :: operations = 5
+  integer :: imports
 
   ! ------ The whole module
   integer, allocatable :: function_of(:), place_of(:), table_place(:)    ! of each name, 0: none. The place counts from 1
   integer, allocatable :: empty_place(:)             ! of large empty data, from 1
   integer, allocatable :: in_table(:)                ! names of the procedures whose address is used
+  integer, parameter :: first_address = 2            ! 0 is no procedure, and signals use 1 too
   integer :: procedures, table_entries
+  integer :: handler                                 ! number of the procedure handle
   integer :: save_name, restore_name                 ! save_place and restore_place
   logical :: has_places                              ! the module uses them
   type(buffer) :: data
@@ -1221,6 +1224,7 @@ contains
   subroutine close_module(table)
     type(name_table), intent(inout) :: table
     integer :: start, i, bodies, head, place
+    call find_linux(table)
     call system_procedure(table, 'read_byte', 0)
     call system_procedure(table, 'write_byte', 1)
     call system_procedure(table, 'write_error_byte', 2)
@@ -1251,6 +1255,51 @@ contains
     call write_bytes(head + 1, bytes_so_far())
   end subroutine close_module
 
+  ! linux(number, 6 arguments) if the program calls it without having it, and handle(procedure, signal), by which a handler is called
+  subroutine find_linux(table)
+    type(name_table), intent(inout) :: table
+    integer :: name, body, i
+    imports = operations
+    call enter_text(table, 'linux', name)
+    call need_names(table%count)
+    if (function_of(name) /= 0) return
+    do i = 1, patches
+      if (patch(i)%name == name .and. patch(i)%kind == p_call) imports = operations + 1
+    end do
+    if (imports == operations) return
+    procedures = procedures + 1
+    function_of(name) = procedures
+    call open_part(body)
+    call put(0)
+    do i = 0, 6
+      call two(i_get_global, 0)
+      call put(i_low)
+      call memory(i_load64, 8_int64*i)
+    end do
+    call two(i_call, operations)
+    call put(i_end)
+    call close_part(body)
+    procedures = procedures + 1                      ! handle, the last one for now
+    handler = procedures
+    call open_part(body)
+    call put(0)
+    call two(i_get_global, 0)                        ! the signal is the argument, below the one that waits
+    call number64(16_int64)
+    call put(i_subtract64)
+    call two(i_set_global, 0)
+    call two(i_get_global, 0)
+    call put(i_low)
+    call two(i_get, 1)
+    call memory(i_store64, 0_int64)
+    call two(i_get, 0)
+    call put(i_low)
+    call two(i_call_address, 0)
+    call put(0)
+    call put(i_drop)
+    call put(i_end)
+    call close_part(body)
+  end subroutine find_linux
+
   ! What a program gets from outside, as a procedure with its argument in memory. The last one throws the exception
   subroutine system_procedure(table, text, operation)
     type(name_table), intent(inout) :: table
@@ -1264,13 +1313,13 @@ contains
     function_of(name) = procedures
     call open_part(body)
     call put(0)
-    if (operation >= 1 .and. (operation < imports .or. has_places)) then
+    if (operation >= 1 .and. (operation < operations .or. has_places)) then
       call two(i_get_global, 0)
       call put(i_low)
       call memory(i_load64, 0_int64)
     end if
-    if (operation < imports) call two(i_call, operation)
-    if (operation == imports .and. has_places) then
+    if (operation < operations) call two(i_call, operation)
+    if (operation == operations .and. has_places) then
       call two(i_get_global, 0)
       call put(i_low)
       call memory(i_load64, 8_int64)
@@ -1295,7 +1344,7 @@ contains
         if (table_entries == size(in_table)) call enlarge(in_table)
         table_entries = table_entries + 1
         in_table(table_entries) = p%name
-        table_place(p%name) = table_entries
+        table_place(p%name) = first_address + table_entries - 1
       end if
       value = table_place(p%name)
     case default
@@ -1348,9 +1397,11 @@ contains
     integer, intent(in) :: bodies
     integer, parameter :: magic(8) = [0, 97, 115, 109, 1, 0, 0, 0]
     ! Types: 0 every procedure of ffc and read, 1 write, error, stop, 2 more, 3 run, 4 the exception, 5 a block that receives it
-    integer, parameter :: types = 6
-    integer, parameter :: type_text(26) = [96, 0, 1, 126, 96, 1, 126, 0, 96, 1, 126, 1, 126, 96, 0, 0, 96, 2, 126, 126, 0, &
-                                           96, 0, 2, 126, 126]
+    ! 6 linux, 7 handle
+    integer, parameter :: types = 8
+    integer, parameter :: type_text(42) = [96, 0, 1, 126, 96, 1, 126, 0, 96, 1, 126, 1, 126, 96, 0, 0, 96, 2, 126, 126, 0, &
+                                           96, 0, 2, 126, 126, 96, 7, 126, 126, 126, 126, 126, 126, 126, 1, 126, &
+                                           96, 2, 126, 126, 0]
     integer :: place, i
     do i = 1, size(magic)
       call put(magic(i))
@@ -1368,6 +1419,7 @@ contains
     call import_procedure('error', 1)
     call import_procedure('more', 2)
     call import_procedure('stop', 1)
+    if (imports > operations) call import_procedure('linux', 6)
     call put_name_text('fortos')
     call put_name_text('memory')
     call put(2)
@@ -1376,13 +1428,17 @@ contains
     call open_section(3, place)
     call put_number(procedures + 1)
     do i = 1, procedures
-      call put(0)
+      if (imports > operations .and. i == handler) then
+        call put(7)
+      else
+        call put(0)
+      end if
     end do
     call put(3)
     call close_part(place)
     call open_section(4, place)
     call two(1, 112)
-    call two(0, table_entries + 1)
+    call two(0, first_address + table_entries)
     call close_part(place)
     if (has_places) then
       call open_section(13, place)
@@ -1399,7 +1455,8 @@ contains
     end do
     call close_part(place)
     call open_section(7, place)
-    call put(3)
+    call put(3 + imports - operations)
+    if (imports > operations) call export('handle', 0, imports + handler - 1)
     call export('run', 0, imports + procedures)
     call export('sp', 3, 0)
     call export('t0', 3, 1)
@@ -1407,7 +1464,7 @@ contains
     if (table_entries > 0) then
       call open_section(9, place)
       call two(1, 0)
-      call number32(1)                               ! no procedure has the address 0
+      call number32(first_address)
       call put(i_end)
       call put_number(table_entries)
       do i = 1, table_entries

@@ -67,6 +67,8 @@ linker is needed. [program_start.a2](program_start.a2) stands in front of it and
 | addresses | `i64` with sizes as on Linux, shortened to 32 bits for each load and store |
 | local memory and parameters | in memory, on a stack below `sp` |
 | procedures | one type for all: no parameters, an `i64` as result. A call through an address of another type works as on a processor |
+| `linux`, if the program calls it without having it | the import `linux` of FortOS, a number and six arguments, all `i64`. The module then offers `handle(procedure, signal)`, by which the system calls a handler |
+| addresses of procedures | numbers from 2 on, because signals use 0 and 1 |
 | labels, `jump`, `switch` | the smallest block around all jumps to its labels becomes a loop with a table of its parts. This includes jumps into loops |
 | `save_place`, `restore_place` for `setjmp`, `longjmp` | an exception of WebAssembly 3.0, which the procedure with the place receives. Only modules that use them need a browser with it: Chrome 137, Firefox 131, Safari 18.4, Node 24.15 |
 
