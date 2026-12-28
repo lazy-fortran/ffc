@@ -19,6 +19,7 @@ module driver_sources
     logical :: has_openmp = .false.
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
     character(len=:), allocatable :: kinds           ! of numbers without a kind, for the first line
+    integer :: debug_lines = 0                       ! those with D in column 1. 1: comments, 2: statements
     integer :: width = 72                            ! of a line in fixed form, 0: as long as it is
     character(len=:), allocatable :: work            ! folder for passing files
   end type source_options
@@ -129,6 +130,7 @@ contains
     if (options%has_openmp) header = header//' directives(openmp)'
     if (allocated(options%kinds)) header = header//options%kinds
     if (is_fixed) header = header//' form(fixed)'
+    if (is_fixed .and. options%width /= 72) header = header//' columns(any)'
     if (options%has_old_formats) header = header//' formats(old)'
     if (options%has_escapes) header = header//' escapes(backslash)'
     content = header//end_of_line//place_line(1, name)
@@ -193,6 +195,12 @@ contains
         end if
         if (is_fixed .and. options%width > 0 .and. len(line) > options%width) then
           if (index(line(:7), achar(9)) == 0) line = line(:options%width)
+        end if
+        if (is_fixed .and. options%width > 72 .and. scan(line(1:1), 'cC*!') == 0) then       ! a text can go on in the next line
+          if (index(line, achar(9)) == 0) line = line//repeat(' ', options%width - len(line))
+        end if
+        if (is_fixed .and. options%debug_lines > 0 .and. scan(line(1:1), 'dD') > 0) then
+          line(1:1) = merge('c', ' ', options%debug_lines == 1)
         end if
       end if
       call add(line//new_line('a'))

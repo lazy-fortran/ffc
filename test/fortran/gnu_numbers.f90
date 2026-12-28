@@ -41,6 +41,7 @@ end subroutine names
 
 subroutine complex_values()
   print *, t(1, 2.)
+  print *, kind(mod(7_1, 300_8)), mod(7_1, 300_8), modulo(-7_2, 40000_4), dim(100_1, -100_8)
 contains
   complex function t(i, y)
     real, optional :: y

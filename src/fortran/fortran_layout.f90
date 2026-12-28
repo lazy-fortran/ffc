@@ -338,7 +338,8 @@ contains
       form = f_text
     else if (is_value_type(symbol(s)%type) .and. .not. is_wide(symbol(s)%type) .and. .not. symbol(s)%is_optional) then
       if (symbol(s)%is_value) form = f_value
-      if (is_known .and. symbol(s)%intent == intent_in .and. .not. symbol(s)%is_target) form = f_value
+      if (is_known .and. symbol(s)%intent == intent_in .and. .not. (symbol(s)%is_target .or. symbol(s)%has_any_type .or. &
+          symbol(s)%has_any_kind .or. symbol(s)%has_any_rank)) form = f_value
     end if
   end function passing_of
 
@@ -1425,7 +1426,7 @@ contains
         call integer_of_number(x, high, value)
         k = token(node(n)%token)%place + token(node(n)%token)%length - 1
         if (high == 9223372036854775807_int64 .and. value == -1 .and. source_text%c(k) == '8') then         ! 2**127, for its negative value
-          high = -9223372036854775807_int64 - 1
+          high = ishft(1_int64, 63)
           value = 0
         end if
         is_known = .true.
