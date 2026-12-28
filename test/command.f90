@@ -14,8 +14,9 @@ program command
                '$F -o main main.o spline_module.o spline_procedure.o field.o -L. -lnumbers -Wl,-rpath,.')
   call check_warnings()
   call check_errors()
+  call check_kinds()
   print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value, '// &
-    'all mistakes of a file are shown'
+    'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran'
 
 contains
 
@@ -38,6 +39,15 @@ contains
              'grep -q "mistakes.f90:5:5: error: " messages && grep -q "mistakes.f90:6:18: error: " messages && '// &
              'grep -q "^  6 |   call set_first(1.0)" messages && ! grep -q STOP messages')
   end subroutine check_errors
+
+  subroutine check_kinds()
+    character(len=:), allocatable :: programs
+    programs = '; for D in "" -fdefault-double-8; do $F -fdefault-integer-8 -fdefault-real-8 $D -o kinds '//trim(sources)// &
+               '/kinds.f90 && ./kinds || exit 1; done > kinds.'
+    call run('default kinds: gfortran', 'cd '//trim(work)//' && F=gfortran'//programs//'expected')
+    call run('default kinds: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
+    call run('default kinds: other output than with gfortran', 'cd '//trim(work)//' && diff kinds.expected kinds.output')
+  end subroutine check_kinds
 
   subroutine compare(title, link)
     character(len=*), intent(in) :: title, link
