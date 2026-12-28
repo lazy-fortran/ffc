@@ -126,6 +126,7 @@ contains
         end if
       end if
     end if
+    if (options%has_openmp) header = header//' directives(openmp)'
     if (allocated(options%kinds)) header = header//options%kinds
     if (is_fixed) header = header//' form(fixed)'
     if (options%has_old_formats) header = header//' formats(old)'
@@ -149,6 +150,8 @@ contains
     character(len=:), allocatable, intent(inout) :: content
     character(len=:), allocatable :: line, included, path, now, result_text
     integer :: at, first, last, number, used, status, i
+    logical :: is_continued
+    is_continued = .false.
     allocate (character(len=len(source) + len(source)/8 + 1000) :: result_text)
     used = 0
     now = name                                       ! the preprocessor names others
@@ -173,7 +176,12 @@ contains
           call add(place_line(number + 1, now))
           cycle
         end if
+        if (options%has_openmp) call open_condition(line, is_fixed, is_continued)
         call find_include(line, path)
+        if (path == 'omp_lib.h') then
+          call add(line//new_line('a'))              ! the compiler takes the module
+          cycle
+        end if
         if (path /= '') then
           if (depth > 30) call stop_with(name//': too many include files inside of each other')
           call find_file(path, name, now, options, included)
@@ -183,7 +191,6 @@ contains
           call add(place_line(number + 1, now))
           cycle
         end if
-        if (options%has_openmp) call open_condition(line, is_fixed)
         if (is_fixed .and. options%width > 0 .and. len(line) > options%width) then
           if (index(line(:7), achar(9)) == 0) line = line(:options%width)
         end if
@@ -212,19 +219,32 @@ contains
     end subroutine flush_text
   end subroutine add_lines
 
-  subroutine open_condition(line, is_fixed)          ! !$ use omp_lib becomes a statement with -fopenmp
+  ! !$ use omp_lib becomes a statement with -fopenmp. is_continued: such a line before ended with &
+  subroutine open_condition(line, is_fixed, is_continued)
     character(len=*), intent(inout) :: line
     logical, intent(in) :: is_fixed
-    integer :: i
+    logical, intent(inout) :: is_continued
+    integer :: i, comment
     if (is_fixed) then
       if (len(line) < 3) return
       if (index('!cC*', line(1:1)) == 0 .or. line(2:2) /= '$') return
-      if (verify(line(3:min(5, len(line))), ' 0123456789') > 0) return
+      if (verify(line(3:min(5, len(line))), ' 0123456789'//achar(9)) > 0) return
+      if (len(line) > 5 .and. index(line, achar(9)) == 0) then
+        if (line(6:6) /= ' ' .and. line(6:6) /= '0' .and. line(3:5) /= ' ') return             ! a label on a continuation line
+      end if
       line(1:2) = '  '
     else
-      i = verify(line, ' ')
+      i = verify(line, ' '//achar(9))
       if (i == 0 .or. i + 2 > len(line)) return
-      if (line(i:i + 1) == '!$' .and. (line(i + 2:i + 2) == ' ' .or. line(i + 2:i + 2) == '&')) line(i:i + 1) = '  '
+      if (line(i:i + 1) /= '!$') then
+        if (line(i:i) /= '!') is_continued = .false.
+        return
+      end if
+      if (.not. is_continued .and. index(' &'//achar(9), line(i + 2:i + 2)) == 0) return
+      line(i:i + 1) = '  '
+      comment = index(line, '!')
+      if (comment == 0) comment = len(line) + 1
+      is_continued = line(len_trim(line):) == '&' .or. line(max(len_trim(line(:comment - 1)), 1):comment - 1) == '&'
     end if
   end subroutine open_condition
 

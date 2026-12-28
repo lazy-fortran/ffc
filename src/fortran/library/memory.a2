@@ -79,3 +79,6 @@ return
 :lock_library
 :unlock_library
 return
+:start_thread                           ! 1: there are none
+set t0 1
+return

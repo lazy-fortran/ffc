@@ -16,13 +16,15 @@ program command
   call check_errors()
   call check_kinds()
   call check_calls_from_c()
+  call check_threads()
   call check_with_c('data_for_c')
   call check_with_c('data_of_c')
   call check_with_c('descriptors')
   call check_with_c('callbacks')
   print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value, '// &
     'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &
-    'C calls procedures without bind(c), and shares variables, descriptors and callbacks with Fortran'
+    'C calls procedures without bind(c), and shares variables, descriptors and callbacks with Fortran, '// &
+    'and -fopenmp gives threads with the results of gfortran'
 
 contains
 
@@ -74,6 +76,18 @@ contains
     call run(name//': ffc', 'cd '//trim(work)//' && '//trim(ffc)//command//'output')
     call run(name//': other output than with gfortran', 'cd '//trim(work)//' && diff '//name//'.expected '//name//'.output')
   end subroutine check_with_c
+
+  subroutine check_threads()
+    character(len=:), allocatable :: start, command
+    start = 'cd '//trim(work)//' && S='//trim(sources)//'/threads && mkdir -p threads && cd threads && '
+    command = ' -w -fopenmp -c $S/shared_state.f90 $S/threads.f90 && '
+    call run('threads: gfortran', start//'gfortran'//command//'gfortran -fopenmp -o threads *.o && ./threads > expected')
+    call run('threads: ffc', start//trim(ffc)//command//trim(ffc)//' -fopenmp -o threads *.o && ./threads > output')
+    call run('threads: other output than with gfortran', start//'diff expected output')
+    call run('threads: without -fopenmp there is one', start//trim(ffc)//' -w -c $S/shared_state.f90 && printf ''%s\n'' '// &
+             '"use shared_state" "!$omp parallel num_threads(3)" "!$omp critical" "print *, own" "!$omp end critical" '// &
+             '"!$omp end parallel" end > one.f90 && '//trim(ffc)//' -o one one.f90 shared_state.o && test "$(./one | wc -l)" = 1')
+  end subroutine check_threads
 
   subroutine compare(title, link)
     character(len=*), intent(in) :: title, link

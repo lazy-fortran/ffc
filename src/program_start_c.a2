@@ -310,3 +310,41 @@ return
 :library_free
 store64 t1 t4 0
 return
+
+! A new thread that calls a procedure without arguments, whose address is the parameter. Result 0: it runs
+:start_thread
+stack_to t0
+load64 t0 t0 8
+4c 89 c1                                ! mov rcx, t0
+address t1 c_thread_start
+4c 89 ca                                ! mov rdx, t1
+31 f6                                   ! xor esi, esi
+stack_to t4
+48 83 ec 10                             ! sub rsp, 16
+48 83 e4 f0                             ! and rsp, -16
+48 89 e7                                ! mov rdi, rsp
+ff 15                                   ! call [rip + n]
+:c_pthread_create.place
+00 00 00 00
+stack_from t4
+41 89 c0                                ! mov t0, eax
+return
+:c_thread_start                         ! called by C with the address in rdi
+push t4
+push t5
+push t6
+push t7
+4c 8b 35                                ! mov t6, [rip + n]
+:c_thread_start.data
+00 00 00 00
+49 89 f8                                ! mov t0, rdi
+set t1 0
+push t1
+call_address t0
+drop 8
+pop t7
+pop t6
+pop t5
+pop t4
+31 c0                                   ! xor eax, eax
+return
