@@ -6,6 +6,7 @@ module fortran_layout
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_text, put_byte_to
   use names, only: enter_name, put_name
+  use expression_types, only: is_pattern
   use fortran_tokens, only: spelling, token, source_text, statement_of
   use messages, only: reject
   use a2_output, only: is_library
@@ -25,7 +26,8 @@ module fortran_layout
   implicit none
   private
   public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_internal, &
-            passing_of, result_form, parameter_count, has_allocatable, needs_free, final_of, has_start, write_start, &
+            passing_of, result_form, parameter_count, has_allocatable, needs_free, final_of, has_start, needs_start_code, &
+                has_simple_start, has_given_length, write_start, &
                 write_literal, write_message, &
             write_format, write_spelling, new_name, name_of_text, find_plain_real, &
             find_bounds_of, put_components_image, find_procedure
@@ -158,6 +160,7 @@ contains
     integer, intent(in) :: type
     integer :: alignment
     alignment = 8
+    if (types(type)%base == b_derived .and. .not. types(type)%is_class) alignment = int(symbol(types(type)%symbol)%lower)
     if (types(type)%base == b_character) alignment = 1
     if (is_value_type(type) .or. types(type)%base == b_complex) alignment = min(types(type)%kind, 8)
   end function alignment_of
@@ -203,29 +206,57 @@ contains
     end if
   end function variable_bytes
 
-  subroutine lay_out_types()                         ! a type is declared before it is used in another one
-    integer :: s, c, e, alignment
-    integer(int64) :: top
+  subroutine lay_out_types()
+    integer :: s
+    logical, allocatable :: is_done(:)
+    allocate (is_done(symbols_used))
     do s = 1, symbols_used
-      if (symbol(s)%kind /= s_type .or. symbol(s)%inner == 0) cycle
-      top = 0
-      if (symbol(s)%token == 0) top = 8              ! c_ptr
-      e = scope(symbol(s)%inner)%first
-      do while (e /= 0)
-        c = entry(e)%symbol
-        if (symbol(c)%kind == s_component) then
-          alignment = 8
-          if (.not. is_box(c) .and. .not. symbol(c)%is_procedure) alignment = alignment_of(symbol(c)%type)
-          top = alignment*((top + alignment - 1)/alignment)
-          symbol(c)%place = top
-          top = top + variable_bytes(c)
-        end if
-        e = entry(e)%next
-      end do
-      symbol(s)%place = 8*((top + 7)/8)
-      if (symbol(s)%is_fixed) symbol(s)%place = 8    ! the number of an enumerator
+      is_done(s) = symbol(s)%kind /= s_type .or. symbol(s)%inner == 0
+      if (.not. is_done(s)) is_done(s) = is_pattern(s)           ! only the types made from it have objects
     end do
+    do s = 1, symbols_used
+      call lay_out_type(s, is_done)
+    end do
+    deallocate (is_done)
   end subroutine lay_out_types
+
+  recursive subroutine lay_out_type(s, is_done)
+    integer, intent(in) :: s
+    logical, intent(inout) :: is_done(:)
+    integer :: c, e, alignment, largest
+    integer(int64) :: top
+    if (is_done(s)) return
+    is_done(s) = .true.
+    top = 0
+    largest = 1
+    if (symbol(s)%token == 0) then                   ! c_ptr
+      top = 8
+      largest = 8
+    end if
+    e = scope(symbol(s)%inner)%first
+    do while (e /= 0)
+      c = entry(e)%symbol
+      if (symbol(c)%kind == s_component) then
+        if (is_automatic(c)) then                    ! its memory belongs to the object, but its size is a matter of the object
+          symbol(c)%is_allocatable = .true.
+          symbol(c)%is_optional = .true.
+        end if
+        alignment = 8
+        if (.not. is_box(c) .and. .not. symbol(c)%is_procedure) then
+          if (types(symbol(c)%type)%base == b_derived) call lay_out_type(types(symbol(c)%type)%symbol, is_done)
+          alignment = alignment_of(symbol(c)%type)
+        end if
+        largest = max(largest, alignment)
+        top = alignment*((top + alignment - 1)/alignment)
+        symbol(c)%place = top
+        top = top + variable_bytes(c)
+      end if
+      e = entry(e)%next
+    end do
+    symbol(s)%lower = largest
+    symbol(s)%place = largest*((top + largest - 1)/largest)
+    if (symbol(s)%is_fixed) symbol(s)%place = 8      ! the number of an enumerator
+  end subroutine lay_out_type
 
   ! The bounds of dimension k of an array that is no box
   subroutine find_bounds_of(s, k, lower, extent)
@@ -655,11 +686,54 @@ contains
         if (symbol(f)%kind /= s_subroutine .or. symbol(f)%arguments /= 1) &
           call reject(symbol(types(type)%symbol)%token, 'final: a subroutine with one argument is needed')
         d = entry(scope(symbol(f)%inner)%first)%symbol
-        if (symbol(d)%rank == rank .or. symbol(d)%rank < 0 .and. s == 0) s = f
+        if (types(symbol(d)%type)%symbol == types(type)%symbol .and. (symbol(d)%rank == rank .or. symbol(d)%rank < 0 .and. s &
+            == 0)) s = f
       end if
       i = specific(i)%next
     end do
   end function final_of
+
+  function is_automatic(s) result(answer)            ! a component whose size a len parameter gives
+    integer, intent(in) :: s
+    logical :: answer
+    answer = .false.
+    if (symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure .or. symbol(s)%type == 0) return
+    answer = symbol(s)%rank > 0 .and. symbol(s)%shape == a_explicit .and. symbol(s)%elements < 0
+    if (.not. answer) answer = types(symbol(s)%type)%base == b_character .and. types(symbol(s)%type)%length < 0
+  end function is_automatic
+
+  ! The first value of an object of this type is more than data: sizes that len parameters give, or values to calculate
+  recursive function needs_start_code(type) result(answer)
+    integer, intent(in) :: type
+    logical :: answer
+    integer :: e, s, owner
+    answer = .false.
+    if (types(type)%base /= b_derived) return
+    owner = types(type)%symbol
+    if (symbol(owner)%inner == 0) return
+    if (symbol(owner)%cobounds > 0) then             ! looked at already
+      answer = symbol(owner)%cobounds == 2
+      return
+    end if
+    symbol(owner)%cobounds = 1
+    e = scope(symbol(owner)%inner)%first
+    do while (e /= 0)
+      s = entry(e)%symbol
+      if (symbol(s)%kind == s_component .and. .not. answer) then
+        if (symbol(s)%is_optional .or. symbol(s)%is_fixed) then
+          answer = .true.
+        else if (has_given_length(s)) then
+          answer = .true.                            ! an allocatable text with the length of a parameter
+        else if (symbol(s)%start > 0) then
+          answer = .not. has_simple_start(s)
+        else if (.not. symbol(s)%is_pointer .and. .not. symbol(s)%is_procedure .and. .not. symbol(s)%is_allocatable) then
+          answer = needs_start_code(symbol(s)%type)
+        end if
+      end if
+      e = entry(e)%next
+    end do
+    if (answer) symbol(owner)%cobounds = 2
+  end function needs_start_code
 
   recursive function has_start(type) result(answer)  ! a new variable of this type has a value
     integer, intent(in) :: type
@@ -673,6 +747,7 @@ contains
       s = entry(e)%symbol
       if (symbol(s)%kind == s_component) then
         if (symbol(s)%start > 0 .or. symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure) answer = .true.
+        if (symbol(s)%is_fixed) answer = .true.      ! a len parameter
         if (.not. answer) answer = has_start(symbol(s)%type)
       end if
       if (answer) return
@@ -966,6 +1041,44 @@ contains
     if (node(n)%type > 0) answer = types(node(n)%type)%base == b_nothing
   end function is_null
 
+  function has_given_length(s) result(answer)        ! an allocatable text whose declaration has a length that is not constant
+    integer, intent(in) :: s
+    logical :: answer
+    answer = is_text(s) .and. symbol(s)%length > 0
+    if (answer) answer = bytes_of(symbol(s)%type) < 0
+  end function has_given_length
+
+  function has_simple_start(s) result(answer)        ! the first value of a component is data
+    integer, intent(in) :: s
+    logical :: answer
+    if (symbol(s)%is_pointer .or. symbol(s)%is_procedure .or. symbol(s)%is_allocatable) then
+      answer = has_simple_target(s)
+    else
+      call find_simple_start(symbol(s)%start, symbol(s)%type, answer)
+    end if
+  end function has_simple_start
+
+  function has_simple_target(s) result(answer)       ! what put_target can write into the data
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: n, target
+    integer(int64) :: offset
+    n = symbol(s)%start
+    answer = is_null(n)
+    if (answer) return
+    if (symbol(s)%is_procedure) then
+      if (node(n)%kind /= e_name) return
+      target = node(n)%symbol
+      if (symbol(target)%kind == s_generic) target = symbol(target)%result
+      if (target > 0) answer = is_procedure_kind(target)
+      if (answer) answer = .not. is_internal(target) .and. .not. symbol(target)%is_external
+      return
+    end if
+    if (symbol(s)%is_pointer) call find_place(n, target, offset, answer)
+    if (answer) answer = symbol(target)%is_saved .and. .not. is_box(target) .and. .not. types(symbol(s)%type)%is_class
+    if (answer .and. node(n)%rank > 0) answer = node(n)%kind == e_name
+  end function has_simple_target
+
   subroutine put_target(place, s, n, is_complete)    ! of a pointer: the address of saved data or of a procedure
     integer, intent(in) :: place, s, n
     logical, intent(inout) :: is_complete
@@ -1045,6 +1158,7 @@ contains
     integer, intent(in) :: place, type
     logical, intent(inout) :: is_complete
     integer :: e
+    if (needs_start_code(type)) is_complete = .false.
     e = scope(symbol(types(type)%symbol)%inner)%first
     do while (e /= 0)
       if (symbol(entry(e)%symbol)%kind == s_component) &
