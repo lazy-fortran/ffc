@@ -16,11 +16,11 @@ module fortran_values
                   e_section, e_named, e_structure, e_images, e_alternate
   use expressions, only: op_power, op_multiply, op_divide, op_add, op_subtract, op_equal, op_less, op_less_equal, &
                          op_greater, op_greater_equal, op_and, op_or, op_equivalent, op_not_equal
-  use symbols, only: symbol, types, scope, entry, unit_scope, b_integer, b_logical, b_character, b_real, b_complex, &
+  use symbols, only: is_unsigned, symbol, types, scope, entry, unit_scope, b_integer, b_logical, b_character, b_real, b_complex, &
                      b_derived, b_any, b_nothing, b_procedure, s_constant, s_variable, s_component, s_generic, &
                      s_binding, s_module, s_intrinsic, s_function, a_assumed_size, a_explicit, a_deferred, a_assumed, &
                          intent_in, intent_out
-  use intrinsics, only: intrinsic, argument, c_elemental, c_reduction, i_iand, i_ior, i_ieor, i_ishft, i_mod, i_min, &
+  use intrinsics, only: intrinsic, argument, c_elemental, c_reduction, i_iand, i_ior, i_ieor, i_ishft, i_mod, i_modulo, i_min, &
                         i_max, i_abs, i_int, i_ichar, i_achar, i_index, i_len, i_len_trim, i_size, i_allocated, &
                         i_shape, i_lcobound, i_ucobound, i_coshape, i_this_image, i_no_images, i_image_index, i_lbound, &
                             i_ubound, i_matmul, i_maxloc, i_minloc, i_findloc, i_transfer, i_bessel, &
@@ -32,7 +32,8 @@ module fortran_values
   use references, only: interface_of, find_component, dummy_number, n_kind, n_len, n_re, n_im, is_procedure_value, &
                         is_extension
   use expression_types, only: list_components, is_component_of, list_parameters
-  use ir, only: t_none, t_i32, t_i64, t_u8, t_u32, t_u64, t_f32, t_f64, t_x10, t_x16, t_i128, type_bytes, type_is_real, &
+  use ir, only: t_none, t_i32, t_i64, t_u8, t_u32, t_u64, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128, t_u16, type_bytes, &
+               type_is_real, &
                o_constant, &
                o_address, &
                 o_procedure_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, &
@@ -42,7 +43,8 @@ module fortran_values
   use ir_writer, only: wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
-  use fortran_layout, only: storage, bytes_of, ir_type, is_value_type, is_wide, is_box, box_bytes, dimension_place, &
+  use fortran_layout, only: unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, is_box, box_bytes, &
+               dimension_place, &
                             write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, &
                             write_message, &
                                 find_procedure, needs_adapter, &
@@ -545,6 +547,7 @@ contains
     logical :: is_known
     if (types(node(n)%type)%base == b_integer .and. .not. type_is_real(type)) then
       call find_value(n, value, is_known)
+      if (is_known .and. value < 0 .and. type_bytes(type) == 16) is_known = .not. is_unsigned(node(n)%type)
       if (is_known) then
         call add(o_constant, type, 0, value)
         return
@@ -834,7 +837,12 @@ contains
       if (type == t_f64) call find_procedure(name, '_r8_i8', s)
       if (type == t_x10 .or. type == t_x16) call find_procedure(name, '_r16_i8', s)
       if (type == t_i128) call find_procedure(name, '_i16_i8', s)
-      if (.not. type_is_real(type) .and. type /= t_i128) call find_procedure(name, '_i8_i8', s)
+      if (type == t_u128) call find_procedure(name, '_u16_u16', s)
+      if (.not. type_is_real(type) .and. type_bytes(type) < 16) call find_procedure(name, '_i8_i8', s)
+      if (type > t_i64 .and. type <= t_u64) then
+        call find_procedure(name, '_u8_u8', s)
+        if (types(node(b)%type)%kind == 16) call find_procedure(name, '_u8_u16', s)
+      end if
     else
       if (type == t_f32) call find_procedure(name, '_r4_r4', s)
       if (type == t_f64) call find_procedure(name, '_r8_r8', s)
@@ -1491,6 +1499,7 @@ contains
     if (s == 0) then                                 ! the name of a module for types of the language: base and kind
       s = 1
       number = 100*types(type)%base + types(type)%kind
+      if (is_unsigned(type)) number = number + 50
     else
       number = s
     end if
@@ -4373,6 +4382,14 @@ contains
     case (b_logical)
       call find_procedure(name, '_l', s)
     end select
+    if (is_unsigned(node(a)%type)) then              ! only where the bits of a number with sign are not enough
+      if (kind == 1) call find_procedure(name, '_u1', s)
+      if (kind == 2) call find_procedure(name, '_u2', s)
+      if (kind == 4) call find_procedure(name, '_u4', s)
+      if (kind == 8) call find_procedure(name, '_u8', s)
+      if (kind == 16) call find_procedure(name, '_u16', s)
+      if (s > 0) return
+    end if
     if (base == b_integer .and. kind == 4) call find_procedure(name, '_i4', s)
     if (base == b_integer .and. kind == 16) call find_procedure(name, '_i16', s)
     if (s == 0 .and. (base == b_integer .or. base == b_logical)) call find_procedure(name, '_i8', s)
@@ -4523,6 +4540,10 @@ contains
       bits = 9218868437227405311_int64
     case (t_x10, t_x16)                              ! infinite, as a number of kind 8
       bits = 9218868437227405312_int64
+    case (t_u8, t_u16, t_u32)
+      bits = ishft(1_int64, 8*type_bytes(type)) - 1
+    case (t_u64)
+      bits = -1
     case default
       bits = ishft(9223372036854775807_int64, 8*type_bytes(type) - 64)
     end select
@@ -4534,7 +4555,10 @@ contains
     integer(int64) :: first, second
     first = -1
     if (which > 2) first = 0
-    if (type == t_i128) then
+    if (type == t_u128) then
+      if (which == 2) first = 0
+      second = first
+    else if (type == t_i128) then
       second = 9223372036854775807_int64
       if (which == 2) first = 0
       if (which == 2) second = -second - 1
@@ -4611,6 +4635,9 @@ contains
     case (i_mod)
       if (type_is_real(type)) call write_from_library(n, slot, type)
       if (.not. type_is_real(type)) call write_two(a, b, type, o_remainder)
+    case (i_modulo)
+      if (is_unsigned(node(a)%type)) call write_two(a, b, type, o_remainder)
+      if (.not. is_unsigned(node(a)%type)) call write_from_library(n, slot, type)
     case (i_min)
       call write_smallest(node(node(n)%child)%next, type, o_less)
     case (i_max)
@@ -4733,10 +4760,13 @@ contains
         if (is_named(n, 'min')) call write_smallest(node(node(n)%child)%next, kind, o_less)
         if (is_named(n, 'max')) call write_smallest(node(node(n)%child)%next, kind, o_greater)
         call convert(kind, type)
-      else if ((own == t_i128 .or. type == t_i128) .and. is_bit_function(n)) then
+      else if ((own == t_i128 .or. type == t_i128 .or. own == t_u128 .or. type == t_u128) .and. is_bit_function(n)) then
         call write_from_library(n, slot, type)
-      else if (is_named(n, 'maskr') .or. is_named(n, 'maskl') .or. is_named(n, 'dshiftl') .or. is_named(n, 'dshiftr')) then
+      else if (is_named(n, 'umaskr') .or. is_named(n, 'umaskl') .or. is_named(n, 'maskr') .or. is_named(n, 'maskl') .or. &
+               is_named(n, 'dshiftl') .or. is_named(n, 'dshiftr')) then
         call write_bit_pattern(n, slot, type)
+      else if (is_named(n, 'out_of_range')) then
+        call write_range_check(slot, type)
       else if (is_named(n, 'dprod')) then
         call write_two(a, b, type, o_multiply)
       else if (is_named(n, 'lge')) then
@@ -4797,6 +4827,52 @@ contains
     end select
   end subroutine write_intrinsic
 
+  ! out_of_range(x, mold [, round]). The library gets x as a number with 16 bytes and the kind of mold,
+  ! negative for integers without sign
+  recursive subroutine write_range_check(slot, type)
+    integer, intent(in) :: slot(:), type
+    integer :: x, mold, round, name, own
+    x = slot(1)
+    mold = slot(2)
+    round = slot(3)
+    own = ir_type(node(x)%type)
+    if (round == 0) then
+      call add(o_constant, t_i32, 0, 0_int64)
+    else if (may_be_missing(round)) then
+      call write_presence(node(round)%symbol)
+      call add_plain(o_if, t_i32)
+      call write_as(round, t_i32)
+      call add_plain(o_else, t_none)
+      call add(o_constant, t_i32, 0, 0_int64)
+      call add_plain(o_end, t_none)
+    else
+      call write_as(round, t_i32)
+    end if
+    call push_kind(node(mold)%type)
+    if (type_is_real(own)) then
+      call add(o_constant, t_i32, 0, int(types(node(mold)%type)%base, int64))
+      call write_as(x, t_x16)
+      call enter_text(spelling, 'fortrt_wide.is_real_out', name)
+    else
+      call add(o_constant, t_i32, 0, int(types(node(mold)%type)%base, int64))
+      call push_kind(node(x)%type)
+      if (unsigned_of(own) == own) call write_as(x, t_u128)
+      if (unsigned_of(own) /= own) call write_as(x, t_i128)
+      call enter_text(spelling, 'fortrt_wide.is_integer_out', name)
+    end if
+    if (type_is_real(own)) call add(o_call, t_i32, name, 4_int64)
+    if (.not. type_is_real(own)) call add(o_call, t_i32, name, 5_int64)
+    call convert(t_i32, type)
+  end subroutine write_range_check
+
+  subroutine push_kind(type)
+    integer, intent(in) :: type
+    integer(int64) :: kind
+    kind = types(type)%kind
+    if (is_unsigned(type)) kind = -kind
+    call add(o_constant, t_i32, 0, kind)
+  end subroutine push_kind
+
   subroutine find_wider(n, s)                        ! maskl(i, 16)
     integer, intent(in) :: n
     integer, intent(inout) :: s
@@ -4821,7 +4897,7 @@ contains
     integer :: s
     if (slot(1) == 0) call add_library_name(n, s)
     if (slot(1) > 0) call find_library(n, slot(1), s)
-    if (type == t_i128 .and. slot(1) > 0) call find_wider(n, s)
+    if ((type == t_i128 .or. type == t_u128) .and. slot(1) > 0) call find_wider(n, s)
     if (.not. is_value_type(symbol(s)%type)) call reject(node(n)%token, 'not supported here')
     call write_library_value(s, slot, size(slot), type)
   end subroutine write_from_library
@@ -4838,8 +4914,8 @@ contains
     integer :: own
     own = ir_type(node(n)%type)
     call write_as(n, own)
-    call convert(own, own + t_u64 - t_i64)
-    call convert(own + t_u64 - t_i64, t_u64)
+    call convert(own, unsigned_of(own))
+    call convert(unsigned_of(own), t_u64)
   end subroutine write_bits
 
   recursive subroutine write_bit_function(n, a, type)            ! of the library, for 64 bits
@@ -4856,14 +4932,19 @@ contains
     integer, intent(in) :: n, type
     integer, intent(in) :: slot(:)
     integer :: s, count, i
+    logical :: has_right
+    has_right = is_named(n, 'maskr') .or. is_named(n, 'umaskr')
     count = intrinsic(node(n)%symbol)%count
-    if (is_named(n, 'maskl') .or. is_named(n, 'maskr')) count = 1
-    if (.not. is_named(n, 'maskr')) call add(o_constant, t_i64, 0, 8_int64*type_bytes(type))
+    if (is_named(n, 'maskl') .or. is_named(n, 'umaskl') .or. has_right) count = 1
+    if (.not. has_right) call add(o_constant, t_i64, 0, 8_int64*type_bytes(type))
     do i = count, 1, -1
       call write_as(slot(i), t_i64)
     end do
-    if (.not. is_named(n, 'maskr')) count = count + 1
-    call find_procedure(intrinsic_name(n), '_i8', s)
+    if (.not. has_right) count = count + 1
+    i = intrinsic_name(n)
+    if (is_named(n, 'umaskl')) call enter_text(spelling, 'maskl', i)
+    if (is_named(n, 'umaskr')) call enter_text(spelling, 'maskr', i)
+    call find_procedure(i, '_i8', s)
     call add(o_call, t_i64, int(symbol(s)%place), int(count, int64))
     call convert(t_i64, type)
   end subroutine write_bit_pattern
@@ -4920,6 +5001,10 @@ contains
     integer, intent(in) :: a, type
     integer(int64) :: place
     integer :: bits
+    if (type > t_i64 .and. type <= t_u64 .or. type == t_u128) then       ! has no sign
+      call write_as(a, type)
+      return
+    end if
     call open_value(place, type)
     call write_as(a, type)
     call add_plain(o_store, type)
@@ -5003,11 +5088,17 @@ contains
     call find_value(b, value, is_known)
     if (is_known .and. value < bits) then
       call write_as(a, type)
-      unsigned = type + t_u64 - t_i64
+      unsigned = unsigned_of(type)
       if (rule == i_shiftr) call convert(type, unsigned)
-      call add(o_constant, t_i32, 0, value)
+      if (rule /= i_shifta) call add(o_constant, t_i32, 0, value)
       if (rule == i_shiftl) call add_plain(o_shift_left, type)
-      if (rule == i_shifta) call add_plain(o_shift_right, type)
+      if (rule == i_shifta) then
+        call convert(type, signed_of(type))
+        call add(o_constant, t_i32, 0, value)
+        call add_plain(o_shift_right, signed_of(type))
+        call convert(signed_of(type), type)
+        return
+      end if
       if (rule == i_shiftr) call add_plain(o_shift_right, unsigned)
       if (rule == i_shiftr) call convert(unsigned, type)
       return
@@ -5022,8 +5113,10 @@ contains
       call set_local(count, t_i32, bits - 1)
       call close_block()
       call write_as(a, type)
+      call convert(type, signed_of(type))
       call load_local(count, t_i32)
-      call add_plain(o_shift_right, type)
+      call add_plain(o_shift_right, signed_of(type))
+      call convert(signed_of(type), type)
       return
     end if
     call add_plain(o_if, type)
@@ -5034,7 +5127,7 @@ contains
       call load_local(count, t_i32)
       call add_plain(o_shift_left, type)
     else
-      unsigned = type + t_u64 - t_i64
+      unsigned = unsigned_of(type)
       call convert(type, unsigned)
       call load_local(count, t_i32)
       call add_plain(o_shift_right, unsigned)
@@ -5047,7 +5140,7 @@ contains
     integer, intent(in) :: a, b, type, bits
     integer(int64) :: x, count
     integer :: unsigned
-    unsigned = type + t_u64 - t_i64
+    unsigned = unsigned_of(type)
     call open_value(x, type)
     call write_as(a, type)
     call add_plain(o_store, type)
@@ -5122,7 +5215,7 @@ contains
     integer, intent(in) :: type
     integer(int64), intent(in) :: value, place
     integer :: unsigned
-    unsigned = type + t_u64 - t_i64
+    unsigned = unsigned_of(type)
     call convert(type, unsigned)
     if (value /= 0) then
       call add(o_constant, t_i32, 0, -value)
@@ -6118,6 +6211,7 @@ contains
       value = largest(s%type)
     case (i_maxval)
       value = -largest(s%type) - 1
+      if (s%type > t_i64 .and. s%type <= t_u64) value = 0
       if (s%type == t_f32) value = largest(s%type) + 2147483648_int64
       if (s%type == t_f64) value = ior(largest(s%type), ishft(1_int64, 63))
     case (i_maxloc, i_minloc, i_findloc)
