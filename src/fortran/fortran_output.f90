@@ -9,8 +9,8 @@ module fortran_output
   use symbols, only: symbol, symbols_used, types, scope, entry, find_outward, b_real, b_complex, b_logical, &
                      b_character, b_any, b_integer, b_nothing, &
                      s_variable, s_constant, intent_out, a_assumed, a_explicit, a_assumed_size
-  use intrinsics, only: i_achar, i_lbound, i_move_alloc, intrinsic
-  use constant_values, only: is_control, find_value, get_character
+  use intrinsics, only: i_achar, i_char, i_lbound, i_move_alloc, intrinsic
+  use constant_values, only: is_control, find_value, next_character
   use array_sizes, only: part, count_elements
   use expression_types, only: fit_text
   use references, only: is_procedure_value
@@ -74,7 +74,7 @@ module fortran_output
                                 object_address, write_new_object, &
                             interface_or, fill_intrinsic_slots, is_named, is_library_box, find_library, add_library_name, &
                             write_character, write_library_call, take_box, write_box_element, copy_class, copy_class_object, &
-                                n_compare, n_assign, write_text_address, write_length, &
+                                call_comparison, scale_length, character_type, n_assign, write_text_address, write_length, &
                             n_allocate, n_free, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, n_make_result
   use fortran_types, only: write_requests
   use fortran_objects, only: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
@@ -631,7 +631,7 @@ contains
     else                                             ! copied for internal procedures
       call load_local(object(s)%length, t_i32)
     end if
-    call add_number(o_less, t_i32, int(types(symbol(s)%type)%length, int64))
+    call add_number(o_less, t_i32, bytes_of(symbol(s)%type))
     if (symbol(s)%is_optional) then
       call write_presence(s)
       call add_plain(o_and, t_i32)
@@ -2101,6 +2101,7 @@ contains
       if (types(type)%base == b_character .and. types(type)%length < 0) then
         if (node(spec)%symbol > 0) then
           call write_as(node(spec)%symbol, t_i64)
+          call scale_length(type, t_i64)
         else                                         ! *: as declared
           call load_local(to, t_u64)
           call load_box_field(d_length, t_i64)
@@ -3293,7 +3294,7 @@ contains
     call add(o_local, t_none, 0, place)
     if (types(node(value)%type)%base == b_character) then
       call write_character(value)
-      call add(o_convert, t_i64, t_u8, 0_int64)
+      call convert(character_type(value), t_i64)
     else
       call write_as(value, t_i64)
     end if
@@ -3347,7 +3348,7 @@ contains
     integer, intent(in) :: n
     integer(int64), intent(out) :: value
     logical :: is_known
-    integer :: at, byte
+    integer :: at, code
     is_known = .true.
     value = 0
     if (types(node(n)%type)%base /= b_character) then
@@ -3358,11 +3359,11 @@ contains
       call reject(node(n)%token, 'needs one character')
     else if (node(n)%kind == e_literal) then
       at = 0
-      call get_character(node(n)%token, at, byte)
-      value = byte
+      call next_character(node(n)%token, types(node(n)%type)%kind, at, code)
+      value = code
     else if (node(n)%kind == e_name) then
       call find_case_number(symbol(node(n)%symbol)%start, value)
-    else if (node(n)%kind == e_intrinsic .and. node(n)%symbol == i_achar) then
+    else if (node(n)%kind == e_intrinsic .and. (node(n)%symbol == i_achar .or. node(n)%symbol == i_char)) then
       call find_value(part(n, 2), value, is_known)
     else
       is_known = .false.
@@ -3460,7 +3461,7 @@ contains
     call write_text(n)
     call load_local(place, t_u64)
     call load_local(place + 8, t_i32)
-    call add(o_call, t_i32, n_compare, 4_int64)
+    call call_comparison(n)
     call add_number(operation, t_i32, 0_int64)
   end subroutine compare_text
 

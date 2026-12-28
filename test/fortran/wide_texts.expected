@@ -1,0 +1,28 @@
+padded   5 20AC 62 1F600 20 20
+part   3 62 1F600 20
+trim   3 20AC 62 1F600
+adjustl   5 20AC 62 1F600 20 20
+adjustr   5 20 20 20AC 62 1F600
+repeat   4 20AC 62 20AC 62
+function   5 3C 20AC 62 1F600 3E
+           5           3           3           2           3           3
+ T T T T      128512           4
+allocated   4 20AC 62 1F600 78
+from kind 1   5 75 73 75 61 6C
+assigned   5 78 79 7A 20 20
+to kind 1 x?z  
+list pear  apple plum 
+extremes plum  apple
+           3           2           3
+eoshift apple plum       
+ Greek
+dynamic   3 61 62 63
+internal 1   4 20 20 34 32
+internal 2   4 65 6E 64 20
+          42
+ UTF-8
+from UTF-8   5 74 E9 20AC 20 20
+           7
+list   5 E9 74 E9 20AC 20
+         233 ?
+ bytes          23

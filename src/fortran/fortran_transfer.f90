@@ -36,7 +36,8 @@ module fortran_transfer
   integer :: this_operation
   logical :: has_format, is_list                     ! the statement
   integer :: defined_name(4), n_set_format, n_wants_defined, n_open_defined, n_close_defined
-  integer :: n_begin, n_set_number, n_set_text, n_set_internal, n_begin_items, n_item, n_items, n_get_number, n_get_text, n_end
+  integer :: n_begin, n_set_number, n_set_text, n_set_wide_internal, n_set_internal, n_begin_items, n_item, n_items, &
+               n_get_number, n_get_text, n_end
   integer :: n_part, n_group
 
   ! Labels of the last statement for an error, the end of the file and of the record. 0: none
@@ -99,6 +100,7 @@ contains
     call enter_text(spelling, 'fortrt_transfer.set_number', n_set_number)
     call enter_text(spelling, 'fortrt_transfer.set_text', n_set_text)
     call enter_text(spelling, 'fortrt_transfer.set_internal', n_set_internal)
+    call enter_text(spelling, 'fortrt_transfer.set_wide_internal', n_set_wide_internal)
     call enter_text(spelling, 'fortrt_transfer.start', n_begin_items)
     call enter_text(spelling, 'fortrt_transfer.item', n_item)
     call enter_text(spelling, 'fortrt_transfer.items', n_items)
@@ -202,7 +204,7 @@ contains
     integer, intent(in) :: type
     integer :: number
     number = types(type)%base
-    if (types(type)%kind == 10) number = number + 10
+    if (types(type)%kind == 10 .or. number == b_character .and. types(type)%kind == 4) number = number + 10
   end function base_number
 
   subroutine write_number(value)
@@ -297,7 +299,8 @@ contains
     if (child == 0) return                           ! *
     if (types(node(child)%type)%base == b_character) then
       call write_box(child, .false.)
-      call add(o_call, t_none, n_set_internal, 1_int64)
+      if (types(node(child)%type)%kind == 4) call add(o_call, t_none, n_set_wide_internal, 1_int64)
+      if (types(node(child)%type)%kind /= 4) call add(o_call, t_none, n_set_internal, 1_int64)
     else
       call set_value(s_unit, child)
     end if
@@ -463,7 +466,7 @@ contains
       if (types(node(n)%type)%base == b_character) then
         call write_text(n)
         call convert(t_i32, t_i64)
-        call write_number(b_character)
+        call write_number(base_number(node(n)%type))
         call add(o_call, t_none, n_item, 3_int64)
         return
       end if

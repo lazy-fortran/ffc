@@ -226,6 +226,7 @@ contains
         end do
         text = '!$fo language(' // trim(language_of(options, to_lower(source))) // ')'
         if (is_fixed) text = text // ' form(fixed)'
+        if (contains_str(options, ' -fbackslash ')) text = text // ' escapes(backslash)'
         source = text // LINE_END // source
         associate (unused => folder)
         end associate
