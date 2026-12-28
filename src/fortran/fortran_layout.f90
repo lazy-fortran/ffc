@@ -6,6 +6,7 @@ module fortran_layout
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_text, put_byte_to
   use names, only: enter_name, put_name
+  use expression_types, only: is_pattern
   use fortran_tokens, only: spelling, token, source_text, statement_of
   use messages, only: reject
   use a2_output, only: is_library
@@ -209,6 +210,7 @@ contains
     integer(int64) :: top
     do s = 1, symbols_used
       if (symbol(s)%kind /= s_type .or. symbol(s)%inner == 0) cycle
+      if (is_pattern(s)) cycle                       ! only the types made from it have objects
       top = 0
       largest = 1
       if (symbol(s)%token == 0) then                 ! c_ptr
@@ -662,7 +664,8 @@ contains
         if (symbol(f)%kind /= s_subroutine .or. symbol(f)%arguments /= 1) &
           call reject(symbol(types(type)%symbol)%token, 'final: a subroutine with one argument is needed')
         d = entry(scope(symbol(f)%inner)%first)%symbol
-        if (symbol(d)%rank == rank .or. symbol(d)%rank < 0 .and. s == 0) s = f
+        if (types(symbol(d)%type)%symbol == types(type)%symbol .and. (symbol(d)%rank == rank .or. symbol(d)%rank < 0 .and. s &
+            == 0)) s = f
       end if
       i = specific(i)%next
     end do
