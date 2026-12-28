@@ -72,7 +72,7 @@ module fortran_values
   public :: open_values, statement_record, open_statement, close_statement, begin_unit, this_unit, link_place
   public :: write_value, write_as, write_condition, write_address, write_text, write_text_address, write_character, write_length, &
             fix_text, is_one_character, write_home, write_box, write_box_address, write_reference, write_call_of, write_closure, &
-            write_box_element, write_presence, write_element_bytes, write_table, write_extension_test
+            write_box_element, write_presence, write_element_bytes, write_table, write_dynamic_table, write_extension_test
   public :: store_text, store_value, store_start, store_allocatable, store_pointer, store_new_components, free_box, &
                make_constant_box, &
             write_box_count, copy_class, copy_class_object, prepare_source, save_changed_object, write_assignment, assign_masked
@@ -4264,6 +4264,13 @@ contains
     call write_boxed(a, d)
     call add_plain(o_store, t_u64)
     rank = symbol(d)%rank
+    if (symbol(d)%is_allocatable .and. symbol(d)%intent == intent_out) then        ! C does not do this
+      call load_local(box, t_u64)
+      call add_number(o_not_equal, t_u64, 0_int64)
+      call open_block(o_if)
+      call free_box(box, symbol(d)%type, rank)
+      call close_block()
+    end if
     if (rank < 0) rank = node(a)%rank
     if (rank < 0) rank = 15
     attribute = 2
@@ -7456,6 +7463,11 @@ contains
     integer(int64), intent(in) :: to
     integer, intent(in) :: rank
     integer :: k
+    if (rank < 0) then
+      call load_local(to, t_u64)
+      call add(o_call, t_i64, n_count, 1_int64)
+      return
+    end if
     call add(o_constant, t_i64, 0, 1_int64)
     do k = 1, rank
       call load_local(to, t_u64)
@@ -7521,6 +7533,18 @@ contains
     call add_plain(o_store, t_u64)
   end subroutine make_constant_box
 
+  subroutine write_table_place(to, rank)             ! where a box has the address of the table of the type
+    integer(int64), intent(in) :: to
+    integer, intent(in) :: rank                      ! -1: only the box knows it
+    call load_local(to, t_u64)
+    if (rank < 0) then
+      call load_local(to, t_u64)
+      call add_box_end()
+    else
+      call add_offset(int(dimension_place(rank + 1, 0), int64))
+    end if
+  end subroutine write_table_place
+
   subroutine free_box(to, type, rank)                ! an allocatable object with all it has. Nothing if it is not allocated
     integer(int64), intent(in) :: to
     integer, intent(in) :: type, rank
@@ -7533,8 +7557,8 @@ contains
     call open_block(o_if)
     if (types(type)%is_class .or. types(type)%base == b_any) then
       call open_address(free)
-      call load_local(to, t_u64)
-      call load_box_field(dimension_place(rank + 1, 0), t_u64)
+      call write_table_place(to, rank)
+      call add_plain(o_load, t_u64)
       call load_box_field(table_free_array, t_u64)
       call add_plain(o_store, t_u64)
       call load_local(free, t_u64)
@@ -7556,8 +7580,7 @@ contains
     call add(o_constant, t_u64, 0, 0_int64)
     call add_plain(o_store, t_u64)
     if (types(type)%is_class .and. types(type)%base == b_derived) then     ! without a value it has the declared type
-      call load_local(to, t_u64)
-      call add_offset(int(dimension_place(rank + 1, 0), int64))
+      call write_table_place(to, rank)
       call request_type(r_table, type, name)
       call add(o_address, t_none, name, 0_int64)
       call add_plain(o_store, t_u64)

@@ -99,6 +99,7 @@ contains
   subroutine add_variable(n, s)                      ! n: bind(c)
     integer, intent(in) :: n, s
     integer :: label
+    if (symbol(s)%argument > 0 .or. symbol(s)%place == 0) return     ! the names in function f(x) result(r) bind(c)
     call find_label(n, symbol(s)%name, label)
     call add_data(s, label, .false.)
   end subroutine add_variable

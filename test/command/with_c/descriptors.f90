@@ -20,6 +20,10 @@ module m
       import
       integer(c_int), allocatable, intent(inout) :: a(:)
     end subroutine
+    subroutine renew(a) bind(c, name='alloc')
+      import
+      integer(c_int), allocatable, intent(out) :: a(:)
+    end subroutine
     subroutine back() bind(c)
     end subroutine
   end interface
@@ -59,6 +63,7 @@ program p
   k = 5
   call alloc(k)
   print *, lbound(k), ubound(k), k
-  deallocate (k)
+  call renew(k)
+  print *, allocated(k)
   call back()
 end program

@@ -71,7 +71,8 @@ module fortran_output
   use fortran_values, only: statement_record, open_statement, close_statement, begin_unit, this_unit, link_place, &
                             write_value, write_as, write_condition, write_address, write_text, is_one_character, &
                             write_home, write_box, write_box_address, write_reference, write_call_of, write_closure, &
-                            write_presence, write_element_bytes, write_table, write_extension_test, store_text, &
+                            write_presence, write_element_bytes, write_table, write_dynamic_table, &
+                                write_extension_test, store_text, &
                             store_value, store_start, store_pointer, free_box, free_array, table_free_array, run_ends, &
                                 ends_place, uses_temporary, open_bounds, write_bound, open_bounds, write_bound, make_constant_box, &
                                 write_box_count, write_assignment, prepare_source, has_vector, save_changed_object, is_designator, &
@@ -512,6 +513,7 @@ contains
   subroutine find_entry_results(n)
     integer, intent(in) :: n
     integer :: part
+    logical :: is_target
     entry_results = 0
     if (symbol(node(n)%symbol)%result == 0) return
     part = node(n)%child
@@ -522,6 +524,13 @@ contains
     if (entry_results == 0) return
     entry_results = entry_results + 1
     entry_result(entry_results) = symbol(node(n)%symbol)%result
+    is_target = .false.
+    do part = 1, entry_results
+      is_target = is_target .or. symbol(entry_result(part))%is_target
+    end do
+    do part = 1, entry_results
+      symbol(entry_result(part))%is_target = is_target
+    end do
   end subroutine find_entry_results
 
   subroutine write_procedure(n, name, program, entry_node)       ! program: 0 if this is not the main one. entry_node: 0 for the
@@ -900,6 +909,7 @@ contains
       if (has_start(symbol(r)%type)) call renew_components(r)
       return
     end if
+    call open_needed(r)
     if (symbol(r)%is_allocatable .or. symbol(r)%is_pointer) then
       call reserve_local(variable_bytes(r), 8, object(r)%place)
       object(r)%home = h_local
@@ -1763,7 +1773,10 @@ contains
       end do
     end if
     if (rank_from == 0) then
+      before = prepared_count
+      if (head == 0) call save_changed_object(first, node(first)%next)
       call write_call_of(n, s, head, first, -1_int64)
+      call forget(before)
       return
     end if
     before = prepared_count
@@ -1825,7 +1838,7 @@ contains
       return
     end if
     if (is_named(n, 'c_f_pointer')) then
-      call write_c_pointer(slot(1), slot(2), slot(3))
+      call write_c_pointer(slot(1), slot(2), slot(3), slot(4))
       return
     end if
     if (is_named(n, 'c_f_procpointer')) then
@@ -1840,6 +1853,14 @@ contains
     do while (a < size(slot) .and. slot(a) == 0)
       a = a + 1
     end do
+    if (is_named(n, 'system_clock')) then            ! the shortest integer
+      do i = 1, 3
+        if (slot(i) == 0) cycle
+        if (types(node(slot(i))%type)%base /= b_integer) cycle
+        if (types(node(slot(a))%type)%base /= b_integer .or. types(node(slot(i))%type)%kind < types(node(slot(a))%type)%kind) &
+          a = i
+      end do
+    end if
     if (slot(a) > 0) call find_library(n, slot(a), s)
     if (slot(a) == 0) call add_library_name(n, s)
     a = 0                                            ! for each element, if the library has only the procedure for one
@@ -1927,8 +1948,8 @@ contains
     call add_plain(o_store, t_u64)
   end subroutine write_c_procedure_pointer
 
-  subroutine write_c_pointer(address, pointer, shape)            ! c_f_pointer
-    integer, intent(in) :: address, pointer, shape
+  subroutine write_c_pointer(address, pointer, shape, lower)     ! c_f_pointer
+    integer, intent(in) :: address, pointer, shape, lower
     integer(int64) :: box, bytes
     integer :: k, rank, before
     type(nest_record) :: nest
@@ -1943,6 +1964,7 @@ contains
     if (rank == 0) return
     before = prepared_count
     call prepare(shape)
+    if (lower > 0) call prepare(lower)
     nest%rank = 1
     call reserve_local(8_int64, 8, nest%index)
     call open_address(bytes)
@@ -1953,7 +1975,8 @@ contains
     do k = 1, rank
       call set_local(nest%index, t_i64, int(k - 1, int64))
       call open_box_field(box, dimension_place(k, d_lower))
-      call add(o_constant, t_i64, 0, 1_int64)
+      if (lower > 0) call write_as(lower, t_i64)
+      if (lower == 0) call add(o_constant, t_i64, 0, 1_int64)
       call add_plain(o_store, t_i64)
       call open_box_field(box, dimension_place(k, d_extent))
       call write_as(shape, t_i64)
@@ -2247,10 +2270,14 @@ contains
     call load_local(length, t_i64)
     call load_local(to, t_u64)
     call add(o_call, t_none, n_make, 5_int64)
+    call load_local(to, t_u64)
+    call load_box_field(d_address, t_u64)
+    call add_number(o_equal, t_u64, 0_int64)
+    call fail_or_set(status, text, 5014_int64, 'Allocation would exceed memory limit')
     if (is_class) then
       call open_box_field(to, dimension_place(rank + 1, 0))
       if (spec == 0 .and. shape > 0) then
-        call write_table(shape)
+        call write_dynamic_table(shape)
       else
         if (types(type)%base == b_any) call reject(node(a)%token, 'needs a type')
         call request_type(r_table, type, name)
@@ -2308,7 +2335,7 @@ contains
     integer(int64) :: cursor, bytes
     integer :: value_type
     call open_first_element(to, cursor)
-    if (types(node(source)%type)%is_class) then
+    if (types(node(source)%type)%is_class .and. is_class) then
       call copy_dynamic(to, source, nest)
       return
     end if
@@ -2550,6 +2577,10 @@ contains
       if (is_known) then
         call add_number(o_add, t_i64, step)
         if (step /= 1) call add_number(o_divide, t_i64, step)
+      else if (type == t_i64) then
+        call add_plain(o_store, t_i64)
+        call add(o_local, t_none, 0, rest)
+        call write_wide_rounds(rest, begin, change)
       else
         call load_local(change, number)
         call add_plain(o_add, number)
@@ -2594,6 +2625,43 @@ contains
       call close_block()
     end if
   end subroutine write_loop
+
+  ! i64, of a loop over integers with 8 bytes and a step that only the run knows. rest: the last value less the first one,
+  ! that has the wrong sign if it needs 64 bits
+  subroutine write_wide_rounds(rest, begin, change)
+    integer(int64), intent(in) :: rest, begin, change
+    call load_local(rest, t_i64)                     ! the last value
+    call load_local(begin, t_i64)
+    call add_plain(o_add, t_i64)
+    call load_local(begin, t_i64)
+    call add_plain(o_less, t_i64)
+    call load_local(change, t_i64)
+    call add_number(o_less, t_i64, 0_int64)
+    call add_plain(o_not_equal, t_i32)
+    call load_local(rest, t_i64)
+    call add_number(o_not_equal, t_i64, 0_int64)
+    call add_plain(o_and, t_i32)
+    call add_plain(o_if, t_i64)
+    call add(o_constant, t_i64, 0, 0_int64)
+    call add_plain(o_else, t_none)
+    call load_local(change, t_i64)
+    call add_number(o_less, t_i64, 0_int64)
+    call add_plain(o_if, t_i64)
+    call add(o_constant, t_u64, 0, 0_int64)
+    call load_local(rest, t_u64)
+    call add_plain(o_subtract, t_u64)
+    call add(o_constant, t_u64, 0, 0_int64)
+    call load_local(change, t_u64)
+    call add_plain(o_subtract, t_u64)
+    call add_plain(o_divide, t_u64)
+    call add_plain(o_else, t_none)
+    call load_local(rest, t_u64)
+    call load_local(change, t_u64)
+    call add_plain(o_divide, t_u64)
+    call add_plain(o_end, t_none)
+    call add_number(o_add, t_i64, 1_int64)
+    call add_plain(o_end, t_none)
+  end subroutine write_wide_rounds
 
   recursive subroutine write_loop_body(first, exit_depth)
     integer, intent(in) :: first, exit_depth
