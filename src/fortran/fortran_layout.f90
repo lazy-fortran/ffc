@@ -7,13 +7,15 @@ module fortran_layout
   use buffers, only: buffer, open_buffer, put_text, put_byte_to
   use names, only: enter_name, put_name
   use expression_types, only: is_pattern
+  use references, only: find_component, n_assignment
+  use array_sizes, only: find_bounds_of
   use fortran_tokens, only: spelling, token, source_text, statement_of
   use messages, only: reject
   use a2_output, only: is_library
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
                   e_name, e_named, e_structure, e_element, e_substring, e_member, e_empty
   use expressions, only: op_subtract, op_power, op_join
-  use rule_numbers, only: r_explicit_shape_spec, r_language_binding_spec
+  use rule_numbers, only: r_language_binding_spec
   use symbols, only: symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, b_logical, b_character, &
                b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
@@ -26,12 +28,14 @@ module fortran_layout
   use data_image, only: open_image, put_byte_in_image, put_address_in_image, write_image
   implicit none
   private
-  public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_wide, is_internal, &
-            passing_of, result_form, parameter_count, has_allocatable, needs_free, final_of, has_start, needs_start_code, &
+  public :: has_assigned_part, lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, &
+               is_wide, is_internal, &
+            passing_of, result_form, parameter_count, has_allocatable, needs_free, has_final, final_of, has_start, &
+                needs_start_code, &
                 has_simple_start, has_given_length, write_start, &
                 write_literal, write_long_pattern, is_long_pattern, write_message, &
             write_format, write_spelling, new_name, name_of_text, find_plain_real, &
-            find_bounds_of, put_components_image, find_procedure
+            put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   public :: c_name
@@ -96,6 +100,8 @@ module fortran_layout
   integer, allocatable :: c_name(:)                  ! for each symbol: of a procedure with bind(c), otherwise 0
   type(buffer) :: long_name
   integer :: own_names                               ! so far
+
+  integer :: asked(100), asked_count = 0             ! types whose answer of has_final is being found
 
 contains
 
@@ -277,34 +283,6 @@ contains
   end subroutine lay_out_type
 
   ! The bounds of dimension k of an array that is no box
-  subroutine find_bounds_of(s, k, lower, extent)
-    integer, intent(in) :: s, k
-    integer(int64), intent(out) :: lower, extent
-    integer :: n, bound, i
-    logical :: is_known
-    integer(int64) :: upper
-    lower = symbol(s)%lower
-    extent = symbol(s)%elements
-    if (symbol(s)%rank <= 1 .and. symbol(s)%shape /= a_explicit) return
-    if (symbol(s)%bounds == 0) return
-    n = node(symbol(s)%bounds)%child
-    i = 0
-    do while (n > 0)
-      if (node(n)%kind /= 0) i = i + 1
-      if (i == k .and. node(n)%kind /= 0) exit
-      n = node(n)%next
-    end do
-    if (n == 0) return
-    if (node(n)%kind /= r_explicit_shape_spec) return
-    lower = 1
-    bound = node(n)%child
-    if (node(bound)%next > 0) then
-      call find_value(node(bound)%child, lower, is_known)
-      bound = node(bound)%next
-    end if
-    call find_value(node(bound)%child, upper, is_known)
-    extent = max(upper - lower + 1, 0_int64)
-  end subroutine find_bounds_of
 
   ! ------ Arguments
 
@@ -666,6 +644,24 @@ contains
     end do
   end function has_allocatable
 
+  recursive function has_assigned_part(type) result(answer)      ! a component whose type has a defined assignment
+    integer, intent(in) :: type
+    logical :: answer
+    integer :: e, s
+    answer = .false.
+    if (types(type)%base /= b_derived) return
+    if (symbol(types(type)%symbol)%inner == 0) return
+    e = scope(symbol(types(type)%symbol)%inner)%first
+    do while (e /= 0 .and. .not. answer)
+      s = entry(e)%symbol
+      e = entry(e)%next
+      if (symbol(s)%kind /= s_component .or. symbol(s)%is_procedure .or. symbol(s)%is_pointer) cycle
+      if (symbol(s)%is_allocatable .or. types(symbol(s)%type)%base /= b_derived) cycle
+      answer = find_component(types(symbol(s)%type)%symbol, n_assignment) > 0
+      if (.not. answer) answer = has_assigned_part(symbol(s)%type)
+    end do
+  end function has_assigned_part
+
   recursive function needs_free(type) result(answer) ! something is to be done when a value ends
     integer, intent(in) :: type
     logical :: answer
@@ -676,11 +672,17 @@ contains
   recursive function has_final(type) result(answer)
     integer, intent(in) :: type
     logical :: answer
-    integer :: e, s
+    integer :: e, s, i
     answer = .false.
     if (types(type)%base /= b_derived) return
     answer = symbol(types(type)%symbol)%first_specific > 0
     if (answer .or. symbol(types(type)%symbol)%inner == 0) return
+    do i = 1, asked_count                            ! a list has components of its own type
+      if (asked(i) == type) return
+    end do
+    if (asked_count == size(asked)) call reject(symbol(types(type)%symbol)%token, 'types in types: too many')
+    asked_count = asked_count + 1
+    asked(asked_count) = type
     e = scope(symbol(types(type)%symbol)%inner)%first
     do while (e /= 0 .and. .not. answer)
       s = entry(e)%symbol
@@ -688,6 +690,7 @@ contains
         answer = has_final(symbol(s)%type)
       e = entry(e)%next
     end do
+    asked_count = asked_count - 1
   end function has_final
 
   function final_of(type, rank) result(s)            ! the procedure for an object of this rank, 0: none

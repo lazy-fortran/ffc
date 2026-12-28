@@ -1,0 +1,165 @@
+!> What the generation of code needs besides the meaning that FortFront finds.
+!>
+!> procedure(f) :: g without the attribute pointer names an external procedure with the arguments of f.
+!>
+!> size(a, opt) with an argument of the program that can be absent becomes (present(opt) ? size(a, (opt)) : size(a)).
+!> The absent argument stays in the tree as an empty node, so that the positions of the others remain.
+module completed_meaning
+  use tree, only: node, nodes, new_node, e_name, e_named, e_empty, e_parentheses, e_choice, e_intrinsic
+  use symbols, only: symbol, symbols_used, t_logical, is_procedure_kind, s_variable, s_function, s_subroutine
+  use references, only: interface_of
+  use fortran_tokens, only: token
+  use intrinsics, only: intrinsic, argument, i_present, i_null, i_allocated, i_associated, c_inquiry, i_size, i_lbound, i_ubound, &
+                        x_nothing
+  implicit none
+  private
+  public :: choose_missing_arguments, find_external_procedures
+
+contains
+
+  subroutine find_external_procedures()
+    integer :: s, p
+    do s = 1, symbols_used
+      if (symbol(s)%kind /= s_variable .or. .not. symbol(s)%is_procedure .or. symbol(s)%is_pointer) cycle
+      if (symbol(s)%argument > 0 .or. symbol(s)%token == 0) cycle
+      p = interface_of(s)
+      if (p > 0 .and. p /= s) then
+        if (is_procedure_kind(p)) then
+          symbol(s)%type = symbol(p)%type
+          symbol(s)%rank = symbol(p)%rank
+          symbol(s)%inner = symbol(p)%inner
+          symbol(s)%arguments = symbol(p)%arguments
+          symbol(s)%result = symbol(p)%result
+          symbol(s)%is_elemental = symbol(p)%is_elemental
+          symbol(s)%is_pure = symbol(p)%is_pure
+        end if
+      end if
+      symbol(s)%kind = s_subroutine
+      if (symbol(s)%type > 0) symbol(s)%kind = s_function
+      symbol(s)%is_procedure = .false.
+      symbol(s)%is_external = .true.
+      symbol(s)%is_saved = .false.
+      symbol(s)%target = 0
+    end do
+  end subroutine find_external_procedures
+
+  function can_be_absent(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (node(n)%kind == e_name) then
+      if (node(n)%symbol > 0) answer = symbol(node(n)%symbol)%is_optional
+    end if
+  end function can_be_absent
+
+  !> Whether the procedure can do without the argument a, which stands at this place
+  function is_dispensable(number, a, place) result(answer)
+    integer, intent(in) :: number, a, place
+    logical :: answer
+    integer :: i, row
+    row = min(place, intrinsic(number)%count)
+    if (node(a)%kind == e_named) then
+      do i = 1, intrinsic(number)%count
+        if (argument(intrinsic(number)%first + i - 1)%name == token(node(a)%token)%value) row = i
+      end do
+    end if
+    answer = argument(intrinsic(number)%first + row - 1)%is_optional
+  end function is_dispensable
+
+  !> The first such argument that can be absent, 0: none
+  function missing_argument(n) result(a)
+    integer, intent(in) :: n
+    integer :: a, value, place, number
+    number = node(n)%symbol
+    a = 0
+    if (number == i_present .or. number == i_null .or. number == i_allocated .or. number == i_associated) return
+    if (intrinsic(number)%result == x_nothing) return
+    if (intrinsic(number)%class == c_inquiry .and. number /= i_size .and. number /= i_lbound .and. number /= i_ubound) return
+    place = 1
+    a = node(node(n)%child)%next
+    do while (a > 0)
+      value = a
+      if (node(a)%kind == e_named) value = node(a)%child
+      if (is_dispensable(number, a, place)) then
+        if (can_be_absent(value)) return
+      end if
+      place = place + 1
+      a = node(a)%next
+    end do
+  end function missing_argument
+
+  subroutine copy_node(n, copy)
+    integer, intent(in) :: n
+    integer, intent(out) :: copy
+    call new_node((node(n)%kind), (node(n)%token), copy)
+    node(copy) = node(n)
+    node(copy)%next = 0
+  end subroutine copy_node
+
+  !> The same call, in which the argument is there or not
+  subroutine copy_call(n, chosen, is_there, copy)
+    integer, intent(in) :: n, chosen
+    logical, intent(in) :: is_there
+    integer, intent(out) :: copy
+    integer :: a, part, before, value, inner
+    call copy_node(n, copy)
+    before = 0
+    a = node(n)%child
+    do while (a > 0)
+      call copy_node(a, part)
+      if (before == 0) node(copy)%child = part
+      if (before > 0) node(before)%next = part
+      if (a == chosen) then
+        value = part
+        if (node(a)%kind == e_named) then
+          call copy_node((node(a)%child), value)
+          node(part)%child = value
+        end if
+        if (is_there) then
+          call copy_node(value, inner)
+          node(value)%kind = e_parentheses
+          node(value)%child = inner
+          node(value)%last = inner
+          node(value)%symbol = 0
+        else
+          node(value)%kind = e_empty
+          node(value)%symbol = 0
+        end if
+      end if
+      node(copy)%last = part
+      before = part
+      a = node(a)%next
+    end do
+  end subroutine copy_call
+
+  subroutine choose_missing_arguments()
+    integer :: n, a, value, object, condition, name, with, without
+    n = 1
+    do while (n <= nodes)                            ! the new calls can have another such argument
+      a = 0
+      if (node(n)%kind == e_intrinsic) a = missing_argument(n)
+      if (a > 0) then
+        value = a
+        if (node(a)%kind == e_named) value = node(a)%child
+        call copy_call(n, a, .true., with)
+        call copy_call(n, a, .false., without)
+        call new_node(e_intrinsic, (node(n)%token), condition)
+        node(condition)%symbol = i_present
+        node(condition)%type = t_logical
+        call copy_node((node(n)%child), name)
+        node(condition)%child = name
+        call copy_node(value, object)
+        node(name)%next = object
+        node(condition)%last = object
+        node(condition)%next = with
+        node(with)%next = without
+        node(n)%kind = e_choice
+        node(n)%symbol = 0
+        node(n)%child = condition
+        node(n)%last = without
+      end if
+      n = n + 1
+    end do
+  end subroutine choose_missing_arguments
+
+end module completed_meaning
