@@ -121,7 +121,7 @@ contains
   subroutine stop_with(message)
     character(len=*), intent(in) :: message
     write (error_unit, '(a)') 'ffc: '//message
-    stop 1
+    stop 1, quiet=.true.
   end subroutine stop_with
 
   ! The line that begins at place at, without its end. at becomes the start of the next one, or 0 behind the last one

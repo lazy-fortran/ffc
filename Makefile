@@ -112,7 +112,7 @@ DRIVER := $(addprefix src/driver/,driver_files.f90 driver_objects.f90 driver_sou
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
 command: $(addprefix $(H)/,driver fortran_to_a2 describe_file object_file library.x86_64 ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)
-FORTCHECK_COMMIT := 3c7707a2a596604fa13eef63f9bc13d92b9de360
+FORTCHECK_COMMIT := 868a72d4c3f39fae25e435dbfc21deb8636c5cc9
 build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml:
 	$(call fetch,fortcheck,$(FORTCHECK_COMMIT))
 $(H)/fortcheck: build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml
@@ -188,19 +188,7 @@ test-command: command $(H)/fortcheck
 	$(B)/command/test $(abspath $(H)/bin/gfortran) $(B)/command $(abspath test/command)
 test-programs: all fortos
 	python3 test/programs.py $(B) $(FORTOS) $(FORTFRONT)/../test/programs
-# The collection of FortFront and the test suites of gfortran and LFortran, if they stand beside ffc. Results in build/suites
-GCC_TESTS := ../gcc/gcc/testsuite/gfortran.dg
-LFORTRAN_TESTS := ../lfortran/integration_tests
-SUITES := programs $(if $(wildcard $(GCC_TESTS)),gcc) $(if $(wildcard $(LFORTRAN_TESTS)),lfortran)
-test-suites: $(SUITES:%=test-suite-%)
-test-suite-programs: FOLDER = $(FORTFRONT)/../test/programs
-test-suite-gcc: FOLDER = $(GCC_TESTS)
-test-suite-lfortran: FOLDER = $(LFORTRAN_TESTS)
-test-suite-%: $(B)/bin/test_suites
-	$< $(B) $(CHAIN) src build/suites $* $(FOLDER) $(ONLY)
-$(B)/bin/test_suites: test/fpm.toml $(wildcard test/src/*.f90 test/app/*.f90) | all fortos
-	cd test && fpm install --prefix ../$(B)
 test-kernel: all fortos
 	python3 test/kernel.py $(B) $(FORTOS)
 
-.PHONY: all command fortos test test-suites test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel test-command
+.PHONY: all command fortos test test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel test-command

@@ -27,9 +27,8 @@ the repository. ffc built from the seed and ffc built by gfortran write the same
 
 ## State
 
-ffc translates Fortran 2023 except for the parts below. In `make test-suites` of December 2026, 1,818 of 1,835 programs of FortFront,
-7,132 of 7,779 of LFortran and 6,785 of 8,676 of gfortran gave the right result. Of the remaining ones of gfortran, 1,030 are invalid
-programs that ffc accepts.
+ffc translates Fortran 2023 except for the parts below. The results for the test suites of gfortran and LFortran stand in
+[fortsuite](https://github.com/lazy-fortran/fortsuite).
 
 | Area | Limit |
 |---|---|
@@ -67,5 +66,5 @@ A procedure that is called and not in the program is assembly of FortOS with the
 [form of F1](f1.md#procedures-in-assembly). `make test-kernel` translates the kernel of FortOS like this. The kernel then
 builds the whole chain and itself from the seed with the same bytes as on Linux.
 
-`make test-suites` runs the collection of FortFront and, where their sources stand beside ffc, the test suites of gfortran and LFortran. `make test-suite-gcc ONLY=pdt` repeats the programs of one suite whose name or last result contains the word. `make test-programs` compares the collection of FortFront with gfortran and fails for a wrong result. `make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
+[fortsuite](https://github.com/lazy-fortran/fortsuite) runs the test suites of gfortran and LFortran and well-known projects with ffc. `make test-programs` compares the collection of FortFront with gfortran and fails for a wrong result. `make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
 by gfortran.
