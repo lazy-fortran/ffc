@@ -12,9 +12,21 @@ program command
                '$F -o main main.o -L. -lall')
   call compare('shared library', '$F -shared -o libnumbers.so numbers.o by_c.o && '// &
                '$F -o main main.o spline_module.o spline_procedure.o field.o -L. -lnumbers -Wl,-rpath,.')
-  print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran'
+  call check_warnings()
+  print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value'
 
 contains
+
+  subroutine check_warnings()                        ! of a mistake that only the whole program shows
+    character(len=:), allocatable :: start
+    start = 'cd '//trim(work)//' && mkdir -p warnings && cd warnings && F='//trim(ffc)//'; '
+    call run('warnings: does not compile', start//'for s in pair_module pair; do '// &
+             '$F -Wall -c '//trim(sources)//'/$s.f90 || exit 1; done')
+    call run('warnings: none, or the wrong place', start//'$F -Wall -o pair pair.o pair_module.o 2> messages && '// &
+             'test "$(grep -c warning: messages)" = 1 && grep -q "pair.f90:9:15: warning: .*wrong%second" messages')
+    call run('warnings: no error with -Werror', start//'! $F -Wall -Werror -o pair pair.o pair_module.o 2> messages')
+    call run('warnings: without an option', start//'$F -o pair pair.o pair_module.o 2> messages && ! test -s messages')
+  end subroutine check_warnings
 
   subroutine compare(title, link)
     character(len=*), intent(in) :: title, link

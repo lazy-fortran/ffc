@@ -24,6 +24,8 @@ program ffc
     logical :: is_complete = .false., is_incomplete = .false.   ! known answers of all_there
   end type unit_record
   type(unit_record), allocatable :: units(:)
+  integer, allocatable :: order(:)                   ! of the units in the program
+  integer :: taken
 
   type(text), allocatable :: arguments(:), inputs(:), folders(:), library_folders(:), for_linker(:)
   type(text), allocatable :: used_folders(:)        ! where the modules of this file were found
@@ -31,6 +33,7 @@ program ffc
   type(source_options) :: options
   character(len=:), allocatable :: home, output, module_folder, compiler, modules, linker
   logical :: only_compile, only_preprocess, only_check, is_shared
+  logical :: has_warnings = .false., are_errors = .false.
   integer :: place_now = 0                           ! of the file in the command whose units are read
   character(len=:), allocatable :: symbols_of_c      ! lines FILE: ... NAME of the archives, not there: not read yet
   logical :: are_foreign = .false.                   ! units read now come from the folder of modules
@@ -189,6 +192,12 @@ contains
         only_preprocess = .true.
       case ('-fsyntax-only')
         only_check = .true.
+      case ('-Wall', '-Wextra', '-Wuninitialized', '-Wmaybe-uninitialized')
+        has_warnings = .true.
+      case ('-Werror')
+        are_errors = .true.
+      case ('-w')
+        has_warnings = .false.
       case ('-cpp')
         options%is_preprocessed = .true.
       case ('-nocpp')
@@ -222,7 +231,7 @@ contains
         call append(for_linker, arguments(i)%s)
       case ('-MF', '-MT', '-MQ', '-idirafter', '-Xpreprocessor', '-Xassembler', '-arch', '-iquote')
         i = i + 1
-      case ('-imultilib', '-MD', '-MMD', '-MP', '-M', '-MM', '-pipe', '-w', '-p', '-pg', '--coverage', '-ansi', '-pedantic')
+      case ('-imultilib', '-MD', '-MMD', '-MP', '-M', '-MM', '-pipe', '-p', '-pg', '--coverage', '-ansi', '-pedantic')
       case default
         select case (a(1:2))
         case ('-o', '-I', '-J', '-D', '-U', '-L', '-l', '-x', '-B')
@@ -623,6 +632,7 @@ contains
       return
     end if
     call write_program(program_text, program_facts)
+    if (has_warnings) call warn(program_text//'.f90')
     command = 'cat '//quoted(program_text)//' '//quoted(home//'/library.x86_64')//' | '//tool('fortran_to_a2')//' > '// &
               quoted(options%work//'/a2')//' && cat '//quoted(home//'/program_start_c.a2')//' '// &
               quoted(home//'/system_call_x86_64.a2')//' '//quoted(home//'/float_state_x86_64.a2')//' '// &
@@ -638,6 +648,21 @@ contains
     call run(linker//' -o '//quoted(output)//' '//quoted(options%work//'/program.o')//rest//' -lm', status)
     if (status /= 0) stop 1
   end subroutine link
+
+  ! Mistakes that show in the whole program only, such as a value that another procedure has to give first
+  subroutine warn(own_text)
+    character(len=*), intent(in) :: own_text         ! the program without libraries that are compiled beside it
+    character(len=:), allocatable :: found
+    integer :: ignored_status                        ! mistakes were found
+    logical :: is_there
+    call run('p='//quoted(home//'/fortcheck')//'; [ -x "$p" ] || p=$(command -v fortcheck) || exit 0; "$p" '//quoted(own_text)// &
+             " 2> /dev/null | sed -n '/: error: /{s//: warning: /;N;N;p;}' > "//quoted(options%work//'/warnings'), ignored_status)
+    call read_file(options%work//'/warnings', found, is_there)
+    if (.not. is_there) return
+    if (len(found) == 0) return
+    write (error_unit, '(a)', advance='no') found
+    if (are_errors) call stop_with('warnings are errors because of -Werror')
+  end subroutine warn
 
   function all_records() result(r)
     character(len=:), allocatable :: r
@@ -724,10 +749,12 @@ contains
   subroutine write_program(name, facts)
     character(len=*), intent(in) :: name
     character(len=:), allocatable, intent(out) :: facts
-    integer :: i, unit
+    integer :: i, unit, own_unit
     logical :: has_more
     open (newunit=unit, file=name, access='stream', form='unformatted', status='replace', action='write')
     facts = ''
+    allocate (order(size(units)))
+    taken = 0
     do i = 1, size(units)
       if (units(i)%is_wanted) call take(i, unit, facts)
     end do
@@ -750,6 +777,12 @@ contains
       end do
     end do
     close (unit)
+    if (.not. has_warnings) return
+    open (newunit=own_unit, file=name//'.f90', access='stream', form='unformatted', status='replace', action='write')
+    do i = 1, taken
+      if (.not. units(order(i))%is_foreign) write (own_unit) units(order(i))%source
+    end do
+    close (own_unit)
   end subroutine write_program
 
   function is_called(i, facts) result(answer)        ! an external procedure whose name stands in the program, which has none yet
@@ -933,6 +966,8 @@ contains
     end do
     facts = facts//units(i)%facts
     write (unit) units(i)%source
+    taken = taken + 1
+    order(taken) = i
   end subroutine take
 
 end program ffc
