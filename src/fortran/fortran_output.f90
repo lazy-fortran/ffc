@@ -60,7 +60,7 @@ module fortran_output
                             write_presence, write_element_bytes, write_table, write_extension_test, store_text, &
                             store_value, store_start, store_pointer, free_box, free_name, call_final, make_constant_box, &
                                 write_box_count, write_assignment, &
-                            assign_masked, open_address, load_box_field, add_offset, copy_local, clear, fail_if, take, &
+                            assign_masked, open_address, open_value, load_box_field, add_offset, copy_local, clear, fail_if, take, &
                             convert, store_kind_of_box, prepare, prepare_all, forget, set_prepared, prepared_count, &
                             p_address, index_place, nest_record, open_nest, open_extents, open_loops, close_nest, &
                             constant_length, local_length, request_type, r_table, r_free, table_template, table_start, &
@@ -203,9 +203,7 @@ contains
   subroutine refuse_kind(type, t)
     integer, intent(in) :: type, t
     if (type <= 0 .or. t == 0) return
-    if (types(type)%kind <= 8) return
-    if (types(type)%base == b_integer .or. types(type)%base == b_real .or. types(type)%base == b_complex .or. &
-        types(type)%base == b_logical) call reject(t, 'kind not supported here')
+    if (types(type)%kind > 16) call reject(t, 'kind not supported here')
   end subroutine refuse_kind
 
   function is_transfer(kind) result(answer)
@@ -331,7 +329,7 @@ contains
         call place_arguments(s, form, .false.)
         call open_statement(statement)
         if (form == f_value) then
-          call open_address(place)
+          call open_value(place, ir_type(symbol(s)%type))
           call write_as(value, ir_type(symbol(s)%type))
           call add_plain(o_store, ir_type(symbol(s)%type))
           call close_statement(statement)
@@ -564,7 +562,7 @@ contains
     number = object(d)%place
     type = t_u64
     if (way == f_value) type = ir_type(symbol(d)%type)
-    call open_address(place)
+    call open_value(place, type)
     call add(o_parameter, t_none, 0, number)
     call add_plain(o_load, type)
     call add_plain(o_store, type)
@@ -1334,7 +1332,7 @@ contains
     integer(int64) :: place
     integer :: type, label
     type = ir_type(node(value)%type)
-    call open_address(place)
+    call open_value(place, type)
     call write_value(value)
     call add_plain(o_store, type)
     label = node(value)%next
@@ -2195,7 +2193,7 @@ contains
         type = ir_type(symbol(s)%type)
         object(s)%home = h_local
         object(s)%unit = this_unit
-        call reserve_local(8_int64, 8, object(s)%place)
+        call reserve_local(16_int64, 8, object(s)%place)
         call reserve_local(8_int64, 8, rest(k))
         call copy_local(rest(k), count(k), t_i64)
         call write_home(s)
@@ -2388,7 +2386,7 @@ contains
     call open_extents(condition, rank, nest)
     call open_mask(nest, mask)
     call open_mask(nest, rest)
-    call reserve_local(8_int64, 8, value)
+    call reserve_local(16_int64, 8, value)
     call open_loops(nest)
     call add(o_local, t_none, 0, value)
     call write_condition(condition)
@@ -2439,7 +2437,7 @@ contains
     object(s)%length = -1
     object(s)%lower = -1
     object(s)%is_box = node(selector)%rank > 0 .or. types(symbol(s)%type)%is_class .or. types(symbol(s)%type)%base == b_any
-    call reserve_local(8_int64, 8, object(s)%place)
+    call reserve_local(16_int64, 8, object(s)%place)
     if (object(s)%is_box) then
       call add(o_local, t_none, 0, object(s)%place)
       call write_box(selector, types(symbol(s)%type)%is_class)

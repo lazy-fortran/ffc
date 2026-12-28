@@ -5,7 +5,7 @@ module ir
   private
   public :: operation, code_list, open_code, add_operation, operation_count, operation_name, operation_form, type_count, type_name
   public :: type_bytes, type_is_signed, type_is_real
-  public :: t_none, t_i8, t_i16, t_i32, t_i64, t_u8, t_u16, t_u32, t_u64, t_f32, t_f64
+  public :: t_none, t_i8, t_i16, t_i32, t_i64, t_u8, t_u16, t_u32, t_u64, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128
   public :: o_procedure, o_end_procedure, o_data, o_end_data, o_zeros, o_constant, o_address, o_procedure_address, o_local, &
             o_parameter, o_load, o_store, o_assign, o_duplicate, o_discard, o_add, o_subtract, o_multiply, o_divide, &
             o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
@@ -15,9 +15,12 @@ module ir
 
   integer, parameter :: t_none = 0, t_i8 = 1, t_i16 = 2, t_i32 = 3, t_i64 = 4, t_u8 = 5, t_u16 = 6, t_u32 = 7, t_u64 = 8, &
                         t_f32 = 9, t_f64 = 10
+  ! Numbers with 16 bytes: real ones of the Fortran kinds 10 and 16, and integers. Only ir_writer knows them. On the stack
+  ! stands the address of such a number, and its operations are calls of the runtime library
+  integer, parameter :: t_x10 = 11, t_x16 = 12, t_i128 = 13, t_u128 = 17
   integer, parameter :: type_count = 10
   character(len=3), parameter :: type_name(type_count) = ['i8 ', 'i16', 'i32', 'i64', 'u8 ', 'u16', 'u32', 'u64', 'f32', 'f64']
-  integer, parameter :: type_bytes(type_count) = [1, 2, 4, 8, 1, 2, 4, 8, 4, 8]
+  integer, parameter :: type_bytes(17) = [1, 2, 4, 8, 1, 2, 4, 8, 4, 8, 16, 16, 16, 0, 0, 0, 16]
 
   type :: operation
     integer :: code
@@ -94,13 +97,13 @@ contains
   function type_is_signed(t) result(r)               ! integers
     integer, intent(in) :: t
     logical :: r
-    r = t <= t_i64
+    r = t <= t_i64 .or. t == t_i128
   end function type_is_signed
 
   function type_is_real(t) result(r)
     integer, intent(in) :: t
     logical :: r
-    r = t >= t_f32
+    r = t >= t_f32 .and. t <= t_x16
   end function type_is_real
 
 end module ir

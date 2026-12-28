@@ -2,14 +2,14 @@
 module used_procedures
   use, intrinsic :: iso_fortran_env, only: int64
   use ir, only: operation, code_list, o_procedure, o_end_procedure, o_data, o_end_data, o_address, o_procedure_address, o_call
-  use stored_library, only: mark_used_names, add_stored_data
+  use stored_library, only: mark_used_names
   implicit none
   private
   public :: leave_out_unused
 
 contains
 
-  ! Everything that can be reached from the procedure start stays, in its order, and is added from the stored library
+  ! Everything that can be reached from the procedure start stays, in its order
   subroutine leave_out_unused(code, data, names, start)
     type(code_list), intent(inout) :: code, data
     integer, intent(in) :: names, start              ! number of names, name of the first procedure
@@ -37,7 +37,6 @@ contains
     end do
     call shorten(code, is_used)
     call shorten(data, is_used)
-    call add_stored_data(data)
   end subroutine leave_out_unused
 
   subroutine list_units(list, kind, place)
