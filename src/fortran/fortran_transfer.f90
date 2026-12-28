@@ -30,7 +30,7 @@ module fortran_transfer
                         o_rewind = 8, o_flush = 9, o_wait = 10, o_length = 11
   integer, parameter :: s_unit = 1, s_format = 2, s_list = 3, s_handled = 7, s_recl = 18, s_newunit = 23, s_iomsg = 25, &
                         s_iolength = 40, specifiers = 43
-  integer, parameter :: b_parent = 12                ! in the description of a namelist
+  integer, parameter :: b_parent = 7                 ! in the description of a namelist
   integer :: word(specifiers), w_iostat, w_err, w_end, w_eor, w_nml
   integer :: n_begin, n_set_number, n_set_text, n_set_internal, n_begin_items, n_item, n_items, n_get_number, n_get_text, n_end
   integer :: n_part, n_group
@@ -182,6 +182,13 @@ contains
       child = node(child)%next
     end do
   end subroutine write_transfer_statement
+
+  function base_number(type) result(number)          ! for the library. Kind 10 has as many bytes as kind 16
+    integer, intent(in) :: type
+    integer :: number
+    number = types(type)%base
+    if (types(type)%kind == 10) number = number + 10
+  end function base_number
 
   subroutine write_number(value)
     integer, intent(in) :: value
@@ -413,7 +420,7 @@ contains
       call forget(before)
     else if (node(n)%rank > 0) then
       call write_box(n, .false.)
-      call write_number(types(node(n)%type)%base)
+      call write_number(base_number(node(n)%type))
       call add(o_call, t_none, n_items, 2_int64)
     else
       if (types(node(n)%type)%base == b_character) then
@@ -425,7 +432,7 @@ contains
       end if
       call write_reference(n)
       call add(o_constant, t_i64, 0, bytes_of(node(n)%type))
-      call write_number(types(node(n)%type)%base)
+      call write_number(base_number(node(n)%type))
       call add(o_call, t_none, n_item, 3_int64)
     end if
   end subroutine write_item
@@ -463,7 +470,7 @@ contains
     call open_address(box)
     call write_box(n, .false.)
     call add_plain(o_store, t_u64)
-    call write_part((token(node(n)%token)%value), box, types(type)%base, 1)
+    call write_part((token(node(n)%token)%value), box, base_number(type), 1)
     if (types(type)%base /= b_derived) return
     call open_address(place)
     call load_local(box, t_u64)
@@ -508,7 +515,7 @@ contains
       call add_offset(symbol(c)%place)
       call add_plain(o_store, t_u64)
       call make_constant_box(c, address, box)
-      call write_part(symbol(c)%name, box, types(symbol(c)%type)%base, level)
+      call write_part(symbol(c)%name, box, base_number(symbol(c)%type), level)
       if (types(symbol(c)%type)%base == b_derived) call write_parts(types(symbol(c)%type)%symbol, address, level + 1)
     end do
   end subroutine write_parts
@@ -559,7 +566,7 @@ contains
     call set_local(box + dimension_place(1, d_extent), t_i64, elements)
     call set_local(box + dimension_place(1, d_stride), t_i64, bytes_of(type))
     call add(o_local, t_none, 0, box)
-    call write_number(types(type)%base)
+    call write_number(base_number(type))
     call add(o_call, t_none, n_items, 2_int64)
   end subroutine write_flat_items
 

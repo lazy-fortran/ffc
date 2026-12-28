@@ -2,11 +2,23 @@
 module ir_writer
   use, intrinsic :: iso_fortran_env, only: int64
   use ir, only: code_list, operation, add_operation, o_constant, o_end_procedure, o_load, o_store, o_local, o_procedure, t_none, &
-                t_i64, o_end, o_branch, o_branch_if, o_block, o_loop, o_less_equal, o_subtract
+                t_i64, o_end, o_branch, o_branch_if, o_block, o_loop, o_less_equal, o_subtract, o_negate, o_square_root, &
+                o_equal, o_greater_equal, o_convert, o_call, o_copy_memory, o_shift_left, o_shift_right, o_if, &
+                t_i32, t_u64, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128
+  use wide_numbers, only: wide_number, unpack_short, pack_wide
   implicit none
   private
   public :: code, local_top, add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local
   public :: depth, open_block, close_block, branch, set_local, change_local, open_counted_loop, close_counted_loop, make_room
+
+  ! Names of the procedures for numbers with 16 bytes, see fortrt_wide
+  integer, parameter :: wide_names = 18
+  integer, parameter :: w_operate = 1, w_compare = 2, w_negate = 3, w_root = 4, w_from_real = 5, w_to_real = 6, &
+                        w_from_integer = 7, w_to_integer = 8, w_change_kind = 9, w_operate_long = 10, w_negate_long = 11, &
+                        w_shift_long = 12, w_compare_long = 13, w_long_from_real = 14, w_long_to_real = 15, &
+                        w_long_from_wide = 16, w_long_to_wide = 17, w_long_from_integer = 18
+  integer :: wide_name(wide_names)
+  public :: wide_name
 
   type(code_list) :: code                            ! of the present unit
   integer(int64) :: local_top, local_most            ! bytes of local memory in use, and the most so far
@@ -15,16 +27,163 @@ module ir_writer
 
 contains
 
-  subroutine add(operation, type, a, n)
+  recursive subroutine add(operation, type, a, n)
     integer, intent(in) :: operation, type, a
     integer(int64), intent(in) :: n
-    call add_operation(code, operation, type, a, n)
+    if (type > t_f64 .or. (operation == o_convert .and. a > t_f64)) then
+      call add_wide(operation, type, a, n)
+    else
+      call add_operation(code, operation, type, a, n)
+    end if
   end subroutine add
 
-  subroutine add_plain(operation, type)
+  recursive subroutine add_plain(operation, type)
     integer, intent(in) :: operation, type
-    call add_operation(code, operation, type, 0, 0_int64)
+    call add(operation, type, 0, 0_int64)
   end subroutine add_plain
+
+  ! ------ Numbers with 16 bytes. The stack has their addresses, and each operation writes its result to a new place
+
+  recursive subroutine add_wide(operation, type, a, n)
+    integer, intent(in) :: operation, type, a
+    integer(int64), intent(in) :: n
+    integer(int64) :: place
+    if (operation == o_load) return                  ! nobody changes the number before the operation that uses it
+    if (operation == o_if) then
+      call add_operation(code, o_if, t_u64, a, n)
+    else if (operation == o_store) then
+      call add_operation(code, o_constant, t_u64, 0, 16_int64)
+      call add_operation(code, o_copy_memory, t_none, 0, 0_int64)
+    else if (operation == o_constant) then
+      call push_wide_constant(type, n)
+    else if (operation == o_convert) then
+      call convert_wide(a, type)
+    else if (operation >= o_equal .and. operation <= o_greater_equal) then
+      if (type < t_i128) call push_number(kind_of(type))
+      call push_number(operation)
+      if (type < t_i128) call call_wide(w_compare, t_i32, 4)
+      if (type >= t_i128) call call_wide(w_compare_long, t_i32, 3)
+    else
+      call push_new_place(place)
+      if (operation == o_shift_left .or. operation == o_shift_right) then
+        if (type == t_i128) call push_number(1)
+        if (type == t_u128) call push_number(0)
+        call push_number(operation)
+        call call_wide(w_shift_long, t_none, 5)
+      else if (operation == o_negate) then
+        if (type < t_i128) call push_number(kind_of(type))
+        if (type < t_i128) call call_wide(w_negate, t_none, 3)
+        if (type >= t_i128) call call_wide(w_negate_long, t_none, 2)
+      else if (operation == o_square_root) then
+        call push_number(kind_of(type))
+        call call_wide(w_root, t_none, 3)
+      else if (type < t_i128) then
+        call push_number(kind_of(type))
+        call push_number(operation)
+        call call_wide(w_operate, t_none, 5)
+      else
+        call push_number(operation)
+        call call_wide(w_operate_long, t_none, 4)
+      end if
+      call add_operation(code, o_local, t_none, 0, place)
+    end if
+  end subroutine add_wide
+
+  function kind_of(type) result(kind)
+    integer, intent(in) :: type
+    integer :: kind
+    kind = 16
+    if (type == t_x10) kind = 10
+    if (type == t_f64) kind = 8
+    if (type == t_f32) kind = 4
+  end function kind_of
+
+  subroutine push_number(n)
+    integer, intent(in) :: n
+    call add_operation(code, o_constant, t_i32, 0, int(n, int64))
+  end subroutine push_number
+
+  subroutine push_new_place(place)
+    integer(int64), intent(out) :: place
+    call reserve_local(16_int64, 8, place)
+    call add_operation(code, o_local, t_none, 0, place)
+  end subroutine push_new_place
+
+  subroutine call_wide(which, type, count)
+    integer, intent(in) :: which, type, count
+    call add_operation(code, o_call, type, wide_name(which), int(count, int64))
+  end subroutine call_wide
+
+  recursive subroutine push_wide_constant(type, n)             ! n: an integer, or the bits of a real number of kind 8
+    integer, intent(in) :: type
+    integer(int64), intent(in) :: n
+    type(wide_number) :: x
+    integer(int64) :: first, second, place
+    first = n
+    second = 0
+    if (n < 0) second = -1
+    if (type < t_i128) then
+      call unpack_short(8, n, x)
+      call pack_wide(kind_of(type), x, first, second)
+    end if
+    call reserve_local(16_int64, 8, place)
+    call set_local(place, t_i64, first)
+    call set_local(place + 8, t_i64, second)
+    call add_operation(code, o_local, t_none, 0, place)
+  end subroutine push_wide_constant
+
+  recursive subroutine convert_wide(from, to)
+    integer, intent(in) :: from, to
+    integer(int64) :: place
+    if (to == t_i128 .and. from == t_u128 .or. to == t_u128 .and. from == t_i128) return
+    if (to >= t_i128 .and. from >= t_x10) then
+      call push_new_place(place)
+      call push_number(kind_of(from))
+      call call_wide(w_long_from_wide, t_none, 3)
+    else if (to >= t_i128 .and. from >= t_f32) then
+      if (from == t_f32) call add_operation(code, o_convert, t_f64, from, 0_int64)
+      call push_new_place(place)
+      call call_wide(w_long_from_real, t_none, 2)
+    else if (to >= t_i128) then
+      if (from /= t_i64) call add_operation(code, o_convert, t_i64, from, 0_int64)
+      call push_new_place(place)
+      call call_wide(w_long_from_integer, t_none, 2)
+    else if (to >= t_x10 .and. from >= t_i128) then
+      call push_new_place(place)
+      call push_number(kind_of(to))
+      call call_wide(w_long_to_wide, t_none, 3)
+    else if (to >= t_x10 .and. from >= t_x10) then
+      call push_new_place(place)
+      call push_number(kind_of(to))
+      call push_number(kind_of(from))
+      call call_wide(w_change_kind, t_none, 4)
+    else if (to >= t_x10) then
+      if (from == t_f32) call add_operation(code, o_convert, t_f64, from, 0_int64)
+      if (from < t_f32 .and. from /= t_i64) call add_operation(code, o_convert, t_i64, from, 0_int64)
+      call push_new_place(place)
+      call push_number(kind_of(to))
+      if (from >= t_f32) call call_wide(w_from_real, t_none, 3)
+      if (from < t_f32) call call_wide(w_from_integer, t_none, 3)
+    else if (to >= t_f32) then
+      call push_new_place(place)
+      call push_number(kind_of(to))
+      if (from < t_i128) call push_number(kind_of(from))
+      if (from < t_i128) call call_wide(w_to_real, t_none, 4)
+      if (from >= t_i128) call call_wide(w_long_to_real, t_none, 3)
+      call load_local(place, to)
+      return
+    else
+      if (from >= t_i128) then                       ! the lower bytes
+        call add_operation(code, o_load, t_i64, 0, 0_int64)
+      else
+        call push_number(kind_of(from))
+        call call_wide(w_to_integer, t_i64, 2)
+      end if
+      if (to /= t_i64) call add_operation(code, o_convert, to, t_i64, 0_int64)
+      return
+    end if
+    call add_operation(code, o_local, t_none, 0, place)
+  end subroutine convert_wide
 
   subroutine open_procedure(name)
     integer, intent(in) :: name
@@ -49,7 +208,7 @@ contains
     local_most = max(local_most, local_top)
   end subroutine reserve_local
 
-  subroutine load_local(offset, type)
+  recursive subroutine load_local(offset, type)
     integer(int64), intent(in) :: offset
     integer, intent(in) :: type
     call add(o_local, t_none, 0, offset)
@@ -83,7 +242,7 @@ contains
     if (.not. is_conditional) call add(o_branch, t_none, 0, int(depth - target, int64))
   end subroutine branch
 
-  subroutine set_local(place, type, n)
+  recursive subroutine set_local(place, type, n)
     integer(int64), intent(in) :: place, n
     integer, intent(in) :: type
     call add(o_local, t_none, 0, place)

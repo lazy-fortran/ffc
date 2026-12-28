@@ -15,20 +15,21 @@ module fortran_layout
   use expressions, only: op_subtract, op_power, op_join
   use rule_numbers, only: r_explicit_shape_spec, r_language_binding_spec
   use symbols, only: symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, b_logical, b_character, &
-               b_derived, b_real, &
+               b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
                      s_component, s_program, s_generic, intent_in, a_explicit, a_assumed_size, is_procedure_kind
-  use constant_values, only: find_value, get_character
+  use constant_values, only: find_value, get_character, get_long_bits
   use expression_types, only: list_components
   use real_numbers, only: read_decimal, real_of_integer, real_to_single
-  use ir, only: t_i8, t_i16, t_i32, t_i64, t_f32, t_f64, o_address, o_procedure_address
+  use wide_numbers, only: wide_number, unpack_short, pack_wide, read_wide, number_of_integer, integer_of_number
+  use ir, only: t_i8, t_i16, t_i32, t_i64, t_f32, t_f64, t_x10, t_x16, t_i128, o_address, o_procedure_address
   use data_image, only: open_image, put_byte_in_image, put_address_in_image, write_image
   implicit none
   private
-  public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_internal, &
+  public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_wide, is_internal, &
             passing_of, result_form, parameter_count, has_allocatable, needs_free, final_of, has_start, needs_start_code, &
                 has_simple_start, has_given_length, write_start, &
-                write_literal, write_message, &
+                write_literal, write_long_pattern, is_long_pattern, write_message, &
             write_format, write_spelling, new_name, name_of_text, find_plain_real, &
             find_bounds_of, put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
@@ -118,6 +119,8 @@ contains
     if (types(type)%base == b_real .or. types(type)%base == b_complex) then
       t = t_f64
       if (types(type)%kind == 4) t = t_f32
+      if (types(type)%kind == 10) t = t_x10
+      if (types(type)%kind == 16) t = t_x16
       return
     end if
     select case (types(type)%kind)
@@ -130,6 +133,7 @@ contains
     case default
       t = t_i64
     end select
+    if (types(type)%kind == 16 .and. types(type)%base == b_integer) t = t_i128
   end function ir_type
 
   function is_value_type(type) result(answer)        ! one register holds a value
@@ -137,6 +141,19 @@ contains
     logical :: answer
     answer = types(type)%base == b_integer .or. types(type)%base == b_logical .or. types(type)%base == b_real
   end function is_value_type
+
+  function is_wide(type) result(answer)              ! a number with 16 bytes, which has no place in a register
+    integer, intent(in) :: type
+    logical :: answer
+    answer = types(type)%kind > 8 .and. (types(type)%base == b_integer .or. types(type)%base == b_real)
+  end function is_wide
+
+  function bytes_of_kind(kind) result(bytes)
+    integer, intent(in) :: kind
+    integer :: bytes
+    bytes = kind
+    if (kind == 10) bytes = 16
+  end function bytes_of_kind
 
   function bytes_of(type) result(bytes)              ! of one value. -1 and below: a text whose length is not constant
     integer, intent(in) :: type
@@ -148,11 +165,11 @@ contains
     case (b_derived)
       bytes = symbol(types(type)%symbol)%place
     case (b_complex)
-      bytes = 2*types(type)%kind
+      bytes = 2*bytes_of_kind(types(type)%kind)
     case (b_any, b_nothing)
       bytes = 0
     case default
-      bytes = types(type)%kind
+      bytes = bytes_of_kind(types(type)%kind)
     end select
   end function bytes_of
 
@@ -163,6 +180,7 @@ contains
     if (types(type)%base == b_derived .and. .not. types(type)%is_class) alignment = int(symbol(types(type)%symbol)%lower)
     if (types(type)%base == b_character) alignment = 1
     if (is_value_type(type) .or. types(type)%base == b_complex) alignment = min(types(type)%kind, 8)
+    if (types(type)%kind > 8 .and. types(type)%base /= b_derived .and. types(type)%base /= b_character) alignment = 16
   end function alignment_of
 
   function box_bytes(rank, is_class) result(bytes)
@@ -310,7 +328,7 @@ contains
       form = f_box
     else if (is_text(s)) then
       form = f_text
-    else if (is_value_type(symbol(s)%type) .and. .not. symbol(s)%is_optional) then
+    else if (is_value_type(symbol(s)%type) .and. .not. is_wide(symbol(s)%type) .and. .not. symbol(s)%is_optional) then
       if (symbol(s)%is_value) form = f_value
       if (is_known .and. symbol(s)%intent == intent_in .and. .not. symbol(s)%is_target) form = f_value
     end if
@@ -345,7 +363,7 @@ contains
     end if
     if (types(symbol(s)%type)%base == b_character) return
     form = f_address
-    if (is_value_type(symbol(s)%type)) form = f_value
+    if (is_value_type(symbol(s)%type) .and. .not. is_wide(symbol(s)%type)) form = f_value
   end function result_form
 
   function is_internal(s) result(answer)             ! a procedure within another one, whose variables it can use
@@ -1205,8 +1223,14 @@ contains
     integer, intent(in) :: place, type, n
     logical, intent(inout) :: is_complete
     integer(int64) :: value
+    type(wide_number) :: x
+    integer(int64) :: high
     logical :: is_known
     integer :: i, at
+    if (is_long_pattern(n) .and. bytes_of(type) == 16) then
+      call put_pattern(place, n)
+      return
+    end if
     select case (types(type)%base)
     case (b_character)
       at = 0
@@ -1215,21 +1239,85 @@ contains
         call put_byte_in_image(place + i, 32)
       end do
     case (b_real)
-      call find_real(n, types(type)%kind, value)
-      call put_number(place, types(type)%kind, value)
+      call put_real(place, types(type)%kind, n)
     case (b_complex)
-      call find_real(node(n)%child, types(type)%kind, value)
-      call put_number(place, types(type)%kind, value)
-      call find_real(node(node(n)%child)%next, types(type)%kind, value)
-      call put_number(place + types(type)%kind, types(type)%kind, value)
+      call put_real(place, types(type)%kind, node(n)%child)
+      call put_real(place + bytes_of_kind(types(type)%kind), types(type)%kind, node(node(n)%child)%next)
     case (b_derived)
       call put_structure(place, structure_of(n), is_complete)
     case default
       call find_value(n, value, is_known)
+      high = ishft(value, -63)*(-1)
+      if (.not. is_known .and. types(type)%kind == 16 .and. node(n)%kind == e_literal) then
+        call read_digits(n, x)
+        call integer_of_number(x, high, value)
+        is_known = .true.
+      end if
       if (.not. is_known) call reject(node(n)%token, 'has to be constant')
-      call put_number(place, types(type)%kind, value)
+      call put_number(place, min(types(type)%kind, 8), value)
+      if (types(type)%kind == 16) call put_number(place + 8, 8, high)
     end select
   end subroutine put_value
+
+  subroutine put_pattern(place, n)
+    integer, intent(in) :: place, n
+    integer(int64) :: high, low
+    call get_long_bits(node(n)%token, high, low)
+    call put_number(place, 8, low)
+    call put_number(place + 8, 8, high)
+  end subroutine put_pattern
+
+  function is_long_pattern(n) result(answer)         ! z'ff'
+    integer, intent(in) :: n
+    logical :: answer
+    answer = node(n)%kind == e_literal .and. types(node(n)%type)%base == b_typeless
+  end function is_long_pattern
+
+  recursive subroutine put_real(place, kind, n)
+    integer, intent(in) :: place, kind, n
+    integer(int64) :: first, second
+    type(wide_number) :: x
+    if (kind <= 8) then
+      call find_real(n, kind, first)
+      call put_number(place, kind, first)
+    else
+      call find_wide(n, x)
+      call pack_wide(kind, x, first, second)
+      call put_number(place, 8, first)
+      call put_number(place + 8, 8, second)
+    end if
+  end subroutine put_real
+
+  recursive subroutine find_wide(n, x)               ! the same as find_real with all digits
+    integer, intent(in) :: n
+    type(wide_number), intent(out) :: x
+    integer(int64) :: value
+    logical :: is_known
+    if (node(n)%kind == e_unary .or. node(n)%kind == e_parentheses) then
+      call find_wide(node(n)%child, x)
+      if (node(n)%kind == e_unary .and. node(n)%symbol == op_subtract) x%is_negative = .not. x%is_negative
+    else if (types(node(n)%type)%base == b_integer) then
+      call find_value(n, value, is_known)
+      call number_of_integer(ishft(value, -63)*(-1), value, x)
+    else if (node(n)%kind == e_binary) then
+      call find_wide(node(n)%child, x)
+      call find_value(node(node(n)%child)%next, value, is_known)
+      x%exponent = x%exponent*int(value)
+    else if (types(node(n)%type)%kind > 8) then
+      call read_digits(n, x)
+    else
+      call find_real(n, types(node(n)%type)%kind, value)
+      call unpack_short(types(node(n)%type)%kind, value, x)
+    end if
+  end subroutine find_wide
+
+  subroutine read_digits(n, x)                       ! of a literal number
+    integer, intent(in) :: n
+    type(wide_number), intent(out) :: x
+    integer :: behind, first
+    first = token(node(n)%token)%place
+    call read_wide(source_text%c, first, first + token(node(n)%token)%length - 1, x, behind)
+  end subroutine read_digits
 
   subroutine put_number(place, count, value)
     integer, intent(in) :: place, count
@@ -1250,6 +1338,15 @@ contains
     call put_value(0, node(n)%type, n, is_complete)
     call write_image(name, bytes_of(node(n)%type), alignment_of(node(n)%type))
   end subroutine write_literal
+
+  subroutine write_long_pattern(n, name)             ! a pattern of 128 bits
+    integer, intent(in) :: n
+    integer, intent(out) :: name
+    call new_name(name)
+    call open_image()
+    call put_pattern(0, n)
+    call write_image(name, 16_int64, 8)
+  end subroutine write_long_pattern
 
   subroutine write_message(text, name)               ! data with a text of the compiler
     character(len=*), intent(in) :: text

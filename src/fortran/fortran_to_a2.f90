@@ -8,7 +8,7 @@ program fortran_to_a2
   use ir_writer, only: code
   use data_image, only: constants, open_data
   use a2_output, only: open_a2, place_empty_data, write_a2, close_a2, a2_text
-  use stored_library, only: open_stored_library, read_stored_library, add_stored_procedures
+  use stored_library, only: add_stored_data, open_stored_library, read_stored_library, add_stored_procedures
   use fortran_values, only: open_values
   use assembly_calls, only: write_assembly_calls
   use fortran_output, only: write_program
@@ -26,7 +26,8 @@ program fortran_to_a2
   call open_data()
   call open_a2()
   call write_program(1)
-  call place_empty_data(constants, spelling)
+  call place_empty_data(constants, spelling)         ! not those of the library, whose text is already written
+  call add_stored_data(constants)
   call write_a2(code, spelling)
   call add_stored_procedures(a2_text)
   call write_assembly_calls(a2_text)

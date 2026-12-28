@@ -15,6 +15,12 @@ fortrt_ieee.f90
 fortrt_complex.f90
 fortrt_powers_of_ten.f90
 fortrt_number.f90
+fortrt_wide_numbers.f90
+fortrt_wide.f90
+fortrt_wide_functions.f90
+fortrt_wide_complex.f90
+fortrt_wide_bits.f90
+fortrt_wide_ieee.f90
 fortrt_edit.f90
 fortrt_system.f90
 fortrt_units.f90
