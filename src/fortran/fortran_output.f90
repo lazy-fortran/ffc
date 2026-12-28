@@ -4,6 +4,7 @@ module fortran_output
   use fortran_tokens, only: spelling, token, statement, statement_of, k_integer
   use names, only: enter_text
   use messages, only: reject, is_linked, is_extended
+  use fortran_values, only: n_rank_or_star
   use fortran_values, only: may_be_missing, may_be_empty, write_own_box
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_parentheses, e_member, &
                e_images, e_named, e_constructor, new_node
@@ -41,6 +42,7 @@ module fortran_output
                           r_lower_bound, r_stmt_function_stmt, r_specification_part, &
                               r_assumed_implied_spec, &
                           r_equivalence_stmt
+  use ir, only: t_i8
   use ir, only: o_end, o_procedure_address, t_none, t_i32, t_i64, t_u8, t_u64, o_data, o_end_data, o_zeros, o_constant, &
                o_address, o_local, &
                 o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, o_xor, o_equal, &
@@ -53,7 +55,10 @@ module fortran_output
   use data_image, only: constants, open_image, write_image
   use shared_storage, only: find_groups
   use assembly_calls, only: open_assembly_calls, note_procedure
+  use c_data, only: find_c_data, data_name, data_count
+  use c_calls, only: wanted_name, wanted, given_name, given
   use c_calls, only: open_c_calls, take_functions_of_c, note_export, note_pointer, exported, exports, is_called_by_c
+  use fortran_layout, only: lower_is_one
   use fortran_layout, only: takes_addresses, c_name, is_kind_list, is_wide, write_message, lay_out_types, name_symbols, &
                open_objects, &
                bytes_of, ir_type, &
@@ -61,7 +66,7 @@ module fortran_output
                             parameter_count, passing_of, result_form, is_internal, needs_free, final_of, has_start, &
                             write_start, put_variable, storage, group, groups, group_limit, box_bytes, dimension_place, &
                                 is_text, closure_bytes, d_address, d_length, &
-                            d_rank, d_lower, d_extent, d_stride, object, h_none, h_data, h_local, h_value, h_parameter, &
+                            d_lower, d_extent, d_stride, object, h_none, h_data, h_local, h_value, h_parameter, &
                             h_indirect, f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   use fortran_values, only: statement_record, open_statement, close_statement, begin_unit, this_unit, link_place, &
                             write_value, write_as, write_condition, write_address, write_text, is_one_character, &
@@ -168,8 +173,12 @@ contains
     if (.not. is_library .and. .not. has_main) call write_library_start(program)
     call write_requests()
     if (is_library) return
-    if (is_linked) call take_functions_of_c()
-    call leave_out_unused(code, constants, spelling%count, n_start, exported, exports)
+    data_count = 0
+    if (is_linked) then
+      call take_functions_of_c()
+      call find_c_data(wanted_name, wanted, given_name, given)
+    end if
+    call leave_out_unused(code, constants, spelling%count, n_start, exported, exports, data_name, data_count)
     call add_operation(constants, o_data, t_none, n_memory, 8_int64)       ! for library/memory.a2
     call add_operation(constants, o_zeros, t_none, 0, 1280_int64)      ! and behind 512 bytes for thread_memory
     call add_operation(constants, o_end_data, t_none, 0, 0_int64)
@@ -963,7 +972,7 @@ contains
       call write_home(r)
       call add_plain(o_store, t_u64)
       call store_text_bytes(r, from)
-      call store_kind_of_box(from, rank)
+      call store_kind_of_box(from, rank, (symbol(r)%type))
       if (rank > 0) call store_declared_bounds(r, from)
       do k = 1, rank                                 ! the first index of a value is 1
         call set_local(from + dimension_place(k, d_lower), t_i64, 1_int64)
@@ -1102,7 +1111,7 @@ contains
     else
       call set_local(box + d_length, t_i64, max(bytes_of(symbol(s)%type), 0_int64))
     end if
-    call store_kind_of_box(box, symbol(s)%rank)
+    call store_kind_of_box(box, symbol(s)%rank, (symbol(s)%type))
   end subroutine open_new_box
 
   subroutine free_variables(place)                   ! what the variables of a scope have
@@ -3119,7 +3128,7 @@ contains
   ! Guards in the order of their choice: type is, then class is with the type that extends most others, then default
   recursive subroutine write_type_selection(n)
     integer, intent(in) :: n
-    integer :: stmt, selector, guard, first_guard, best, level, highest, default, label, first_new
+    integer :: stmt, selector, guard, first_guard, best, level, highest, default, label, first_new, s
     integer(int64) :: box
     type(statement_record) :: around
     call open_statement(around)
@@ -3173,6 +3182,9 @@ contains
         label = label + 1
         call add(o_label, t_none, label, 0_int64)
         call name_guarded(node(guard)%symbol, box, is_default(guard), selector)
+        s = node(guard)%symbol
+        if (node(guard)%kind == r_select_rank_case_stmt .and. symbol(s)%rank > 0 .and. .not. symbol(s)%is_allocatable .and. &
+            .not. symbol(s)%is_pointer) object(s)%lower = lower_is_one
       else if (node(guard)%kind == r_block) then
         call write_statements(guard)
       end if
@@ -3252,10 +3264,12 @@ contains
   subroutine compare_rank(guard, box, label)
     integer, intent(in) :: guard, label
     integer(int64), intent(in) :: box
-    if (symbol(node(guard)%symbol)%shape == a_assumed_size) return         ! never here
+    integer :: rank
+    rank = symbol(node(guard)%symbol)%rank
+    if (symbol(node(guard)%symbol)%shape == a_assumed_size) rank = -1
     call load_local(box, t_u64)
-    call load_box_field(d_rank, t_i32)
-    call add_number(o_equal, t_i32, int(symbol(node(guard)%symbol)%rank, int64))
+    call add(o_call, t_i32, n_rank_or_star, 1_int64)
+    call add_number(o_equal, t_i32, int(rank, int64))
     call open_block(o_if)
     call add(o_jump, t_none, label, 0_int64)
     call close_block()

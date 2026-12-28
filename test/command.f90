@@ -16,9 +16,13 @@ program command
   call check_errors()
   call check_kinds()
   call check_calls_from_c()
+  call check_with_c('data_for_c')
+  call check_with_c('data_of_c')
+  call check_with_c('descriptors')
+  call check_with_c('callbacks')
   print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value, '// &
     'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &
-    'C calls procedures without bind(c)'
+    'C calls procedures without bind(c), and shares variables, descriptors and callbacks with Fortran'
 
 contains
 
@@ -60,6 +64,16 @@ contains
     call run('called by C: archive', start//'${F%gfortran}gcc -o from_c calls_fortran.o libcalled.a && ./from_c')
     call run('called by C: shared library', start//'cc -o from_c calls_fortran.o -L. -lcalled -Wl,-rpath,. && ./from_c')
   end subroutine check_calls_from_c
+
+  subroutine check_with_c(name)                      ! both print, so the order of the lines depends on their buffers
+    character(len=*), intent(in) :: name
+    character(len=:), allocatable :: command
+    command = ' -w -J. -o with_c '//trim(sources)//'/with_c/'//name//'.f90 '//trim(sources)//'/with_c/'//name// &
+              '_c.c && ./with_c > lines && sort lines > '//name//'.'
+    call run(name//': gfortran', 'cd '//trim(work)//' && gfortran'//command//'expected 2> /dev/null')
+    call run(name//': ffc', 'cd '//trim(work)//' && '//trim(ffc)//command//'output')
+    call run(name//': other output than with gfortran', 'cd '//trim(work)//' && diff '//name//'.expected '//name//'.output')
+  end subroutine check_with_c
 
   subroutine compare(title, link)
     character(len=*), intent(in) :: title, link

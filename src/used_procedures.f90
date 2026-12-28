@@ -13,10 +13,11 @@ module used_procedures
 contains
 
   ! Everything that can be reached from the procedure start stays, in its order
-  subroutine leave_out_unused(code, data, names, start, exported, exports)
+  subroutine leave_out_unused(code, data, names, start, exported, exports, data_name, data_count)
     type(code_list), intent(inout) :: code, data
     integer, intent(in) :: names, start              ! number of names, name of the first procedure
     integer, intent(in) :: exported(:), exports      ! others that stay
+    integer, intent(in) :: data_name(:), data_count
     integer, allocatable :: in_code(:), in_data(:)   ! operation that begins the procedure or data with a name, 0: none
     integer, allocatable :: waiting(:)
     logical, allocatable :: is_used(:)
@@ -42,6 +43,12 @@ contains
       is_used(exported(i)) = .true.
       count = count + 1
       waiting(count) = exported(i)
+    end do
+    do i = 1, data_count
+      if (is_used(data_name(i))) cycle
+      is_used(data_name(i)) = .true.
+      count = count + 1
+      waiting(count) = data_name(i)
     end do
     call follow(code, data, in_code, in_data, is_used, waiting, count)
     call shorten(code, is_used)

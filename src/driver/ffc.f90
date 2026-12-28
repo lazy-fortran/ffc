@@ -38,6 +38,7 @@ program ffc
   logical :: has_warnings = .false., are_errors = .false.
   integer :: place_now = 0                           ! of the file in the command whose units are read
   character(len=:), allocatable :: files_of_c        ! quoted, that perhaps call the program
+  character(len=:), allocatable :: data_of_c         ! names of variables that they define, each with a comma
   character(len=:), allocatable :: missing_in_c      ! names that they do not have, in lines, without the _ at the end
   character(len=:), allocatable :: symbols_of_c      ! lines FILE: ... NAME of the archives, not there: not read yet
   logical :: are_foreign = .false.                   ! units read now come from the folder of modules
@@ -352,7 +353,7 @@ contains
     character(len=*), intent(in) :: name
     character(len=:), allocatable :: source, facts, object
     if (.not. is_fortran_name(name)) then
-      call compile_with_c(name)
+      call compile_with_c(name, output)
       return
     end if
     call translate(name, source, facts)
@@ -397,15 +398,16 @@ contains
     s = name(:at - 1)
   end function without_ending
 
-  subroutine compile_with_c(name)
-    character(len=*), intent(in) :: name
+  subroutine compile_with_c(name, object)            ! object can be empty
+    character(len=*), intent(in) :: name, object
     character(len=:), allocatable :: command
     integer :: i, status
     command = 'cc -c'
     do i = 1, size(arguments)
-      if (index(arguments(i)%s, '-I') == 1 .or. index(arguments(i)%s, '-D') == 1) command = command//' '//quoted(arguments(i)%s)
+      if (index(arguments(i)%s, '-I') == 1 .or. index(arguments(i)%s, '-D') == 1 .or. index(arguments(i)%s, '-O') == 1 .or. &
+          arguments(i)%s == '-fPIC' .or. arguments(i)%s == '-fopenmp') command = command//' '//quoted(arguments(i)%s)
     end do
-    if (output /= '') command = command//' -o '//quoted(output)
+    if (object /= '') command = command//' -o '//quoted(object)
     call run(command//' '//quoted(name), status)
     if (status /= 0) stop 1, quiet=.true.
   end subroutine compile_with_c
@@ -658,8 +660,19 @@ contains
 
   ! ------ The program
 
+  function is_source_of_c(name) result(answer)
+    character(len=*), intent(in) :: name
+    logical :: answer
+    select case (ending_of(name))
+    case ('c', 'cc', 'cpp', 'cxx', 'C', 's', 'S')
+      answer = .true.
+    case default
+      answer = .false.
+    end select
+  end function is_source_of_c
+
   subroutine link()
-    character(len=:), allocatable :: source, facts, rest, command, program_text, name, program_facts, file
+    character(len=:), allocatable :: source, facts, rest, command, program_text, name, program_facts, file, object
     type(text), allocatable :: found(:)
     logical :: is_archive
     integer :: i, status
@@ -674,6 +687,11 @@ contains
           call translate(name, source, facts)
           call add_unit(name, facts, source, .true.)
           cycle
+        end if
+        if (is_source_of_c(name)) then               ! its names are needed before the program is translated
+          object = options%work//'/'//without_ending(base_of(name))//number_text(i)//'.o'
+          call compile_with_c(name, object)
+          name = object
         end if
         call sources_in(name, found, is_archive)
         call add_units(found, .not. is_archive)
@@ -699,8 +717,9 @@ contains
       return
     end if
     call write_program(program_text, program_facts)
-    name = exported_names(program_facts)
+    name = exported_names()
     if (name /= '') name = ' exports('//name//')'
+    if (data_of_c /= '') name = name//' data('//data_of_c(:len(data_of_c) - 1)//')'
     call write_file(options%work//'/first_line', '!$fo language(gnu) links(c)'//name//end_of_line)
     if (has_warnings) call warn(program_text//'.f90')
     command = 'cat '//quoted(options%work//'/first_line')//' '//quoted(program_text)//' '// &
@@ -766,29 +785,38 @@ contains
     integer :: status
     logical :: is_there
     missing_in_c = end_of_line
+    data_of_c = ''
     if (files_of_c == '') return
     call run("for f in"//files_of_c//"; do case $f in *.so*) o=-D;; *) o=;; esac; nm -u $o ""$f""; done "// &
-             "2> /dev/null | sed -n 's/^ *U \([a-z0-9_]*\)_$/\1/p' | sort -u > "//quoted(options%work//'/missing'), status)
+             "2> /dev/null | sed -n 's/^ *U \([a-z0-9_]*\)_$/\1/p; s/^ *U \(__BLNK_\)_$/\1/p; s/^ *U CFI_.*/CFI_/p' | "// &
+             "sort -u > "//quoted(options%work//'/missing'), status)
     call read_file(options%work//'/missing', missing_in_c, is_there)
     if (.not. is_there) missing_in_c = ''
     missing_in_c = end_of_line//missing_in_c
+    call run("for f in"//files_of_c//"; do case $f in *.so*) o=-D;; *) o=;; esac; nm --defined-only $o ""$f""; done "// &
+             "2> /dev/null | sed -n 's/^[0-9a-f]* [BCDGRSV] \([A-Za-z0-9_]*\)$/\1/p' | sort -u | "// &
+             "tr '\n' ',' > "//quoted(options%work//'/data'), status)
+    call read_file(options%work//'/data', data_of_c, is_there)
+    if (.not. is_there) data_of_c = ''
   end subroutine find_missing_names
 
-  function exported_names(facts) result(names)       ! the procedures of the program that C calls, for its first line
-    character(len=*), intent(in) :: facts
+  subroutine add_descriptors()                       ! the functions of ISO_Fortran_binding.h
+    character(len=:), allocatable :: source, facts, interfaces
+    call read_source(home//'/descriptors.f90', options, source)
+    call describe(source, facts, interfaces)
+    call add_unit(home//'/descriptors.f90', facts, source, .true.)
+  end subroutine add_descriptors
+
+  function exported_names() result(names)            ! that C uses, with _ at the end: perhaps of procedures and common blocks
     character(len=:), allocatable :: names
-    integer :: at, first, last
+    integer :: i
     names = '*'
     if (is_shared) return
-    names = ''
-    if (len(missing_in_c) <= 1 .or. len(facts) == 0) return
-    at = 1
-    do while (at > 0)
-      call next_line(facts, at, first, last)
-      if (index(facts(first:last), 'procedure ') /= 1) cycle
-      if (index(missing_in_c, end_of_line//facts(first + 10:last)//end_of_line) > 0) names = names//','//facts(first + 10:last)
+    names = missing_in_c
+    do i = 1, len(names)
+      if (names(i:i) == end_of_line) names(i:i) = ','
     end do
-    if (names /= '') names = names(2:)
+    if (len(names) > 0) names = names(2:len(names) - 1)
   end function exported_names
 
   subroutine add_units(found, is_wanted)
@@ -855,6 +883,7 @@ contains
     open (newunit=unit, file=name, access='stream', form='unformatted', status='replace', action='write')
     facts = ''
     call find_missing_names()
+    if (index(missing_in_c, end_of_line//'CFI_'//end_of_line) > 0) call add_descriptors()
     allocate (order(size(units)))
     taken = 0
     do i = 1, size(units)
