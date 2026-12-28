@@ -48,7 +48,8 @@ main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
 
 ## Differences from gfortran
 
-- A program runs in one thread. Lines with `!$` are active, but directives of OpenMP and OpenACC are comments.
+- With `-fopenmp` a program has threads, but a task runs at once in the thread that meets it and `target` runs on the host. Without it a
+  program runs in one thread. Directives of OpenACC are comments.
 - The code is not optimised. In the plasma codes tried it takes 10 to 20 times as long as that of `gfortran -O3`.
 - Errors in the types of a file are found when it is compiled, those between files when they are linked.
 - `sin`, `exp`, `x**n` and other elementary functions have the bits of gfortran, because they come from the C library, or multiply in

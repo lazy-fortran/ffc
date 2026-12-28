@@ -77,7 +77,7 @@ contains
     do i = 1, size(known)
       command = command//' -D'//quoted(trim(known(i)))
     end do
-    if (options%has_openmp) command = command//' -D_OPENMP=201511'
+    if (options%has_openmp) command = command//' -D_OPENMP=202111'
     if (allocated(options%defines)) then
       do i = 1, size(options%defines)
         command = command//' '//quoted(options%defines(i)%s)

@@ -4,7 +4,7 @@ module fortran_types
   use, intrinsic :: iso_fortran_env, only: int64
   use messages, only: reject
   use symbols, only: symbol, types, scope, entry, b_derived, b_any, s_component
-  use references, only: find_component, interface_of
+  use references, only: find_replacement, interface_of
   use ir, only: t_i8
   use ir, only: t_none, t_i64, t_u64, o_data, o_end_data, o_constant, o_address, o_procedure_address, o_parameter, &
                 o_load, o_store, o_add, o_multiply, o_not_equal, o_call, o_return, o_if, o_copy_memory, add_operation, t_i32, &
@@ -124,8 +124,8 @@ contains
       do while (e > 0)
         s = entry(e)%symbol
         if (is_new_binding(t, s)) then
-          if (binding_number(t, symbol(s)%name) == number) then
-            s = find_component(type, symbol(s)%name)
+          if (binding_number(s) == number) then
+            s = find_replacement(type, s)
             if (symbol(s)%is_deferred) return
             s = interface_of(s)
             if (s == 0) return
