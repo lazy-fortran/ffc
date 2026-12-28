@@ -26,6 +26,7 @@ UNDEFINED = {                                        # the standard leaves the r
     "real_numbers: intrinsics timing",               # prints times
     "arrays: control flow associate construct",      # prints variables without a value
     "statements: undefined var segfault",            # the same
+    "formats: reject namelist 01 14",                # the same
     "statements: if condition identifiers",          # compares variables without a value
     "pointers: pointer assignment if",               # asks for the state of a pointer without one
     "formats: e descriptor 3",                       # digits of the exponent for a width of 0, gfortran 14 and 16 differ
