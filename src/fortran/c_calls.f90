@@ -214,6 +214,7 @@ contains
   subroutine note_export(s)
     integer, intent(in) :: s
     integer :: link
+    if (is_internal(s)) return                       ! C cannot know its name
     if (.not. has_plain_arguments(s)) return
     if (exports == limit) call reject(symbol(s)%token, 'too many procedures for C')
     exports = exports + 1
