@@ -17,9 +17,9 @@ IR := ir.f90 ir_text.f90 a2_output.f90
 MODULE := $(FORTOS)/chain/webassembly/module_writer.f90 module_output.f90
 WRITER := $(B)/wide_numbers.f90 ir_writer.f90 data_image.f90 real_numbers.f90 stored_library.f90 used_procedures.f90
 C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
-FORTRAN := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 front_end.f90 symbols.f90 intrinsics.f90 gnu_procedures.f90 constant_values.f90 array_sizes.f90 references.f90 constraints.f90 expression_types.f90 shared_names.f90 templates.f90 declarations.f90 labels.f90 transfers.f90 statements.f90 program_units.f90) \
-           $(addprefix fortran/,fortran_layout.f90 completed_meaning.f90 shared_storage.f90 assembly_calls.f90 fortran_values.f90 fortran_objects.f90 defined_transfer.f90 assigned_parts.f90 fortran_types.f90 fortran_transfer.f90 fortran_output.f90)
-PROGRAMS := ir_to_a2 ir_to_module c_to_a2 store_library fortran_to_a2
+FRONT := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 front_end.f90 symbols.f90 intrinsics.f90 gnu_procedures.f90 constant_values.f90 array_sizes.f90 references.f90 constraints.f90 expression_types.f90 shared_names.f90 templates.f90 declarations.f90 labels.f90 transfers.f90 statements.f90 program_units.f90)
+FORTRAN := $(FRONT) $(addprefix fortran/,fortran_layout.f90 completed_meaning.f90 shared_storage.f90 assembly_calls.f90 c_calls.f90 fortran_values.f90 fortran_objects.f90 defined_transfer.f90 assigned_parts.f90 fortran_types.f90 fortran_transfer.f90 fortran_output.f90)
+PROGRAMS := ir_to_a2 ir_to_module c_to_a2 store_library fortran_to_a2 object_file describe_file
 
 all: $(PROGRAMS:%=$(B)/%) $(PROGRAMS:%=$(B)/host-%) $(B)/library.x86_64
 
@@ -28,6 +28,8 @@ $(B)/ir_to_module.f90: $(SHARED) ir.f90 ir_text.f90 $(MODULE) ir_to_module.f90
 $(B)/c_to_a2.f90: $(SHARED) $(IR) $(MODULE) $(WRITER) $(C) c/c_to_a2.f90
 $(B)/store_library.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) $(addprefix $(FORTFRONT)/,directive_lines.f90 omp_directives.f90 module_interfaces.f90) fortran/store_library.f90
 $(B)/fortran_to_a2.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) fortran/fortran_to_a2.f90
+$(B)/describe_file.f90: $(SHARED) $(FRONT) $(addprefix $(FORTFRONT)/,directive_lines.f90 omp_directives.f90 module_interfaces.f90) fortran/describe_file.f90
+$(B)/object_file.f90: $(FORTFRONT)/buffers.f90 object_file.f90
 # The compiler calculates with 128 bits as the library does
 $(B)/wide_numbers.f90: $(FORTRT)/fortrt_wide_numbers.f90
 	@mkdir -p $(B)
@@ -76,6 +78,30 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined -fno-sanitize-recover -J $@-files -o $@ $^
 
+# The command ffc with all it needs in one folder, bin has it also under the name gfortran for build systems. FAST_FLAGS: for gfortran
+H := build/ffc
+FAST_FLAGS := -O2
+DRIVER := $(addprefix src/driver/,driver_files.f90 driver_objects.f90 driver_sources.f90 ffc.f90)
+command: $(addprefix $(H)/,driver fortran_to_a2 describe_file object_file library.x86_64 ffc)
+$(H)/driver: $(DRIVER)
+	@mkdir -p $@-files
+	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
+# Its library has names of its own, because fortrt can also be a part of the program
+OWN_NAMES := sed s/fortrt_/ffc_rt_/g
+$(addprefix $(H)/,fortran_to_a2 describe_file object_file): $(H)/%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f90
+	@mkdir -p $@-files
+	$(OWN_NAMES) $< > $@-files/$*.f90
+	gfortran -std=f2018 $(FAST_FLAGS) -J $@-files -o $@ $@-files/$*.f90 $(FORTOS)/tests/host/bytes.f90
+$(H)/library.x86_64: $(B)/library.x86_64
+	@mkdir -p $(H)
+	$(OWN_NAMES) $< > $@
+$(H)/ffc: src/driver/ffc.sh $(wildcard src/*_c.a2) $(wildcard src/fortran/library/*.a2) $(CHAIN)/a2
+	@mkdir -p $(H)/bin
+	cp $(filter %.a2,$^) $(CHAIN)/a2 $(CHAIN)/starter $(H)
+	cp $< $@
+	ln -sf ../ffc $(H)/bin/ffc
+	for name in gfortran cc gcc c++ g++; do ln -sf ../ffc $(H)/bin/$$name; done
+
 # FortOS with its Linux layer as a module, for the tests. It knows itself what is outdated.
 fortos: | $(FORTOS)/Makefile
 	+$(MAKE) -C $(FORTOS) all build/x86_64/webassembly/linux
@@ -108,7 +134,7 @@ $(B)/f1-tests/%.passed: $(B)/f1-tests/%.program test/f1/%.expected test/f1/%.inp
 	$(SEED)/starter $< < test/f1/$*.input | cmp - test/f1/$*.expected
 	@touch $@
 
-test: test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel
+test: test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel test-command
 test-compilers: all
 	sh test/compilers.sh $(B)
 test-ir: all fortos
@@ -117,6 +143,11 @@ test-c: all fortos
 	python3 test/c.py $(B) $(CHAIN) $(FORTRT)
 test-fortran: all fortos
 	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
+# The command ffc builds a program as fpm, CMake and Make do
+test-command: command
+	@mkdir -p $(B)/command
+	gfortran -std=f2018 -Wall -Werror -o $(B)/command/test test/command.f90
+	$(B)/command/test $(abspath $(H)/bin/gfortran) $(B)/command $(abspath test/command)
 test-programs: all fortos
 	python3 test/programs.py $(B) $(FORTOS) $(FORTFRONT)/../test/programs
 # The collection of FortFront and the test suites of gfortran and LFortran, if they stand beside ffc. Results in build/suites
@@ -134,4 +165,4 @@ $(B)/bin/test_suites: test/fpm.toml $(wildcard test/src/*.f90 test/app/*.f90) | 
 test-kernel: all fortos
 	python3 test/kernel.py $(B) $(FORTOS)
 
-.PHONY: all fortos test test-suites test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel
+.PHONY: all command fortos test test-suites test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel test-command

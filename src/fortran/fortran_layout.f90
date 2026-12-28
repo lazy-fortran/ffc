@@ -10,7 +10,7 @@ module fortran_layout
   use references, only: find_component, n_assignment
   use array_sizes, only: find_bounds_of
   use fortran_tokens, only: spelling, token, source_text, statement_of
-  use messages, only: reject
+  use messages, only: reject, is_linked
   use a2_output, only: is_library
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
                   e_name, e_named, e_structure, e_element, e_substring, e_member, e_intrinsic, e_empty
@@ -19,7 +19,8 @@ module fortran_layout
   use expressions, only: op_subtract, op_power, op_join
   use rule_numbers, only: r_language_binding_spec
   use fortran_tokens, only: k_text, k_hollerith, k_boz
-  use symbols, only: is_unsigned, symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, b_logical, &
+  use symbols, only: global_scope, is_unsigned, symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, &
+               b_logical, &
                b_character, &
                b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
@@ -45,7 +46,8 @@ module fortran_layout
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   public :: c_name
-  public :: is_null, put_variable, storage, group, groups, group_limit, open_storage, find_place, needs_adapter, wanted, &
+  public :: is_null, put_variable, storage, group, groups, group_limit, open_storage, find_place, needs_adapter, &
+               takes_addresses, wanted, &
                wanted_name, &
                wanted_count
   public :: object_record, object, h_none, h_data, h_local, h_parameter, h_indirect, h_value, closure_bytes, is_box, is_text
@@ -450,12 +452,18 @@ contains
     is_known = .true.
   end subroutine find_place
 
+  function takes_addresses(s) result(answer)         ! callers may know only an interface: of external procedures and those with bind(c)
+    integer, intent(in) :: s
+    logical :: answer
+    answer = symbol(s)%is_external .or. c_name(s) /= 0
+  end function takes_addresses
+
   function needs_adapter(s) result(answer)           ! it gets values where a caller who only knows the interface gives addresses
     integer, intent(in) :: s
     logical :: answer
     integer :: e, i
     answer = .false.
-    if (symbol(s)%is_external .or. symbol(s)%arguments <= 0) return
+    if (takes_addresses(s) .or. symbol(s)%arguments <= 0) return
     e = scope(symbol(s)%inner)%first
     do i = 1, symbol(s)%arguments
       if (passing_of(entry(e)%symbol, .true.) /= passing_of(entry(e)%symbol, .false.)) answer = .true.
@@ -469,6 +477,44 @@ contains
     answer = symbol(s)%token == 0 .and. symbol(s)%kind == s_constant .and. symbol(s)%rank == 1 .and. &
              types(max(symbol(s)%type, 1))%base == b_integer
   end function is_kind_list
+
+  function is_interface(s) result(answer)            ! of an external procedure
+    integer, intent(in) :: s
+    logical :: answer
+    answer = symbol(s)%is_external .and. symbol(s)%scope /= global_scope
+  end function is_interface
+
+  function takes_the_same(a, b) result(answer)       ! two procedures get their arguments and give their result in the same way
+    integer, intent(in) :: a, b
+    logical :: answer
+    integer :: d, e, i, form
+    answer = .false.
+    if (symbol(a)%arguments /= symbol(b)%arguments .or. result_form(a) /= result_form(b)) return
+    answer = .true.
+    if (symbol(a)%arguments <= 0) return
+    d = scope(symbol(a)%inner)%first
+    e = scope(symbol(b)%inner)%first
+    do i = 1, symbol(a)%arguments
+      form = passing_of(entry(d)%symbol, .false.)
+      if (form /= passing_of(entry(e)%symbol, .false.)) answer = .false.
+      if (form == f_value .and. answer) answer = ir_type(symbol(entry(d)%symbol)%type) == ir_type(symbol(entry(e)%symbol)%type)
+      d = entry(d)%next
+      e = entry(e)%next
+    end do
+  end function takes_the_same
+
+  function has_definition(interface_symbol) result(answer)     ! the program has the procedure, so no bridge is needed
+    integer, intent(in) :: interface_symbol
+    logical :: answer
+    integer :: s
+    answer = .true.
+    do s = 1, symbols_used
+      if (c_name(s) /= c_name(interface_symbol)) cycle
+      if (is_interface(s)) cycle
+      if (takes_the_same(s, interface_symbol)) return
+    end do
+    answer = .false.
+  end function has_definition
 
   subroutine name_symbols()
     integer :: s
@@ -484,6 +530,10 @@ contains
       if (c_name(s) /= 0) then
         call put_text(long_name, '.')
         call put_name(long_name, spelling, c_name(s))
+        if (is_linked .and. is_interface(s) .and. .not. has_definition(s)) then
+          call put_text(long_name, '.')              ! each interface has its own bridge, because their arguments can differ
+          call put_digits(s)
+        end if
         call close_name(symbol(s)%place)
         cycle
       end if
@@ -497,6 +547,7 @@ contains
         call put_text(long_name, '.')
         call put_digits(symbol(s)%scope)
       end if
+      if (is_linked .and. symbol(s)%is_external .and. .not. is_data) call put_text(long_name, '_')   ! the name in C is another
       call close_name(symbol(s)%place)
       if (.not. is_data .and. symbol(s)%kind /= s_constant) call share_name(s)
     end do

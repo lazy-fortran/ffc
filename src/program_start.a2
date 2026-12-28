@@ -76,6 +76,11 @@ call operation_table
 load64 t1 t1 20
 jump with_parameter
 
+:get_environment                        ! only for programs with C
+:get_arguments
+set t0 0
+return
+
 ! setjmp and longjmp. The place: frame of the calling procedure, address to go on, stack pointer
 :save_place
 stack_to t0

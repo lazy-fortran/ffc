@@ -1,6 +1,6 @@
 ! Memory of allocatable arrays for programs translated by ffc. Parameters from +8, result in t0.
 ! Blocks have 16, 32, 64 ... bytes. A free block begins with the address of the next one of its size. The data ffc_memory hold
-! the unused part of the last piece from the system, its end, and then for each size the first free block.
+! the unused part of the last piece from the system, its end, and then for each size the first free block. Behind 512 bytes follows thread_memory.
 :block_size                             ! t0 = number of bytes: t3 = size of the block, t4 = place of the first free one
 set t3 10
 address t4 ffc_memory
@@ -63,4 +63,14 @@ call block_size
 load64 t2 t4 0
 store64 t2 t1 0
 store64 t1 t4 0
+return
+
+! There is one thread. A program linked with C has more, see program_start_c.a2
+:thread_memory                          ! 768 bytes of its own that were zero at its start
+address t0 ffc_memory
+add t0 t6
+add_number t0 200
+return
+:lock_library
+:unlock_library
 return

@@ -27,20 +27,25 @@ the repository. ffc built from the seed and ffc built by gfortran write the same
 
 ## State
 
-| Area | Works | Rejected |
-|---|---|---|
-| Types | integers and logicals to 8 bytes, reals and complex numbers of 4 and 8 bytes, texts, derived types with components of any kind | reals of 10 and 16 bytes, integers of 16 bytes |
-| Arrays | sections, expressions, masks, `sum`, `maxloc`, `matmul`, `dot_product` and so on, `where`, `forall`, `allocatable`, pointers, assumed rank | `reshape`, `transpose`, `spread`, `pack`, `unpack`, `cshift`, `eoshift` |
-| Procedures | generic names, operators, `optional`, procedure pointers, internal procedures as arguments, classes, `select type` | `final`, statement functions, `entry`, several return labels |
-| Input and output | formats, lists, `namelist`, files, internal units, `inquire`, `iostat` | asynchronous transfer |
-| Functions | those for bits and texts, `sqrt`, `exp`, `log`, `sin`, `cos`, powers, `nint`, `floor`, `mod`, `sign`, `abs`, `min`, `max`, `merge`, `transfer` of single values | `tan`, `atan2`, `gamma` and other mathematical ones, those of complex numbers, time, random numbers, command line |
-| Older features | labels, computed `goto`, arithmetic `if`, `data` | `common`, `equivalence`, `block data` |
-| Parallel | `do concurrent` in one thread | images, coarrays, OpenMP |
+ffc translates Fortran 2023 except for the parts below. In `make test-suites` of December 2026, 1,818 of 1,835 programs of FortFront,
+7,132 of 7,779 of LFortran and 6,785 of 8,676 of gfortran gave the right result. Of the remaining ones of gfortran, 1,030 are invalid
+programs that ffc accepts.
+
+| Area | Limit |
+|---|---|
+| Parallel | one thread and one image. Directives of OpenMP and OpenACC are comments |
+| Speed | the code is not optimised |
+| Checks | an index outside of its array is not noticed |
+| Input and output | asynchronous transfer happens at once |
 
 `exp`, `log`, `sin`, `cos` and powers of reals are correctly rounded, so their results have the same bits on every processor. Exception: `x**3` with a
 constant 3 is `x*x*x`. As ffc translates the library without optimisation, they take 140 to 440 ns, about 12 times as long as the library translated by gfortran.
 
-An index outside of its array is not noticed yet.
+## Programs with C
+
+With `links(c)` in the first line, such as `!$fo language(gnu) links(c)`, the output has the names and calls of the C convention on
+x86-64, and [object_file](../src/object_file.f90) makes an object file of it. Elementary functions then come from the C library. The
+[command ffc](command.md) does this for the usual build tools.
 
 ## Language of the source
 

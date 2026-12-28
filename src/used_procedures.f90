@@ -5,18 +5,22 @@ module used_procedures
   use stored_library, only: mark_used_names
   implicit none
   private
-  public :: leave_out_unused
+  public :: leave_out_unused, is_reachable, is_needed_by_start
+
+  logical, allocatable :: was_used(:)                ! for each name
+  logical, allocatable :: is_from_start(:)           ! also without the exported procedures
 
 contains
 
   ! Everything that can be reached from the procedure start stays, in its order
-  subroutine leave_out_unused(code, data, names, start)
+  subroutine leave_out_unused(code, data, names, start, exported, exports)
     type(code_list), intent(inout) :: code, data
     integer, intent(in) :: names, start              ! number of names, name of the first procedure
+    integer, intent(in) :: exported(:), exports      ! others that stay
     integer, allocatable :: in_code(:), in_data(:)   ! operation that begins the procedure or data with a name, 0: none
     integer, allocatable :: waiting(:)
     logical, allocatable :: is_used(:)
-    integer :: count, name, i
+    integer :: count, i
     allocate (in_code(names), in_data(names), waiting(names), is_used(names))
     do i = 1, names
       in_code(i) = 0
@@ -28,6 +32,29 @@ contains
     count = 1
     waiting(1) = start
     is_used(start) = .true.
+    call follow(code, data, in_code, in_data, is_used, waiting, count)
+    allocate (is_from_start(names))
+    do i = 1, names
+      is_from_start(i) = is_used(i)
+    end do
+    do i = 1, exports
+      if (is_used(exported(i))) cycle
+      is_used(exported(i)) = .true.
+      count = count + 1
+      waiting(count) = exported(i)
+    end do
+    call follow(code, data, in_code, in_data, is_used, waiting, count)
+    call shorten(code, is_used)
+    call shorten(data, is_used)
+    call move_alloc(is_used, was_used)
+  end subroutine leave_out_unused
+
+  subroutine follow(code, data, in_code, in_data, is_used, waiting, count)       ! what the waiting ones mention
+    type(code_list), intent(in) :: code, data
+    integer, intent(in) :: in_code(:), in_data(:)
+    logical, intent(inout) :: is_used(:)
+    integer, intent(inout) :: waiting(:), count
+    integer :: name
     do while (count > 0)
       name = waiting(count)
       count = count - 1
@@ -35,9 +62,21 @@ contains
       if (in_data(name) > 0) call add_names(data, in_data(name), is_used, waiting, count)
       if (in_code(name) == 0 .and. in_data(name) == 0) call mark_used_names(name, is_used, waiting, count)
     end do
-    call shorten(code, is_used)
-    call shorten(data, is_used)
-  end subroutine leave_out_unused
+  end subroutine follow
+
+  function is_needed_by_start(name) result(answer)
+    integer, intent(in) :: name
+    logical :: answer
+    answer = .false.
+    if (name <= size(is_from_start)) answer = is_from_start(name)
+  end function is_needed_by_start
+
+  function is_reachable(name) result(answer)         ! after leave_out_unused
+    integer, intent(in) :: name
+    logical :: answer
+    answer = .false.
+    if (name <= size(was_used)) answer = was_used(name)
+  end function is_reachable
 
   subroutine list_units(list, kind, place)
     type(code_list), intent(in) :: list

@@ -1,0 +1,296 @@
+! Start of a program that is linked with libraries of C, in the place of program_start.a2. object_file makes the object file of it.
+! main copies the data to memory, which gets a stack of its own size, and keeps the distance to the data in a word outside of the program.
+>c_names
+:c_main
+56                                      ! push rsi: the addresses of the arguments
+push t4
+push t5
+push t6
+push t7
+address t4 data_start
+address t5 data_end
+load64 t0 t5 0                          ! number of bytes behind the data that are zero and not in the program
+subtract t5 t4
+add t0 t5
+push t0
+call get_memory
+drop 8
+copy t6 t0
+address t1 data_end
+:next_data
+load64 t2 t4 0
+store64 t2 t0 0
+add_number t4 8
+add_number t0 8
+jump_not_equal t4 t1 next_data
+address t4 data_start
+address t0 relocations                  ! places of addresses: distance from data_start, 1 for data or 0 for a procedure, 4 bytes each
+address t1 relocations_end
+:next_relocation
+jump_equal t0 t1 relocated
+load32 t2 t0 0
+copy t3 t2
+add t3 t4                               ! in the program: distance to the name, number
+load32 t5 t3 0
+add t5 t3
+add_number t5 4
+load32 t3 t3 4
+add t5 t3
+load32 t3 t0 4
+jump_is t3 0 relocation_known
+add t5 t6
+subtract t5 t4
+:relocation_known
+add t2 t6
+store64 t5 t2 0
+add_number t0 8
+jump next_relocation
+:relocated
+subtract t6 t4
+4c 89 35                                ! mov [rip + n], t6
+:c_main.data
+00 00 00 00
+stack_to t1                             ! the arguments stay in ffc_memory behind the lock
+load64 t1 t1 20
+address t0 ffc_memory
+add t0 t6
+store64 t1 t0 10
+address t0 c_has_program
+load32 t0 t0 0
+jump_is t0 0 library_start
+set t0 100000000                        ! 4 GiB, of which only the used part becomes memory
+push t0
+call get_memory
+drop 8
+set t1 100000000
+add t0 t1
+stack_from t0
+call start
+set t0 0
+push t0
+call stop_program
+
+! A library has no program. The loader calls c_main, and at the end C calls c_library_end, which writes what is left of the output
+:library_start
+address t0 c_library_end
+4c 89 c7                                ! mov rdi, t0
+stack_to t4
+48 83 e4 f0                             ! and rsp, -16
+ff 15                                   ! call [rip + n]
+:c_atexit.place
+00 00 00 00
+stack_from t4
+pop t7
+pop t6
+pop t5
+pop t4
+drop 8
+return
+:c_library_end
+push t4
+push t5
+push t6
+push t7
+4c 8b 35                                ! mov t6, [rip + n]
+:c_library_end.data
+00 00 00 00
+call start
+pop t7
+pop t6
+pop t5
+pop t4
+return
+
+:stop_program                           ! by the function exit of C, which ends the libraries
+stack_to t7
+load64 t0 t7 8
+4c 89 c7                                ! mov rdi, t0
+48 83 e4 f0                             ! and rsp, -16
+ff 15                                   ! call [rip + n]
+:c_exit.place
+00 00 00 00
+
+:get_memory                             ! mmap
+stack_to t0
+load64 t1 t0 8
+set t0 0
+push t0
+set t0 ffffffffffffffff
+push t0
+set t0 4022                             ! private, without a file, without a reservation
+push t0
+set t0 3
+push t0
+push t1
+set t0 0
+push t0
+set t0 9
+push t0
+call linux
+drop 38
+return
+
+:get_environment                        ! the variable environ of C
+4c 8b 05                                ! mov t0, [rip + n]: its address
+:c_environ.place
+00 00 00 00
+load64 t0 t0 0
+return
+
+:get_arguments
+address t0 ffc_memory
+add t0 t6
+load64 t0 t0 10
+return
+
+:read_byte
+set t0 0
+push t0
+stack_to t1
+set t0 1
+push t0
+push t1
+set t0 0
+push t0
+push t0
+call linux
+drop 20
+pop t1
+jump_is t0 1 byte_read
+set t0 ffffffffffffffff
+return
+:byte_read
+copy t0 t1
+return
+
+:write_error_byte
+set t1 2
+jump write_byte_to
+:write_byte
+set t1 1
+:write_byte_to
+stack_to t0
+add_number t0 8
+set t2 1
+push t2
+push t0
+push t1
+push t2
+call linux
+drop 20
+return
+
+! The address for C of a procedure as a value, whose place is the parameter: that of its twin. A procedure without a twin is a bridge,
+! and its address for C stands behind it
+:c_address
+stack_to t0
+load64 t0 t0 8
+jump_is t0 0 c_address_known
+load64 t1 t0 0
+jump_is t1 0 c_address_missing
+address t2 c_bridges
+:next_bridge
+load32 t3 t2 0
+jump_is t3 0 no_bridge
+add t3 t2
+add_number t3 4
+jump_equal t3 t1 bridge_found
+add_number t2 8
+jump next_bridge
+:no_bridge
+address t2 c_twins
+:next_twin
+load32 t3 t2 0
+jump_is t3 0 no_twin
+add t3 t2
+add_number t3 4
+jump_equal t3 t1 twin_found
+add_number t2 8
+jump next_twin
+:twin_found
+load32 t0 t2 4
+add t0 t2
+add_number t0 8
+return
+:c_address_missing
+set t0 0
+return
+:bridge_found                           ! its table entry names the word with the distance to the address of the C function
+load32 t0 t2 4
+add t0 t2
+add_number t0 8
+load32 t1 t0 0
+add t0 t1
+load64 t0 t0 4
+return
+:no_twin
+load64 t0 t0 8
+:c_address_known
+return
+
+! Memory comes from malloc, so C can also free it, and threads of C can call the program
+:allocate_memory                        ! bytes
+stack_to t0
+load64 t0 t0 8
+4c 89 c7                                ! mov rdi, t0
+stack_to t4
+48 83 e4 f0                             ! and rsp, -16
+ff 15                                   ! call [rip + n]
+:c_malloc.place
+00 00 00 00
+stack_from t4
+49 89 c0                                ! mov t0, rax
+return
+
+:free_memory                            ! address, bytes
+stack_to t0
+load64 t0 t0 8
+4c 89 c7
+stack_to t4
+48 83 e4 f0
+ff 15
+:c_free.place
+00 00 00 00
+stack_from t4
+return
+
+! 768 bytes of each thread, zero at its start
+:thread_memory
+4c 8b 05                                ! mov t0, [rip + n]: their distance to the address in fs:0
+:c_thread.place
+00 00 00 00
+64 4c 03 04 25 00 00 00 00              ! add t0, fs:0
+return
+
+! One thread at a time in statements for input and output. ffc_memory holds its address and how often it has locked
+:lock_library
+call thread_memory
+address t4 ffc_memory
+add t4 t6
+:try_to_lock
+load64 t1 t4 0
+jump_equal t1 t0 library_locked
+31 c0                                   ! xor eax, eax
+f0 4d 0f b1 04 24                       ! lock cmpxchg [t4], t0
+load64 t1 t4 0
+jump_equal t1 t0 library_locked
+b8 18 00 00 00                          ! sched_yield
+0f 05
+jump try_to_lock
+:library_locked
+load64 t1 t4 8
+add_number t1 1
+store64 t1 t4 8
+return
+:unlock_library
+address t4 ffc_memory
+add t4 t6
+load64 t1 t4 8
+set t2 1
+subtract t1 t2
+store64 t1 t4 8
+jump_is t1 0 library_free
+return
+:library_free
+store64 t1 t4 0
+return
