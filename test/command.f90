@@ -15,6 +15,7 @@ program command
   call check_warnings()
   call check_errors()
   call check_kinds()
+  call check_fixed_form()
   call check_calls_from_c()
   call check_threads()
   call check_with_c('data_for_c')
@@ -24,7 +25,7 @@ program command
   print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value, '// &
     'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &
     'C calls procedures without bind(c), and shares variables, descriptors and callbacks with Fortran, '// &
-    'and -fopenmp gives threads with the results of gfortran'
+    'options for fixed form do what they do with gfortran, and -fopenmp gives threads with the results of gfortran'
 
 contains
 
@@ -56,6 +57,14 @@ contains
     call run('default kinds: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
     call run('default kinds: other output than with gfortran', 'cd '//trim(work)//' && diff kinds.expected kinds.output')
   end subroutine check_kinds
+
+  subroutine check_fixed_form()                      ! the options change what a line means
+    call run('fixed form: other output than gfortran', 'cd '//trim(work)//' && mkdir -p fixed && cd fixed && '// &
+             'for f in gfortran '//trim(ffc)//'; do for o in "-ffixed-line-length-none -fd-lines-as-code" '// &
+             '"-ffixed-line-length-100 -fd-lines-as-comments"; do $f $o -o long '//trim(sources)//'/long_lines.f && '// &
+             './long || exit 1; done > out.$(basename $f).$(dirname $f | wc -c); done && test $(ls out.* | wc -l) = 2 && '// &
+             'cmp out.*')
+  end subroutine check_fixed_form
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library
     character(len=:), allocatable :: start

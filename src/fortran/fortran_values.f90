@@ -1170,6 +1170,10 @@ contains
     else
       call write_reduction_or_nothing(n, slot, place, is_done)
       if (is_done) return
+      if (intrinsic(node(n)%symbol)%rule == i_transfer) then
+        call write_transfer(n, slot, place)
+        return
+      end if
       if (intrinsic(node(n)%symbol)%rule == i_merge) then
         call write_condition(slot(3))
         call open_block(o_if)
@@ -4462,6 +4466,7 @@ contains
     call write_boxed(a, d)
     call add_plain(o_store, t_u64)
     rank = symbol(d)%rank
+    if (symbol(d)%has_any_rank) rank = node(a)%rank
     if (symbol(d)%is_allocatable .and. symbol(d)%intent == intent_out) then        ! C does not do this
       call load_local(box, t_u64)
       call add_number(o_not_equal, t_u64, 0_int64)

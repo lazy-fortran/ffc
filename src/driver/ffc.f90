@@ -215,6 +215,10 @@ contains
         options%is_free = .false.
       case ('-ffixed-line-length-none', '-ffixed-line-length-0')
         options%width = 0
+      case ('-fd-lines-as-comments')
+        if (options%debug_lines == 0) options%debug_lines = 1
+      case ('-fd-lines-as-code')
+        options%debug_lines = 2
       case ('-fbackslash')
         options%has_escapes = .true.
       case ('-std=f95', '-std=f2003', '-std=f2008', '-std=f2018', '-std=f2023')
@@ -227,6 +231,7 @@ contains
         if (a == '-std=legacy') options%has_old_formats = .true.
       case ('-fdec', '-fdec-format-defaults', '-fdec-blank-format-item')
         options%has_old_formats = .true.
+        if (a == '-fdec' .and. options%debug_lines == 0) options%debug_lines = 1
       case ('-fopenmp')
         options%has_openmp = .true.                  ! directives become threads
         call append(for_linker, a)                   ! for C
