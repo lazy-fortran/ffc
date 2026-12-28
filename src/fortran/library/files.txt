@@ -29,6 +29,7 @@ fortrt_random.f90
 fortrt_command.f90
 fortrt_transfer.f90
 fortrt_namelist.f90
+fortrt_specific_functions.f90
 fortrt_gnu.f90
 fortrt_images.f90
 fortrt_omp_lib.f90
