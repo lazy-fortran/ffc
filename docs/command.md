@@ -22,6 +22,18 @@ real compiler.
 Libraries whose `.mod` files come from another compiler need a second set compiled by ffc. `FFC_MODULES` names the folder with their
 `.mod` files and one `library.a`, usually `build/ffc/modules`.
 
+## Errors
+
+fortcheck shows all mistakes of a file that ffc rejects, each with its line. Without fortcheck only the first one is shown.
+
+```
+x.f90:5:10: error: argument has the wrong type (real(4) instead of integer(4))
+  5 |   call q(1.0)
+    |          ^
+```
+
+`-std=f95`, `f2003`, `f2008`, `f2018` and `f2023` allow only what this edition of the standard has.
+
 ## Warnings
 
 With `-Wall`, `-Wextra` or `-Wuninitialized` the link checks the whole program with [fortcheck](https://github.com/lazy-fortran/fortcheck) and prints

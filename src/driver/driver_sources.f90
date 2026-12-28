@@ -16,6 +16,7 @@ module driver_sources
     logical :: is_free = .false.
     logical :: has_escapes = .false.
     logical :: has_openmp = .false.
+    character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
     integer :: width = 72                            ! of a line in fixed form, 0: as long as it is
     character(len=:), allocatable :: work            ! folder for passing files
   end type source_options
@@ -89,7 +90,7 @@ contains
       end do
     end if
     call run(command//' '//quoted(name)//' -o '//quoted(options%work//'/cpp'), status)
-    if (status /= 0) stop 1
+    if (status /= 0) stop 1, quiet=.true.
     call read_file(options%work//'/cpp', content, is_there)
   end subroutine preprocess
 
@@ -109,6 +110,7 @@ contains
     end if
     is_fixed = (has_fixed_name(name) .or. options%is_fixed) .and. .not. options%is_free
     header = '!$fo language(gnu) links(c)'
+    if (allocated(options%language)) header = '!$fo language('//options%language//') links(c)'
     if (len(source) > 10) then
       if (source(:4) == '!$fo') then                 ! the file names its language itself
         at = 1

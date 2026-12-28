@@ -13,7 +13,9 @@ program command
   call compare('shared library', '$F -shared -o libnumbers.so numbers.o by_c.o && '// &
                '$F -o main main.o spline_module.o spline_procedure.o field.o -L. -lnumbers -Wl,-rpath,.')
   call check_warnings()
-  print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value'
+  call check_errors()
+  print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value, '// &
+    'all mistakes of a file are shown'
 
 contains
 
@@ -27,6 +29,15 @@ contains
     call run('warnings: no error with -Werror', start//'! $F -Wall -Werror -o pair pair.o pair_module.o 2> messages')
     call run('warnings: without an option', start//'$F -o pair pair.o pair_module.o 2> messages && ! test -s messages')
   end subroutine check_warnings
+
+  subroutine check_errors()                          ! each with its line, also without fortcheck
+    character(len=:), allocatable :: start
+    start = 'cd '//trim(work)//' && mkdir -p errors && cd errors && F='//trim(ffc)//'; '// &
+            '$F -c '//trim(sources)//'/pair_module.f90 && ! $F -c '//trim(sources)//'/mistakes.f90 2> messages && '
+    call run('errors: not both, or other text', start//'test "$(grep -c ": error: " messages)" = 2 && '// &
+             'grep -q "mistakes.f90:5:5: error: " messages && grep -q "mistakes.f90:6:18: error: " messages && '// &
+             'grep -q "^  6 |   call set_first(1.0)" messages && ! grep -q STOP messages')
+  end subroutine check_errors
 
   subroutine compare(title, link)
     character(len=*), intent(in) :: title, link

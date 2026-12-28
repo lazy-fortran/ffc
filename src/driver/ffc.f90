@@ -212,6 +212,13 @@ contains
         options%width = 0
       case ('-fbackslash')
         options%has_escapes = .true.
+      case ('-std=f95', '-std=f2003', '-std=f2008', '-std=f2018', '-std=f2023')
+        options%language = a(7:)
+        if (a == '-std=f95') options%language = '1995'
+      case ('-std=lfortran')
+        options%language = 'lfortran'
+      case ('-std=gnu', '-std=legacy')
+        options%language = 'gnu'
       case ('-fopenmp')
         options%has_openmp = .true.                  ! with teams of one thread
         call append(for_linker, a)                   ! for C
@@ -309,8 +316,9 @@ contains
     integer :: status, at
     logical :: is_there
     call write_file(options%work//'/source', source)
-    call run(tool('describe_file')//' < '//quoted(options%work//'/source')//' > '//quoted(options%work//'/facts'), status)
-    if (status /= 0) stop 1
+    call run(tool('describe_file')//' < '//quoted(options%work//'/source')//' > '//quoted(options%work//'/facts')// &
+             ' 2> '//quoted(options%work//'/message'), status)
+    if (status /= 0) call stop_with_mistakes(source)
     call read_file(options%work//'/facts', content, is_there)
     at = index(end_of_line//content, end_of_line//'interface ')
     if (at == 0) at = len(content) + 1
@@ -377,7 +385,7 @@ contains
     end do
     if (output /= '') command = command//' -o '//quoted(output)
     call run(command//' '//quoted(name), status)
-    if (status /= 0) stop 1
+    if (status /= 0) stop 1, quiet=.true.
   end subroutine compile_with_c
 
   subroutine translate(name, source, facts)          ! checks a file and writes the interfaces of its modules
@@ -396,10 +404,42 @@ contains
     call add_used(name, facts, facts, known, used)
     call write_file(options%work//'/program', used//source)
     call run('cat '//quoted(options%work//'/program')//' '//quoted(home//'/library.x86_64')//' | '//tool('fortran_to_a2')// &
-             ' > '//quoted(options%work//'/checked'), status)
-    if (status /= 0) stop 1
+             ' > '//quoted(options%work//'/checked')//' 2> '//quoted(options%work//'/message'), status)
+    if (status /= 0) call stop_with_mistakes(used//source)
     call write_interfaces(facts, interfaces, source)
   end subroutine translate
+
+  ! The compiler ends at the first mistake and says little about it. fortcheck shows all of them, so it takes over where it is there
+  ! and agrees that something is wrong. content: all that the compiler has read, or empty
+  subroutine stop_with_mistakes(content)
+    character(len=*), intent(in) :: content
+    character(len=:), allocatable :: found, message, name
+    integer :: ignored_status                        ! mistakes were found
+    logical :: is_there
+    found = ''
+    message = options%work//'/message'
+    if (content /= '') then
+      name = options%work//'/mistakes'
+      call write_file(name//'.f90', content)
+      call run(checker(name//'.f90')//" 2> /dev/null | sed -n '/: error: /{N;N;p;}' > "//quoted(name), ignored_status)
+      call read_file(name, found, is_there)
+      if (.not. is_there) found = ''
+    end if
+    if (len(found) == 0) then                        ! in the same form, without the line of stop
+      call run("sed -e '/^STOP 1$/d' -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "//quoted(message)//' > '//quoted(message//'s'), &
+               ignored_status)
+      call read_file(message//'s', found, is_there)
+      if (.not. is_there) found = ''
+    end if
+    write (error_unit, '(a)', advance='no') found
+    stop 1, quiet=.true.
+  end subroutine stop_with_mistakes
+
+  function checker(name) result(command)             ! fortcheck of ffc or another one, for this file
+    character(len=*), intent(in) :: name
+    character(len=:), allocatable :: command
+    command = '{ p='//quoted(home//'/fortcheck')//'; [ -x "$p" ] || p=$(command -v fortcheck) && "$p" '//quoted(name)//'; }'
+  end function checker
 
   ! The interfaces of all modules that a file uses, those that others need first
   recursive subroutine add_used(name, facts, own, known, used)
@@ -628,25 +668,26 @@ contains
     end if
     if (size(units) == 0) then
       call run(linker//' -o '//quoted(output)//rest//' -lm', status)
-      if (status /= 0) stop 1
+      if (status /= 0) stop 1, quiet=.true.
       return
     end if
     call write_program(program_text, program_facts)
     if (has_warnings) call warn(program_text//'.f90')
     command = 'cat '//quoted(program_text)//' '//quoted(home//'/library.x86_64')//' | '//tool('fortran_to_a2')//' > '// &
-              quoted(options%work//'/a2')//' && cat '//quoted(home//'/program_start_c.a2')//' '// &
+              quoted(options%work//'/a2')//' 2> '//quoted(options%work//'/message')//' && cat '// &
+              quoted(home//'/program_start_c.a2')//' '// &
               quoted(home//'/system_call_x86_64.a2')//' '//quoted(home//'/float_state_x86_64.a2')//' '// &
               quoted(options%work//'/a2')//' | '//quoted(home//'/starter')//' '//quoted(home//'/a2')//' > '// &
               quoted(options%work//'/image')//' && '// &
               tool('object_file')//' < '//quoted(options%work//'/image')//' > '//quoted(options%work//'/program.o')
     call run(command, status)
-    if (status /= 0) stop 1
+    if (status /= 0) call stop_with_mistakes('')
     if (is_shared) then                              ! a library keeps its source for the programs that use it
       call write_file(options%work//'/source.o', object_with(all_records()))
       rest = ' '//quoted(options%work//'/source.o')//rest
     end if
     call run(linker//' -o '//quoted(output)//' '//quoted(options%work//'/program.o')//rest//' -lm', status)
-    if (status /= 0) stop 1
+    if (status /= 0) stop 1, quiet=.true.
   end subroutine link
 
   ! Mistakes that show in the whole program only, such as a value that another procedure has to give first
@@ -655,7 +696,7 @@ contains
     character(len=:), allocatable :: found
     integer :: ignored_status                        ! mistakes were found
     logical :: is_there
-    call run('p='//quoted(home//'/fortcheck')//'; [ -x "$p" ] || p=$(command -v fortcheck) || exit 0; "$p" '//quoted(own_text)// &
+    call run(checker(own_text)// &
              " 2> /dev/null | sed -n '/: error: /{s//: warning: /;N;N;p;}' > "//quoted(options%work//'/warnings'), ignored_status)
     call read_file(options%work//'/warnings', found, is_there)
     if (.not. is_there) return
