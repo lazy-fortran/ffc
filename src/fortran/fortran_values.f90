@@ -3175,6 +3175,7 @@ contains
         call close_block()
         i = node(i)%next
       end do
+      call fill_to_longest(n, place)
     case (i_transfer)
       call write_transfer(n, slot, place)
     case (i_maxval, i_minval)
@@ -3185,6 +3186,62 @@ contains
       call write_library_call(s, slot, intrinsic(node(n)%symbol)%count, place)
     end select
   end subroutine write_text_intrinsic
+
+  ! The text at this place, chosen by min or max, gets blanks up to the length of the longest argument
+  recursive subroutine fill_to_longest(n, place)
+    integer, intent(in) :: n
+    integer(int64), intent(in) :: place
+    integer(int64) :: longest, filled
+    integer :: a, first, name
+    logical :: is_equal
+    first = node(node(n)%child)%next
+    is_equal = types(node(first)%type)%length >= 0
+    a = node(first)%next
+    do while (a > 0)
+      if (types(node(a)%type)%length /= types(node(first)%type)%length) is_equal = .false.
+      a = node(a)%next
+    end do
+    if (is_equal) return
+    call open_value(longest, t_i32)
+    call write_length(first)
+    a = node(first)%next
+    call add_plain(o_store, t_i32)
+    do while (a > 0)
+      call load_local(longest, t_i32)
+      call write_length(a)
+      call add_plain(o_less, t_i32)
+      call open_block(o_if)
+      call add(o_local, t_none, 0, longest)
+      call write_length(a)
+      call add_plain(o_store, t_i32)
+      call close_block()
+      a = node(a)%next
+    end do
+    call load_local(place + 8, t_i32)
+    call load_local(longest, t_i32)
+    call add_plain(o_less, t_i32)
+    call open_block(o_if)
+    call open_address(filled)
+    call load_local(longest, t_i32)
+    call convert(t_i32, t_i64)
+    call take()
+    call add_plain(o_store, t_u64)
+    call add(o_constant, t_i32, 0, 1_int64)
+    call load_local(place, t_u64)
+    call load_local(place + 8, t_i32)
+    call load_local(filled, t_u64)
+    call load_local(longest, t_i32)
+    name = n_assign
+    if (types(node(n)%type)%kind == 4) name = n_assign_wide
+    call add(o_call, t_none, name, 5_int64)
+    call add(o_local, t_none, 0, place)
+    call load_local(filled, t_u64)
+    call add_plain(o_store, t_u64)
+    call add(o_local, t_none, 0, place + 8)
+    call load_local(longest, t_i32)
+    call add_plain(o_store, t_i32)
+    call close_block()
+  end subroutine fill_to_longest
 
   ! ------ Values in memory
 
@@ -3998,6 +4055,7 @@ contains
     answer = .false.
     if (symbol(d)%is_pointer .or. symbol(d)%is_allocatable) return
     if (node(n)%kind /= e_name .and. node(n)%kind /= e_member) return
+    if (node(n)%symbol == 0) return                  ! z%re
     if (node(n)%rank /= symbol(node(n)%symbol)%rank .or. symbol(node(n)%symbol)%is_procedure) return
     answer = symbol(node(n)%symbol)%is_allocatable .or. symbol(node(n)%symbol)%is_pointer
   end function may_be_empty
@@ -4936,10 +4994,17 @@ contains
         call write_bits(a)
         call write_as(b, t_i32)
         call add_plain(o_shift_right, t_u64)
-        call add(o_constant, t_u64, 0, 1_int64)
+        call save_value(slot(3))                     ! 0 to 64, but no shift can be by 64
+        call add(o_constant, t_u64, 0, -1_int64)
         call write_as(slot(3), t_i32)
+        call add_number(o_divide, t_i32, 2_int64)
         call add_plain(o_shift_left, t_u64)
-        call add_number(o_subtract, t_u64, 1_int64)
+        call write_as(slot(3), t_i32)
+        call write_as(slot(3), t_i32)
+        call add_number(o_divide, t_i32, 2_int64)
+        call add_plain(o_subtract, t_i32)
+        call add_plain(o_shift_left, t_u64)
+        call add_number(o_xor, t_u64, -1_int64)
         call add_plain(o_and, t_u64)
         call convert(t_u64, type)
       else if (is_named(n, 'ishftc') .and. slot(3) == 0) then
