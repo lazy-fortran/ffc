@@ -450,7 +450,8 @@ contains
       call read_file(name, found, is_there)
       if (.not. is_there) found = ''
     end if
-    call run("sed -e '/^STOP 1$/d' -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "//quoted(message)//' > '//quoted(message//'s'), &
+    call run("sed -e '/^STOP 1$/d' -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "// &
+             "-e 's/^x_[a-z_0-9]*$/ffc: error: the runtime library has no &/' "//quoted(message)//' > '//quoted(message//'s'), &
              ignored_status)                         ! in the same form, without the line of stop
     call read_file(message//'s', own, is_there)
     if (.not. is_there) own = ''
@@ -722,14 +723,15 @@ contains
     if (data_of_c /= '') name = name//' data('//data_of_c(:len(data_of_c) - 1)//')'
     call write_file(options%work//'/first_line', '!$fo language(gnu) links(c)'//name//end_of_line)
     if (has_warnings) call warn(program_text//'.f90')
-    command = 'cat '//quoted(options%work//'/first_line')//' '//quoted(program_text)//' '// &
+    command = '{ cat '//quoted(options%work//'/first_line')//' '//quoted(program_text)//' '// &
               quoted(home//'/library.x86_64')//' | '//tool('fortran_to_a2')//' > '// &
-              quoted(options%work//'/a2')//' 2> '//quoted(options%work//'/message')//' && cat '// &
+              quoted(options%work//'/a2')//' && cat '// &
               quoted(home//'/program_start_c.a2')//' '// &
               quoted(home//'/system_call_x86_64.a2')//' '//quoted(home//'/float_state_x86_64.a2')//' '// &
               quoted(options%work//'/a2')//' | '//quoted(home//'/starter')//' '//quoted(home//'/a2')//' > '// &
               quoted(options%work//'/image')//' && '// &
-              tool('object_file')//' < '//quoted(options%work//'/image')//' > '//quoted(options%work//'/program.o')
+              tool('object_file')//' < '//quoted(options%work//'/image')//' > '//quoted(options%work//'/program.o')// &
+              '; } 2> '//quoted(options%work//'/message')
     call run(command, status)
     if (status /= 0) call stop_with_mistakes('')
     if (is_shared) then                              ! a library keeps its source for the programs that use it

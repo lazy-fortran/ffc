@@ -85,6 +85,7 @@ module fortran_layout
     integer(int64) :: length                         ! place of the length of a text in the local memory, -1: not there
     integer(int64) :: lower                          ! place of the lower bounds of an assumed-shape array, -1: they are 1
     logical :: is_box                                ! the object is found through a box, which is what stands at the home
+    integer :: selector                              ! node that an associate name stands for, 0: none
     logical :: is_open                               ! what it needs in the present procedure is calculated
   end type object_record
   type(object_record), allocatable :: object(:)      ! for each symbol
@@ -129,6 +130,7 @@ contains
       object(s)%lower = -1
       object(s)%is_box = is_box(s)
       object(s)%is_open = .false.
+      object(s)%selector = 0
     end do
   end subroutine open_objects
 
