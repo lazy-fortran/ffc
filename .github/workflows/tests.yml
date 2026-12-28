@@ -14,6 +14,7 @@ jobs:
     container: gcc:16                    # results are compared with this gfortran. Version 14 prints undefined values in some
     timeout-minutes: 20
     steps:
+      - run: apt-get update -q && apt-get install -qy xxd
       - uses: actions/checkout@v4
         with: {path: lazy-fortran/ffc}
       - uses: actions/checkout@v4
