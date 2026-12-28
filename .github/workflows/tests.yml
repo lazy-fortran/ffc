@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {repository: lazy-fortran/fortrt, path: lazy-fortran/fortrt}
       - uses: fortran-lang/setup-fpm@v7
-        with: {github-token: "${{ github.token }}"}
+        with: {fpm-version: v0.14.0, github-token: "${{ github.token }}"}
       - uses: actions/setup-node@v4        # exceptions of WebAssembly 3.0
         with: {node-version: 24}
       - run: make -C lazy-fortran/ffc -j4 -O test
