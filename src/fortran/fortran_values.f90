@@ -59,7 +59,7 @@ module fortran_values
                             has_allocatable, has_assigned_part, needs_free, has_final, final_of, has_start, needs_start_code
   implicit none
   private
-  public :: object_address, write_new_object, start_object, has_vector
+  public :: object_address, write_new_object, start_object, has_vector, is_behind_vector
   public :: open_bounds, write_bound, uses_temporary, n_count, n_narrow, run_ends, ends_place, r_assign_new, r_free_array, &
                r_free_own, &
                table_free_array, free_array, &
@@ -2667,7 +2667,7 @@ contains
     call load_local(step, t_i64)
     call add_plain(o_divide, t_i64)
     call add_plain(o_store, t_i64)
-    call write_home(s)
+    call write_loop_variable(s)
     call load_local(start, t_i64)
     call convert(t_i64, type)
     call add_plain(o_store, type)
@@ -2689,8 +2689,8 @@ contains
     end do
     s = node(control)%symbol
     type = ir_type(symbol(s)%type)
-    call write_home(s)
-    call write_home(s)
+    call write_loop_variable(s)
+    call write_loop_variable(s)
     call add_plain(o_load, type)
     call load_local(prepared_place(control), t_i64)
     call convert(t_i64, type)
@@ -2701,6 +2701,12 @@ contains
     call close_block()
     call close_block()
   end subroutine close_implied_loop
+
+  subroutine write_loop_variable(s)                  ! its address. It can be a pointer
+    integer, intent(in) :: s
+    call write_home(s)
+    if (object(s)%is_box) call load_box_field(d_address, t_u64)
+  end subroutine write_loop_variable
 
   subroutine write_kinds(n, box)                     ! integer_kinds, ieee_all and the like: two digits for each element
     integer, intent(in) :: n

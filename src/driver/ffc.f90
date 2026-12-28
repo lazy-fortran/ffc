@@ -223,6 +223,9 @@ contains
         options%language = 'lfortran'
       case ('-std=gnu', '-std=legacy')
         options%language = 'gnu'
+        if (a == '-std=legacy') options%has_old_formats = .true.
+      case ('-fdec', '-fdec-format-defaults')
+        options%has_old_formats = .true.
       case ('-fopenmp')
         options%has_openmp = .true.                  ! with teams of one thread
         call append(for_linker, a)                   ! for C
