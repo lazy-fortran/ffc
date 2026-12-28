@@ -4062,7 +4062,8 @@ contains
     if (symbol(d)%is_pointer .or. symbol(d)%is_allocatable) return
     if (node(n)%kind /= e_name .and. node(n)%kind /= e_member) return
     if (node(n)%symbol == 0) return                  ! z%re
-    if (node(n)%rank /= symbol(node(n)%symbol)%rank .or. symbol(node(n)%symbol)%is_procedure) return
+    if (node(n)%rank /= symbol(node(n)%symbol)%rank) return
+    if (symbol(node(n)%symbol)%is_procedure .and. .not. symbol(d)%is_procedure) return
     answer = symbol(node(n)%symbol)%is_allocatable .or. symbol(node(n)%symbol)%is_pointer
   end function may_be_empty
 
@@ -4072,7 +4073,10 @@ contains
       call write_presence(node(a)%symbol)
       return
     end if
-    if (node(a)%rank == 0) then
+    if (is_procedure_value(a)) then
+      call write_closure(a)
+      call add_plain(o_load, t_u64)
+    else if (node(a)%rank == 0) then
       call write_reference(a)
     else
       call write_box_address(a)
@@ -5441,13 +5445,13 @@ contains
   recursive subroutine write_association(a, b)       ! associated(a), associated(a, b). i32
     integer, intent(in) :: a, b
     if (is_procedure_value(a)) then
+      if (b > 0) then
+        call write_same_procedure(a, b)
+        return
+      end if
       call write_closure(a)
       call add_plain(o_load, t_u64)
-      if (b > 0) call write_closure(b)
-      if (b > 0) call add_plain(o_load, t_u64)
-      if (b == 0) call add(o_constant, t_u64, 0, 0_int64)
-      if (b == 0) call add_plain(o_not_equal, t_u64)
-      if (b > 0) call add_plain(o_equal, t_u64)
+      call add_number(o_not_equal, t_u64, 0_int64)
     else if (b == 0) then
       call write_box(a, .false.)
       call load_box_field(d_address, t_u64)
@@ -5458,6 +5462,47 @@ contains
       call add(o_call, t_i32, n_is_same, 2_int64)
     end if
   end subroutine write_association
+
+  ! Two internal procedures are the same if they also have the same memory around them. One that came from C is another code, but has
+  ! the same address there
+  recursive subroutine write_same_procedure(a, b)    ! i32
+    integer, intent(in) :: a, b
+    integer(int64) :: first, second
+    call open_address(first)
+    call write_closure(a)
+    call add_plain(o_store, t_u64)
+    call open_address(second)
+    call write_closure(b)
+    call add_plain(o_store, t_u64)
+    call load_local(first, t_u64)
+    call add_plain(o_load, t_u64)
+    call load_local(second, t_u64)
+    call add_plain(o_load, t_u64)
+    call add_plain(o_equal, t_u64)
+    call add_plain(o_if, t_i32)
+    call load_local(first, t_u64)
+    call add_offset(8_int64)
+    call add_plain(o_load, t_u64)
+    call load_local(second, t_u64)
+    call add_offset(8_int64)
+    call add_plain(o_load, t_u64)
+    call add_plain(o_equal, t_u64)
+    call load_local(first, t_u64)
+    call add_plain(o_load, t_u64)
+    call add_number(o_not_equal, t_u64, 0_int64)
+    call add_plain(o_and, t_i32)
+    call add_plain(o_else, t_none)
+    if (is_linked) then
+      call load_local(first, t_u64)
+      call add(o_call, t_u64, n_c_address, 1_int64)
+      call load_local(second, t_u64)
+      call add(o_call, t_u64, n_c_address, 1_int64)
+      call add_plain(o_equal, t_u64)
+    else
+      call add(o_constant, t_i32, 0, 0_int64)
+    end if
+    call add_plain(o_end, t_none)
+  end subroutine write_same_procedure
 
   recursive subroutine write_dynamic_table(n)        ! without an object it is that of the declared type, 0 for class(*)
     integer, intent(in) :: n
