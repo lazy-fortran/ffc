@@ -17,6 +17,7 @@ module driver_sources
     logical :: has_escapes = .false.
     logical :: has_openmp = .false.
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
+    character(len=:), allocatable :: kinds           ! of numbers without a kind, for the first line
     integer :: width = 72                            ! of a line in fixed form, 0: as long as it is
     character(len=:), allocatable :: work            ! folder for passing files
   end type source_options
@@ -124,6 +125,7 @@ contains
         end if
       end if
     end if
+    if (allocated(options%kinds)) header = header//options%kinds
     if (is_fixed) header = header//' form(fixed)'
     if (options%has_escapes) header = header//' escapes(backslash)'
     content = header//end_of_line//place_line(1, name)

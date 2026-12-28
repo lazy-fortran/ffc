@@ -222,7 +222,16 @@ contains
       case ('-fopenmp')
         options%has_openmp = .true.                  ! with teams of one thread
         call append(for_linker, a)                   ! for C
-      case ('-fdefault-real-8', '-fdefault-double-8', '-fdefault-integer-8', '-freal-4-real-8', '-freal-8-real-4', &
+      case ('-fdefault-integer-8')
+        call add_kinds('integers(8)')
+      case ('-fdefault-real-8')
+        call add_kinds('reals(8)')
+        if (.not. has(arguments, '-fdefault-double-8')) call add_kinds('doubles(16)')
+      case ('-fdefault-real-10', '-fdefault-real-16')
+        call add_kinds('reals('//a(16:)//')')
+        if (.not. has(arguments, '-fdefault-double-8')) call add_kinds('doubles(16)')
+      case ('-fdefault-double-8')
+      case ('-freal-4-real-8', '-freal-8-real-4', &
             '-freal-4-real-16', '-freal-8-real-16', '-finteger-4-integer-8')
         call stop_with('the option '//a//' would change the kinds of numbers, which ffc cannot do')
       case ('-shared')
@@ -287,6 +296,12 @@ contains
       call append(options%includes, folders(i)%s)
     end do
   end subroutine read_options
+
+  subroutine add_kinds(kinds)
+    character(len=*), intent(in) :: kinds
+    if (.not. allocated(options%kinds)) options%kinds = ''
+    options%kinds = options%kinds//' '//kinds
+  end subroutine add_kinds
 
   subroutine show_preprocessed()
     character(len=:), allocatable :: content

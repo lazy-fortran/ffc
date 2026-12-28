@@ -53,7 +53,8 @@ main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
 - Errors in the types of a file are found when it is compiled, those between files when they are linked.
 - `sin`, `exp`, `x**n` and other elementary functions have the bits of gfortran, because they come from the C library, or multiply in
   the same order. Without the command, ffc rounds these functions correctly instead.
-- Options that change the kinds of numbers, such as `-fdefault-real-8`, are rejected.
+- `-fdefault-integer-8` and `-fdefault-real-8` hold for the whole program that is linked. Options that change given kinds, such as
+  `-freal-4-real-8`, are rejected.
 - Runs on Linux x86-64 only.
 
 `make test-command` builds a program from Fortran and C in three ways, and compares its output with that of gfortran.
