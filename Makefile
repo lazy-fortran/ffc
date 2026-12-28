@@ -108,7 +108,7 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 # The command ffc with all it needs in one folder, bin has it also under the name gfortran for build systems. FAST_FLAGS: for gfortran
 H := build/ffc
 FAST_FLAGS := -O2
-DRIVER := $(addprefix src/driver/,driver_files.f90 driver_objects.f90 driver_sources.f90 ffc.f90)
+DRIVER := $(addprefix src/driver/,driver_files.f90 driver_words.f90 driver_objects.f90 driver_sources.f90 ffc.f90)
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
 command: $(addprefix $(H)/,driver fortran_to_a2 describe_file object_file library.x86_64 ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)

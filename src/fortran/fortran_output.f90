@@ -52,7 +52,7 @@ module fortran_output
   use data_image, only: constants, open_image, write_image
   use shared_storage, only: find_groups
   use assembly_calls, only: open_assembly_calls, note_procedure
-  use c_calls, only: open_c_calls, take_functions_of_c, note_export, note_pointer, exported, exports
+  use c_calls, only: open_c_calls, take_functions_of_c, note_export, note_pointer, exported, exports, is_called_by_c
   use fortran_layout, only: takes_addresses, c_name, is_kind_list, is_wide, write_message, lay_out_types, name_symbols, &
                open_objects, &
                bytes_of, ir_type, &
@@ -530,6 +530,9 @@ contains
     call note_procedure(s)
     if (is_linked .and. s > 0) then
       if (c_name(s) /= 0) call note_export(s)
+      if (c_name(s) == 0) then
+        if (is_called_by_c(s)) call note_export(s)
+      end if
     end if
     call begin_unit(symbol(base)%inner)
     units = units + 1

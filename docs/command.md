@@ -17,7 +17,7 @@ real compiler.
 |---|---|
 | `ffc -c a.f90` | checks the file and writes an object file with its source in the section `.fortran` |
 | `.mod`, `.smod` | the interface of a module as Fortran text, the source of a module for its submodules. `ffc` comes first in the file, then names of modules and folders |
-| link | translates the whole program at once and links with `cc`. From archives it takes the files that the program uses |
+| link | translates the whole program at once and links with `cc`. From archives it takes the files that the program uses. External procedures that C files call get the names of gfortran, such as `dgesv_` |
 
 Libraries whose `.mod` files come from another compiler need a second set compiled by ffc. `FFC_MODULES` names the folder with their
 `.mod` files and one `library.a`, usually `build/ffc/modules`.

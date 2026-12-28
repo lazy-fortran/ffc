@@ -15,8 +15,10 @@ program command
   call check_warnings()
   call check_errors()
   call check_kinds()
+  call check_calls_from_c()
   print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value, '// &
-    'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran'
+    'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &
+    'C calls procedures without bind(c)'
 
 contains
 
@@ -48,6 +50,16 @@ contains
     call run('default kinds: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
     call run('default kinds: other output than with gfortran', 'cd '//trim(work)//' && diff kinds.expected kinds.output')
   end subroutine check_kinds
+
+  subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library
+    character(len=:), allocatable :: start
+    start = 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)//' && '
+    call run('called by C: does not compile', start//'cc -c $S/calls_fortran.c && $F -c $S/called_by_c.f90 && '// &
+             'rm -f libcalled.a && ar rc libcalled.a called_by_c.o && $F -shared -o libcalled.so called_by_c.o')
+    call run('called by C: object file', start//'$F -o from_c calls_fortran.o called_by_c.o && ./from_c')
+    call run('called by C: archive', start//'${F%gfortran}gcc -o from_c calls_fortran.o libcalled.a && ./from_c')
+    call run('called by C: shared library', start//'cc -o from_c calls_fortran.o -L. -lcalled -Wl,-rpath,. && ./from_c')
+  end subroutine check_calls_from_c
 
   subroutine compare(title, link)
     character(len=*), intent(in) :: title, link
