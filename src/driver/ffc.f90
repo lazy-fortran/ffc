@@ -432,8 +432,9 @@ contains
   ! and agrees that something is wrong. content: all that the compiler has read, or empty
   subroutine stop_with_mistakes(content)
     character(len=*), intent(in) :: content
-    character(len=:), allocatable :: found, message, name
+    character(len=:), allocatable :: found, message, name, own
     integer :: ignored_status                        ! mistakes were found
+    integer :: line
     logical :: is_there
     found = ''
     message = options%work//'/message'
@@ -444,12 +445,13 @@ contains
       call read_file(name, found, is_there)
       if (.not. is_there) found = ''
     end if
-    if (len(found) == 0) then                        ! in the same form, without the line of stop
-      call run("sed -e '/^STOP 1$/d' -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "//quoted(message)//' > '//quoted(message//'s'), &
-               ignored_status)
-      call read_file(message//'s', found, is_there)
-      if (.not. is_there) found = ''
-    end if
+    call run("sed -e '/^STOP 1$/d' -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "//quoted(message)//' > '//quoted(message//'s'), &
+             ignored_status)                         ! in the same form, without the line of stop
+    call read_file(message//'s', own, is_there)
+    if (.not. is_there) own = ''
+    line = index(own, ':')
+    line = line + index(own(line + 1:), ':')         ! file and line
+    if (index(found, own(:line)) == 0) found = own//found      ! fortcheck did not see it, so it can be all that is wrong
     write (error_unit, '(a)', advance='no') found
     stop 1, quiet=.true.
   end subroutine stop_with_mistakes
