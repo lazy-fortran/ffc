@@ -4,7 +4,7 @@ module fortran_transfer
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token, k_integer, k_name, k_text
   use names, only: enter_text
-  use messages, only: reject
+  use messages, only: reject, has_old_formats
   use tree, only: node, nodes, e_name, e_literal, e_implied_do
   use constant_values, only: is_control, get_character
   use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer
@@ -352,7 +352,7 @@ contains
       return
     end if
     call write_text(child)
-    if (node(child)%kind == e_literal) then
+    if (node(child)%kind == e_literal .or. has_old_formats) then
       call write_number(s_format)
     else
       call write_number(s_variable_format)

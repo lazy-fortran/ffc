@@ -918,9 +918,10 @@ contains
     end if
     own = ir_type(node(n)%type)
     a = node(n)%child
-    if (is_prepared(n) .or. is_designator(n)) then
+    if (is_prepared(n) .or. is_designator(n) .or. gives_pointer(n)) then
       call open_address(address)
-      call write_address(n)
+      if (gives_pointer(n)) call write_pointed_address(n)
+      if (.not. gives_pointer(n)) call write_address(n)
       call add_plain(o_store, t_u64)
       call copy_part(place, type, address, 0_int64, own)
       call copy_part(place + step, type, address, type_bytes(own) + 0_int64, own)
@@ -1932,14 +1933,14 @@ contains
     if (node(a)%kind /= e_empty) then
       call write_as(a, t_i64)
     else
-      call write_end_of_range(array, from, k, step, value, is_known, .true.)
+      call write_array_field(array, from, k, d_lower)
     end if
     call add_plain(o_store, t_i64)
     call add(o_local, t_none, 0, extent)
     if (node(b)%kind /= e_empty) then
       call write_as(b, t_i64)
     else
-      call write_end_of_range(array, from, k, step, value, is_known, .false.)
+      call write_last_index(array, from, k)
     end if
     call load_local(first, t_i64)
     call add_plain(o_subtract, t_i64)
@@ -1956,26 +1957,6 @@ contains
     call set_local(extent, t_i64, 0_int64)
     call close_block()
   end subroutine store_range
-
-  recursive subroutine write_end_of_range(array, from, k, step, value, is_known, is_first)
-    integer, intent(in) :: array, k
-    integer(int64), intent(in) :: from, step, value
-    logical, intent(in) :: is_known, is_first
-    if (is_known) then
-      if (value > 0 .eqv. is_first) call write_array_field(array, from, k, d_lower)
-      if (value > 0 .neqv. is_first) call write_last_index(array, from, k)
-      return
-    end if
-    call load_local(step, t_i64)
-    call add_number(o_greater, t_i64, 0_int64)
-    call add_plain(o_if, t_i64)
-    if (is_first) call write_array_field(array, from, k, d_lower)
-    if (.not. is_first) call write_last_index(array, from, k)
-    call add_plain(o_else, t_none)
-    if (is_first) call write_last_index(array, from, k)
-    if (.not. is_first) call write_array_field(array, from, k, d_lower)
-    call add_plain(o_end, t_none)
-  end subroutine write_end_of_range
 
   subroutine write_last_index(array, from, k)
     integer, intent(in) :: array, k
@@ -3257,6 +3238,25 @@ contains
 
   ! ------ Values in memory
 
+  function gives_pointer(n) result(answer)           ! a call whose result is a pointer to a number
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (node(n)%kind /= e_call .or. node(n)%rank > 0 .or. is_prepared(n)) return
+    if (types(node(n)%type)%base == b_character .or. types(node(n)%type)%base == b_derived) return
+    if (types(node(n)%type)%is_class .or. symbol(node(n)%symbol)%kind == s_intrinsic) return
+    if (symbol(interface_or(node(n)%symbol))%result == 0) return
+    answer = result_form(interface_or(node(n)%symbol)) == f_box
+  end function gives_pointer
+
+  recursive subroutine write_pointed_address(n)
+    integer, intent(in) :: n
+    integer(int64) :: place
+    call reserve_local(result_bytes(n), 8, place)
+    call write_call(n, place)
+    call load_local(place, t_u64)
+  end subroutine write_pointed_address
+
   recursive subroutine write_reference(n)            ! an address, for an expression that of a copy
     integer, intent(in) :: n
     integer(int64) :: place
@@ -3278,6 +3278,8 @@ contains
     type = node(n)%type
     if (types(type)%base == b_character) then
       call write_text_address(n)
+    else if (gives_pointer(n)) then
+      call write_pointed_address(n)
     else if (types(type)%base == b_complex) then
       call reserve_local(bytes_of(type), 8, place)
       call write_complex(n, ir_type(type), place)
@@ -4572,6 +4574,7 @@ contains
     integer, intent(out) :: s
     integer :: name, base, kind, last
     name = intrinsic_name(n)
+    if (is_named(n, 'atan') .and. node(node(node(n)%child)%next)%next > 0) call enter_text(spelling, 'atan2', name)
     base = types(node(a)%type)%base
     kind = types(node(a)%type)%kind
     if ((is_named(n, 'bessel_jn') .or. is_named(n, 'bessel_yn')) .and. node(a)%next > 0) then
@@ -4604,6 +4607,8 @@ contains
       if (kind == 16) call find_procedure(name, '_u16', s)
       if (s > 0) return
     end if
+    if (base == b_integer .and. kind == 1) call find_procedure(name, '_i1', s)
+    if (base == b_integer .and. kind == 2) call find_procedure(name, '_i2', s)
     if (base == b_integer .and. kind == 4) call find_procedure(name, '_i4', s)
     if (base == b_integer .and. kind == 16) call find_procedure(name, '_i16', s)
     if (s == 0 .and. (base == b_integer .or. base == b_logical)) call find_procedure(name, '_i8', s)
