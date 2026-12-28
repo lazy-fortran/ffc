@@ -553,6 +553,9 @@ contains
     if (symbol(s)%name > 0) call put_name(long_name, spelling, symbol(s)%name)
     if (symbol(s)%name == 0) call put_digits(place)  ! block data without a name
     call put_text(long_name, '.')
+    if (.not. scope(place)%is_block) return          ! a block, or the instance of a template
+    call put_digits(place)
+    call put_text(long_name, '.')
   end subroutine put_owner
 
   subroutine put_digits(number)

@@ -224,22 +224,24 @@ contains
             call include_files(text, this%folder, 1)
             source = source // text // LINE_END
         end do
-        text = '!$fo language(' // trim(language_of(options)) // ')'
+        text = '!$fo language(' // trim(language_of(options, to_lower(source))) // ')'
         if (is_fixed) text = text // ' form(fixed)'
         source = text // LINE_END // source
         associate (unused => folder)
         end associate
     end subroutine read_source
 
-    pure function language_of(options) result(language)
-        character(*), intent(in) :: options
-        character(len=4) :: language
+    pure function language_of(options, source) result(language)
+        character(*), intent(in) :: options, source
+        character(len=8) :: language
         language = 'gnu'
         if (contains(options, '-std=f95')) language = '1995'
         if (contains(options, '-std=f2003')) language = '2003'
         if (contains(options, '-std=f2008')) language = '2008'
         if (contains(options, '-std=f2018')) language = '2018'
         if (contains(options, '-std=f2023')) language = '2023'
+        if (contains(source, 'end template') .or. contains(source, 'template function') .or. &
+            contains(source, 'template subroutine') .or. contains(source, 'end requirement')) language = 'lfortran'
     end function language_of
 
     pure logical function contains(text, part)
