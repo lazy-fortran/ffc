@@ -255,6 +255,8 @@ contains
         object(s)%offset = storage(s)%offset
         cycle
       end if
+      if (symbol(s)%kind == s_constant .and. symbol(s)%rank > 0 .and. symbol(s)%elements < 0) &
+        call reject(symbol(s)%token, 'the number of elements of this constant is not known here')
       call write_start(s, is_complete)
       if (is_complete) cycle
       if (is_library) call reject(symbol(s)%token, 'has to be constant in a library')

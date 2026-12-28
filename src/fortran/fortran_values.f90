@@ -822,7 +822,7 @@ contains
   ! rounding of gfortran
   recursive subroutine write_power(n, a, b, type)
     integer, intent(in) :: n, a, b, type
-    integer(int64) :: value, place, largest
+    integer(int64) :: value, place, square, largest
     integer :: s, name
     logical :: is_known, has_factor
     integer :: slot(2)
@@ -853,11 +853,12 @@ contains
         end if
         value = value/2
         if (value > 0) then
-          call add(o_local, t_none, 0, place)
+          call open_value(square, type)              ! another place: a wide factor stands on the stack as its address
           call load_local(place, type)
           call load_local(place, type)
           call add_plain(o_multiply, type)
           call add_plain(o_store, type)
+          place = square
         end if
       end do
       return
@@ -1226,7 +1227,7 @@ contains
           return
         end if
         call write_address(node(n)%child)
-        if (name == n_im) call add_offset(int(types(node(n)%type)%kind, int64))
+        if (name == n_im) call add_offset(bytes_of(node(n)%type))
         return
       end if
       call write_component_address(n)
@@ -1784,7 +1785,7 @@ contains
       if (node(n)%symbol > 0) then
         call move_box(box, symbol(node(n)%symbol)%place)
       else if (token(node(node(a)%next)%token)%value == n_im) then
-        call move_box(box, int(types(node(n)%type)%kind, int64))
+        call move_box(box, bytes_of(node(n)%type))
       end if
       call store_element_bytes(n, box)
     case (e_element)                                 ! a%b(1) with an array a
@@ -2633,7 +2634,7 @@ contains
   recursive subroutine open_implied_loop(n, rest)
     integer, intent(in) :: n
     integer(int64), intent(out) :: rest
-    integer(int64) :: step
+    integer(int64) :: step, start
     integer :: control, s, type, a
     control = node(n)%child
     do while (.not. is_control(control))
@@ -2649,22 +2650,27 @@ contains
     a = node(control)%next
     call reserve_local(8_int64, 8, rest)
     call reserve_local(8_int64, 8, step)
+    call reserve_local(8_int64, 8, start)
     call add(o_local, t_none, 0, step)
     if (node(node(a)%next)%next > 0) call write_as(node(node(a)%next)%next, t_i64)
     if (node(node(a)%next)%next == 0) call add(o_constant, t_i64, 0, 1_int64)
     call add_plain(o_store, t_i64)
-    call write_home(s)
-    call write_as(a, type)
-    call add_plain(o_store, type)
+    call add(o_local, t_none, 0, start)              ! once, and before the variable changes: both can use its old value
+    call write_as(a, t_i64)
+    call add_plain(o_store, t_i64)
     call add(o_local, t_none, 0, rest)
     call write_as(node(a)%next, t_i64)
-    call write_as(a, t_i64)
+    call load_local(start, t_i64)
     call add_plain(o_subtract, t_i64)
     call load_local(step, t_i64)
     call add_plain(o_add, t_i64)
     call load_local(step, t_i64)
     call add_plain(o_divide, t_i64)
     call add_plain(o_store, t_i64)
+    call write_home(s)
+    call load_local(start, t_i64)
+    call convert(t_i64, type)
+    call add_plain(o_store, type)
     call open_block(o_block)
     call open_block(o_loop)
     call load_local(rest, t_i64)
@@ -4094,6 +4100,13 @@ contains
       if (node(a)%rank == 0 .or. .not. is_prepared(a)) call write_length(a)
       return
     end if
+    if (symbol(d)%is_value .and. symbol(d)%rank /= 0 .and. node(a)%rank > 0 .and. is_designator(a)) then      ! a copy
+      call reserve_local(box_bytes(node(a)%rank, .true.), 8, place)
+      call store_temporary(a, place)
+      if (form == f_box) call add(o_local, t_none, 0, place)
+      if (form /= f_box) call load_local(place + d_address, t_u64)
+      return
+    end if
     select case (form)
     case (f_value)
       call write_as(a, ir_type(symbol(d)%type))
@@ -4178,7 +4191,7 @@ contains
     integer, intent(in) :: d
     logical :: answer
     answer = .false.
-    if (symbol(d)%is_pointer .or. symbol(d)%is_allocatable .or. symbol(d)%rank <= 0) return
+    if (symbol(d)%is_pointer .or. symbol(d)%is_allocatable .or. symbol(d)%rank == 0) return
     answer = symbol(d)%is_contiguous .or. symbol(d)%shape == a_explicit .or. symbol(d)%shape == a_assumed_size
   end function needs_no_gaps
 
@@ -4904,7 +4917,7 @@ contains
     case (i_c_sizeof, i_storage)
       call write_element_bytes(a)
       if (intrinsic(node(n)%symbol)%rule == i_storage) call add_number(o_multiply, t_i64, 8_int64)
-      if (intrinsic(node(n)%symbol)%rule == i_c_sizeof .and. node(a)%rank > 0) then
+      if (intrinsic(node(n)%symbol)%rule == i_c_sizeof .and. node(a)%rank /= 0) then
         call write_size(a, 0)
         call add_plain(o_multiply, t_i64)
       end if
