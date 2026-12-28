@@ -70,8 +70,13 @@ set t0 0
 push t0
 call stop_program
 
-! A library has no program. The loader calls c_main, and at the end C calls c_library_end, which writes what is left of the output
+! A library has no program. The loader calls c_main, which calculates the first values of variables, and at the end C calls
+! c_library_end, which writes what is left of the output
 :library_start
+set t0 0
+push t0
+call start
+drop 8
 address t0 c_library_end
 4c 89 c7                                ! mov rdi, t0
 stack_to t4
@@ -94,7 +99,10 @@ push t7
 4c 8b 35                                ! mov t6, [rip + n]
 :c_library_end.data
 00 00 00 00
+set t0 1
+push t0
 call start
+drop 8
 pop t7
 pop t6
 pop t5

@@ -27,7 +27,7 @@ module fortran_types
   use assigned_parts, only: write_assign
   implicit none
   private
-  public :: write_end_of_library, write_requests
+  public :: write_requests
 
 contains
 
@@ -466,15 +466,6 @@ contains
     call add_plain(o_return, t_none)
     call close_procedure()
   end subroutine write_free_array
-
-  subroutine write_end_of_library(has_transfer)      ! the procedure start of a program without a main one
-    logical, intent(in) :: has_transfer
-    call begin_unit(0)
-    call open_procedure(n_start)
-    if (has_transfer) call add(o_call, t_none, n_finish, 0_int64)
-    call add_plain(o_return, t_none)
-    call close_procedure()
-  end subroutine write_end_of_library
 
   ! ------ Adapters: all arguments are addresses, the last parameter is the local memory of the procedure around
 

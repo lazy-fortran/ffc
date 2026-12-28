@@ -110,7 +110,7 @@ def test_random_programs(first):
             file.write(f"#!/bin/sh\n{line}\n")
         os.chmod(file.name, 0o755)
     result = subprocess.run([f"{WORK}/random_programs", folder, "f1", str(first), str(TOGETHER)], cwd=FORTOS, capture_output=True,
-                            timeout=600, env={**os.environ, "RUN": f"{folder}/run"})
+                            timeout=600, env={**os.environ, "RUN": f"{folder}/run", "RUNTIME": "/dev/null"})
     if result.returncode:
         sys.exit(f"FAIL: random programs: {(result.stdout + result.stderr).decode()[-2000:]}")
 

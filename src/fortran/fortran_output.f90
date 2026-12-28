@@ -81,7 +81,7 @@ module fortran_output
                                 call_comparison, scale_length, character_type, n_assign, write_text_address, write_length, &
                             n_allocate, n_free, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, n_make_result, &
                             n_announce_text, n_announce_number
-  use fortran_types, only: write_end_of_library, write_requests
+  use fortran_types, only: write_requests
   use fortran_objects, only: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
                              write_bytes_of_box, renew_components
   use a2_output, only: is_library
@@ -164,9 +164,9 @@ contains
     do n = 1, image_statuses
       if (image_status(n) > 0) call reject(node(image_status(n))%token, 'stat of an image not supported here')
     end do
+    if (.not. is_library .and. .not. has_main) call write_library_start(program)
     call write_requests()
     if (is_library) return
-    if (.not. has_main) call write_end_of_library(has_transfer)
     if (is_linked) call take_functions_of_c()
     call leave_out_unused(code, constants, spelling%count, n_start, exported, exports)
     call add_operation(constants, o_data, t_none, n_memory, 8_int64)       ! for library/memory.a2
@@ -255,6 +255,8 @@ contains
         object(s)%offset = storage(s)%offset
         cycle
       end if
+      if (symbol(s)%kind == s_constant .and. symbol(s)%rank > 0 .and. symbol(s)%elements < 0) &
+        call reject(symbol(s)%token, 'the number of elements of this constant is not known here')
       call write_start(s, is_complete)
       if (is_complete) cycle
       if (is_library) call reject(symbol(s)%token, 'has to be constant in a library')
@@ -1163,6 +1165,24 @@ contains
       call close_statement(statement)
     end do
   end subroutine calculate_data
+
+  ! The procedure start without a main program. Its parameter is 0 when the library is loaded, before C uses it, and 1 at the end
+  subroutine write_library_start(program)
+    integer, intent(in) :: program
+    call begin_unit(0)
+    call open_procedure(n_start)
+    call add(o_parameter, t_none, 0, 0_int64)
+    call add_plain(o_load, t_i32)
+    call add_number(o_equal, t_i32, 0_int64)
+    call open_block(o_if)
+    call calculate_data()
+    call run_data_statements(program)
+    call add_plain(o_return, t_none)
+    call close_block()
+    if (has_transfer) call add(o_call, t_none, n_finish, 0_int64)
+    call add_plain(o_return, t_none)
+    call close_procedure()
+  end subroutine write_library_start
 
   subroutine run_data_statements(n)                  ! of all procedures
     integer, intent(in) :: n
