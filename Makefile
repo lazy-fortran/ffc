@@ -1,10 +1,11 @@
 # Builds the compiler from the seed and with gfortran, and tests it. F1 translates fortran_to_a2, and that one everything else.
 # FortFront and fortrt stand beside ffc, or they are given. fortseed and FortOS are downloaded at fixed commits, or FORTOS is given.
+# The archive of a release contains fortseed, FortFront and fortrt. In it make seed needs no other compiler and no network.
 FORTSEED_COMMIT := 87eb15e18eb1d1776961c16da395f44a25553b8d
-FORTSEED := build/fortseed-$(FORTSEED_COMMIT)
+FORTSEED := $(if $(wildcard fortseed/f0.a2),fortseed,build/fortseed-$(FORTSEED_COMMIT))
 SEED = $(FORTSEED)/build/x86_64
-FORTFRONT := ../fortfront/src
-FORTRT := ../fortrt/src
+FORTFRONT := $(if $(wildcard fortfront/src),,../)fortfront/src
+FORTRT := $(if $(wildcard fortrt/src),,../)fortrt/src
 FORTOS_COMMIT := e77f2dbc9761611e7d287ee84f29457f69061f36
 FORTOS := build/fortos-$(FORTOS_COMMIT)
 CHAIN := $(FORTOS)/build/x86_64
@@ -72,6 +73,32 @@ $(B)/library.x86_64: $(B)/store_library $(LIBRARY)
 $(filter-out %/fortran_to_a2 %/store_library,$(PROGRAMS:%=$(B)/%)): $(B)/%: $(B)/%.f90 $(B)/fortran_to_a2 $(B)/library.x86_64 $(START)
 	cat $< $(B)/library.x86_64 | $(SEED)/starter $(B)/fortran_to_a2 > $@.a2
 	cat $(START) $@.a2 | $(SEED)/starter $(SEED)/a2 > $@
+
+# Without another compiler: ffc, which F1 has built, builds itself. The result does so again and writes the same
+.PHONY: seed run archive FORCE
+seed: $(B)/ffc
+	@echo "ffc, grown from the seed, translates itself to the same bytes. Next: make run FILE=hello.f90"
+$(B)/ffc: $(B)/fortran_to_a2.f90 $(B)/fortran_to_a2 $(B)/library.x86_64 $(START)
+	cat $< $(B)/library.x86_64 | $(SEED)/starter $(B)/fortran_to_a2 > $@.a2
+	cat $(START) $@.a2 | $(SEED)/starter $(SEED)/a2 > $@
+	cat $< $(B)/library.x86_64 | $(SEED)/starter $@ | cmp - $@.a2
+# Translates the program FILE and runs it
+run: $(B)/run
+	@$(SEED)/starter $<
+$(B)/run: $(FILE) $(B)/ffc FORCE
+	@test -f "$(FILE)" || { echo "usage: make run FILE=hello.f90"; exit 1; }
+	@cat $(FILE) $(B)/library.x86_64 | $(SEED)/starter $(B)/ffc > $@.a2
+	@cat $(START) $@.a2 | $(SEED)/starter $(SEED)/a2 > $@
+
+# One file with these sources and those of fortseed, FortFront and fortrt, texts only
+RELEASE := 0.1.1
+archive: $(FORTSEED)/f0.a2
+	tar --format=ustar --mode='u=rwX,go=rX' --exclude=.git --exclude=.github --exclude=.gitignore --exclude=$(FORTSEED)/build --sort=name \
+		--owner=0 --group=0 --numeric-owner --mtime='2026-12-28 00:00Z' --transform='s,^$(FORTSEED),fortseed,;s,^,ffc-$(RELEASE)/,' \
+		-cf build/ffc-$(RELEASE).tar $$(git ls-files) $(FORTSEED) -C $(abspath $(FORTFRONT)/../..) fortfront/src fortfront/LICENSE \
+		-C $(abspath $(FORTRT)/../..) fortrt/src fortrt/LICENSE
+	gzip -n9 < build/ffc-$(RELEASE).tar > build/ffc-$(RELEASE).tar.gz
+	cd build && sha256sum ffc-$(RELEASE).tar.gz | tee ffc-$(RELEASE).tar.gz.sha256
 
 # By gfortran, with all checks
 $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f90
