@@ -3,6 +3,7 @@ fortrt_temporaries.f90
 fortrt_boxes.f90
 fortrt_shapes.f90
 fortrt_strings.f90
+fortrt_wide_texts.f90
 fortrt_intrinsics.f90
 fortrt_constants.f90
 fortrt_many_digits.f90

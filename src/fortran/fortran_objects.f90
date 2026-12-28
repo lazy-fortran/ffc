@@ -15,7 +15,7 @@ module fortran_objects
   use fortran_values, only: object_address, write_new_object, start_object, write_as, write_home, convert, prepared_count, &
                             forget, store_kind_of_box, open_address, load_box_field, add_offset, free_array, request_type, r_free, &
                             make_constant_box, store_start, write_box_count, n_allocate, n_element, &
-                            statement_record, open_statement, close_statement
+                            statement_record, open_statement, close_statement, scale_length
   implicit none
   private
   public :: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
@@ -31,6 +31,7 @@ contains
     else if (symbol(s)%length > 0) then
       call open_address(place)
       call write_as(symbol(s)%length, t_i32)
+      call scale_length(symbol(s)%type, t_i32)
       call add_plain(o_store, t_i32)
       call load_local(place, t_i32)
       call add_number(o_less, t_i32, 0_int64)
@@ -39,7 +40,7 @@ contains
       call close_block()
       call load_local(place, t_i32)
     else if (types(symbol(s)%type)%length >= 0) then
-      call add(o_constant, t_i32, 0, int(types(symbol(s)%type)%length, int64))
+      call add(o_constant, t_i32, 0, bytes_of(symbol(s)%type))
     else if (object(s)%home == h_parameter) then
       call add(o_parameter, t_none, 0, object(s)%place - 1)
       call add_plain(o_load, t_i32)
@@ -244,6 +245,7 @@ contains
         call load_local(place, t_u64)                ! of an allocatable text
         call add_offset(int(d_length, int64))
         call write_as(symbol(s)%length, t_i64)
+        call scale_length(symbol(s)%type, t_i64)
         call add_plain(o_store, t_i64)
       end if
       if (symbol(s)%start > 0) then

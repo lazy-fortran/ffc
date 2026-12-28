@@ -13,7 +13,9 @@ module fortran_layout
   use messages, only: reject
   use a2_output, only: is_library
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
-                  e_name, e_named, e_structure, e_element, e_substring, e_member, e_empty
+                  e_name, e_named, e_structure, e_element, e_substring, e_member, e_intrinsic, e_empty
+  use array_sizes, only: part
+  use intrinsics, only: i_achar, i_char
   use expressions, only: op_subtract, op_power, op_join
   use rule_numbers, only: r_language_binding_spec
   use fortran_tokens, only: k_text, k_hollerith, k_boz
@@ -21,7 +23,7 @@ module fortran_layout
                b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
                      s_component, s_program, s_generic, intent_in, a_explicit, a_assumed_size, is_procedure_kind
-  use constant_values, only: find_value, get_character, get_long_bits
+  use constant_values, only: find_value, get_character, next_character, get_long_bits
   use expression_types, only: list_components
   use real_numbers, only: read_decimal, real_of_integer, real_to_single
   use wide_numbers, only: wide_number, unpack_short, pack_wide, read_wide, number_of_integer, integer_of_number
@@ -187,7 +189,7 @@ contains
     integer :: alignment
     alignment = 8
     if (types(type)%base == b_derived .and. .not. types(type)%is_class) alignment = int(symbol(types(type)%symbol)%lower)
-    if (types(type)%base == b_character) alignment = 1
+    if (types(type)%base == b_character) alignment = max(types(type)%kind, 1)
     if (is_value_type(type) .or. types(type)%base == b_complex) alignment = min(types(type)%kind, 8)
     if (types(type)%kind > 8 .and. types(type)%base /= b_derived .and. types(type)%base /= b_character) alignment = 16
   end function alignment_of
@@ -412,7 +414,7 @@ contains
       index = 1
       if (node(node(i)%child)%kind /= e_empty) call find_value(node(i)%child, index, is_constant)
       if (node(node(i)%child)%kind /= e_empty .and. .not. is_constant) return
-      offset = offset + index - 1
+      offset = offset + (index - 1)*types(node(n)%type)%kind
       is_known = .true.
       return
     end if
@@ -842,19 +844,30 @@ contains
         if (node(n)%kind == e_complex) call find_plain_real(node(n)%child, answer)
         if (answer) call find_plain_real(node(node(n)%child)%next, answer)
       case (b_character)
-        answer = is_plain_text(n) .and. types(type)%kind == 1 .and. types(type)%length >= 0
-        if (answer) answer = types(node(n)%type)%base == b_character
+        answer = is_plain_text(n) .and. types(type)%length >= 0
+        if (answer) answer = types(node(n)%type)%base == b_character .and. types(node(n)%type)%kind == types(type)%kind
       case (b_derived)
         call find_simple_structure(structure_of(n), type, answer)
       end select
     end select
   end subroutine find_simple_start
 
-  recursive function is_plain_text(n) result(answer) ! 'ab' // 'c'
+  function is_character_of_code(n) result(answer)    ! achar(10)
     integer, intent(in) :: n
     logical :: answer
-    answer = node(n)%kind == e_literal .and. types(node(n)%type)%base == b_character .and. types(node(n)%type)%kind == 1
+    answer = .false.
+    if (node(n)%kind /= e_intrinsic .or. node(n)%rank /= 0) return
+    if (node(n)%symbol /= i_achar .and. node(n)%symbol /= i_char) return
+    answer = node(part(n, 2))%kind /= e_named
+  end function is_character_of_code
+
+  recursive function is_plain_text(n) result(answer) ! 'ab' // 'c' // achar(10)
+    integer, intent(in) :: n
+    logical :: answer
+    integer(int64) :: code
+    answer = node(n)%kind == e_literal .and. types(node(n)%type)%base == b_character
     if (node(n)%kind == e_parentheses) answer = is_plain_text(node(n)%child)
+    if (is_character_of_code(n)) call find_value(part(n, 2), code, answer)
     if (node(n)%kind /= e_binary .or. node(n)%symbol /= op_join) return
     if (is_plain_text(node(n)%child)) answer = is_plain_text(node(node(n)%child)%next)
   end function is_plain_text
@@ -1241,17 +1254,25 @@ contains
   recursive subroutine put_plain_text(place, length, n, count)             ! count: its characters so far. What is too long is cut
     integer, intent(in) :: place, length, n
     integer, intent(inout) :: count
-    integer :: at, byte
-    if (node(n)%kind /= e_literal) then
+    integer :: at, code, kind
+    integer(int64) :: value
+    logical :: is_known
+    kind = types(node(n)%type)%kind
+    if (is_character_of_code(n)) then
+      call find_value(part(n, 2), value, is_known)
+      if (count < length) call put_number(place + kind*count, kind, value)
+      count = count + 1
+      return
+    else if (node(n)%kind /= e_literal) then
       call put_plain_text(place, length, node(n)%child, count)
       if (node(n)%kind == e_binary) call put_plain_text(place, length, node(node(n)%child)%next, count)
       return
     end if
     at = 0
     do while (count < length)
-      call get_character(node(n)%token, at, byte)
+      call next_character(node(n)%token, kind, at, code)
       if (at == 0) return
-      call put_byte_in_image(place + count, byte)
+      call put_number(place + kind*count, kind, int(code, int64))
       count = count + 1
     end do
   end subroutine put_plain_text
@@ -1276,7 +1297,7 @@ contains
       at = 0
       call put_plain_text(place, types(type)%length, n, at)
       do i = at, types(type)%length - 1
-        call put_byte_in_image(place + i, 32)
+        call put_number(place + types(type)%kind*i, types(type)%kind, 32_int64)
       end do
     case (b_real)
       call put_real(place, types(type)%kind, n)
