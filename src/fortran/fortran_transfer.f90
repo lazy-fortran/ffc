@@ -6,17 +6,18 @@ module fortran_transfer
   use names, only: enter_text
   use messages, only: reject
   use tree, only: node, nodes, e_name, e_literal, e_implied_do
+  use constant_values, only: is_control
   use symbols, only: symbol, types, scope, entry, s_component, b_character, b_derived
   use rule_numbers, only: r_input_item, r_output_item, r_io_unit, r_format, r_file_unit_number, r_inquire_stmt, &
                           r_read_stmt, r_open_stmt, r_close_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, &
                           r_flush_stmt, r_wait_stmt, r_format_stmt, r_namelist_stmt, r_namelist_group_object
-  use array_sizes, only: is_control
   use expression_types, only: list_components
-  use ir, only: t_none, t_i32, t_i64, t_u64, o_local, o_address, o_constant, o_store, o_call, o_add, o_load
+  use ir, only: t_none, t_i32, t_i64, t_u64, o_local, o_address, o_constant, o_store, o_call, o_add, o_load, o_if, o_else
   use ir_writer, only: add, add_plain, load_local, reserve_local, set_local, change_local, open_counted_loop, &
-                       close_counted_loop
+                       close_counted_loop, open_block, close_block
   use fortran_layout, only: bytes_of, ir_type, dimension_place, d_lower, d_extent, d_stride, d_length, box_bytes, &
                             write_format, write_spelling, object
+  use defined_transfer, only: find_defined_transfer, name_defined_object, name_object_at, write_defined_call
   use fortran_values, only: write_as, write_text, write_box, write_reference, write_address, open_address, &
                             statement_record, open_statement, close_statement, open_implied_loop, close_implied_loop, &
                             prepare, open_nest, close_nest, nest_record, prepared_count, forget, convert, add_offset, &
@@ -32,6 +33,9 @@ module fortran_transfer
                         s_iolength = 40, specifiers = 43
   integer, parameter :: b_parent = 7                 ! in the description of a namelist
   integer :: word(specifiers), w_iostat, w_err, w_end, w_eor, w_nml
+  integer :: this_operation
+  logical :: has_format, is_list                     ! the statement
+  integer :: defined_name(4), n_set_format, n_wants_defined, n_open_defined, n_close_defined
   integer :: n_begin, n_set_number, n_set_text, n_set_internal, n_begin_items, n_item, n_items, n_get_number, n_get_text, n_end
   integer :: n_part, n_group
 
@@ -98,6 +102,14 @@ contains
     call enter_text(spelling, 'fortrt_transfer.start', n_begin_items)
     call enter_text(spelling, 'fortrt_transfer.item', n_item)
     call enter_text(spelling, 'fortrt_transfer.items', n_items)
+    call enter_text(spelling, 'fortrt_transfer.set_format', n_set_format)
+    call enter_text(spelling, 'fortrt_transfer.wants_defined', n_wants_defined)
+    call enter_text(spelling, 'fortrt_transfer.open_defined', n_open_defined)
+    call enter_text(spelling, 'fortrt_transfer.close_defined', n_close_defined)
+    call enter_text(spelling, 'read(formatted)', defined_name(1))
+    call enter_text(spelling, 'read(unformatted)', defined_name(2))
+    call enter_text(spelling, 'write(formatted)', defined_name(3))
+    call enter_text(spelling, 'write(unformatted)', defined_name(4))
     call enter_text(spelling, 'fortrt_transfer.get_number', n_get_number)
     call enter_text(spelling, 'fortrt_transfer.get_text', n_get_text)
     call enter_text(spelling, 'fortrt_transfer.finish', n_end)
@@ -151,6 +163,9 @@ contains
     call add(o_call, t_none, n_begin, 1_int64)
     handled = 0
     this_group = 0
+    this_operation = operation
+    has_format = .false.
+    is_list = .false.
     has_unit = .false.
     do while (child > 0)
       if (node(child)%kind == r_output_item .or. node(child)%kind == r_input_item) exit
@@ -293,7 +308,9 @@ contains
     integer :: child, name
     integer(int64) :: length
     child = node(n)%child
+    has_format = .true.
     if (child == 0) then
+      is_list = .true.
       call set_constant(s_list, 1)
       return
     end if
@@ -314,7 +331,11 @@ contains
         return
       end if
     end if
-    if (node(child)%rank > 0) call reject(node(child)%token, 'an array as format not supported here')
+    if (node(child)%rank > 0) then
+      call write_box(child, .false.)
+      call add(o_call, t_none, n_set_format, 1_int64)
+      return
+    end if
     call write_text(child)
     call write_number(s_format)
     call add(o_call, t_none, n_set_text, 3_int64)
@@ -384,7 +405,7 @@ contains
 
   recursive subroutine write_item(n, operation)
     integer, intent(in) :: n, operation
-    integer(int64) :: rest, place
+    integer(int64) :: rest
     integer :: child, before
     type(nest_record) :: nest
     type(statement_record) :: around
@@ -400,22 +421,15 @@ contains
       call close_implied_loop(n, rest)
       return
     end if
-    if (types(node(n)%type)%is_class) call reject(node(n)%token, 'class not supported here')
     if (types(node(n)%type)%base == b_derived) then
       if (node(n)%rank == 0) then
-        call open_address(place)
-        call write_reference(n)
-        call add_plain(o_store, t_u64)
-        call write_components(node(n)%type, place, 0_int64)
+        call write_object(n)
         return
       end if
       before = prepared_count
       call prepare(n)
       call open_nest(n, node(n)%rank, nest)
-      call open_address(place)
-      call write_reference(n)
-      call add_plain(o_store, t_u64)
-      call write_components(node(n)%type, place, 0_int64)
+      call write_object(n)
       call close_nest(nest)
       call forget(before)
     else if (node(n)%rank > 0) then
@@ -436,6 +450,74 @@ contains
       call add(o_call, t_none, n_item, 3_int64)
     end if
   end subroutine write_item
+
+  recursive subroutine write_object(n)               ! of a derived type, or the present element of an array of them
+    integer, intent(in) :: n
+    integer(int64) :: place
+    integer :: s, c
+    if (.not. types(node(n)%type)%is_class) then
+      call open_address(place)
+      call write_reference(n)
+      call add_plain(o_store, t_u64)
+      call write_object_at(node(n)%type, place)
+      return
+    end if
+    call find_defined(node(n)%type, s, c)
+    if (s == 0) call reject(node(n)%token, 'class needs a procedure for input and output')
+    call name_defined_object(n)
+    call write_defined_call(c, s, node(n)%type, n_open_defined, n_close_defined)
+  end subroutine write_object
+
+  subroutine find_defined(type, s, c)             ! the procedure of the program for this statement, 0: none
+    integer, intent(in) :: type
+    integer, intent(out) :: s, c
+    s = 0
+    c = 0
+    if (this_operation == o_read .and. has_format) call find_defined_transfer(defined_name(1), type, .true., s, c)
+    if (this_operation == o_read .and. .not. has_format) call find_defined_transfer(defined_name(2), type, .false., s, c)
+    if (this_operation == o_write .and. has_format) call find_defined_transfer(defined_name(3), type, .true., s, c)
+    if (this_operation == o_write .and. .not. has_format) call find_defined_transfer(defined_name(4), type, .false., s, c)
+  end subroutine find_defined
+
+  recursive subroutine write_object_at(type, place)           ! place: of the address of the object
+    integer, intent(in) :: type
+    integer(int64), intent(in) :: place
+    integer :: s, c
+    logical :: has_choice
+    call find_defined(type, s, c)
+    if (s == 0) then
+      call write_components(type, place, 0_int64)
+      return
+    end if
+    has_choice = has_format .and. .not. is_list .and. has_plain_parts(type)      ! without DT in the format it is the parts
+    if (has_choice) then
+      call add(o_call, t_i32, n_wants_defined, 0_int64)
+      call open_block(o_if)
+    end if
+    call name_object_at(place, type)
+    call write_defined_call(c, s, type, n_open_defined, n_close_defined)
+    if (.not. has_choice) return
+    call add_plain(o_else, t_none)
+    call write_components(type, place, 0_int64)
+    call close_block()
+  end subroutine write_object_at
+
+  recursive function has_plain_parts(type) result(answer)        ! that can be read and written on their own
+    integer, intent(in) :: type
+    logical :: answer
+    integer :: list(200)
+    integer :: count, i
+    count = 0
+    call list_components(types(type)%symbol, list, count)
+    answer = .true.
+    do i = 1, count
+      if (object(list(i))%is_box .or. symbol(list(i))%is_procedure) then
+        answer = .false.
+      else if (types(symbol(list(i))%type)%base == b_derived) then
+        if (.not. has_plain_parts(symbol(list(i))%type)) answer = .false.
+      end if
+    end do
+  end function has_plain_parts
 
   subroutine write_group(s)                          ! of a namelist: describes all variables
     integer, intent(in) :: s
@@ -535,7 +617,11 @@ contains
       if (types(symbol(c)%type)%base /= b_derived) then
         call write_flat_items(symbol(c)%type, place, at, symbol(c)%elements)
       else if (symbol(c)%rank == 0) then
-        call write_components(symbol(c)%type, place, at)
+        call open_address(element)
+        call load_local(place, t_u64)
+        call add_offset(at)
+        call add_plain(o_store, t_u64)
+        call write_object_at(symbol(c)%type, element)
       else
         call open_address(element)
         call load_local(place, t_u64)
@@ -544,7 +630,7 @@ contains
         call reserve_local(8_int64, 8, rest)
         call set_local(rest, t_i64, symbol(c)%elements)
         call open_counted_loop(rest)
-        call write_components(symbol(c)%type, element, 0_int64)
+        call write_object_at(symbol(c)%type, element)
         call change_local(element, t_u64, o_add, bytes_of(symbol(c)%type))
         call close_counted_loop(rest)
       end if

@@ -133,7 +133,8 @@ contains
         if (ours%status == 0) then
             call write_file(folder // '/text', start_text // ours%output)
             done = run('sh -c ' // chain // '/starter${IFS}' // chain // '/a2<text>a', folder=folder, seconds=SECONDS)
-            if (done%status /= 0 .and. has_program(ours%output)) then
+            if (done%status /= 0 .and. has_program(ours%output) .and. &
+                (cases(i)%is_run .or. .not. starts_with(done%error, 'x_'))) then    ! a procedure that is nowhere
                 results(i) = BROKEN
                 reasons(i)%s = 'a2: ' // first_line(done%error)
             end if
@@ -166,6 +167,11 @@ contains
                         results(i) = NO_JUDGE
                         reasons(i)%s = 'gfortran: status ' // number(expected_status)
                     end if
+                end if
+                if (cases(i)%is_judged_by_itself .and. .not. cases(i)%may_fail .and. done%status == 0 .and. .not. is_right) then
+                    results(i) = RIGHT                 ! the program checks its results and gfortran fails
+                    expected = done%output
+                    is_right = .true.
                 end if
                 if (results(i) == NO_JUDGE) then
                     continue

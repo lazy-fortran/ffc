@@ -10,6 +10,9 @@ program fortran_to_a2
   use a2_output, only: open_a2, place_empty_data, write_a2, close_a2, a2_text
   use stored_library, only: add_stored_data, open_stored_library, read_stored_library, add_stored_procedures
   use fortran_values, only: open_values
+  use defined_transfer, only: open_defined_transfer
+  use assigned_parts, only: open_assigned_parts
+  use completed_meaning, only: choose_missing_arguments, find_external_procedures
   use assembly_calls, only: write_assembly_calls
   use fortran_output, only: write_program
   implicit none
@@ -22,6 +25,10 @@ program fortran_to_a2
   call open_stored_library()
   call read_stored_library(spelling)
   call find_meaning(1)
+  call find_external_procedures()
+  call choose_missing_arguments()
+  call open_defined_transfer()
+  call open_assigned_parts()
   call open_code(code)
   call open_data()
   call open_a2()

@@ -9,12 +9,12 @@ module fortran_objects
                 o_multiply, o_less, o_call, o_return, o_if, o_copy_memory
   use ir_writer, only: add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local, &
                        change_local, set_local, open_block, close_block, open_counted_loop, close_counted_loop
-  use fortran_layout, only: bytes_of, needs_free, final_of, has_start, needs_start_code, has_simple_start, has_given_length, &
+  use fortran_layout, only: bytes_of, needs_free, has_start, needs_start_code, has_simple_start, has_given_length, &
                             variable_bytes, dimension_place, is_text, d_address, d_length, d_lower, d_extent, d_stride, &
                             object, h_parameter
   use fortran_values, only: object_address, write_new_object, start_object, write_as, write_home, convert, prepared_count, &
-                            forget, store_kind_of_box, open_address, load_box_field, add_offset, call_final, &
-                            make_constant_box, free_name, store_start, write_box_count, n_allocate, &
+                            forget, store_kind_of_box, open_address, load_box_field, add_offset, free_array, request_type, r_free, &
+                            make_constant_box, store_start, write_box_count, n_allocate, n_element, &
                             statement_record, open_statement, close_statement
   implicit none
   private
@@ -157,7 +157,7 @@ contains
   subroutine renew_components(s)                     ! of a variable or each of its elements
     integer, intent(in) :: s
     integer(int64) :: address, count, box
-    logical :: is_ended
+    logical :: is_ended, is_spread
     integer :: name, k
     if (symbol(s)%argument > 0 .and. has_lengths_of_object(symbol(s)%type)) return           ! they stay
     is_ended = needs_free(symbol(s)%type) .and. symbol(s)%argument > 0
@@ -182,20 +182,30 @@ contains
         call open_address(box)
         call write_home(s)
         call add_plain(o_store, t_u64)
-        call call_final(box, symbol(s)%type, symbol(s)%rank)
-      else if (final_of(symbol(s)%type, symbol(s)%rank) > 0) then
+      else
         call make_constant_box(s, address, box)
-        call call_final(box, symbol(s)%type, symbol(s)%rank)
       end if
+      call free_array(box, symbol(s)%type)
+      is_ended = .false.
     end if
+    is_spread = .false.
+    if (object(s)%is_box .and. symbol(s)%rank > 0) is_spread = symbol(s)%argument > 0
     call open_counted_loop(count)
+    if (is_spread) then                              ! the elements can have gaps
+      call add(o_local, t_none, 0, address)
+      call load_local(count, t_i64)
+      call add_number(o_subtract, t_i64, 1_int64)
+      call write_home(s)
+      call add(o_call, t_i64, n_element, 2_int64)
+      call add_plain(o_store, t_i64)
+    end if
     if (is_ended) then
-      call free_name(symbol(s)%type, max(symbol(s)%rank, 0), name)
+      call request_type(r_free, symbol(s)%type, name)
       call load_local(address, t_u64)
       call add(o_call, t_none, name, 1_int64)
     end if
     if (has_start(symbol(s)%type)) call write_new_object(symbol(s)%type, address, symbol(s)%length)
-    call change_local(address, t_u64, o_add, bytes_of(symbol(s)%type))
+    if (.not. is_spread) call change_local(address, t_u64, o_add, bytes_of(symbol(s)%type))
     call close_counted_loop(count)
   end subroutine renew_components
 
