@@ -1,6 +1,6 @@
 # Builds the compiler from the seed and with gfortran, and tests it. F1 translates fortran_to_a2, and that one everything else.
 # FortFront and fortrt stand beside ffc, or they are given. fortseed and FortOS are downloaded at fixed commits, or FORTOS is given.
-FORTSEED_COMMIT := 46275b706b61b7ba1d23c1e85c486476e7d56d03
+FORTSEED_COMMIT := 87eb15e18eb1d1776961c16da395f44a25553b8d
 FORTSEED := build/fortseed-$(FORTSEED_COMMIT)
 SEED = $(FORTSEED)/build/x86_64
 FORTFRONT := ../fortfront/src
