@@ -5,6 +5,7 @@ module fortran_transfer
   use fortran_tokens, only: spelling, token, k_integer, k_name, k_text
   use names, only: enter_text
   use messages, only: reject, has_old_formats
+  use fortran_values, only: write_own_box
   use tree, only: node, nodes, e_name, e_literal, e_implied_do
   use constant_values, only: is_control, get_character
   use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer
@@ -611,9 +612,8 @@ contains
     type = node(n)%type
     if (types(type)%is_class) call reject(node(n)%token, 'class not supported here')
     call open_address(box)
-    call write_box(n, .false.)
+    call write_own_box(n, .false.)
     call add_plain(o_store, t_u64)
-    if (node(n)%symbol > 0) call set_own_bounds(node(n)%symbol, box)
     call write_part((token(node(n)%token)%value), box, base_number(type), 1)
     if (types(type)%base /= b_derived) return
     call open_address(place)
@@ -622,28 +622,6 @@ contains
     call add_plain(o_store, t_u64)
     call write_parts(types(type)%symbol, place, 2)
   end subroutine write_group_variable
-
-  subroutine set_own_bounds(s, box)                  ! a(5:) as argument: the box of the caller has other ones
-    integer, intent(in) :: s
-    integer(int64), intent(in) :: box                ! place of its address
-    integer(int64) :: copy, bytes
-    integer :: k
-    if (object(s)%lower < 0) return
-    bytes = box_bytes(symbol(s)%rank, .false.)
-    call reserve_local(bytes, 8, copy)
-    call add(o_local, t_none, 0, copy)
-    call load_local(box, t_u64)
-    call add(o_constant, t_u64, 0, bytes)
-    call add_plain(o_copy_memory, t_none)
-    do k = 0, symbol(s)%rank - 1
-      call add(o_local, t_none, 0, copy + dimension_place(k + 1, d_lower))
-      call load_local(object(s)%lower + 8*k, t_i64)
-      call add_plain(o_store, t_i64)
-    end do
-    call add(o_local, t_none, 0, box)
-    call add(o_local, t_none, 0, copy)
-    call add_plain(o_store, t_u64)
-  end subroutine set_own_bounds
 
   subroutine write_part(word, box, base, level)      ! box: place of its address
     integer, intent(in) :: word, base, level
