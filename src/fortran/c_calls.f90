@@ -7,11 +7,11 @@
 module c_calls
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_text, put_byte_to, put_hexadecimal, put_buffer
-  use names, only: put_name, enter_text
-  use fortran_tokens, only: spelling
+  use names, only: put_name, enter_name, enter_text
+  use fortran_tokens, only: spelling, source_text
   use messages, only: reject
   use symbols, only: symbol, scope, entry, types, is_procedure_kind, s_component, b_integer, b_logical, b_real, b_complex, &
-                     b_character, b_derived, b_any
+                     b_character, b_derived, b_any, global_scope, find_in
   use references, only: interface_of
   use stored_library, only: forget_stored_unit
   use used_procedures, only: is_reachable, is_needed_by_start
@@ -23,14 +23,16 @@ module c_calls
   implicit none
   private
   public :: open_c_calls, take_functions_of_c, note_shape, add_shape, note_pointer, note_twin, note_export, exported, &
-               exports, write_c_calls
+               exports, is_called_by_c, write_c_calls
 
   integer, parameter :: limit = 5000
   integer :: bridge_of(limit), bridge_name(limit), bridges       ! to the C address of a pointer: interface, name
   logical :: is_bridge_needed(limit)
   integer :: twin_of(limit), twin_name(limit), twin_link(limit), twins   ! link: data with the local memory around it, 0: none
+  integer :: export_of(limit)
   integer :: exported(limit), exports                ! names of procedures with bind(c)
-  integer :: export_name(limit)                      ! for C
+  integer :: export_name(limit)                      ! for C, 0: that of the procedure and _
+  integer :: wanted_name(limit), wanted              ! procedures without bind(c) that C calls, -1: C may call all of them
   integer :: shape_of(limit), shape_first(limit), shapes         ! calls of procedures of which only the name is known
   type(buffer) :: shape_text                         ! for each argument a: address, t: text, p: procedure. Then a blank
 
@@ -150,9 +152,60 @@ contains
     twins = 0
     exports = 0
     shapes = 0
+    call read_wanted_names()
     call open_buffer(shape_text, 10000)
     call open_buffer(rows, 10000)
   end subroutine open_c_calls
+
+  subroutine read_wanted_names()                     ! exports(NAME,NAME) or exports(*) in the first line
+    character(len=9), parameter :: start = ' exports('
+    character(len=1) :: text(100)
+    integer :: i, n
+    wanted = 0
+    n = 0                                            ! characters of start, and then of a name
+    i = 0
+    do while (n < len(start) .and. i < source_text%length)
+      i = i + 1
+      if (source_text%c(i) == achar(10)) return
+      if (source_text%c(i) /= start(n + 1:n + 1)) n = 0
+      if (source_text%c(i) == start(n + 1:n + 1)) n = n + 1
+    end do
+    n = 0
+    do while (i < source_text%length)
+      i = i + 1
+      if (source_text%c(i) == achar(10)) return
+      if (source_text%c(i) == '*') then
+        wanted = -1
+        return
+      end if
+      if (source_text%c(i) == ',' .or. source_text%c(i) == ')') then
+        if (wanted == limit) call reject(0, 'too many procedures for C')
+        wanted = wanted + 1
+        call enter_name(spelling, text(1:n), wanted_name(wanted))
+        if (source_text%c(i) == ')') return
+        n = 0
+      else if (n < size(text)) then
+        n = n + 1
+        text(n) = source_text%c(i)
+      end if
+    end do
+  end subroutine read_wanted_names
+
+  function is_called_by_c(s) result(answer)          ! an external procedure without bind(c)
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: i, e
+    answer = .false.
+    if (wanted == 0) return
+    if (symbol(s)%name == 0) return
+    e = find_in(global_scope, symbol(s)%name)
+    if (e == 0) return
+    if (entry(e)%symbol /= s) return
+    answer = wanted < 0
+    do i = 1, wanted
+      if (wanted_name(i) == symbol(s)%name) answer = .true.
+    end do
+  end function is_called_by_c
 
   ! ------ What the program needs
 
@@ -220,6 +273,7 @@ contains
     exports = exports + 1
     exported(exports) = int(symbol(s)%place)
     export_name(exports) = c_name(s)
+    export_of(exports) = s
     call note_twin(s, int(symbol(s)%place), link)
   end subroutine note_export
 
@@ -932,7 +986,8 @@ contains
     call line(out, '00 00 00 00')
     do i = 1, exports
       call write_name(rows, '03 >', exported(i), '.twin')
-      call write_row_name(export_name(i), '')
+      if (export_name(i) > 0) call write_row_name(export_name(i), '')
+      if (export_name(i) == 0) call write_row_name(symbol(export_of(i))%name, '_')
     end do
     call line(out, ':c_has_program')
     if (has_program) call line(out, '01 00 00 00')

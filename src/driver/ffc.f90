@@ -8,6 +8,7 @@ program ffc
   use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, base_of, ending_of, quoted, run, &
                           stop_with, next_line, number_text, lower
+  use driver_words, only: word_set, add_word, add_words, has_word
   use driver_objects, only: object_with, sources_in
   use driver_sources, only: source_options, read_source, preprocess, is_fortran_name
   implicit none
@@ -16,7 +17,7 @@ program ffc
     'ieee_exceptions', 'ieee_features', 'omp_lib', 'omp_lib_kinds', 'openacc']
 
   type :: unit_record                                ! a file of the program
-    character(len=:), allocatable :: name, facts, source, lower_source
+    character(len=:), allocatable :: name, facts, source
     logical :: is_wanted = .false.                   ! named itself, not only in an archive
     integer :: place = 0                             ! of its object file or archive in the command
     logical :: is_foreign = .false.                  ! from the folder of modules
@@ -26,6 +27,7 @@ program ffc
   type(unit_record), allocatable :: units(:)
   integer, allocatable :: order(:)                   ! of the units in the program
   integer :: taken
+  type(word_set) :: taken_words, taken_procedures    ! of the files in the program
 
   type(text), allocatable :: arguments(:), inputs(:), folders(:), library_folders(:), for_linker(:)
   type(text), allocatable :: used_folders(:)        ! where the modules of this file were found
@@ -35,6 +37,8 @@ program ffc
   logical :: only_compile, only_preprocess, only_check, is_shared
   logical :: has_warnings = .false., are_errors = .false.
   integer :: place_now = 0                           ! of the file in the command whose units are read
+  character(len=:), allocatable :: files_of_c        ! quoted, that perhaps call the program
+  character(len=:), allocatable :: missing_in_c      ! names that they do not have, in lines, without the _ at the end
   character(len=:), allocatable :: symbols_of_c      ! lines FILE: ... NAME of the archives, not there: not read yet
   logical :: are_foreign = .false.                   ! units read now come from the folder of modules
   integer :: i
@@ -650,12 +654,13 @@ contains
   ! ------ The program
 
   subroutine link()
-    character(len=:), allocatable :: source, facts, rest, command, program_text, name, program_facts
+    character(len=:), allocatable :: source, facts, rest, command, program_text, name, program_facts, file
     type(text), allocatable :: found(:)
     logical :: is_archive
     integer :: i, status
     program_text = options%work//'/program'
     rest = ''
+    files_of_c = ''
     do i = 1, size(for_linker)
       name = for_linker(i)%s
       place_now = i
@@ -668,9 +673,11 @@ contains
         call sources_in(name, found, is_archive)
         call add_units(found, .not. is_archive)
         if (size(found) > 0 .and. .not. is_archive .and. ending_of(name) == 'o') cycle
+        files_of_c = files_of_c//' '//quoted(name)
       else if (index(name, '-l') == 1) then
-        call find_library(name(3:), found)
+        call find_library(name(3:), found, file)
         call add_units(found, .false.)
+        if (file /= '') files_of_c = files_of_c//' '//quoted(file)
       end if
       rest = rest//' '//quoted(name)
     end do
@@ -687,8 +694,12 @@ contains
       return
     end if
     call write_program(program_text, program_facts)
+    name = exported_names(program_facts)
+    if (name /= '') name = ' exports('//name//')'
+    call write_file(options%work//'/first_line', '!$fo language(gnu) links(c)'//name//end_of_line)
     if (has_warnings) call warn(program_text//'.f90')
-    command = 'cat '//quoted(program_text)//' '//quoted(home//'/library.x86_64')//' | '//tool('fortran_to_a2')//' > '// &
+    command = 'cat '//quoted(options%work//'/first_line')//' '//quoted(program_text)//' '// &
+              quoted(home//'/library.x86_64')//' | '//tool('fortran_to_a2')//' > '// &
               quoted(options%work//'/a2')//' 2> '//quoted(options%work//'/message')//' && cat '// &
               quoted(home//'/program_start_c.a2')//' '// &
               quoted(home//'/system_call_x86_64.a2')//' '//quoted(home//'/float_state_x86_64.a2')//' '// &
@@ -729,22 +740,51 @@ contains
     end do
   end function all_records
 
-  subroutine find_library(name, found)               ! the first one in the folders of -L
+  subroutine find_library(name, found, file)         ! the first one in the folders of -L, otherwise file is empty
     character(len=*), intent(in) :: name
     type(text), allocatable, intent(out) :: found(:)
+    character(len=:), allocatable, intent(out) :: file
     logical :: is_archive
     integer :: i
     allocate (found(0))
     do i = 1, size(library_folders)
-      if (file_exists(library_folders(i)%s//'/lib'//name//'.so')) then
-        call sources_in(library_folders(i)%s//'/lib'//name//'.so', found, is_archive)
-        return
-      else if (file_exists(library_folders(i)%s//'/lib'//name//'.a')) then
-        call sources_in(library_folders(i)%s//'/lib'//name//'.a', found, is_archive)
-        return
-      end if
+      file = library_folders(i)%s//'/lib'//name//'.so'
+      if (.not. file_exists(file)) file = library_folders(i)%s//'/lib'//name//'.a'
+      if (.not. file_exists(file)) cycle
+      call sources_in(file, found, is_archive)
+      return
     end do
+    file = ''
   end subroutine find_library
+
+  subroutine find_missing_names()
+    integer :: status
+    logical :: is_there
+    missing_in_c = end_of_line
+    if (files_of_c == '') return
+    call run("for f in"//files_of_c//"; do case $f in *.so*) o=-D;; *) o=;; esac; nm -u $o ""$f""; done "// &
+             "2> /dev/null | sed -n 's/^ *U \([a-z0-9_]*\)_$/\1/p' | sort -u > "//quoted(options%work//'/missing'), status)
+    call read_file(options%work//'/missing', missing_in_c, is_there)
+    if (.not. is_there) missing_in_c = ''
+    missing_in_c = end_of_line//missing_in_c
+  end subroutine find_missing_names
+
+  function exported_names(facts) result(names)       ! the procedures of the program that C calls, for its first line
+    character(len=*), intent(in) :: facts
+    character(len=:), allocatable :: names
+    integer :: at, first, last
+    names = '*'
+    if (is_shared) return
+    names = ''
+    if (len(missing_in_c) <= 1 .or. len(facts) == 0) return
+    at = 1
+    do while (at > 0)
+      call next_line(facts, at, first, last)
+      if (index(facts(first:last), 'procedure ') /= 1) cycle
+      if (index(missing_in_c, end_of_line//facts(first + 10:last)//end_of_line) > 0) names = names//','//facts(first + 10:last)
+    end do
+    if (names /= '') names = names(2:)
+  end function exported_names
 
   subroutine add_units(found, is_wanted)
     type(text), intent(in) :: found(:)
@@ -809,6 +849,7 @@ contains
     logical :: has_more
     open (newunit=unit, file=name, access='stream', form='unformatted', status='replace', action='write')
     facts = ''
+    call find_missing_names()
     allocate (order(size(units)))
     taken = 0
     do i = 1, size(units)
@@ -825,7 +866,7 @@ contains
       do i = 1, size(units)
         if (units(i)%is_taken) cycle
         if (.not. completes(units(i)%facts, facts)) then
-          if (.not. binds_wanted(units(i)%facts, facts) .and. .not. is_called(i, facts)) cycle
+          if (.not. binds_wanted(units(i)%facts, facts) .and. .not. is_called(i)) cycle
           if (.not. all_there(i)) cycle
         end if
         call take(i, unit, facts)
@@ -841,9 +882,8 @@ contains
     close (own_unit)
   end subroutine write_program
 
-  function is_called(i, facts) result(answer)        ! an external procedure whose name stands in the program, which has none yet
+  function is_called(i) result(answer)               ! an external procedure whose name stands in the program, which has none yet
     integer, intent(in) :: i
-    character(len=*), intent(in) :: facts
     logical :: answer
     integer :: at, first, last
     answer = .false.
@@ -853,12 +893,14 @@ contains
     do while (at > 0)
       call next_line(units(i)%facts, at, first, last)
       if (index(units(i)%facts(first:last), 'procedure ') /= 1) cycle
-      if (index(end_of_line//facts, end_of_line//units(i)%facts(first:last)//end_of_line) > 0) then
+      if (has_word(taken_procedures, units(i)%facts(first + 10:last))) then
         answer = .false.
         return
       end if
       if (answer) cycle
-      answer = has_word(units(i)%facts(first + 10:last))
+      answer = index(missing_in_c, end_of_line//units(i)%facts(first + 10:last)//end_of_line) > 0
+      if (answer) cycle
+      answer = has_word(taken_words, units(i)%facts(first + 10:last))
       if (answer) answer = .not. comes_from_c(units(i)%facts(first + 10:last), units(i)%place)
     end do
   end function is_called
@@ -888,32 +930,6 @@ contains
       if (answer) return
     end do
   end function comes_from_c
-
-  function has_word(name) result(answer)             ! in the files of the program
-    character(len=*), intent(in) :: name
-    logical :: answer
-    character(len=*), parameter :: name_characters = 'abcdefghijklmnopqrstuvwxyz0123456789_'
-    integer :: i, at, k
-    answer = .true.
-    do i = 1, size(units)
-      if (.not. units(i)%is_taken) cycle
-      at = 1
-      do
-        k = index(units(i)%lower_source(at:), name)
-        if (k == 0) exit
-        k = at + k - 1
-        at = k + 1
-        if (k > 1) then
-          if (index(name_characters, units(i)%lower_source(k - 1:k - 1)) > 0) cycle
-        end if
-        if (k + len(name) <= len(units(i)%lower_source)) then
-          if (index(name_characters, units(i)%lower_source(k + len(name):k + len(name))) > 0) cycle
-        end if
-        return
-      end do
-    end do
-    answer = .false.
-  end function has_word
 
   function completes(own, facts) result(answer)      ! a submodule of a module in the program
     character(len=*), intent(in) :: own, facts
@@ -992,12 +1008,13 @@ contains
     integer :: at, first, last, from, k, space
     if (units(i)%is_taken) return
     units(i)%is_taken = .true.
-    units(i)%lower_source = lower(units(i)%source)
+    call add_words(taken_words, lower(units(i)%source))
     at = 1
     if (len(units(i)%facts) == 0) return
     do while (at > 0)
       call next_line(units(i)%facts, at, first, last)
       line = units(i)%facts(first:last)
+      if (index(line, 'procedure ') == 1) call add_word(taken_procedures, line(11:))
       if (index(line, 'use ') == 1) then
         from = provider(line(5:), i)
         if (from == 0) then
