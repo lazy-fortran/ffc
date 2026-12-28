@@ -588,8 +588,12 @@ contains
   subroutine check_length(s)                         ! of a text(n) that gets a shorter one, whose neighbours would be changed
     integer, intent(in) :: s
     if (types(symbol(s)%type)%length <= 0) return
-    call add(o_parameter, t_none, 0, object(s)%place - 1)
-    call add_plain(o_load, t_i32)
+    if (object(s)%home == h_parameter) then
+      call add(o_parameter, t_none, 0, object(s)%place - 1)
+      call add_plain(o_load, t_i32)
+    else                                             ! copied for internal procedures
+      call load_local(object(s)%length, t_i32)
+    end if
     call add_number(o_less, t_i32, int(types(symbol(s)%type)%length, int64))
     if (symbol(s)%is_optional) then
       call write_presence(s)
