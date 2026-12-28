@@ -22,6 +22,18 @@ real compiler.
 Libraries whose `.mod` files come from another compiler need a second set compiled by ffc. `FFC_MODULES` names the folder with their
 `.mod` files and one `library.a`, usually `build/ffc/modules`.
 
+## Warnings
+
+With `-Wall`, `-Wextra` or `-Wuninitialized` the link checks the whole program with [fortcheck](https://github.com/lazy-fortran/fortcheck) and prints
+its errors as warnings, with `-Werror` as errors. So it also finds what no single file shows, such as a value that another procedure has to
+give first:
+
+```
+main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
+```
+
+`make command` builds fortcheck if `fpm` is there. Otherwise ffc takes it from `PATH`, and without it there are no warnings.
+
 ## Differences from gfortran
 
 - A program runs in one thread. Lines with `!$` are active, but directives of OpenMP and OpenACC are comments.
