@@ -10,14 +10,16 @@ module fortran_types
   use ir_writer, only: add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local, &
                        change_local, set_local, open_block, close_block, open_counted_loop, close_counted_loop
   use data_image, only: constants, open_image, write_image
-  use fortran_layout, only: bytes_of, ir_type, has_allocatable, needs_free, final_of, has_start, put_components_image, passing_of, &
+  use fortran_layout, only: bytes_of, ir_type, has_allocatable, needs_free, final_of, has_start, needs_start_code, &
+               put_components_image, passing_of, &
                             result_form, parameter_count, is_internal, wanted, wanted_name, wanted_count, d_address, &
                                 d_length, dimension_place, f_value
-  use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_free_parts, free_name, &
+  use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_free_parts, r_start, free_name, &
                call_final, make_constant_box, add_request, request_type, &
                count_bindings, &
                             is_new_binding, binding_number, open_address, load_box_field, add_offset, free_box, &
                             copy_class, begin_unit, n_allocate, write_box_count
+  use fortran_objects, only: write_start_code
   implicit none
   private
   public :: write_requests
@@ -46,6 +48,8 @@ contains
         call write_free(request(i)%subject, request(i)%name, .false.)
       case (r_template)
         call write_template(request(i)%subject, request(i)%name)
+      case (r_start)
+        call write_start_code(request(i)%subject, request(i)%name)
       case default
         call write_adapter(request(i)%subject, request(i)%name)
       end select
@@ -56,19 +60,21 @@ contains
 
   subroutine write_type_table(type, name)
     integer, intent(in) :: type, name
-    integer :: s, parent, count, i, copy, free, template, binding
+    integer :: s, parent, count, i, copy, free, template, start, binding
     s = types(type)%symbol
     parent = 0
     count = 0
     copy = 0
     free = 0
     template = 0
+    start = 0
     if (types(type)%base == b_derived) then
       if (symbol(s)%parent > 0) call request_type(r_table, symbol(symbol(s)%parent)%type, parent)
       count = count_bindings(s)
       if (has_allocatable(type)) call request_type(r_copy, type, copy)
       if (needs_free(type)) call request_type(r_free, type, free)
       if (has_start(type)) call request_type(r_template, type, template)
+      if (needs_start_code(type)) call request_type(r_start, type, start)
     end if
     call add_operation(constants, o_data, t_none, name, 8_int64)
     call add_operation(constants, o_constant, t_i64, 0, bytes_of(type))
@@ -76,6 +82,7 @@ contains
     call put_address(o_procedure_address, copy)
     call put_address(o_procedure_address, free)
     call put_address(o_address, template)
+    call put_address(o_procedure_address, start)
     do i = 1, count
       call find_binding(s, i, binding)
       call put_address(o_procedure_address, binding)
@@ -119,10 +126,9 @@ contains
   subroutine write_template(type, name)              ! a value with the initial values of all components
     integer, intent(in) :: type, name
     logical :: is_complete
-    is_complete = .true.
+    is_complete = .true.                             ! write_start_code does the rest
     call open_image()
     call put_components_image(0, type, is_complete)
-    if (.not. is_complete) call reject(symbol(types(type)%symbol)%token, 'initial value of a component not supported here')
     call write_image(name, bytes_of(type), 8)
   end subroutine write_template
 

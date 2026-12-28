@@ -26,7 +26,8 @@ module fortran_layout
   implicit none
   private
   public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_internal, &
-            passing_of, result_form, parameter_count, has_allocatable, needs_free, final_of, has_start, write_start, &
+            passing_of, result_form, parameter_count, has_allocatable, needs_free, final_of, has_start, needs_start_code, &
+                has_simple_start, write_start, &
                 write_literal, write_message, &
             write_format, write_spelling, new_name, name_of_text, find_plain_real, &
             find_bounds_of, put_components_image, find_procedure
@@ -221,6 +222,10 @@ contains
       do while (e /= 0)
         c = entry(e)%symbol
         if (symbol(c)%kind == s_component) then
+          if (is_automatic(c)) then                  ! its memory belongs to the object, but its size is a matter of the object
+            symbol(c)%is_allocatable = .true.
+            symbol(c)%is_optional = .true.
+          end if
           alignment = 8
           if (.not. is_box(c) .and. .not. symbol(c)%is_procedure) alignment = alignment_of(symbol(c)%type)
           largest = max(largest, alignment)
@@ -671,6 +676,48 @@ contains
     end do
   end function final_of
 
+  function is_automatic(s) result(answer)            ! a component whose size a len parameter gives
+    integer, intent(in) :: s
+    logical :: answer
+    answer = .false.
+    if (symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure .or. symbol(s)%type == 0) return
+    answer = symbol(s)%rank > 0 .and. symbol(s)%shape == a_explicit .and. symbol(s)%elements < 0
+    if (.not. answer) answer = types(symbol(s)%type)%base == b_character .and. types(symbol(s)%type)%length < 0
+  end function is_automatic
+
+  ! The first value of an object of this type is more than data: sizes that len parameters give, or values to calculate
+  recursive function needs_start_code(type) result(answer)
+    integer, intent(in) :: type
+    logical :: answer
+    integer :: e, s, owner
+    answer = .false.
+    if (types(type)%base /= b_derived) return
+    owner = types(type)%symbol
+    if (symbol(owner)%inner == 0) return
+    if (symbol(owner)%cobounds > 0) then             ! looked at already
+      answer = symbol(owner)%cobounds == 2
+      return
+    end if
+    symbol(owner)%cobounds = 1
+    e = scope(symbol(owner)%inner)%first
+    do while (e /= 0)
+      s = entry(e)%symbol
+      if (symbol(s)%kind == s_component .and. .not. answer) then
+        if (symbol(s)%is_optional .or. symbol(s)%is_fixed) then
+          answer = .true.
+        else if (is_text(s) .and. symbol(s)%length > 0 .and. bytes_of(symbol(s)%type) < 0) then
+          answer = .true.                            ! an allocatable text with the length of a parameter
+        else if (symbol(s)%start > 0) then
+          answer = .not. has_simple_start(s)
+        else if (.not. symbol(s)%is_pointer .and. .not. symbol(s)%is_procedure .and. .not. symbol(s)%is_allocatable) then
+          answer = needs_start_code(symbol(s)%type)
+        end if
+      end if
+      e = entry(e)%next
+    end do
+    if (answer) symbol(owner)%cobounds = 2
+  end function needs_start_code
+
   recursive function has_start(type) result(answer)  ! a new variable of this type has a value
     integer, intent(in) :: type
     logical :: answer
@@ -976,6 +1023,37 @@ contains
     if (node(n)%type > 0) answer = types(node(n)%type)%base == b_nothing
   end function is_null
 
+  function has_simple_start(s) result(answer)        ! the first value of a component is data
+    integer, intent(in) :: s
+    logical :: answer
+    if (symbol(s)%is_pointer .or. symbol(s)%is_procedure .or. symbol(s)%is_allocatable) then
+      answer = has_simple_target(s)
+    else
+      call find_simple_start(symbol(s)%start, symbol(s)%type, answer)
+    end if
+  end function has_simple_start
+
+  function has_simple_target(s) result(answer)       ! what put_target can write into the data
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: n, target
+    integer(int64) :: offset
+    n = symbol(s)%start
+    answer = is_null(n)
+    if (answer) return
+    if (symbol(s)%is_procedure) then
+      if (node(n)%kind /= e_name) return
+      target = node(n)%symbol
+      if (symbol(target)%kind == s_generic) target = symbol(target)%result
+      if (target > 0) answer = is_procedure_kind(target)
+      if (answer) answer = .not. is_internal(target) .and. .not. symbol(target)%is_external
+      return
+    end if
+    if (symbol(s)%is_pointer) call find_place(n, target, offset, answer)
+    if (answer) answer = symbol(target)%is_saved .and. .not. is_box(target) .and. .not. types(symbol(s)%type)%is_class
+    if (answer .and. node(n)%rank > 0) answer = node(n)%kind == e_name
+  end function has_simple_target
+
   subroutine put_target(place, s, n, is_complete)    ! of a pointer: the address of saved data or of a procedure
     integer, intent(in) :: place, s, n
     logical, intent(inout) :: is_complete
@@ -1055,6 +1133,7 @@ contains
     integer, intent(in) :: place, type
     logical, intent(inout) :: is_complete
     integer :: e
+    if (needs_start_code(type)) is_complete = .false.
     e = scope(symbol(types(type)%symbol)%inner)%first
     do while (e /= 0)
       if (symbol(entry(e)%symbol)%kind == s_component) &

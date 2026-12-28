@@ -39,7 +39,8 @@ module fortran_output
                           r_equivalence_stmt
   use ir, only: t_none, t_i32, t_i64, t_u8, t_u64, o_data, o_end_data, o_zeros, o_constant, o_address, o_local, &
                 o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, o_xor, o_equal, &
-                o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_return, o_block, o_loop, o_if, &
+                o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, o_return, o_block, &
+                    o_loop, o_if, &
                 o_else, o_label, o_jump, o_switch, o_case, o_copy_memory, o_convert, add_operation
   use ir_writer, only: code, local_top, depth, add, add_plain, add_number, open_procedure, close_procedure, &
                        reserve_local, load_local, set_local, change_local, open_block, close_block, branch, &
@@ -62,12 +63,15 @@ module fortran_output
                             assign_masked, open_address, load_box_field, add_offset, copy_local, clear, fail_if, take, &
                             convert, store_kind_of_box, prepare, prepare_all, forget, set_prepared, prepared_count, &
                             p_address, index_place, nest_record, open_nest, open_extents, open_loops, close_nest, &
-                            constant_length, local_length, request_type, r_table, r_free, r_template, table_template, &
+                            constant_length, local_length, request_type, r_table, r_free, table_template, table_start, &
+                                object_address, write_new_object, &
                             interface_or, fill_intrinsic_slots, is_named, is_library_box, find_library, add_library_name, &
                             write_character, write_library_call, take_box, write_box_element, copy_class, copy_class_object, &
                                 n_compare, &
                             n_allocate, n_free, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, n_make_result
   use fortran_types, only: write_requests
+  use fortran_objects, only: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
+                             write_bytes_of_box, renew_components
   use a2_output, only: is_library
   use used_procedures, only: leave_out_unused
   use stored_library, only: is_stored
@@ -629,115 +633,6 @@ contains
     object(d)%place = box
   end subroutine open_raw_array
 
-  subroutine store_text_bytes(d, box)                ! d_length for an argument or result
-    integer, intent(in) :: d
-    integer(int64), intent(in) :: box
-    call add(o_local, t_none, 0, box + d_length)
-    if (is_text(d) .and. types(symbol(d)%type)%length < 0) then
-      call write_declared_length(d)
-      call convert(t_i32, t_i64)
-    else
-      call add(o_constant, t_i64, 0, bytes_of(symbol(d)%type))
-    end if
-    call add_plain(o_store, t_i64)
-  end subroutine store_text_bytes
-
-  subroutine write_declared_length(s)                ! i32, not below 0
-    integer, intent(in) :: s
-    integer(int64) :: place
-    if (object(s)%length >= 0) then
-      call load_local(object(s)%length, t_i32)
-    else if (symbol(s)%length > 0) then
-      call open_address(place)
-      call write_as(symbol(s)%length, t_i32)
-      call add_plain(o_store, t_i32)
-      call load_local(place, t_i32)
-      call add_number(o_less, t_i32, 0_int64)
-      call open_block(o_if)
-      call set_local(place, t_i32, 0_int64)
-      call close_block()
-      call load_local(place, t_i32)
-    else if (types(symbol(s)%type)%length >= 0) then
-      call add(o_constant, t_i32, 0, int(types(symbol(s)%type)%length, int64))
-    else if (object(s)%home == h_parameter) then
-      call add(o_parameter, t_none, 0, object(s)%place - 1)
-      call add_plain(o_load, t_i32)
-    else
-      call reject(symbol(s)%token, 'length not supported here')
-    end if
-  end subroutine write_declared_length
-
-  ! Dimensions of a box from the declaration. The bytes of an element are stored already
-  subroutine store_declared_bounds(s, box)
-    integer, intent(in) :: s
-    integer(int64), intent(in) :: box
-    integer :: n, k, bound, before
-    integer(int64) :: stride
-    call store_kind_of_box(box, symbol(s)%rank)
-    before = prepared_count
-    stride = box + d_length
-    n = 0
-    if (symbol(s)%bounds > 0) then
-      n = node(symbol(s)%bounds)%child
-      if (node(symbol(s)%bounds)%kind == r_assumed_implied_spec) n = symbol(s)%bounds    ! a(*), a(0:*)
-    end if
-    do k = 1, symbol(s)%rank
-      do while (n > 0)
-        if (node(n)%kind /= 0) exit
-        n = node(n)%next
-      end do
-      if (n == 0) call reject(symbol(s)%token, 'bounds not supported here')
-      bound = node(n)%child
-      call add(o_local, t_none, 0, box + dimension_place(k, d_lower))
-      if (has_lower_bound(n)) then
-        call write_as(node(bound)%child, t_i64)
-        bound = node(bound)%next
-      else
-        call add(o_constant, t_i64, 0, 1_int64)
-      end if
-      call add_plain(o_store, t_i64)
-      call add(o_local, t_none, 0, box + dimension_place(k, d_stride))
-      call load_local(stride, t_i64)
-      if (k > 1) then
-        call load_local(box + dimension_place(k - 1, d_extent), t_i64)
-        call add_plain(o_multiply, t_i64)
-      end if
-      call add_plain(o_store, t_i64)
-      stride = box + dimension_place(k, d_stride)
-      if (node(n)%kind == r_explicit_shape_spec) then
-        call add(o_local, t_none, 0, box + dimension_place(k, d_extent))
-        call write_as(node(bound)%child, t_i64)
-        call load_local(box + dimension_place(k, d_lower), t_i64)
-        call add_plain(o_subtract, t_i64)
-        call add_number(o_add, t_i64, 1_int64)
-        call add_plain(o_store, t_i64)
-        call load_local(box + dimension_place(k, d_extent), t_i64)
-        call add_number(o_less, t_i64, 0_int64)
-        call open_block(o_if)
-        call set_local(box + dimension_place(k, d_extent), t_i64, 0_int64)
-        call close_block()
-      else                                           ! *
-        call set_local(box + dimension_place(k, d_extent), t_i64, -1_int64)
-      end if
-      n = node(n)%next
-    end do
-    call forget(before)
-  end subroutine store_declared_bounds
-
-  function has_lower_bound(n) result(answer)         ! in a dimension
-    integer, intent(in) :: n
-    logical :: answer
-    integer :: bound
-    answer = .false.
-    bound = node(n)%child
-    if (bound == 0) return
-    if (node(n)%kind == r_explicit_shape_spec) then
-      answer = node(bound)%next > 0
-    else
-      answer = node(bound)%kind == r_lower_bound
-    end if
-  end function has_lower_bound
-
   subroutine store_lower_bounds(d)                   ! a(0:)
     integer, intent(in) :: d
     integer :: n, k
@@ -784,56 +679,6 @@ contains
     end if
     if (symbol(d)%is_optional) call close_block()
   end subroutine renew_argument
-
-  subroutine renew_components(s)                     ! of a variable or each of its elements
-    integer, intent(in) :: s
-    integer(int64) :: address, count, box
-    logical :: is_ended
-    integer :: template, name, k
-    if (has_start(symbol(s)%type)) call request_type(r_template, symbol(s)%type, template)
-    is_ended = needs_free(symbol(s)%type) .and. symbol(s)%argument > 0
-    call open_address(address)
-    call write_home(s)
-    if (object(s)%is_box) call load_box_field(d_address, t_u64)
-    call add_plain(o_store, t_u64)
-    call open_address(count)
-    if (object(s)%is_box) then
-      call add(o_constant, t_i64, 0, 1_int64)
-      do k = 1, symbol(s)%rank
-        call write_home(s)
-        call load_box_field(dimension_place(k, d_extent), t_i64)
-        call add_plain(o_multiply, t_i64)
-      end do
-    else
-      call add(o_constant, t_i64, 0, symbol(s)%elements)
-    end if
-    call add_plain(o_store, t_i64)
-    if (is_ended .and. symbol(s)%rank > 0) then
-      if (object(s)%is_box) then
-        call open_address(box)
-        call write_home(s)
-        call add_plain(o_store, t_u64)
-        call call_final(box, symbol(s)%type, symbol(s)%rank)
-      else if (final_of(symbol(s)%type, symbol(s)%rank) > 0) then
-        call make_constant_box(s, address, box)
-        call call_final(box, symbol(s)%type, symbol(s)%rank)
-      end if
-    end if
-    call open_counted_loop(count)
-    if (is_ended) then
-      call free_name(symbol(s)%type, max(symbol(s)%rank, 0), name)
-      call load_local(address, t_u64)
-      call add(o_call, t_none, name, 1_int64)
-    end if
-    if (has_start(symbol(s)%type)) then
-      call load_local(address, t_u64)
-      call add(o_address, t_none, template, 0_int64)
-      call add(o_constant, t_u64, 0, bytes_of(symbol(s)%type))
-      call add_plain(o_copy_memory, t_none)
-    end if
-    call change_local(address, t_u64, o_add, bytes_of(symbol(s)%type))
-    call close_counted_loop(count)
-  end subroutine renew_components
 
   ! ------ The result of a function: a value, or memory of the caller for a value or a box
 
@@ -898,28 +743,6 @@ contains
     inner%uses_temporary = .false.
     call close_statement(inner)
   end subroutine close_kept
-
-  subroutine write_bytes_of_box(box, rank)           ! i64
-    integer(int64), intent(in) :: box
-    integer, intent(in) :: rank
-    integer :: k
-    call load_local(box + d_length, t_i64)
-    do k = 1, rank
-      call load_local(box + dimension_place(k, d_extent), t_i64)
-      call add_plain(o_multiply, t_i64)
-    end do
-  end subroutine write_bytes_of_box
-
-  subroutine store_length(s)                         ! of a text, if it is not constant
-    integer, intent(in) :: s
-    integer(int64) :: place
-    if (.not. is_text(s) .or. symbol(s)%length == 0) return
-    if (object(s)%length >= 0) return
-    call open_address(place)
-    call write_declared_length(s)
-    call add_plain(o_store, t_i32)
-    object(s)%length = place
-  end subroutine store_length
 
   subroutine return_result(r, form)
     integer, intent(in) :: r, form
@@ -1957,7 +1780,7 @@ contains
     if (source > 0) then
       call fill_from_source(to, type, length, source, nest, is_class)
     else
-      call fill_new_objects(to, type, rank, spec == 0 .and. shape > 0 .and. is_class)
+      call fill_new_objects(a, to, type, spec, spec == 0 .and. shape > 0 .and. is_class)
     end if
   end subroutine write_allocation
 
@@ -2047,36 +1870,58 @@ contains
     call close_nest(nest)
   end subroutine copy_dynamic
 
-  subroutine fill_new_objects(to, type, rank, is_dynamic)        ! with the initial values of the type
+  subroutine fill_new_objects(a, to, type, spec, is_dynamic)     ! with the initial values of the type
+    integer, intent(in) :: a, type, spec
     integer(int64), intent(in) :: to
-    integer, intent(in) :: type, rank
     logical, intent(in) :: is_dynamic                ! the table tells the type
-    integer(int64) :: cursor, count, template
-    integer :: name
+    integer(int64) :: cursor, count, table, before
+    integer :: lengths
     if (.not. is_dynamic .and. .not. has_start(type)) return
-    call open_address(template)
-    if (is_dynamic) then
-      call load_local(to, t_u64)
-      call load_box_field(dimension_place(rank + 1, 0), t_u64)
-      call load_box_field(table_template, t_u64)
-    else
-      call request_type(r_template, type, name)
-      call add(o_address, t_none, name, 0_int64)
+    lengths = spec
+    before = object_address
+    if (spec == 0) then
+      lengths = symbol(node(a)%symbol)%length
+      if (node(a)%kind == e_member) then             ! its declaration can have parameters of the object
+        call open_address(object_address)
+        call write_address(node(a)%child)
+        call add_plain(o_store, t_u64)
+      end if
     end if
-    call add_plain(o_store, t_u64)
     call open_first_element(to, cursor)
     call open_address(count)
-    call write_box_count(to, rank)
+    call write_box_count(to, node(a)%rank)
     call add_plain(o_store, t_i64)
-    call load_local(template, t_u64)
-    call add_number(o_not_equal, t_u64, 0_int64)
-    call open_block(o_if)
+    if (is_dynamic) then
+      call open_address(table)
+      call load_local(to, t_u64)
+      call load_box_field(dimension_place(node(a)%rank + 1, 0), t_u64)
+      call add_plain(o_store, t_u64)
+    end if
     call open_counted_loop(count)
-    call load_local(cursor, t_u64)
-    call load_local(template, t_u64)
-    call load_local(to, t_u64)
-    call load_box_field(d_length, t_u64)
-    call add_plain(o_copy_memory, t_none)
+    if (is_dynamic) then
+      call load_local(table, t_u64)
+      call load_box_field(table_template, t_u64)
+      call add_number(o_not_equal, t_u64, 0_int64)
+      call open_block(o_if)
+      call load_local(cursor, t_u64)
+      call load_local(table, t_u64)
+      call load_box_field(table_template, t_u64)
+      call load_local(to, t_u64)
+      call load_box_field(d_length, t_u64)
+      call add_plain(o_copy_memory, t_none)
+      call close_block()
+      call load_local(table, t_u64)
+      call load_box_field(table_start, t_u64)
+      call add_number(o_not_equal, t_u64, 0_int64)
+      call open_block(o_if)
+      call load_local(cursor, t_u64)
+      call load_local(table, t_u64)
+      call load_box_field(table_start, t_u64)
+      call add(o_call_address, t_none, 0, 1_int64)
+      call close_block()
+    else
+      call write_new_object(type, cursor, lengths)
+    end if
     call add(o_local, t_none, 0, cursor)
     call load_local(cursor, t_u64)
     call load_local(to, t_u64)
@@ -2084,7 +1929,7 @@ contains
     call add_plain(o_add, t_u64)
     call add_plain(o_store, t_u64)
     call close_counted_loop(count)
-    call close_block()
+    object_address = before
   end subroutine fill_new_objects
 
   subroutine write_deallocations(n)
