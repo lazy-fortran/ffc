@@ -10,7 +10,8 @@ module fortran_layout
   use references, only: find_component, n_assignment
   use array_sizes, only: find_bounds_of
   use fortran_tokens, only: spelling, token, source_text, statement_of
-  use messages, only: reject, is_linked
+  use messages, only: reject, is_linked, has_old_formats
+  use format_rules, only: check_format
   use a2_output, only: is_library
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
                   e_name, e_named, e_structure, e_element, e_substring, e_member, e_intrinsic, e_empty
@@ -41,7 +42,7 @@ module fortran_layout
                 needs_start_code, &
                 has_simple_start, has_given_length, write_start, &
                 write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, write_message, &
-            write_format, write_spelling, new_name, name_of_text, find_plain_real, &
+            write_format, format_text, check_format_text, write_spelling, new_name, name_of_text, find_plain_real, &
             put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
@@ -60,6 +61,7 @@ module fortran_layout
   integer(int64), parameter :: closure_bytes = 16    ! a procedure as value: its address, variables of the procedure around it
 
   integer, parameter :: limit = 200                  ! components of a type
+  character(len=10000) :: format_text                ! for check_format_text
 
   integer, parameter :: h_none = 0
   integer, parameter :: h_data = 1                   ! place = name
@@ -1543,10 +1545,21 @@ contains
       end if
       call put_byte_in_image(count, ichar(source_text%c(i)))
       count = count + 1
+      if (count <= len(format_text)) format_text(count:count) = source_text%c(i)
       i = i + 1
     end do
     length = count
     call write_image(name, length, 1)
+    call check_format_text(t, count)
   end subroutine write_format
+
+  subroutine check_format_text(t, count)
+    integer, intent(in) :: t, count                  ! characters in format_text
+    integer :: place
+    character(len=60) :: message
+    if (count > len(format_text)) return
+    call check_format(format_text(1:count), .true., has_old_formats, place, message)
+    if (place > 0) call reject(t, message(1:len_trim(message)))
+  end subroutine check_format_text
 
 end module fortran_layout

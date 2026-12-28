@@ -2,11 +2,11 @@
 ! value, finish. Then the variables that the statement sets, and the labels for errors.
 module fortran_transfer
   use, intrinsic :: iso_fortran_env, only: int64
-  use fortran_tokens, only: spelling, token, k_integer, k_name
+  use fortran_tokens, only: spelling, token, k_integer, k_name, k_text
   use names, only: enter_text
-  use messages, only: reject
+  use messages, only: reject, has_old_formats
   use tree, only: node, nodes, e_name, e_literal, e_implied_do
-  use constant_values, only: is_control
+  use constant_values, only: is_control, get_character
   use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer
   use rule_numbers, only: r_input_item, r_output_item, r_io_unit, r_format, r_file_unit_number, r_inquire_stmt, &
                           r_read_stmt, r_open_stmt, r_close_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, &
@@ -15,9 +15,12 @@ module fortran_transfer
   use ir, only: t_none, t_i32, t_i64, t_u64, o_local, o_address, o_constant, o_store, o_call, o_add, o_load, o_if, o_else, o_equal
   use ir_writer, only: add, add_plain, add_number, load_local, reserve_local, set_local, change_local, open_counted_loop, &
                        close_counted_loop, open_block, close_block
+  use fortran_layout, only: format_text, check_format_text
   use fortran_layout, only: bytes_of, ir_type, dimension_place, d_lower, d_extent, d_stride, d_length, box_bytes, &
                             write_format, write_spelling, object
   use defined_transfer, only: find_defined_transfer, name_defined_object, name_object_at, write_defined_call
+  use ir, only: o_copy_memory
+  use fortran_values, only: has_vector, is_behind_vector
   use fortran_values, only: write_as, write_text, write_box, write_reference, write_address, open_address, &
                             statement_record, open_statement, close_statement, open_implied_loop, close_implied_loop, &
                             prepare, open_nest, close_nest, nest_record, prepared_count, forget, convert, add_offset, &
@@ -30,7 +33,7 @@ module fortran_transfer
   integer, parameter :: o_read = 1, o_write = 2, o_open = 3, o_close = 4, o_inquire = 5, o_backspace = 6, o_endfile = 7, &
                         o_rewind = 8, o_flush = 9, o_wait = 10, o_length = 11
   integer, parameter :: s_unit = 1, s_format = 2, s_list = 3, s_handled = 7, s_recl = 18, s_newunit = 23, s_iomsg = 25, &
-                        s_iolength = 40, specifiers = 44
+                        s_iolength = 40, specifiers = 44, s_variable_format = 45
   integer, parameter :: b_parent = 7                 ! in the description of a namelist
   integer :: word(specifiers), w_iostat, w_err, w_end, w_eor, w_nml
   integer :: this_operation
@@ -336,6 +339,9 @@ contains
         return
       end if
     end if
+    if (node(child)%kind == e_literal) then
+      if (token(node(child)%token)%kind == k_text) call check_literal_format(node(child)%token)
+    end if
     if (types(node(child)%type)%base == b_integer) then
       call write_assigned_format(child)
       return
@@ -346,9 +352,27 @@ contains
       return
     end if
     call write_text(child)
-    call write_number(s_format)
+    if (node(child)%kind == e_literal .or. has_old_formats) then
+      call write_number(s_format)
+    else
+      call write_number(s_variable_format)
+    end if
     call add(o_call, t_none, n_set_text, 3_int64)
   end subroutine write_format_of
+
+  subroutine check_literal_format(t)
+    integer, intent(in) :: t
+    integer :: at, byte, count
+    at = 0
+    count = 0
+    do
+      call get_character(t, at, byte)
+      if (at == 0) exit
+      count = count + 1
+      if (count <= len(format_text)) format_text(count:count) = achar(byte)
+    end do
+    call check_format_text(t, count)
+  end subroutine check_literal_format
 
   subroutine write_assigned_format(value)            ! print i, behind i the labels that it can have
     integer, intent(in) :: value
@@ -457,24 +481,36 @@ contains
       call write_object(n)
       call close_nest(nest)
       call forget(before)
+    else if (node(n)%rank > 0 .and. operation == o_read .and. (has_vector(n) .or. is_behind_vector(n))) then
+      before = prepared_count                        ! a box would be one of a copy
+      call prepare(n)
+      call open_nest(n, node(n)%rank, nest)
+      call write_present_item(n)
+      call close_nest(nest)
+      call forget(before)
     else if (node(n)%rank > 0) then
       call write_box(n, .false.)
       call write_number(base_number(node(n)%type))
       call add(o_call, t_none, n_items, 2_int64)
     else
-      if (types(node(n)%type)%base == b_character) then
-        call write_text(n)
-        call convert(t_i32, t_i64)
-        call write_number(base_number(node(n)%type))
-        call add(o_call, t_none, n_item, 3_int64)
-        return
-      end if
-      call write_reference(n)
-      call add(o_constant, t_i64, 0, bytes_of(node(n)%type))
-      call write_number(base_number(node(n)%type))
-      call add(o_call, t_none, n_item, 3_int64)
+      call write_present_item(n)
     end if
   end subroutine write_item
+
+  recursive subroutine write_present_item(n)         ! a scalar value or the present element of an array
+    integer, intent(in) :: n
+    if (types(node(n)%type)%base == b_character) then
+      call write_text(n)
+      call convert(t_i32, t_i64)
+      call write_number(base_number(node(n)%type))
+      call add(o_call, t_none, n_item, 3_int64)
+      return
+    end if
+    call write_reference(n)
+    call add(o_constant, t_i64, 0, bytes_of(node(n)%type))
+    call write_number(base_number(node(n)%type))
+    call add(o_call, t_none, n_item, 3_int64)
+  end subroutine write_present_item
 
   recursive subroutine write_object(n)               ! of a derived type, or the present element of an array of them
     integer, intent(in) :: n
@@ -577,6 +613,7 @@ contains
     call open_address(box)
     call write_box(n, .false.)
     call add_plain(o_store, t_u64)
+    if (node(n)%symbol > 0) call set_own_bounds(node(n)%symbol, box)
     call write_part((token(node(n)%token)%value), box, base_number(type), 1)
     if (types(type)%base /= b_derived) return
     call open_address(place)
@@ -585,6 +622,28 @@ contains
     call add_plain(o_store, t_u64)
     call write_parts(types(type)%symbol, place, 2)
   end subroutine write_group_variable
+
+  subroutine set_own_bounds(s, box)                  ! a(5:) as argument: the box of the caller has other ones
+    integer, intent(in) :: s
+    integer(int64), intent(in) :: box                ! place of its address
+    integer(int64) :: copy, bytes
+    integer :: k
+    if (object(s)%lower < 0) return
+    bytes = box_bytes(symbol(s)%rank, .false.)
+    call reserve_local(bytes, 8, copy)
+    call add(o_local, t_none, 0, copy)
+    call load_local(box, t_u64)
+    call add(o_constant, t_u64, 0, bytes)
+    call add_plain(o_copy_memory, t_none)
+    do k = 0, symbol(s)%rank - 1
+      call add(o_local, t_none, 0, copy + dimension_place(k + 1, d_lower))
+      call load_local(object(s)%lower + 8*k, t_i64)
+      call add_plain(o_store, t_i64)
+    end do
+    call add(o_local, t_none, 0, box)
+    call add(o_local, t_none, 0, copy)
+    call add_plain(o_store, t_u64)
+  end subroutine set_own_bounds
 
   subroutine write_part(word, box, base, level)      ! box: place of its address
     integer, intent(in) :: word, base, level

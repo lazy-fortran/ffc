@@ -29,6 +29,7 @@ fortrt_units.f90
 fortrt_clock.f90
 fortrt_random.f90
 fortrt_command.f90
+fortrt_format_rules.f90
 fortrt_transfer.f90
 fortrt_namelist.f90
 fortrt_specific_functions.f90

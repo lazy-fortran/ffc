@@ -15,6 +15,7 @@ module driver_sources
     logical :: is_fixed = .false.                    ! -ffixed-form for every name
     logical :: is_free = .false.
     logical :: has_escapes = .false.
+    logical :: has_old_formats = .false.
     logical :: has_openmp = .false.
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
     character(len=:), allocatable :: kinds           ! of numbers without a kind, for the first line
@@ -127,6 +128,7 @@ contains
     end if
     if (allocated(options%kinds)) header = header//options%kinds
     if (is_fixed) header = header//' form(fixed)'
+    if (options%has_old_formats) header = header//' formats(old)'
     if (options%has_escapes) header = header//' escapes(backslash)'
     content = header//end_of_line//place_line(1, name)
     call add_lines(name, source, is_fixed, options, 0, content)

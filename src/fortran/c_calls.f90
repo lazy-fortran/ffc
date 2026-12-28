@@ -138,10 +138,14 @@ contains
     if (.not. is_short) call line(out, 'f2 0f 59 c0')
     call line(out, 'eb ed 48 85 c9')                 ! to the test of the bit. n < 0: xmm1 = 1/xmm1
     if (is_short) then
-      call line(out, '79 0b 66 0f 6e c2 f3 0f 5e c1 0f 28 c8')
+      call line(out, '79 2a 66 0f 6e c2 f3 0f 5e c1 0f 28 c8')
+      call line(out, '66 0f 7e c0 01 c0 75 17')      ! 0, as abs(x)**abs(n) was too large: once more with xmm0 = 1/x
+      call line(out, '66 0f 6e ca 0f 28 c1 f3 0f 5e 44 24 08 48 89 c8 48 f7 d8 31 c9 eb be')
       call line(out, '66 41 0f 7e c8')               ! t0 = xmm1
     else
-      call line(out, '79 0d 66 48 0f 6e c2 f2 0f 5e c1 66 0f 28 c8')
+      call line(out, '79 30 66 48 0f 6e c2 f2 0f 5e c1 66 0f 28 c8')
+      call line(out, '66 48 0f 7e c0 48 01 c0 75 19')
+      call line(out, '66 48 0f 6e ca f2 0f 10 c1 f2 0f 5e 44 24 08 48 89 c8 48 f7 d8 31 c9 eb b8')
       call line(out, '66 49 0f 7e c8')
     end if
     call line(out, 'return')
