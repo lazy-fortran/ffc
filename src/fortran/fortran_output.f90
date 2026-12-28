@@ -5,9 +5,9 @@ module fortran_output
   use names, only: enter_text
   use expressions, only: is_symbol
   use messages, only: reject, is_linked, is_extended
-  use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box
+  use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, &
-                          e_parentheses, e_member, e_images, e_constructor, new_node
+                          e_parentheses, e_member, e_call, e_images, e_constructor, new_node, e_alternate
   use symbols, only: is_procedure_kind, symbol, symbols_used, types, scope, entry, find_outward, b_character, b_any, &
                      b_integer, b_nothing, b_derived, s_variable, s_constant, a_assumed_size
   use intrinsics, only: i_achar, i_new_line, i_char, i_lbound, i_move_alloc, intrinsic
@@ -63,9 +63,10 @@ module fortran_output
                           write_extension_test, store_text, store_value, store_start, store_pointer, free_box, &
                           run_ends, ends_place, uses_temporary, open_bounds, write_bound, write_box_count, &
                           write_assignment, prepare_source, has_vector, save_changed_object, is_designator, &
-                          store_temporary, assign_masked, open_address, open_value, load_box_field, add_offset, &
+                          store_temporary, store_own_text, assign_masked, open_address, open_value, load_box_field, add_offset, &
                           copy_local, clear, fail_if, take, convert, store_kind_of_box, prepare, prepare_all, forget, &
-                          set_prepared, prepared_count, p_address, index_place, nest_record, open_nest, open_extents, &
+                          set_prepared, prepared_count, p_address, p_box, p_text, index_place, nest_record, open_nest, &
+                          open_extents, &
                           open_loops, close_nest, constant_length, local_length, request_type, r_table, n_element, &
                           table_template, table_start, object_address, write_new_object, interface_or, &
                           fill_intrinsic_slots, is_named, is_library_box, find_library, add_library_name, &
@@ -133,6 +134,15 @@ module fortran_output
   integer, parameter :: region_limit = 1000
   integer :: region_node(region_limit), region_name(region_limit), region_outer(region_limit), regions
   type(loop_nest) :: ordered_nest                    ! of the present loop, for depend (sink)
+
+  integer, parameter :: forall_limit = 10
+  type :: forall_record                              ! foralls inside each other
+    integer :: levels
+    integer :: header(forall_limit)
+    integer(int64) :: rest(200), step(200)          ! 20 for each
+    integer(int64) :: masks(forall_limit)            ! place of the address of the kept masks, -1: none
+    integer(int64) :: cursor(forall_limit)           ! place of the address of the next one
+  end type forall_record
 
   integer :: first_entry, entry_label                ! where the procedure begins, 0: at its beginning
 
@@ -1004,6 +1014,7 @@ contains
   recursive subroutine write_statement(n)
     integer, intent(in) :: n
     integer(int64) :: top
+    logical :: has_labels
     type(statement_record) :: around
     top = local_top                                  ! what a statement needs for its values is free behind it
     call write_label(n)
@@ -1040,20 +1051,77 @@ contains
     case (r_cycle_stmt)
       call leave(n, .false.)
     case (r_return_stmt)
-      if (node(n)%child > 0) call reject(node(n)%token, 'return to a label not supported here')
+      if (node(n)%child > 0) call store_alternate(node(n)%child)
       call free_blocks(0)
       call branch(1, .false.)
     case (r_goto_stmt)
       call write_jump(node(n)%child)
     case default
+      has_labels = has_alternate(n)
+      if (has_labels) call reserve_local(8_int64, 8, alternate_place)
+      if (has_labels) call set_local(alternate_place, t_i32, 0_int64)
       call open_statement(around)
       call clear_image_statuses(n)
       call write_action(n)
       call close_statement(around)
       if (is_transfer(node(n)%kind)) call jump_behind_transfer()
+      if (has_labels) call jump_behind_call(node(node(n)%child)%child)
     end select
     local_top = top
   end subroutine write_statement
+
+  function has_alternate(n) result(answer)           ! call s(*10)
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: a
+    answer = .false.
+    if (node(n)%kind /= r_call_stmt) return
+    a = node(node(n)%child)%child
+    do while (a > 0)
+      if (node(a)%kind == e_alternate) answer = .true.
+      a = node(a)%next
+    end do
+  end function has_alternate
+
+  subroutine jump_behind_call(first)
+    integer, intent(in) :: first
+    integer :: a
+    integer(int64) :: number
+    number = 0
+    a = first
+    do while (a > 0)
+      if (node(a)%kind == e_alternate) then
+        number = number + 1
+        call load_local(alternate_place, t_i32)
+        call add_number(o_equal, t_i32, number)
+        call open_block(o_if)
+        call write_jump(node(a)%child)
+        call close_block()
+      end if
+      a = node(a)%next
+    end do
+  end subroutine jump_behind_call
+
+  recursive subroutine store_alternate(value)        ! return value
+    integer, intent(in) :: value
+    integer :: e, i, d
+    type(statement_record) :: around
+    if (this_procedure == 0) return
+    if (symbol(this_procedure)%arguments <= 0) return
+    e = scope(symbol(this_procedure)%inner)%first
+    do i = 1, symbol(this_procedure)%arguments
+      d = entry(e)%symbol
+      if (symbol(d)%is_star) then
+        call open_statement(around)
+        call write_home(d)
+        call write_as(value, t_i32)
+        call add_plain(o_store, t_i32)
+        call close_statement(around)
+        return
+      end if
+      e = entry(e)%next
+    end do
+  end subroutine store_alternate
 
   subroutine jump_behind_transfer()                  ! err=, end=, eor=
     integer :: i
@@ -2365,90 +2433,330 @@ contains
     end do
   end subroutine close_header
 
-  ! forall: a statement is done for all indices before the next one begins
+  ! forall: a statement is done for all indices before the next one begins, also for those of the foralls around it. A mask is
+  ! calculated once if a statement changes it
   recursive subroutine write_forall(header, first)
     integer, intent(in) :: header, first
-    integer(int64) :: rest(20), step(20)
-    integer :: n, mask, a
-    n = first
-    do while (n > 0)
-      if (node(n)%kind /= r_end_forall_stmt) then
-        a = node(n)%child
-        if (node(n)%kind == r_assignment_stmt .and. node(n)%symbol == 0) then
-          if (depends_on(node(a)%next, a)) then
-            call write_forall_twice(header, a)
-            n = node(n)%next
-            cycle
-          end if
-        end if
-        call open_header(header, rest, step, mask)
-        if (mask > 0) call write_condition(mask)
-        if (mask > 0) call open_block(o_if)
-        call write_statement(n)
-        if (mask > 0) call close_block()
-        call close_header(header, rest, step)
-      end if
-      n = node(n)%next
-    end do
+    type(forall_record) :: f
+    f%levels = 0
+    call write_forall_in(f, header, first)
   end subroutine write_forall
 
-  recursive function depends_on(n, a) result(answer)             ! n contains the variable of a
-    integer, intent(in) :: n, a
-    logical :: answer
-    integer :: child, base
-    answer = .false.
-    base = a
-    do while (node(base)%kind /= e_name .and. node(base)%child > 0)
-      base = node(base)%child
-    end do
-    if (node(n)%kind == e_name) then
-      answer = node(n)%symbol == node(base)%symbol
-      return
+  recursive subroutine write_forall_in(around, header, first)
+    type(forall_record), intent(in) :: around
+    integer, intent(in) :: header, first
+    type(forall_record) :: f
+    integer(int64) :: masks
+    integer :: n, a, inner
+    f = around
+    if (f%levels == forall_limit) call reject(node(header)%token, 'too many constructs inside each other')
+    f%levels = f%levels + 1
+    f%header(f%levels) = header
+    f%masks(f%levels) = -1
+    if (mask_of(header) > 0) then
+      if (is_changed_in(mask_of(header), first)) then
+        call keep_masks(f, masks)
+        f%masks(f%levels) = masks
+      end if
     end if
-    child = node(n)%child
-    do while (child > 0 .and. .not. answer)
-      answer = depends_on(child, base)
-      child = node(child)%next
+    n = first
+    do while (n > 0)
+      inner = node(n)%child
+      select case (node(n)%kind)
+      case (r_end_forall_stmt)
+      case (r_forall_stmt)
+        call write_forall_in(f, inner, (node(inner)%next))
+      case (r_forall_construct)
+        call write_forall_in(f, child_of_kind(inner, r_concurrent_header), (node(inner)%next))
+      case (r_assignment_stmt)
+        a = inner
+        if (node(n)%symbol == 0 .and. (depends_on(node(a)%next, a) .or. has_own_index(a))) then
+          call write_forall_twice(f, a)
+        else
+          call write_for_all(f, n)
+        end if
+      case default
+        call write_for_all(f, n)
+      end select
+      n = node(n)%next
     end do
-  end function depends_on
+  end subroutine write_forall_in
 
-  recursive subroutine write_forall_twice(header, a) ! first all values, then all assignments
-    integer, intent(in) :: header, a
+  recursive function is_changed_in(mask, first) result(answer)   ! by an assignment of the list
+    integer, intent(in) :: mask, first
+    logical :: answer
+    integer :: n, inner
+    answer = .false.
+    n = first
+    do while (n > 0 .and. .not. answer)
+      inner = node(n)%child
+      select case (node(n)%kind)
+      case (r_assignment_stmt)
+        answer = depends_on(mask, inner)
+      case (r_forall_stmt, r_forall_construct)
+        answer = is_changed_in(mask, (node(inner)%next))
+      end select
+      n = node(n)%next
+    end do
+  end function is_changed_in
+
+  recursive subroutine write_for_all(f, n)           ! the statement n once for each index
+    type(forall_record), intent(inout) :: f
+    integer, intent(in) :: n
+    call open_indices(f, f%levels, .true.)
+    call write_statement(n)
+    call close_indices(f, f%levels, .true.)
+  end subroutine write_for_all
+
+  recursive subroutine open_indices(f, levels, has_masks)        ! loops over all indices. has_masks: not for the last mask otherwise
+    type(forall_record), intent(inout) :: f
+    integer, intent(in) :: levels
+    logical, intent(in) :: has_masks
     integer(int64) :: rest(20), step(20)
-    integer(int64) :: memory, cursor, bytes, count
-    integer :: mask, b, before, round
-    if (node(a)%rank > 0) call reject(node(a)%token, 'forall with arrays that depend on each other not supported here')
-    b = node(a)%next
-    bytes = bytes_of(node(a)%type)
-    if (bytes < 0) call reject(node(a)%token, 'length not supported here')
+    integer :: k, i, mask
+    do k = 1, levels                                 ! the kept masks of all levels go on through all loops
+      if (f%masks(k) < 0) cycle
+      call reserve_local(8_int64, 8, f%cursor(k))
+      call copy_local(f%cursor(k), f%masks(k), t_u64)
+    end do
+    do k = 1, levels
+      call open_header(f%header(k), rest, step, mask)
+      do i = 1, 20
+        f%rest(20*(k - 1) + i) = rest(i)
+        f%step(20*(k - 1) + i) = step(i)
+      end do
+      if (mask == 0 .or. k == levels .and. .not. has_masks) cycle
+      if (f%masks(k) < 0) then
+        call write_condition(mask)
+      else
+        call change_local(f%cursor(k), t_u64, o_add, 4_int64)
+        call load_local(f%cursor(k), t_u64)
+        call add_number(o_subtract, t_u64, 4_int64)
+        call add_plain(o_load, t_i32)
+      end if
+      call open_block(o_if)
+    end do
+  end subroutine open_indices
+
+  recursive subroutine close_indices(f, levels, has_masks)
+    type(forall_record), intent(in) :: f
+    integer, intent(in) :: levels
+    logical, intent(in) :: has_masks
+    integer(int64) :: rest(20), step(20)
+    integer :: k, i
+    do k = levels, 1, -1
+      do i = 1, 20
+        rest(i) = f%rest(20*(k - 1) + i)
+        step(i) = f%step(20*(k - 1) + i)
+      end do
+      if (mask_of(f%header(k)) > 0 .and. (k < levels .or. has_masks)) call close_block()
+      call close_header(f%header(k), rest, step)
+    end do
+  end subroutine close_indices
+
+  function mask_of(header) result(mask)              ! 0: none
+    integer, intent(in) :: header
+    integer :: mask, n
+    mask = 0
+    n = node(header)%child
+    do while (n > 0)
+      if (node(n)%kind /= r_concurrent_control .and. node(n)%kind > 3000) mask = n
+      n = node(n)%next
+    end do
+  end function mask_of
+
+  recursive subroutine keep_masks(f, masks)          ! those of the last level for all indices, in their order
+    type(forall_record), intent(inout) :: f
+    integer(int64), intent(out) :: masks             ! place of the address
+    integer(int64) :: cursor
+    call take_for_all(f, 4_int64, .false., masks)
+    call reserve_local(8_int64, 8, cursor)
+    call copy_local(cursor, masks, t_u64)
+    call open_indices(f, f%levels, .false.)
+    call load_local(cursor, t_u64)
+    call write_condition(mask_of(f%header(f%levels)))
+    call add_plain(o_store, t_i32)
+    call change_local(cursor, t_u64, o_add, 4_int64)
+    call close_indices(f, f%levels, .false.)
+  end subroutine keep_masks
+
+  recursive subroutine take_for_all(f, bytes, has_masks, memory) ! memory of this size for each index
+    type(forall_record), intent(inout) :: f
+    integer(int64), intent(in) :: bytes
+    logical, intent(in) :: has_masks
+    integer(int64), intent(out) :: memory            ! place of the address
+    integer(int64) :: count
     call reserve_local(8_int64, 8, count)
     call set_local(count, t_i64, 0_int64)
-    call open_header(header, rest, step, mask)
+    call open_indices(f, f%levels, has_masks)
     call change_local(count, t_i64, o_add, bytes)
-    call close_header(header, rest, step)
+    call close_indices(f, f%levels, has_masks)
     call open_address(memory)
     call load_local(count, t_i64)
     call take()
     call add_plain(o_store, t_u64)
+  end subroutine take_for_all
+
+  recursive function depends_on(n, a) result(answer)             ! n can contain the variable of a, also by another name
+    integer, intent(in) :: n, a
+    logical :: answer
+    integer :: base
+    logical :: has_other_names
+    base = a
+    has_other_names = .false.
+    do while (node(base)%kind /= e_name .and. node(base)%child > 0)
+      if (node(base)%kind == e_member .and. node(base)%symbol > 0) then
+        if (symbol(node(base)%symbol)%is_pointer) has_other_names = .true.
+      end if
+      base = node(base)%child
+    end do
+    if (symbol(node(base)%symbol)%is_pointer .or. symbol(node(base)%symbol)%is_target) has_other_names = .true.
+    answer = reads(n, (node(base)%symbol), has_other_names)
+  end function depends_on
+
+  function has_own_index(a) result(answer)           ! a(a(i))
+    integer, intent(in) :: a
+    logical :: answer
+    integer :: part, child
+    answer = .false.
+    part = a
+    do while (node(part)%kind /= e_name .and. node(part)%child > 0)
+      child = node(node(part)%child)%next
+      do while (child > 0)
+        if (depends_on(child, a)) answer = .true.
+        child = node(child)%next
+      end do
+      part = node(part)%child
+    end do
+  end function has_own_index
+
+  recursive function reads(n, s, has_other_names) result(answer)
+    integer, intent(in) :: n, s
+    logical, intent(in) :: has_other_names
+    logical :: answer
+    integer :: child
+    answer = .false.
+    if (node(n)%kind == e_call) answer = is_far_known(s)         ! the function can use it itself
+    if ((node(n)%kind == e_name .or. node(n)%kind == e_member) .and. node(n)%symbol > 0) then
+      if (node(n)%symbol == s) answer = .true.
+      if (has_other_names .and. (symbol(node(n)%symbol)%is_pointer .or. symbol(node(n)%symbol)%is_target)) answer = .true.
+    end if
+    if (node(n)%kind == e_name) return
+    child = node(n)%child
+    do while (child > 0 .and. .not. answer)
+      answer = reads(child, s, has_other_names)
+      child = node(child)%next
+    end do
+  end function reads
+
+  function is_far_known(s) result(answer)            ! other procedures can know the variable: of a module, a common block or the host
+    integer, intent(in) :: s
+    logical :: answer
+    answer = symbol(s)%argument == 0
+  end function is_far_known
+
+  ! First all values, then all assignments. A value stands in memory itself, an array as its box and a text as address and length
+  recursive subroutine write_forall_twice(f, a)
+    type(forall_record), intent(inout) :: f
+    integer, intent(in) :: a
+    integer(int64) :: memory, cursor, bytes, box, masks
+    integer(int64) :: homes, home_cursor, home, home_bytes
+    integer :: home_form, b, before, round, form, k, levels
+    logical :: keeps_home
+    keeps_home = has_own_index(a)
+    home_form = p_address
+    home_bytes = 8
+    if (node(a)%rank > 0) then
+      home_form = p_box
+      home_bytes = box_bytes(node(a)%rank, .true.)
+    else if (types(node(a)%type)%base == b_character) then
+      home_form = p_text
+      home_bytes = 16
+    end if
+    call reserve_local(max(home_bytes, 32_int64), 8, home)
+    levels = f%levels
+    do k = 1, levels                                 ! a mask can depend on a too
+      if (mask_of(f%header(k)) == 0 .or. f%masks(k) >= 0) cycle
+      f%levels = k
+      call keep_masks(f, masks)
+      f%masks(k) = masks
+    end do
+    f%levels = levels
+    b = node(a)%next
+    form = p_address
+    if (node(b)%rank > 0) then
+      form = p_box
+      bytes = box_bytes(node(b)%rank, .true.)
+    else if (types(node(b)%type)%base == b_character) then
+      form = p_text
+      bytes = 16
+    else
+      bytes = bytes_of(node(a)%type)
+    end if
+    call take_for_all(f, bytes, .true., memory)
+    if (keeps_home) call take_for_all(f, home_bytes, .true., homes)
+    if (keeps_home) call reserve_local(8_int64, 8, home_cursor)
     call reserve_local(8_int64, 8, cursor)
+    call reserve_local(max(bytes, 32_int64), 8, box)
     before = prepared_count
     do round = 1, 2
       call copy_local(cursor, memory, t_u64)
-      call open_header(header, rest, step, mask)
-      if (mask > 0 .and. round == 1) call write_condition(mask)
-      if (mask > 0 .and. round == 2) then            ! the mask can depend on a too, so its value was kept
-        call reject(node(mask)%token, 'forall with a mask and a variable that depends on itself not supported here')
-      end if
-      if (mask > 0) call open_block(o_if)
-      if (round == 1) call store_value(cursor, node(a)%type, constant_length(node(a)%type), b, .true.)
-      if (round == 2) then
-        call set_prepared(b, p_address, cursor)
+      if (keeps_home) call copy_local(home_cursor, homes, t_u64)
+      call open_indices(f, levels, .true.)
+      if (round == 1) then
+        if (keeps_home) then
+          call load_local(home_cursor, t_u64)
+          if (home_form == p_address) then
+            call write_address(a)
+            call add_plain(o_store, t_u64)
+          else
+            if (home_form == p_text) then
+              call store_text(a, home)
+              call add(o_local, t_none, 0, home)
+            else
+              call write_box(a, .false.)
+            end if
+            call add(o_constant, t_u64, 0, home_bytes)
+            call add_plain(o_copy_memory, t_none)
+          end if
+        end if
+        if (form == p_address) then
+          call store_value(cursor, node(a)%type, constant_length(node(a)%type), b, .true.)
+        else
+          if (form == p_box) call store_temporary(b, box)
+          if (form == p_text) call store_own_text(b, box)
+          call load_local(cursor, t_u64)
+          call add(o_local, t_none, 0, box)
+          call add(o_constant, t_u64, 0, bytes)
+          call add_plain(o_copy_memory, t_none)
+        end if
+      else
+        if (form == p_text) then
+          call add(o_local, t_none, 0, box)
+          call load_local(cursor, t_u64)
+          call add(o_constant, t_u64, 0, bytes)
+          call add_plain(o_copy_memory, t_none)
+          call set_prepared(b, form, box)
+        else
+          call set_prepared(b, form, cursor)
+        end if
+        if (keeps_home) then
+          if (home_form == p_box) then
+            call set_prepared(a, p_box, home_cursor)
+          else
+            call add(o_local, t_none, 0, home)
+            call load_local(home_cursor, t_u64)
+            call add(o_constant, t_u64, 0, home_bytes)
+            call add_plain(o_copy_memory, t_none)
+            call set_prepared(a, home_form, home)
+          end if
+        end if
         call write_assignment(a, b)
         call forget(before)
       end if
-      if (mask > 0) call close_block()
       call change_local(cursor, t_u64, o_add, bytes)
-      call close_header(header, rest, step)
+      if (keeps_home) call change_local(home_cursor, t_u64, o_add, home_bytes)
+      call close_indices(f, levels, .true.)
     end do
   end subroutine write_forall_twice
 

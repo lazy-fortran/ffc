@@ -3,16 +3,17 @@
 !> procedure(f) :: g without the attribute pointer names an external procedure with the arguments of f.
 !>
 !> size(a, opt) with an argument of the program that can be absent becomes (present(opt) ? size(a, (opt)) : size(a)).
-!> The absent argument stays in the tree as an empty node, so that the positions of the others remain.
+!> The absent argument stays in the tree as an empty node, so that the positions of the others remain. A mask without memory
+!> is absent, too: sum(a, mask=m) becomes (allocated(m) ? sum(a, mask=(m)) : sum(a)).
 module completed_meaning
-  use tree, only: node, nodes, new_node, e_name, e_named, e_empty, e_parentheses, e_choice, e_intrinsic
+  use tree, only: node, nodes, new_node, e_name, e_named, e_member, e_empty, e_parentheses, e_choice, e_intrinsic
   use symbols, only: global_scope, symbol, symbols_used, t_logical, is_procedure_kind, s_variable, s_function, s_subroutine, &
                s_intrinsic
   use references, only: interface_of
   use fortran_tokens, only: token, spelling
   use messages, only: is_linked
-  use intrinsics, only: intrinsic, argument, i_present, i_null, i_allocated, i_associated, c_inquiry, i_size, i_lbound, i_ubound, &
-                        x_nothing
+  use intrinsics, only: intrinsic, argument, i_present, i_null, i_allocated, i_associated, c_inquiry, c_reduction, i_size, &
+                        i_lbound, i_ubound, x_nothing, i_maxloc, i_minloc, i_findloc
   use fortran_layout, only: find_specific
   implicit none
   private
@@ -72,14 +73,27 @@ contains
     end do
   end subroutine find_definitions
 
-  function can_be_absent(n) result(answer)
-    integer, intent(in) :: n
-    logical :: answer
-    answer = .false.
-    if (node(n)%kind == e_name) then
-      if (node(n)%symbol > 0) answer = symbol(node(n)%symbol)%is_optional
+  !> The intrinsic function that tells whether the program gives this argument, 0: it always does. The first test puts the
+  !> name in parentheses, so that an optional and allocatable one gets two tests
+  function test_of(n, number) result(test)
+    integer, intent(in) :: n, number
+    integer :: test, value
+    test = 0
+    value = n
+    if (node(n)%kind == e_parentheses) value = node(n)%child
+    if (node(value)%kind /= e_name .and. node(value)%kind /= e_member) return
+    if (node(value)%symbol == 0) return
+    if (node(value)%kind == e_name .and. symbol(node(value)%symbol)%is_optional) then
+      if (value == n) test = i_present
+      if (value == n) return
+    else if (value /= n) then
+      return
     end if
-  end function can_be_absent
+    if (intrinsic(number)%class /= c_reduction .and. number /= i_maxloc .and. number /= i_minloc .and. number /= i_findloc) return
+    if (node(value)%rank /= symbol(node(value)%symbol)%rank) return
+    if (symbol(node(value)%symbol)%is_allocatable) test = i_allocated
+    if (symbol(node(value)%symbol)%is_pointer) test = i_associated
+  end function test_of
 
   !> Whether the procedure can do without the argument a, which stands at this place
   function is_dispensable(number, a, place) result(answer)
@@ -110,7 +124,7 @@ contains
       value = a
       if (node(a)%kind == e_named) value = node(a)%child
       if (is_dispensable(number, a, place)) then
-        if (can_be_absent(value)) return
+        if (test_of(value, number) > 0) return
       end if
       place = place + 1
       a = node(a)%next
@@ -173,10 +187,11 @@ contains
         call copy_call(n, a, .true., with)
         call copy_call(n, a, .false., without)
         call new_node(e_intrinsic, (node(n)%token), condition)
-        node(condition)%symbol = i_present
+        node(condition)%symbol = test_of(value, (node(n)%symbol))
         node(condition)%type = t_logical
         call copy_node((node(n)%child), name)
         node(condition)%child = name
+        if (node(value)%kind == e_parentheses) value = node(value)%child
         call copy_node(value, object)
         node(name)%next = object
         node(condition)%last = object

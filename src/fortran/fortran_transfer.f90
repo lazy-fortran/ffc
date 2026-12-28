@@ -21,7 +21,7 @@ module fortran_transfer
                             write_format, write_spelling, object
   use defined_transfer, only: find_defined_transfer, name_defined_object, name_object_at, write_defined_call
   use ir, only: o_copy_memory
-  use fortran_values, only: has_vector, is_behind_vector
+  use fortran_values, only: has_vector, is_behind_vector, n_lock, n_unlock
   use fortran_values, only: write_as, write_text, write_box, write_reference, write_address, open_address, &
                             statement_record, open_statement, close_statement, open_implied_loop, close_implied_loop, &
                             prepare, open_nest, close_nest, nest_record, prepared_count, forget, convert, add_offset, &
@@ -154,7 +154,7 @@ contains
   subroutine write_transfer_statement(n)
     integer, intent(in) :: n
     integer :: child, operation, handled, i, length_variable
-    logical :: is_transfer, has_unit
+    logical :: is_transfer, has_unit, keeps_lock
     transfer_label(1) = 0
     transfer_label(2) = 0
     transfer_label(3) = 0
@@ -166,6 +166,8 @@ contains
       length_variable = child
     end if
     is_transfer = operation == o_read .or. operation == o_write .or. operation == o_length
+    keeps_lock = length_variable > 0 .or. has_results((node(n)%child), operation)
+    if (keeps_lock) call add(o_call, t_none, n_lock, 0_int64)    ! no other thread before the results are read
     call write_number(operation)
     call add(o_call, t_none, n_begin, 1_int64)
     handled = 0
@@ -203,7 +205,26 @@ contains
       end if
       child = node(child)%next
     end do
+    if (keeps_lock) call add(o_call, t_none, n_unlock, 0_int64)
   end subroutine write_transfer_statement
+
+  function has_results(first, operation) result(answer)          ! that are read behind the statement
+    integer, intent(in) :: first, operation
+    logical :: answer
+    integer :: child, i
+    answer = .false.
+    child = first
+    do while (child > 0)
+      if (node(child)%child > 0 .and. node(child)%kind < e_name) then
+        do i = 1, specifiers
+          if (word(i) == token(node(child)%token)%value) then
+            if (is_result(i, operation)) answer = .true.
+          end if
+        end do
+      end if
+      child = node(child)%next
+    end do
+  end function has_results
 
   function base_number(type) result(number)          ! for the library. Kind 10 has as many bytes as kind 16
     integer, intent(in) :: type

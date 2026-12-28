@@ -47,5 +47,11 @@ program intrinsic_functions
   ptr = c_null_ptr
   print *, c_associated(ptr), c_associated(c_loc(k)), c_associated(c_loc(k), ptr)
   print *, is_iostat_end(-1), is_iostat_eor(5), is_contiguous(a)
+  print *, kind(mod(7_1, 300_8)), mod(7_1, 300_8), modulo(-7_2, 40000_4), dim(100_1, -100_8)
+  open (newunit=i, status='scratch')
+  close (i)
+  open (newunit=n, status='scratch')
+  print *, i == n, i < 0                             ! the number is free again
+  close (n)
   print '(12es13.5)', tan(a), merge(z, (1d0, 1d0), i == 0)
 end program intrinsic_functions
