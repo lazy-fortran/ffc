@@ -19,7 +19,7 @@ MODULE := $(FORTOS)/chain/webassembly/module_writer.f90 module_output.f90
 WRITER := $(B)/wide_numbers.f90 ir_writer.f90 data_image.f90 real_numbers.f90 stored_library.f90 used_procedures.f90
 C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
 FRONT := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 front_end.f90 symbols.f90 intrinsics.f90 gnu_procedures.f90 constant_values.f90 array_sizes.f90 references.f90 constraints.f90 expression_types.f90 shared_names.f90 templates.f90 declarations.f90 labels.f90 transfers.f90 statements.f90 program_units.f90)
-FORTRAN := $(FRONT) $(B)/format_rules.f90 $(addprefix fortran/,fortran_layout.f90 completed_meaning.f90 shared_storage.f90 assembly_calls.f90 c_calls.f90 fortran_values.f90 fortran_objects.f90 defined_transfer.f90 assigned_parts.f90 fortran_types.f90 fortran_transfer.f90 fortran_output.f90)
+FORTRAN := $(FRONT) $(B)/format_rules.f90 $(addprefix fortran/,fortran_layout.f90 completed_meaning.f90 shared_storage.f90 assembly_calls.f90 c_data.f90 c_calls.f90 fortran_values.f90 fortran_objects.f90 defined_transfer.f90 assigned_parts.f90 fortran_types.f90 fortran_transfer.f90 fortran_output.f90)
 PROGRAMS := ir_to_a2 ir_to_module c_to_a2 store_library fortran_to_a2 object_file describe_file
 
 all: $(PROGRAMS:%=$(B)/%) $(PROGRAMS:%=$(B)/host-%) $(B)/library.x86_64
@@ -113,7 +113,7 @@ H := build/ffc
 FAST_FLAGS := -O2
 DRIVER := $(addprefix src/driver/,driver_files.f90 driver_words.f90 driver_objects.f90 driver_sources.f90 ffc.f90)
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
-command: $(addprefix $(H)/,driver fortran_to_a2 describe_file object_file library.x86_64 ffc)
+command: $(addprefix $(H)/,driver fortran_to_a2 describe_file object_file library.x86_64 descriptors.f90 ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)
 FORTCHECK_COMMIT := e30c61b2a5271bc7bd617b3610b810b08527a8e6
 build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml:
@@ -132,6 +132,9 @@ $(addprefix $(H)/,fortran_to_a2 describe_file object_file): $(H)/%: $(B)/%.f90 $
 	$(OWN_NAMES) $< > $@-files/$*.f90
 	gfortran -std=f2018 $(FAST_FLAGS) -J $@-files -o $@ $@-files/$*.f90 $(FORTOS)/tests/host/bytes.f90
 $(H)/library.x86_64: $(B)/library.x86_64
+	@mkdir -p $(H)
+	$(OWN_NAMES) $< > $@
+$(H)/descriptors.f90: $(FORTRT)/fortrt_descriptors.f90
 	@mkdir -p $(H)
 	$(OWN_NAMES) $< > $@
 $(H)/ffc: src/driver/ffc.sh $(wildcard src/*_c.a2) $(wildcard src/fortran/library/*.a2) $(CHAIN)/a2

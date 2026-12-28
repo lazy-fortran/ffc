@@ -6,7 +6,7 @@
 ! t7 = frame. Below it stand the values for the registers of C, and in a bridge t5 = the values that C expects on the stack.
 module c_calls
   use, intrinsic :: iso_fortran_env, only: int64
-  use buffers, only: buffer, open_buffer, put_text, put_byte_to, put_hexadecimal, put_buffer
+  use buffers, only: buffer, open_buffer, put_text, put_byte_to, put_decimal, put_hexadecimal, put_buffer
   use names, only: put_name, enter_name, enter_text
   use fortran_tokens, only: spelling, source_text
   use messages, only: reject
@@ -17,13 +17,17 @@ module c_calls
   use used_procedures, only: is_reachable, is_needed_by_start
   use ir, only: t_none, o_data, o_zeros, o_end_data, type_bytes, add_operation
   use data_image, only: constants
+  use fortran_layout, only: has_no_label
   use fortran_layout, only: bytes_of, c_name, box_bytes, passing_of, result_form, is_value_type, is_wide, is_box, is_internal, &
                             f_none, f_value, f_box, f_text, f_raw_text, f_closure, name_of_text, ir_type
+  use a2_output, only: foreign_rows
+  use c_data, only: write_c_data, data_count
   use assembly_calls, only: line, with_number, end_line, outside, calls, is_inside
   implicit none
   private
+  public :: find_shape
   public :: open_c_calls, take_functions_of_c, note_shape, add_shape, note_pointer, note_twin, note_export, exported, &
-               exports, is_called_by_c, write_c_calls
+               exports, is_called_by_c, write_c_calls, wanted_name, wanted, given_name, given
 
   integer, parameter :: limit = 5000
   integer :: bridge_of(limit), bridge_name(limit), bridges       ! to the C address of a pointer: interface, name
@@ -33,10 +37,12 @@ module c_calls
   integer :: exported(limit), exports                ! names of procedures with bind(c)
   integer :: export_name(limit)                      ! for C, 0: that of the procedure and _
   integer :: wanted_name(limit), wanted              ! procedures without bind(c) that C calls, -1: C may call all of them
+  integer :: given_name(20*limit), given             ! data that files of C define
   integer :: shape_of(limit), shape_first(limit), shapes         ! calls of procedures of which only the name is known
   type(buffer) :: shape_text                         ! for each argument a: address, t: text, p: procedure. Then a blank
 
   integer, parameter :: c_integer = 1, c_real = 2    ! classes of 8 bytes
+  integer :: jumps = 0                               ! labels c_missing_N
   integer :: parts, part_class(2)                    ! of a value, 0: in memory
   integer :: integers, reals, words                  ! registers and words of the stack that are in use
   integer(int64) :: extra                            ! lowest memory of the frame that is in use
@@ -156,16 +162,18 @@ contains
     twins = 0
     exports = 0
     shapes = 0
-    call read_wanted_names()
+    call read_names(' exports(', wanted_name, wanted)
+    call read_names(' data(', given_name, given)
     call open_buffer(shape_text, 10000)
     call open_buffer(rows, 10000)
   end subroutine open_c_calls
 
-  subroutine read_wanted_names()                     ! exports(NAME,NAME) or exports(*) in the first line
-    character(len=9), parameter :: start = ' exports('
+  subroutine read_names(start, name, count)          ! after start in the first line, such as exports(NAME,NAME) or exports(*)
+    character(len=*), intent(in) :: start
+    integer, intent(out) :: name(:), count           ! -1: *
     character(len=1) :: text(100)
     integer :: i, n
-    wanted = 0
+    count = 0
     n = 0                                            ! characters of start, and then of a name
     i = 0
     do while (n < len(start) .and. i < source_text%length)
@@ -179,13 +187,13 @@ contains
       i = i + 1
       if (source_text%c(i) == achar(10)) return
       if (source_text%c(i) == '*') then
-        wanted = -1
+        count = -1
         return
       end if
       if (source_text%c(i) == ',' .or. source_text%c(i) == ')') then
-        if (wanted == limit) call reject(0, 'too many procedures for C')
-        wanted = wanted + 1
-        call enter_name(spelling, text(1:n), wanted_name(wanted))
+        if (count == size(name)) call reject(0, 'too many names of C')
+        count = count + 1
+        call enter_name(spelling, text(1:n), name(count))
         if (source_text%c(i) == ')') return
         n = 0
       else if (n < size(text)) then
@@ -193,7 +201,7 @@ contains
         text(n) = source_text%c(i)
       end if
     end do
-  end subroutine read_wanted_names
+  end subroutine read_names
 
   function is_called_by_c(s) result(answer)          ! an external procedure without bind(c)
     integer, intent(in) :: s
@@ -228,7 +236,7 @@ contains
     call put_text(shape_text, ' ')
   end subroutine add_shape
 
-  subroutine note_pointer(p, name)                   ! p: its interface, 0: not known
+  subroutine note_pointer(p, name)                   ! p: its interface, 0: not known, -d: not known, but calls of d show it
     integer, intent(in) :: p
     integer, intent(out) :: name
     integer :: i
@@ -240,6 +248,7 @@ contains
     bridges = bridges + 1
     if (p > 0) call name_of_text('.pointer.', symbol(p)%name, p, name)
     if (p == 0) call name_of_text('.pointer', symbol(1)%name, 0, name)
+    if (p < 0) call name_of_text('.pointer_like.', symbol(-p)%name, -p, name)
     bridge_of(bridges) = p
     bridge_name(bridges) = name
     is_bridge_needed(bridges) = .false.
@@ -272,6 +281,7 @@ contains
     integer, intent(in) :: s
     integer :: link
     if (is_internal(s)) return                       ! C cannot know its name
+    if (has_no_label(s)) return
     if (.not. has_plain_arguments(s)) return
     if (exports == limit) call reject(symbol(s)%token, 'too many procedures for C')
     exports = exports + 1
@@ -338,11 +348,24 @@ contains
   end function fits
 
   ! Whether C and gfortran can call s, or s stands for a procedure of them. An array or object with a descriptor has another one there
+  function is_letter_result(s) result(answer)        ! of a function with bind(c): a value for C, but a box here
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: r
+    answer = .false.
+    if (symbol(s)%type == 0 .or. c_name(s) == 0) return
+    r = symbol(s)%result
+    if (r > 0) then
+      if (symbol(r)%is_allocatable .or. symbol(r)%is_pointer .or. symbol(r)%rank /= 0) return
+    end if
+    if (types(symbol(s)%type)%base == b_character) answer = types(symbol(s)%type)%length == 1 .and. types(symbol(s)%type)%kind == 1
+  end function is_letter_result
+
   function has_plain_arguments(s) result(answer)
     integer, intent(in) :: s
     logical :: answer
     integer :: e, d, i, form
-    answer = result_form(s) /= f_box
+    answer = result_form(s) /= f_box .or. is_letter_result(s)
     if (symbol(s)%arguments <= 0) return
     e = scope(symbol(s)%inner)%first
     do i = 1, symbol(s)%arguments
@@ -501,9 +524,51 @@ contains
     call give_word(out, c_integer)
   end subroutine give_closure
 
-  subroutine give_argument(out, d, place)      ! place: of the parameter
+  function is_text_with_box(d) result(answer)        ! character(*) of a procedure with bind(c)
+    integer, intent(in) :: d
+    logical :: answer
+    answer = .false.
+    if (passing_of(d, .false.) /= f_text .or. symbol(d)%is_value) return
+    answer = types(symbol(d)%type)%length <= 0
+  end function is_text_with_box
+
+  subroutine give_text_box(out, place, kind)         ! t0: address of the text, place: its length. A missing one stays missing
+    type(buffer), intent(inout) :: out
+    integer(int64), intent(in) :: place
+    integer, intent(in) :: kind
+    call take_extra(24_int64)
+    jumps = jumps + 1
+    call jump_if_missing(out)
+    call with_number(out, 'store64 t0 t7', extra)
+    call with_number(out, 'load32 t0 t7', place)
+    if (kind == 4) call line(out, '49 c1 e0 02')     ! shl t0, 2
+    call with_number(out, 'store64 t0 t7', extra + 8)
+    call with_number(out, 'set t0', 1_int64)         ! version 1 and rank 0, attribute 2 and type
+    call with_number(out, 'store32 t0 t7', extra + 16)
+    call with_number(out, 'set t0', 512 + ishft(int(5 + 256*kind, int64), 16))
+    call with_number(out, 'store32 t0 t7', extra + 20)
+    call frame_address(out, extra)
+    call end_of_jump(out)
+  end subroutine give_text_box
+
+  subroutine jump_if_missing(out)
+    type(buffer), intent(inout) :: out
+    call put_text(out, 'jump_is t0 0 c_missing_')
+    call put_decimal(out, int(jumps, int64))
+    call end_line(out)
+  end subroutine jump_if_missing
+
+  subroutine end_of_jump(out)
+    type(buffer), intent(inout) :: out
+    call put_text(out, ':c_missing_')
+    call put_decimal(out, int(jumps, int64))
+    call end_line(out)
+  end subroutine end_of_jump
+
+  subroutine give_argument(out, d, is_c, place)      ! place: of the parameter
     type(buffer), intent(inout) :: out
     integer, intent(in) :: d
+    logical, intent(in) :: is_c
     integer(int64), intent(inout) :: place
     integer :: form
     form = passing_of(d, .false.)
@@ -511,7 +576,10 @@ contains
     if (form == f_text .or. form == f_raw_text) place = place + 8
     call with_number(out, 'load64 t0 t7', place)
     place = place + 8
-    if (form == f_closure) then
+    if (is_c .and. is_text_with_box(d)) then
+      call give_text_box(out, place - 16, types(symbol(d)%type)%kind)
+      call give_word(out, c_integer)
+    else if (form == f_closure) then
       call give_closure(out)
     else if (form == f_value) then
       call give_word(out, value_class(symbol(d)%type))
@@ -525,7 +593,10 @@ contains
       end if
     else
       if (form == f_box .and. types(symbol(d)%type)%base == b_any .and. symbol(d)%rank == 0) then
+        jumps = jumps + 1
+        call jump_if_missing(out)
         call line(out, 'load64 t0 t0 0')
+        call end_of_jump(out)
       end if
       call give_word(out, c_integer)
     end if
@@ -555,13 +626,15 @@ contains
     end do
   end function find_shape
 
-  subroutine give_shape(out, first, place)           ! arguments of which only the kind is known, then the lengths
+  subroutine give_shape(out, first, place, behind)           ! arguments of which only the kind is known, then the lengths
     type(buffer), intent(inout) :: out
     integer, intent(in) :: first
     integer(int64), intent(in) :: place
+    integer(int64), intent(out) :: behind
     integer(int64) :: at
     integer :: i
     at = place
+    behind = place
     if (first == 0) then                             ! it is only an argument itself: six addresses will do
       do i = 1, 6
         call with_number(out, 'load64 t0 t7', at)
@@ -582,6 +655,7 @@ contains
       at = at + 8
       i = i + 1
     end do
+    behind = at
     at = place
     i = first
     do while (shape_text%c(i) /= ' ')
@@ -601,7 +675,7 @@ contains
     logical, intent(in) :: is_c
     integer(int64), intent(out) :: place
     integer(int64) :: first
-    integer :: e, i
+    integer :: e, i, shape
     integers = 0
     reals = 0
     words = 0
@@ -610,7 +684,8 @@ contains
     if (p > 0) then
       if (result_form(p) > f_value) then
         first = 24
-        call find_parts(symbol(p)%type)
+        parts = 1
+        if (.not. is_letter_result(p)) call find_parts(symbol(p)%type)
         if (parts == 0) then
           call line(out, 'load64 t0 t7 10')
           call give_word(out, c_integer)
@@ -619,13 +694,15 @@ contains
     end if
     place = first
     if (p == 0) then
-      call give_shape(out, 0, first)
+      call give_shape(out, 0, first, place)
     else if (symbol(p)%arguments < 0) then
-      call give_shape(out, find_shape(name), first)
+      shape = find_shape(name)
+      if (shape == 0) shape = find_shape(-p)         ! an argument itself
+      call give_shape(out, shape, first, place)
     else if (symbol(p)%arguments > 0) then
       e = scope(symbol(p)%inner)%first
       do i = 1, symbol(p)%arguments
-        call give_argument(out, entry(e)%symbol, place)
+        call give_argument(out, entry(e)%symbol, is_c, place)
         e = entry(e)%next
       end do
       if (.not. is_c) then
@@ -640,13 +717,14 @@ contains
     end if
   end subroutine give_arguments
 
-  subroutine write_bridge(out, p, name, is_pointer)  ! is_pointer: the address is the last parameter
+  subroutine write_bridge(out, interface_number, name, is_pointer)          ! is_pointer: the address is the last parameter
     type(buffer), intent(inout) :: out
-    integer, intent(in) :: p, name
+    integer, intent(in) :: interface_number, name    ! as in note_pointer
     logical, intent(in) :: is_pointer
-    integer :: start
+    integer :: p, start
     integer(int64) :: place
     logical :: is_c
+    p = abs(interface_number)
     is_c = .true.
     if (p > 0) then
       is_c = c_name(p) /= 0
@@ -701,6 +779,18 @@ contains
     integer :: form, i, first
     form = result_form(p)
     if (form == f_none) return
+    if (is_letter_result(p)) then                    ! the letter stands in the box itself, in the place of the version
+      call line(out, 'load64 t1 t7 10')
+      call line(out, '41 88 41 10')                  ! mov [t1 + 16], al
+      call line(out, 'set t0 0')
+      call line(out, 'store32 t0 t1 14')
+      call line(out, 'set t0 1')
+      call line(out, 'store64 t0 t1 8')
+      call line(out, 'copy t0 t1')
+      call line(out, 'add_number t0 10')
+      call line(out, 'store64 t0 t1 0')
+      return
+    end if
     if (form == f_value) then
       if (value_class(symbol(p)%type) == c_real) then
         call line(out, '66 49 0f 7e c0')             ! movq r8, xmm0
@@ -781,14 +871,37 @@ contains
     end if
   end subroutine get_value
 
-  subroutine get_argument(out, d, place)
+  subroutine get_text_box(out, kind, place)          ! two parameters: length and address
+    type(buffer), intent(inout) :: out
+    integer, intent(in) :: kind
+    integer(int64), intent(inout) :: place
+    call get_word(out, c_integer)
+    call with_number(out, 'store64 t0 t7', place)
+    call with_number(out, 'store64 t0 t7', place + 8)
+    jumps = jumps + 1
+    call jump_if_missing(out)
+    call line(out, 'load64 t1 t0 0')
+    call with_number(out, 'store64 t1 t7', place + 8)
+    call line(out, 'load64 t1 t0 8')
+    if (kind == 4) call line(out, '49 c1 e9 02')     ! shr t1, 2
+    call with_number(out, 'store64 t1 t7', place)
+    call end_of_jump(out)
+    place = place + 16
+  end subroutine get_text_box
+
+  subroutine get_argument(out, d, is_c, place)
     type(buffer), intent(inout) :: out
     integer, intent(in) :: d
+    logical, intent(in) :: is_c
     integer(int64), intent(inout) :: place
     integer :: form, name, p, i
     integer(int64) :: length
     form = passing_of(d, .false.)
     if (form == f_none) return
+    if (is_c .and. is_text_with_box(d)) then
+      call get_text_box(out, types(symbol(d)%type)%kind, place)
+      return
+    end if
     if (form == f_text .or. form == f_raw_text) then ! the length of gfortran follows later
       length = types(symbol(d)%type)%length
       if (length <= 0) length = 1
@@ -797,10 +910,11 @@ contains
     end if
     if (form == f_closure) then
       p = interface_of(d)
-      if (p == d) p = 0
+      if (p == d .and. symbol(d)%arguments < 0) p = 0
       if (p > 0) then
         if (.not. is_procedure_kind(p)) p = 0
       end if
+      if (p == 0 .and. symbol(d)%arguments < 0) p = -d
       call note_pointer(p, name)
       do i = 1, bridges
         if (bridge_name(i) == name) is_bridge_needed(i) = .true.
@@ -826,8 +940,11 @@ contains
       call get_word(out, c_integer)
       if (form == f_box .and. symbol(d)%rank == 0 .and. types(symbol(d)%type)%base == b_any) then
         call take_extra(int(box_bytes(0, .true.), int64))      ! type(*): the box of an unknown object
+        jumps = jumps + 1
+        call jump_if_missing(out)
         call with_number(out, 'store64 t0 t7', extra)
         call frame_address(out, extra)
+        call end_of_jump(out)
       end if
     end if
     call put_parameter(out, place)
@@ -861,7 +978,11 @@ contains
     words = 0
     extra = result_area
     behind = first
-    if (result_form(s) > f_value) then
+    if (is_letter_result(s)) then
+      call take_extra(32_int64)                      ! a box, directly below the area for results
+      call frame_address(out, extra)
+      call put_parameter(out, behind)
+    else if (result_form(s) > f_value) then
       call find_parts(symbol(s)%type)
       if (parts == 0) then
         call get_word(out, c_integer)
@@ -875,7 +996,7 @@ contains
     if (symbol(s)%arguments > 0) then
       e = scope(symbol(s)%inner)%first
       do i = 1, symbol(s)%arguments
-        call get_argument(out, entry(e)%symbol, behind)
+        call get_argument(out, entry(e)%symbol, is_c, behind)
         e = entry(e)%next
       end do
       e = scope(symbol(s)%inner)%first
@@ -924,7 +1045,10 @@ contains
     end do
     call write_name(out, 'call ', name, '')
     form = result_form(s)
-    if (form == f_value) then
+    if (is_letter_result(s)) then
+      call with_number(out, 'load64 t0 t7', result_area - 32)
+      call line(out, '41 0f b6 00')                  ! movzx eax, byte [t0]
+    else if (form == f_value) then
       call line(out, '4c 89 c0')                     ! mov rax, r8
       if (value_class(symbol(s)%type) == c_real) call line(out, '66 49 0f 6e c0')              ! movq xmm0, r8
     else if (form > f_value) then
@@ -956,7 +1080,7 @@ contains
   ! ------ All of them, and the tables
 
   ! Names for the object file: 1 and the place of a call of a function from elsewhere, 2 and the place of a use of the word that keeps t6,
-  ! 3 and a procedure for others. Behind the distance to the place stands the name with a byte 0. A byte 0 ends the table
+  ! 3 and a procedure for others, 10 and the place of a use of the memory for data. Behind the distance to the place stands the name with a byte 0. A byte 0 ends the table
   subroutine write_c_calls(out, has_program)
     type(buffer), intent(inout) :: out
     logical, intent(in) :: has_program               ! otherwise it is a library
@@ -996,7 +1120,12 @@ contains
     call line(out, ':c_has_program')
     if (has_program) call line(out, '01 00 00 00')
     if (.not. has_program) call line(out, '00 00 00 00')
+    call line(out, ':c_has_memory')
+    if (data_count > 0) call line(out, '01 00 00 00')
+    if (data_count == 0) call line(out, '00 00 00 00')
+    call write_c_data(rows)
     call line(out, ':c_names')
+    call put_buffer(out, foreign_rows)
     call put_buffer(out, rows)
     if (has_program) then
       call line(out, '03 >c_main')
@@ -1010,6 +1139,8 @@ contains
     call line(out, '01 >c_atexit.place')
     call line(out, '"atexit" 00')
     call line(out, '02 >c_main.data')
+    call line(out, '00')
+    call line(out, '0a >c_main.memory')
     call line(out, '00')
     call line(out, '01 >c_exit.place')
     call line(out, '"exit" 00')

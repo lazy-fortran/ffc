@@ -5,6 +5,7 @@ module fortran_types
   use messages, only: reject
   use symbols, only: symbol, types, scope, entry, b_derived, b_any, s_component
   use references, only: find_component, interface_of
+  use ir, only: t_i8
   use ir, only: t_none, t_i64, t_u64, o_data, o_end_data, o_constant, o_address, o_procedure_address, o_parameter, &
                 o_load, o_store, o_add, o_multiply, o_not_equal, o_call, o_return, o_if, o_copy_memory, add_operation, t_i32, &
                     o_local, o_or, o_equal
@@ -318,7 +319,7 @@ contains
         call reserve_local(box_bytes(0, .true.), 8, value)
         call copy_local(value + d_address, from, t_u64)
         call set_local(value + d_length, t_i64, bytes_of(type))
-        call store_kind_of_box(value, 0)
+        call store_kind_of_box(value, 0, 0)
         call open_address(box)
         call add(o_local, t_none, 0, value)
         call add_plain(o_store, t_u64)
@@ -402,7 +403,7 @@ contains
     call reserve_local(8_int64, 8, rank_place)
     call add(o_local, t_none, 0, rank_place)
     call load_local(box, t_u64)
-    call load_box_field(d_rank, t_i32)
+    call load_box_field(d_rank, t_i8)
     call add_plain(o_store, t_i32)
     call reserve_local(8_int64, 8, is_done)
     call set_local(is_done, t_i32, 0_int64)

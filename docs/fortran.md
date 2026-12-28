@@ -47,6 +47,10 @@ x86-64, and [object_file](../src/object_file.f90) makes an object file of it. El
 With `exports(NAME,NAME)` in the first line of all, C can call these external procedures without `bind(c)` as `NAME_`, as with gfortran,
 and with `exports(*)` all of them. The [command ffc](command.md) does this for the usual build tools.
 
+Variables and common blocks with `bind(c)` are symbols of the object file, and so are the common blocks in `exports`, as `NAME_`. If a C
+file defines such a variable, `data(NAME,NAME)` in the first line says so and the program uses the variable of C. The command `ffc` writes
+both lists itself.
+
 ## Language of the source
 
 `fortran_to_a2` itself, that is its own files and those of FortFront, uses only the Fortran of [F1](f1.md), which translates it. Every other program may use what `fortran_to_a2` knows.
@@ -59,7 +63,7 @@ and with `exports(*)` all of them. The [command ffc](command.md) does this for t
 | `character` | its bytes. As argument its address and its length |
 | derived type | components in their order, each at a multiple of its size. As argument its address |
 | array of constant size | its elements. As argument the address of the first one |
-| `allocatable`, `pointer`, class, array `(:)` | the descriptor of `ISO_Fortran_binding.h`: address, bytes of an element, version, rank, then for each dimension first index, number of elements and distance in bytes. For a class the address of the table of the type follows |
+| `allocatable`, `pointer`, class, array `(:)` | the descriptor of `ISO_Fortran_binding.h`: address, bytes of an element, version, rank, attribute, type, then for each dimension first index, number of elements and distance in bytes. For a class the address of the table of the type follows |
 | table of a type | bytes, table of the parent, procedures for copy and release, initial value, procedures bound to the type |
 | procedure as argument or pointer | its address and the address of the variables of the procedure around it |
 

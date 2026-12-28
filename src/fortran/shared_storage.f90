@@ -10,7 +10,7 @@ module shared_storage
   use fortran_layout, only: storage, group, groups, group_limit, open_storage, find_place, variable_bytes, new_name
   implicit none
   private
-  public :: find_groups
+  public :: find_groups, blocks, block_name, block_first
 
   integer, allocatable :: root(:)                    ! of a tree of variables that belong together. 0: the variable itself
   integer(int64), allocatable :: distance(:)         ! of the variable behind its root

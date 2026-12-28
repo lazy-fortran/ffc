@@ -33,6 +33,7 @@ module fortran_values
   use references, only: interface_of, find_component, dummy_number, n_kind, n_len, n_re, n_im, is_procedure_value, &
                         is_extension
   use expression_types, only: list_components, is_component_of, list_parameters
+  use ir, only: t_i8
   use ir, only: t_none, t_i32, t_i64, t_u8, t_u32, t_u64, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128, t_u16, type_bytes, &
                type_is_real, &
                o_constant, &
@@ -44,7 +45,8 @@ module fortran_values
   use ir_writer, only: wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
-  use c_calls, only: note_shape, add_shape, note_twin
+  use c_calls, only: find_shape, note_shape, add_shape, note_twin
+  use fortran_layout, only: c_name, lower_is_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
                is_box, box_bytes, &
                dimension_place, &
@@ -62,6 +64,7 @@ module fortran_values
   private
   public :: object_address, write_new_object, start_object, has_vector, is_behind_vector
   public :: may_be_missing, may_be_empty, write_own_box
+  public :: n_rank_or_star
   public :: open_bounds, write_bound, uses_temporary, n_count, n_narrow, run_ends, ends_place, r_assign_new, r_free_array, &
                r_free_own, &
                table_free_array, free_array, &
@@ -98,10 +101,11 @@ module fortran_values
   integer :: n_fill_highest, n_assign_wide, n_compare_wide, n_trimmed_wide, n_widen, n_narrow_text
   integer :: n_assign, n_compare, n_find, n_trimmed, n_fail, n_allocate, n_free, n_read_byte, n_write_byte, &
              n_write_error_byte, n_stop, n_start, n_memory, n_take, n_mark, n_release, n_system, n_gather, n_scatter, &
-                 n_close_up, n_narrow, n_element, &
+                 n_close_up, n_narrow, n_element, n_for_c, &
              n_is_same, n_keep_text, n_refit, n_make, n_make_result, n_finish, n_end_text, n_announce_text, n_announce_number, &
              n_count, n_bound, n_bounds
   integer :: w_get_byte, w_put_byte, w_put_error_byte, w_take_memory, w_give_memory, w_copy_memory, w_system_call, w_box, w_dim
+  integer :: w_c_funptr, n_rank_or_star
   integer :: w_get_environment, n_get_environment, w_get_arguments, n_get_arguments
   integer :: w_thread_memory, w_lock, w_unlock, n_thread_memory, n_lock, n_unlock
   integer :: w_get_state, w_set_state, n_get_state, n_set_state, n_c_address
@@ -234,11 +238,14 @@ contains
     call enter_text(spelling, 'fortrt_copy_memory', w_copy_memory)
     call enter_text(spelling, 'fortrt_system_call', w_system_call)
     call enter_text(spelling, 'fortrt_box', w_box)
+    call enter_text(spelling, 'c_funptr', w_c_funptr)
     call enter_text(spelling, 'dim', w_dim)
     call enter_text(spelling, 'fortrt_boxes.gather', n_gather)
     call enter_text(spelling, 'fortrt_boxes.scatter', n_scatter)
     call enter_text(spelling, 'fortrt_boxes.close_up', n_close_up)
     call enter_text(spelling, 'fortrt_boxes.narrow', n_narrow)
+    call enter_text(spelling, 'fortrt_boxes.for_c', n_for_c)
+    call enter_text(spelling, 'fortrt_boxes.rank_or_star', n_rank_or_star)
     call enter_text(spelling, 'fortrt_boxes.element_of', n_element)
     call enter_text(spelling, 'fortrt_boxes.is_same', n_is_same)
     call enter_text(spelling, 'fortrt_boxes.keep_text', n_keep_text)
@@ -1310,7 +1317,7 @@ contains
         call add(o_constant, t_i64, 0, bytes)
       end if
     else if (field == d_lower .and. has_own_bounds(array)) then
-      if (object(s)%lower < 0) then
+      if (object(s)%lower < 0) then                  ! lower_is_one, too
         call add(o_constant, t_i64, 0, 1_int64)
       else
         call write_frame_place(object(s)%unit, object(s)%lower + 8*(k - 1))
@@ -1334,6 +1341,7 @@ contains
     s = node(array)%symbol
     answer = symbol(s)%argument > 0 .and. symbol(s)%shape == a_assumed .and. .not. symbol(s)%is_allocatable .and. &
              .not. symbol(s)%is_pointer
+    if (object(s)%lower == lower_is_one) answer = .true.
   end function has_own_bounds
 
   recursive subroutine open_array(array, box)        ! box: place of the address of its box, -1 if it has none
@@ -1518,7 +1526,7 @@ contains
   end subroutine write_table
 
   subroutine add_box_end()                           ! to the address of a box below its address: the bytes for its rank, that it knows
-    call load_box_field(d_rank, t_i32)
+    call load_box_field(d_rank, t_i8)
     call add_number(o_multiply, t_i32, int(box_bytes(1, .false.) - box_bytes(0, .false.), int64))
     call add_number(o_add, t_i32, int(box_bytes(0, .false.), int64))
     call convert(t_i32, t_u64)
@@ -1590,10 +1598,10 @@ contains
     call set_local(box + field, t_i64, value)
   end subroutine store_field
 
-  subroutine store_kind_of_box(box, rank)            ! version, rank and the rest of the second row
+  subroutine store_kind_of_box(box, rank, t)         ! version, rank and the type for C, 0: not known
     integer(int64), intent(in) :: box
-    integer, intent(in) :: rank
-    call store_field(box, d_version, ishft(int(rank, int64), 32) + 1)
+    integer, intent(in) :: rank, t
+    call store_field(box, d_version, ishft(int(type_for_c(t), int64), 48) + ishft(int(rank, int64), 32) + 1)
   end subroutine store_kind_of_box
 
   recursive subroutine write_box(n, as_class)        ! the address of the box of any value. as_class: with the table of its type
@@ -1681,7 +1689,7 @@ contains
     call open_field(box, d_length)
     call write_element_bytes(n)
     call add_plain(o_store, t_i64)
-    call store_kind_of_box(box, 0)
+    call store_kind_of_box(box, 0, (node(n)%type))
     if (as_class .or. types(node(n)%type)%is_class) then
       call open_field(box, dimension_place(1, 0))
       call write_table(n)
@@ -1771,7 +1779,7 @@ contains
       call write_array_start(n, from)
       call add_plain(o_store, t_u64)
       call store_element_bytes(n, box)
-      call store_kind_of_box(box, node(n)%rank)
+      call store_kind_of_box(box, node(n)%rank, (node(n)%type))
       do k = 1, node(n)%rank
         call copy_dimension(n, from, k, box, k, .false.)
       end do
@@ -1873,7 +1881,7 @@ contains
     call open_field(box, d_address)
     call write_array_start(array, from)
     call add_plain(o_store, t_u64)
-    call store_kind_of_box(box, node(n)%rank)
+    call store_kind_of_box(box, node(n)%rank, (node(n)%type))
     to = 0
     k = 0
     i = node(array)%next
@@ -2452,7 +2460,7 @@ contains
     integer(int64), intent(in) :: box, extent
     integer, intent(in) :: rank
     integer :: k
-    call store_kind_of_box(box, rank)
+    call store_kind_of_box(box, rank, 0)
     do k = 1, rank
       call store_field(box, dimension_place(k, d_lower), 1_int64)
       call open_field(box, dimension_place(k, d_extent))
@@ -3793,6 +3801,7 @@ contains
       return
     end if
     p = interface_or(s)
+    if (symbol(s)%argument > 0 .and. symbol(p)%arguments < 0) call describe_arguments(-s, first)
     if (symbol(p)%arguments > argument_limit) call reject(node(n)%token, 'too many arguments')
     is_member = .false.
     if (head > 0) is_member = node(head)%kind == e_member
@@ -3877,10 +3886,15 @@ contains
     end if
   end subroutine write_call_of
 
-  subroutine describe_arguments(p, first)            ! for a library of which only the name is known
+  subroutine describe_arguments(p, first)            ! for a library of which only the name is known. -s: for an argument s
     integer, intent(in) :: p, first
     integer :: n
-    call note_shape(int(symbol(p)%place))
+    if (p < 0) then
+      if (find_shape(p) > 0) return
+      call note_shape(p)
+    else
+      call note_shape(int(symbol(p)%place))
+    end if
     n = first
     do while (n > 0)
       if (types(node(n)%type)%base == b_procedure) then
@@ -4164,7 +4178,11 @@ contains
         if (types(node(a)%type)%base /= b_character) call write_reference(a)
       end if
     case (f_box)
-      call write_boxed(a, d)
+      if (is_for_c(d)) then
+        call write_box_for_c(a, d)
+      else
+        call write_boxed(a, d)
+      end if
     case (f_raw, f_raw_text)
       call write_raw(a, symbol(d)%intent /= intent_in)
     case (f_closure)
@@ -4210,7 +4228,7 @@ contains
     if (is_null(a)) then
       call reserve_local(box_bytes(max(symbol(d)%rank, 0), .true.), 8, box)
       call clear(box, box_bytes(max(symbol(d)%rank, 0), .true.))
-      call store_kind_of_box(box, max(symbol(d)%rank, 0))
+      call store_kind_of_box(box, max(symbol(d)%rank, 0), (symbol(d)%type))
       call add(o_local, t_none, 0, box)
     else if (node(a)%rank > 0 .and. symbol(d)%rank == 0) then    ! an element, for an elemental procedure
       call reserve_local(box_bytes(0, .true.), 8, box)
@@ -4224,6 +4242,67 @@ contains
       call write_box(a, as_class)
     end if
   end subroutine write_boxed
+
+  function is_for_c(d) result(answer)                ! a dummy argument of a procedure with bind(c)
+    integer, intent(in) :: d
+    logical :: answer
+    integer :: owner
+    answer = .false.
+    if (types(symbol(d)%type)%base == b_any) then    ! type(*): it can go on to C, which wants to know the type
+      answer = symbol(d)%rank /= 0 .and. .not. types(symbol(d)%type)%is_class
+      return
+    end if
+    owner = scope(symbol(d)%scope)%owner
+    if (owner > 0) answer = c_name(owner) /= 0
+  end function is_for_c
+
+  recursive subroutine write_box_for_c(a, d)
+    integer, intent(in) :: a, d
+    integer(int64) :: box, copy
+    integer :: rank, attribute
+    call open_address(box)
+    call write_boxed(a, d)
+    call add_plain(o_store, t_u64)
+    rank = symbol(d)%rank
+    if (rank < 0) rank = node(a)%rank
+    if (rank < 0) rank = 15
+    attribute = 2
+    if (symbol(d)%is_allocatable) attribute = 1
+    if (symbol(d)%is_pointer) attribute = 0
+    call reserve_local(box_bytes(rank, .false.), 8, copy)
+    call add(o_constant, t_i32, 0, int(attribute, int64))
+    call add(o_constant, t_i32, 0, int(type_for_c(node(a)%type), int64))
+    call add(o_local, t_none, 0, copy)
+    call load_local(box, t_u64)
+    call add(o_call, t_i64, n_for_c, 4_int64)
+  end subroutine write_box_for_c
+
+  function type_for_c(t) result(code)                ! as in ISO_Fortran_binding.h of gcc. 0: not known here
+    integer, intent(in) :: t
+    integer :: code
+    code = 0
+    if (t == 0) return
+    if (types(t)%is_class) return
+    select case (types(t)%base)
+    case (b_integer)
+      code = 1 + 256*types(t)%kind
+    case (b_logical)
+      code = 2 + 256*types(t)%kind
+    case (b_real)
+      code = 3 + 256*types(t)%kind
+    case (b_complex)
+      code = 4 + 256*types(t)%kind
+    case (b_character)
+      code = 5 + 256*types(t)%kind
+    case (b_derived)
+      code = 6
+      if (.not. symbol(types(t)%symbol)%is_sequence) code = -1
+      if (symbol(types(t)%symbol)%token == 0) then
+        code = 7
+        if (symbol(types(t)%symbol)%name == w_c_funptr) code = 8
+      end if
+    end select
+  end function type_for_c
 
   function needs_no_gaps(d) result(answer)           ! a dummy argument with a box
     integer, intent(in) :: d
@@ -4960,7 +5039,7 @@ contains
     case (i_rank)
       if (node(a)%rank < 0) then
         call write_box_address(a)
-        call load_box_field(d_rank, t_i32)
+        call load_box_field(d_rank, t_i8)
         call convert(t_i32, type)
       else
         call add(o_constant, type, 0, int(node(a)%rank, int64))
@@ -7429,7 +7508,7 @@ contains
     call copy_local(box + d_address, address, t_u64)
     bytes = bytes_of(symbol(s)%type)
     call store_field(box, d_length, bytes)
-    call store_kind_of_box(box, symbol(s)%rank)
+    call store_kind_of_box(box, symbol(s)%rank, (symbol(s)%type))
     do k = 1, symbol(s)%rank
       call find_bounds_of(s, k, lower, extent)
       call store_field(box, dimension_place(k, d_lower), lower)
@@ -7640,7 +7719,7 @@ contains
     call add_plain(o_copy_memory, t_none)
     do k = 1, node(n)%rank
       call add(o_local, t_none, 0, copy + dimension_place(k, d_lower))
-      if (object(s)%lower < 0) then
+      if (object(s)%lower < 0) then                  ! lower_is_one, too
         call add(o_constant, t_i64, 0, 1_int64)
       else
         call write_frame_place(object(s)%unit, object(s)%lower + 8*(k - 1))

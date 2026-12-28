@@ -55,7 +55,7 @@ contains
     integer(int64), intent(in) :: box
     integer :: n, k, bound, before
     integer(int64) :: stride
-    call store_kind_of_box(box, symbol(s)%rank)
+    call store_kind_of_box(box, symbol(s)%rank, (symbol(s)%type))
     before = prepared_count
     stride = box + d_length
     n = 0

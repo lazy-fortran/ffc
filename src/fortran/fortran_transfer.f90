@@ -709,7 +709,7 @@ contains
     call add_offset(at)
     call add_plain(o_store, t_u64)
     call set_local(box + d_length, t_i64, bytes_of(type))
-    call store_kind_of_box(box, 1)
+    call store_kind_of_box(box, 1, 0)
     call set_local(box + dimension_place(1, d_lower), t_i64, 1_int64)
     call set_local(box + dimension_place(1, d_extent), t_i64, elements)
     call set_local(box + dimension_place(1, d_stride), t_i64, bytes_of(type))

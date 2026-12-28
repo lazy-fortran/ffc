@@ -13,9 +13,17 @@ load64 t0 t5 0                          ! number of bytes behind the data that a
 subtract t5 t4
 add t0 t5
 push t0
+4c 8d 35                                ! lea t6, [rip + n]: memory in the object file, where C finds the variables that it knows
+:c_main.memory
+00 00 00 00
+address t1 c_has_memory
+load32 t1 t1 0
+jump_is t1 1 has_memory
 call get_memory
-drop 8
 copy t6 t0
+:has_memory
+drop 8
+copy t0 t6
 address t1 data_end
 :next_data
 load64 t2 t4 0

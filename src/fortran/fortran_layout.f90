@@ -46,7 +46,7 @@ module fortran_layout
             put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
-  public :: c_name
+  public :: lower_is_one, c_name, has_no_label, find_label
   public :: is_null, put_variable, storage, group, groups, group_limit, open_storage, find_place, needs_adapter, &
                takes_addresses, wanted, &
                wanted_name, &
@@ -88,6 +88,7 @@ module fortran_layout
     logical :: is_open                               ! what it needs in the present procedure is calculated
   end type object_record
   type(object_record), allocatable :: object(:)      ! for each symbol
+  integer(int64), parameter :: lower_is_one = -2     ! whatever the box says: in select rank
 
   ! Variables with common memory, found by shared_storage
   type :: storage_record
@@ -532,6 +533,11 @@ contains
       if (c_name(s) /= 0) then
         call put_text(long_name, '.')
         call put_name(long_name, spelling, c_name(s))
+        if (has_no_label(s)) then                    ! each such procedure is another one
+          call put_digits(s)
+          call close_name(symbol(s)%place)
+          cycle
+        end if
         if (is_linked .and. is_interface(s) .and. .not. has_definition(s)) then
           call put_text(long_name, '.')              ! each interface has its own bridge, because their arguments can differ
           call put_digits(s)
@@ -555,8 +561,18 @@ contains
     end do
   end subroutine name_symbols
 
+  function has_no_label(s) result(answer)            ! bind(c, name = '') or in another procedure: C knows it only by a pointer
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: n
+    answer = .false.
+    n = c_name(s)
+    if (n == 0) return
+    answer = spelling%first(n + 1) == spelling%first(n) .or. is_internal(s)
+  end function has_no_label
+
   subroutine find_c_names()                          ! bind(c), bind(c, name = 'x'): a procedure has the same name everywhere
-    integer :: n, s, at, byte
+    integer :: n, s
     allocate (c_name(symbols_used))
     do s = 1, symbols_used
       c_name(s) = 0
@@ -566,17 +582,7 @@ contains
       do s = 1, symbols_used
         if (.not. is_procedure_kind(s) .or. symbol(s)%token == 0) cycle
         if (statement_of(symbol(s)%token) /= statement_of(node(n)%token)) cycle
-        c_name(s) = symbol(s)%name
-        if (node(n)%child == 0) cycle
-        if (node(node(n)%child)%kind /= e_literal) call reject(node(n)%token, 'name for C not supported here')
-        long_name%length = 0
-        at = 0
-        do
-          call get_character(node(node(n)%child)%token, at, byte)
-          if (at == 0) exit
-          call put_byte_to(long_name, byte)
-        end do
-        call enter_name(spelling, long_name%c(1:long_name%length), c_name(s))
+        call find_label(n, symbol(s)%name, c_name(s))
       end do
     end do
     do s = 1, symbols_used
@@ -585,6 +591,23 @@ contains
       if (n > 0) c_name(s) = c_name(n)
     end do
   end subroutine find_c_names
+
+  subroutine find_label(n, name, label)              ! n: bind(c, name = 'x') for something with this name
+    integer, intent(in) :: n, name
+    integer, intent(out) :: label
+    integer :: at, byte
+    label = name
+    if (node(n)%child == 0) return
+    if (node(node(n)%child)%kind /= e_literal) call reject(node(n)%token, 'name for C not supported here')
+    long_name%length = 0
+    at = 0
+    do
+      call get_character(node(node(n)%child)%token, at, byte)
+      if (at == 0) exit
+      call put_byte_to(long_name, byte)
+    end do
+    call enter_name(spelling, long_name%c(1:long_name%length), label)
+  end subroutine find_label
 
   subroutine find_late_bounds()                      ! real :: x(product([2, 3])) in the main program: made when it starts
     integer :: s, owner

@@ -1,16 +1,19 @@
 ! Makes an object file in the format ELF for x86-64 from a program that begins with program_start_c.a2, which the assembler has translated.
 ! The program is the section .text. The table of names, whose distance stands at the beginning, becomes symbols and relocations. A word
-! in .bss keeps the distance to the data, .tbss is memory of each thread.
+! in .bss keeps the distance to the data, .tbss is memory of each thread. If C knows variables, the data also stand in .bss.
 program object_file
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_byte_to, put_buffer
   implicit none
   integer, parameter :: relocation_pc32 = 2, relocation_got = 9, relocation_thread = 22, relocation_64 = 1, local_symbols = 4
-  integer, parameter :: header_bytes = 64, sections = 11
+  integer, parameter :: header_bytes = 64, sections = 11, data_place = 64
   type(buffer) :: code, names, symbols, relocations, output, section_names
   integer :: at, kind, place, symbol_count
   integer :: start_place = -1                        ! of the procedure that a library calls when it is loaded
-  integer :: section_start(sections), section_bytes(sections)
+  integer :: section_start(sections)
+  integer(int64) :: section_bytes(sections)
+  integer :: first_data, data_bytes                  ! data in the program
+  integer(int64) :: memory_bytes = 8                 ! in .bss
   external :: get_byte, put_byte
 
   call read_code()
@@ -77,14 +80,17 @@ contains
     call put_number(b, int(number, int64), bytes)
   end subroutine put_plain
 
-  subroutine add_symbol(name, info, section)         ! info: 16 for a name that others see, 32: that can be missing, 2 for a function, 3 for a section
+  subroutine add_symbol(name, info, section)         ! info: 16 for a name that others see, 32: that can be missing, 1 for data, 2 for a function, 3 for a section
     integer, intent(in) :: name, info, section
     call put_plain(symbols, name, 4)
     call put_plain(symbols, info, 1)
     call put_plain(symbols, 0, 1)
     call put_plain(symbols, section, 2)
-    if (info == 18) call put_plain(symbols, place, 8)
-    if (info /= 18) call put_plain(symbols, 0, 8)
+    if (info == 17 .or. info == 18) then
+      call put_plain(symbols, place, 8)
+    else
+      call put_plain(symbols, 0, 8)
+    end if
     call put_plain(symbols, 0, 8)
   end subroutine add_symbol
 
@@ -93,18 +99,37 @@ contains
     call put_plain(relocations, place, 8)
     call put_plain(relocations, type, 4)
     call put_plain(relocations, symbol, 4)
-    call put_plain(relocations, -4, 8)               ! the distance counts from the end of the 4 bytes
+    if (kind == 10) then
+      call put_plain(relocations, data_place - 4, 8)
+    else
+      call put_plain(relocations, -4, 8)             ! the distance counts from the end of the 4 bytes
+    end if
   end subroutine add_relocation
 
   subroutine take_name()
-    integer :: name
+    integer :: name, offset
     name = names%length
+    offset = 0
+    if (kind == 9) then
+      offset = number_at(at)
+      at = at + 4
+    end if
     do while (byte_at(at) /= 0)
       call put_byte_to(names, byte_at(at))
       at = at + 1
     end do
     at = at + 1
-    if (kind == 2) then
+    if (kind == 7) then
+      first_data = place
+      return
+    end if
+    if (kind == 8) then
+      data_bytes = place - first_data
+      memory_bytes = data_place + data_bytes + number_at(place) + ishft(int(number_at(place + 4), int64), 32)
+      if (number_at(place) < 0) memory_bytes = memory_bytes + ishft(1_int64, 32)
+      return
+    end if
+    if (kind == 2 .or. kind == 10) then
       call add_relocation(2, relocation_pc32)
       return
     end if
@@ -121,6 +146,10 @@ contains
     if (kind == 1) call add_symbol(name, 16, 0)
     if (kind == 5) call add_symbol(name, 32, 0)
     if (kind == 3) call add_symbol(name, 18, 1)
+    if (kind == 9) then
+      place = place - first_data + data_place + offset
+      call add_symbol(name, 17, 3)
+    end if
     symbol_count = symbol_count + 1
   end subroutine take_name
 
@@ -157,11 +186,13 @@ contains
     call put_plain(output, flags, 8)
     call put_plain(output, 0, 8)
     call put_plain(output, section_start(number), 8)
-    call put_plain(output, section_bytes(number), 8)
+    call put_number(output, section_bytes(number), 8)
     call put_plain(output, link, 4)
     call put_plain(output, info, 4)
     if (type == 14) then
       call put_plain(output, 8, 8)                   ! .init_array has no gaps
+    else if (number == 4) then
+      call put_plain(output, data_place, 8)
     else
       call put_plain(output, 16, 8)
     end if
@@ -202,7 +233,7 @@ contains
     call add_contents(2, code)
     call add_contents(3, relocations)
     section_start(4) = output%length
-    section_bytes(4) = 8
+    section_bytes(4) = memory_bytes
     call add_contents(5, symbols)
     call add_contents(6, names)
     section_start(7) = output%length

@@ -17,6 +17,7 @@ module a2_output
                 o_clear_memory, o_square_root
   implicit none
   private
+  public :: distance_behind_data, add_foreign_data, foreign_rows, foreign_limit
   public :: open_a2, place_empty_data, write_a2, write_unit, close_a2, a2_text, is_library
 
   type(buffer) :: a2_text                            ! the output
@@ -44,6 +45,14 @@ module a2_output
   integer(int64), allocatable :: empty_place(:)      ! for each name: distance from the end of the other data, -1: not such data
   integer(int64) :: empty_bytes
 
+  ! Variables that a file of C defines. empty_place = -1 - number
+  integer, parameter :: foreign_limit = 1000
+  integer :: foreign_name(foreign_limit), foreign_label(foreign_limit), foreign_count = 0      ! data here, name in C
+  integer(int64) :: foreign_offset(foreign_limit)    ! where the variable begins in the data
+  logical :: has_underscore(foreign_limit)           ! behind the name in C
+  type(buffer) :: foreign_rows                       ! places for the object file, as in c_calls
+  integer :: foreign_uses
+
 contains
 
   subroutine open_a2()
@@ -58,6 +67,8 @@ contains
     label_base = 0
     in_data = .false.
     empty_bytes = 0
+    foreign_uses = 0
+    call open_buffer(foreign_rows, 1000)
   end subroutine open_a2
 
   subroutine close_a2()                              ! behind the data stands how much empty memory they need
@@ -93,6 +104,9 @@ contains
       empty_place(list%op(i)%a) = empty_bytes
       empty_bytes = empty_bytes + list%op(i + 1)%n
     end do
+    do i = 1, foreign_count
+      empty_place(foreign_name(i)) = -1 - i
+    end do
   end subroutine place_empty_data
 
   function is_empty(name) result(answer)
@@ -101,6 +115,52 @@ contains
     answer = .false.
     if (allocated(empty_place)) answer = empty_place(name) >= 0
   end function is_empty
+
+  subroutine add_foreign_data(name, label, offset, ends_with_underscore)
+    integer, intent(in) :: name, label
+    integer(int64), intent(in) :: offset
+    logical, intent(in) :: ends_with_underscore
+    foreign_count = foreign_count + 1
+    foreign_name(foreign_count) = name
+    foreign_label(foreign_count) = label
+    foreign_offset(foreign_count) = offset
+    has_underscore(foreign_count) = ends_with_underscore
+  end subroutine add_foreign_data
+
+  function foreign_number(name) result(i)            ! 0: the program has these data
+    integer, intent(in) :: name
+    integer :: i
+    i = 0
+    if (.not. allocated(empty_place)) return
+    if (empty_place(name) < -1) i = int(-1 - empty_place(name))
+  end function foreign_number
+
+  subroutine load_foreign_address(r, i, table)       ! from the table of the linker
+    integer, intent(in) :: r, i
+    type(name_table), intent(in) :: table
+    foreign_uses = foreign_uses + 1
+    call put_text(a2_text, '4c 8b ')                 ! mov r, [rip + n]
+    call put_hexadecimal(a2_text, int(5 + 8*r, int64), 2)
+    call put_byte_to(a2_text, 10)
+    call put_text(a2_text, ':foreign_data.')
+    call put_decimal(a2_text, int(foreign_uses, int64))
+    call put_byte_to(a2_text, 10)
+    call line('00 00 00 00')
+    call put_text(foreign_rows, '01 >foreign_data.')
+    call put_decimal(foreign_rows, int(foreign_uses, int64))
+    call put_text(foreign_rows, ' "')
+    call put_name(foreign_rows, table, foreign_label(i))
+    if (has_underscore(i)) call put_text(foreign_rows, '_')
+    call put_text(foreign_rows, '" 00')
+    call put_byte_to(foreign_rows, 10)
+  end subroutine load_foreign_address
+
+  function distance_behind_data(name) result(distance)        ! -1: the data with this name stand in the program
+    integer, intent(in) :: name
+    integer(int64) :: distance
+    distance = -1
+    if (is_empty(name)) distance = empty_place(name)
+  end function distance_behind_data
 
   subroutine write_a2(list, table)
     type(code_list), intent(in) :: list
@@ -125,7 +185,7 @@ contains
     do i = first, last
       if (list%op(i)%code == o_data) in_data = .true.
       if (in_data) then
-        if (list%op(i)%code == o_data) skipped = is_empty(list%op(i)%a)
+        if (list%op(i)%code == o_data) skipped = is_empty(list%op(i)%a) .or. foreign_number(list%op(i)%a) > 0
         if (.not. skipped) call write_data(list%op(i), table)
       else
         call write_operation(list, i, table)
@@ -407,6 +467,12 @@ contains
     case (o_address, o_procedure_address)
       call add_value(v_register, 0_int64)
       r = register_of(depth)
+      k = foreign_number(list%op(i)%a)
+      if (k > 0) then
+        call load_foreign_address(r, k, table)
+        number(depth) = n - foreign_offset(k)
+        return
+      end if
       call put_text(a2_text, 'address')
       call put_register(r)
       call put_byte_to(a2_text, 32)
