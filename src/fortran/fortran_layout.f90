@@ -16,6 +16,7 @@ module fortran_layout
                   e_name, e_named, e_structure, e_element, e_substring, e_member, e_empty
   use expressions, only: op_subtract, op_power, op_join
   use rule_numbers, only: r_language_binding_spec
+  use fortran_tokens, only: k_text, k_hollerith, k_boz
   use symbols, only: symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, b_logical, b_character, &
                b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
@@ -33,7 +34,7 @@ module fortran_layout
             passing_of, result_form, parameter_count, has_allocatable, needs_free, has_final, final_of, has_start, &
                 needs_start_code, &
                 has_simple_start, has_given_length, write_start, &
-                write_literal, write_long_pattern, is_long_pattern, write_message, &
+                write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, write_message, &
             write_format, write_spelling, new_name, name_of_text, find_plain_real, &
             put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
@@ -75,6 +76,7 @@ module fortran_layout
     integer(int64) :: length                         ! place of the length of a text in the local memory, -1: not there
     integer(int64) :: lower                          ! place of the lower bounds of an assumed-shape array, -1: they are 1
     logical :: is_box                                ! the object is found through a box, which is what stands at the home
+    logical :: is_open                               ! what it needs in the present procedure is calculated
   end type object_record
   type(object_record), allocatable :: object(:)      ! for each symbol
 
@@ -116,6 +118,7 @@ contains
       object(s)%length = -1
       object(s)%lower = -1
       object(s)%is_box = is_box(s)
+      object(s)%is_open = .false.
     end do
   end subroutine open_objects
 
@@ -334,11 +337,14 @@ contains
     integer :: form, r
     form = f_none
     if (symbol(s)%type == 0) return
-    form = f_box
     r = symbol(s)%result
     if (r > 0) then
+      form = f_address
+      if (symbol(r)%is_procedure) return
+      form = f_box
       if (is_box(r) .or. symbol(r)%rank > 0) return
     end if
+    form = f_box
     if (types(symbol(s)%type)%base == b_character) return
     form = f_address
     if (is_value_type(symbol(s)%type) .and. .not. is_wide(symbol(s)%type)) form = f_value
@@ -358,7 +364,7 @@ contains
 
   subroutine open_storage()                          ! before the first name
     integer :: s
-    call open_buffer(long_name, 300)
+    if (.not. allocated(long_name%c)) call open_buffer(long_name, 300)
     own_names = 0
     wanted_count = 0
     groups = 0
@@ -437,13 +443,20 @@ contains
     end do
   end function needs_adapter
 
+  function is_kind_list(s) result(answer)            ! integer_kinds of the module iso_fortran_env
+    integer, intent(in) :: s
+    logical :: answer
+    answer = symbol(s)%token == 0 .and. symbol(s)%kind == s_constant .and. symbol(s)%rank == 1 .and. &
+             types(max(symbol(s)%type, 1))%base == b_integer
+  end function is_kind_list
+
   subroutine name_symbols()
     integer :: s
     logical :: is_data
     call find_c_names()
     call find_late_bounds()
     do s = 1, symbols_used
-      if (symbol(s)%token == 0) cycle
+      if (symbol(s)%token == 0 .and. .not. is_kind_list(s)) cycle
       is_data = symbol(s)%argument == 0 .and. (symbol(s)%kind == s_variable .and. symbol(s)%is_saved .or. &
                                                symbol(s)%kind == s_constant .and. .not. symbol(s)%is_known)
       if (.not. is_data .and. symbol(s)%kind /= s_subroutine .and. symbol(s)%kind /= s_function) cycle
@@ -587,6 +600,15 @@ contains
   end subroutine name_of_text
 
   ! A procedure of the runtime library by its name and what is written behind it: sin and _r8. 0: none
+  subroutine find_specific(s)                        ! of an intrinsic function in the runtime library, if it is there
+    integer, intent(inout) :: s
+    integer :: name, found
+    if (.not. allocated(long_name%c)) call open_buffer(long_name, 300)
+    call name_of_text('specific_', symbol(s)%name, 0, name)
+    call find_procedure(name, '', found)
+    if (found > 0) s = found
+  end subroutine find_specific
+
   subroutine find_procedure(name, suffix, s)
     integer, intent(in) :: name
     character(len=*), intent(in) :: suffix
@@ -761,6 +783,7 @@ contains
     logical :: answer
     integer :: e, s
     answer = .false.
+    if (type == 0) return                            ! a procedure
     if (types(type)%base /= b_derived) return
     if (symbol(types(type)%symbol)%inner == 0) return
     e = scope(symbol(types(type)%symbol)%inner)%first
@@ -1019,6 +1042,14 @@ contains
     integer :: value
     logical :: is_simple
     value = start
+    if (is_kind_list(s)) then                        ! two digits for each element
+      bytes = symbol(s)%value
+      do i = 0, symbol(s)%elements - 1
+        call put_number(place + 4*int(i), 4, mod(bytes, 100_int64))
+        bytes = bytes/100
+      end do
+      return
+    end if
     if (is_box(s) .or. symbol(s)%is_procedure) then
       if (is_box(s)) then
         call put_number(place + d_length, 8, max(bytes_of(symbol(s)%type), 0_int64))
@@ -1231,7 +1262,10 @@ contains
     logical :: is_known
     integer :: i, at
     if (is_long_pattern(n) .and. bytes_of(type) == 16) then
-      call put_pattern(place, n)
+      call put_pattern(place, 16, n)
+      return
+    else if (is_text_pattern(n)) then
+      call put_pattern(place, int(bytes_of(type)), n)
       return
     end if
     select case (types(type)%base)
@@ -1262,19 +1296,31 @@ contains
     end select
   end subroutine put_value
 
-  subroutine put_pattern(place, n)
-    integer, intent(in) :: place, n
+  subroutine put_pattern(place, bytes, n)
+    integer, intent(in) :: place, bytes, n
     integer(int64) :: high, low
     call get_long_bits(node(n)%token, high, low)
-    call put_number(place, 8, low)
-    call put_number(place + 8, 8, high)
+    call put_number(place, min(bytes, 8), low)
+    if (bytes > 8) call put_number(place + 8, min(bytes - 8, 8), high)
   end subroutine put_pattern
 
   function is_long_pattern(n) result(answer)         ! z'ff'
     integer, intent(in) :: n
     logical :: answer
-    answer = node(n)%kind == e_literal .and. types(node(n)%type)%base == b_typeless
+    answer = .false.
+    if (node(n)%kind /= e_literal) return
+    answer = types(node(n)%type)%base == b_typeless
   end function is_long_pattern
+
+  function is_text_pattern(n) result(answer)         ! 4habcd or z'ff' as a number of a known type
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (node(n)%kind /= e_literal) return
+    if (types(node(n)%type)%base >= b_logical) return
+    answer = token(node(n)%token)%kind == k_text .or. token(node(n)%token)%kind == k_hollerith .or. &
+             token(node(n)%token)%kind == k_boz
+  end function is_text_pattern
 
   recursive subroutine put_real(place, kind, n)
     integer, intent(in) :: place, kind, n
@@ -1347,7 +1393,7 @@ contains
     integer, intent(out) :: name
     call new_name(name)
     call open_image()
-    call put_pattern(0, n)
+    call put_pattern(0, 16, n)
     call write_image(name, 16_int64, 8)
   end subroutine write_long_pattern
 

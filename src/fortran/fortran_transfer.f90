@@ -7,13 +7,13 @@ module fortran_transfer
   use messages, only: reject
   use tree, only: node, nodes, e_name, e_literal, e_implied_do
   use constant_values, only: is_control
-  use symbols, only: symbol, types, scope, entry, s_component, b_character, b_derived
+  use symbols, only: symbol, types, scope, entry, s_component, b_character, b_derived, b_integer
   use rule_numbers, only: r_input_item, r_output_item, r_io_unit, r_format, r_file_unit_number, r_inquire_stmt, &
                           r_read_stmt, r_open_stmt, r_close_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, &
                           r_flush_stmt, r_wait_stmt, r_format_stmt, r_namelist_stmt, r_namelist_group_object
   use expression_types, only: list_components
-  use ir, only: t_none, t_i32, t_i64, t_u64, o_local, o_address, o_constant, o_store, o_call, o_add, o_load, o_if, o_else
-  use ir_writer, only: add, add_plain, load_local, reserve_local, set_local, change_local, open_counted_loop, &
+  use ir, only: t_none, t_i32, t_i64, t_u64, o_local, o_address, o_constant, o_store, o_call, o_add, o_load, o_if, o_else, o_equal
+  use ir_writer, only: add, add_plain, add_number, load_local, reserve_local, set_local, change_local, open_counted_loop, &
                        close_counted_loop, open_block, close_block
   use fortran_layout, only: bytes_of, ir_type, dimension_place, d_lower, d_extent, d_stride, d_length, box_bytes, &
                             write_format, write_spelling, object
@@ -331,6 +331,10 @@ contains
         return
       end if
     end if
+    if (types(node(child)%type)%base == b_integer) then
+      call write_assigned_format(child)
+      return
+    end if
     if (node(child)%rank > 0) then
       call write_box(child, .false.)
       call add(o_call, t_none, n_set_format, 1_int64)
@@ -340,6 +344,25 @@ contains
     call write_number(s_format)
     call add(o_call, t_none, n_set_text, 3_int64)
   end subroutine write_format_of
+
+  subroutine write_assigned_format(value)            ! print i, behind i the labels that it can have
+    integer, intent(in) :: value
+    integer :: child, name
+    integer(int64) :: length
+    child = node(value)%next
+    do while (child > 0)
+      call find_format_text(child, name, length)
+      call write_as(value, t_i64)
+      call add_number(o_equal, t_i64, int(token(node(child)%token)%value, int64))
+      call open_block(o_if)
+      call add(o_address, t_none, name, 0_int64)
+      call add(o_constant, t_i32, 0, length)
+      call write_number(s_format)
+      call add(o_call, t_none, n_set_text, 3_int64)
+      call close_block()
+      child = node(child)%next
+    end do
+  end subroutine write_assigned_format
 
   subroutine find_format_text(n, name, length)       ! of the statement with this label, in the same procedure
     use fortran_tokens, only: statement, statement_of
@@ -380,7 +403,7 @@ contains
       return
     end if
     if (which > specifiers) return
-    if (.not. is_result(which, operation) .or. node(child)%kind < e_name) return
+    if (.not. is_result(which, operation) .or. node(child)%kind < e_name .or. node(child)%type == 0) return
     if (types(node(child)%type)%base == b_character) then
       call write_text(child)
       call write_number(which)

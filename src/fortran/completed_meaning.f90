@@ -6,11 +6,12 @@
 !> The absent argument stays in the tree as an empty node, so that the positions of the others remain.
 module completed_meaning
   use tree, only: node, nodes, new_node, e_name, e_named, e_empty, e_parentheses, e_choice, e_intrinsic
-  use symbols, only: symbol, symbols_used, t_logical, is_procedure_kind, s_variable, s_function, s_subroutine
+  use symbols, only: symbol, symbols_used, t_logical, is_procedure_kind, s_variable, s_function, s_subroutine, s_intrinsic
   use references, only: interface_of
   use fortran_tokens, only: token
   use intrinsics, only: intrinsic, argument, i_present, i_null, i_allocated, i_associated, c_inquiry, i_size, i_lbound, i_ubound, &
                         x_nothing
+  use fortran_layout, only: find_specific
   implicit none
   private
   public :: choose_missing_arguments, find_external_procedures
@@ -24,6 +25,7 @@ contains
       if (symbol(s)%argument > 0 .or. symbol(s)%token == 0) cycle
       p = interface_of(s)
       if (p > 0 .and. p /= s) then
+        if (symbol(p)%kind == s_intrinsic) call find_specific(p)               ! procedure(nint) :: s
         if (is_procedure_kind(p)) then
           symbol(s)%type = symbol(p)%type
           symbol(s)%rank = symbol(p)%rank
