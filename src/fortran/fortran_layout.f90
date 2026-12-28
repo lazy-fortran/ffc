@@ -27,7 +27,7 @@ module fortran_layout
   private
   public :: lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, is_internal, &
             passing_of, result_form, parameter_count, has_allocatable, needs_free, final_of, has_start, needs_start_code, &
-                has_simple_start, write_start, &
+                has_simple_start, has_given_length, write_start, &
                 write_literal, write_message, &
             write_format, write_spelling, new_name, name_of_text, find_plain_real, &
             find_bounds_of, put_components_image, find_procedure
@@ -206,40 +206,57 @@ contains
     end if
   end function variable_bytes
 
-  subroutine lay_out_types()                         ! a type is declared before it is used in another one
-    integer :: s, c, e, alignment, largest
-    integer(int64) :: top
+  subroutine lay_out_types()
+    integer :: s
+    logical, allocatable :: is_done(:)
+    allocate (is_done(symbols_used))
     do s = 1, symbols_used
-      if (symbol(s)%kind /= s_type .or. symbol(s)%inner == 0) cycle
-      if (is_pattern(s)) cycle                       ! only the types made from it have objects
-      top = 0
-      largest = 1
-      if (symbol(s)%token == 0) then                 ! c_ptr
-        top = 8
-        largest = 8
-      end if
-      e = scope(symbol(s)%inner)%first
-      do while (e /= 0)
-        c = entry(e)%symbol
-        if (symbol(c)%kind == s_component) then
-          if (is_automatic(c)) then                  ! its memory belongs to the object, but its size is a matter of the object
-            symbol(c)%is_allocatable = .true.
-            symbol(c)%is_optional = .true.
-          end if
-          alignment = 8
-          if (.not. is_box(c) .and. .not. symbol(c)%is_procedure) alignment = alignment_of(symbol(c)%type)
-          largest = max(largest, alignment)
-          top = alignment*((top + alignment - 1)/alignment)
-          symbol(c)%place = top
-          top = top + variable_bytes(c)
-        end if
-        e = entry(e)%next
-      end do
-      symbol(s)%lower = largest
-      symbol(s)%place = largest*((top + largest - 1)/largest)
-      if (symbol(s)%is_fixed) symbol(s)%place = 8    ! the number of an enumerator
+      is_done(s) = symbol(s)%kind /= s_type .or. symbol(s)%inner == 0
+      if (.not. is_done(s)) is_done(s) = is_pattern(s)           ! only the types made from it have objects
     end do
+    do s = 1, symbols_used
+      call lay_out_type(s, is_done)
+    end do
+    deallocate (is_done)
   end subroutine lay_out_types
+
+  recursive subroutine lay_out_type(s, is_done)
+    integer, intent(in) :: s
+    logical, intent(inout) :: is_done(:)
+    integer :: c, e, alignment, largest
+    integer(int64) :: top
+    if (is_done(s)) return
+    is_done(s) = .true.
+    top = 0
+    largest = 1
+    if (symbol(s)%token == 0) then                   ! c_ptr
+      top = 8
+      largest = 8
+    end if
+    e = scope(symbol(s)%inner)%first
+    do while (e /= 0)
+      c = entry(e)%symbol
+      if (symbol(c)%kind == s_component) then
+        if (is_automatic(c)) then                    ! its memory belongs to the object, but its size is a matter of the object
+          symbol(c)%is_allocatable = .true.
+          symbol(c)%is_optional = .true.
+        end if
+        alignment = 8
+        if (.not. is_box(c) .and. .not. symbol(c)%is_procedure) then
+          if (types(symbol(c)%type)%base == b_derived) call lay_out_type(types(symbol(c)%type)%symbol, is_done)
+          alignment = alignment_of(symbol(c)%type)
+        end if
+        largest = max(largest, alignment)
+        top = alignment*((top + alignment - 1)/alignment)
+        symbol(c)%place = top
+        top = top + variable_bytes(c)
+      end if
+      e = entry(e)%next
+    end do
+    symbol(s)%lower = largest
+    symbol(s)%place = largest*((top + largest - 1)/largest)
+    if (symbol(s)%is_fixed) symbol(s)%place = 8      ! the number of an enumerator
+  end subroutine lay_out_type
 
   ! The bounds of dimension k of an array that is no box
   subroutine find_bounds_of(s, k, lower, extent)
@@ -705,7 +722,7 @@ contains
       if (symbol(s)%kind == s_component .and. .not. answer) then
         if (symbol(s)%is_optional .or. symbol(s)%is_fixed) then
           answer = .true.
-        else if (is_text(s) .and. symbol(s)%length > 0 .and. bytes_of(symbol(s)%type) < 0) then
+        else if (has_given_length(s)) then
           answer = .true.                            ! an allocatable text with the length of a parameter
         else if (symbol(s)%start > 0) then
           answer = .not. has_simple_start(s)
@@ -730,6 +747,7 @@ contains
       s = entry(e)%symbol
       if (symbol(s)%kind == s_component) then
         if (symbol(s)%start > 0 .or. symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure) answer = .true.
+        if (symbol(s)%is_fixed) answer = .true.      ! a len parameter
         if (.not. answer) answer = has_start(symbol(s)%type)
       end if
       if (answer) return
@@ -1022,6 +1040,13 @@ contains
     answer = .false.
     if (node(n)%type > 0) answer = types(node(n)%type)%base == b_nothing
   end function is_null
+
+  function has_given_length(s) result(answer)        ! an allocatable text whose declaration has a length that is not constant
+    integer, intent(in) :: s
+    logical :: answer
+    answer = is_text(s) .and. symbol(s)%length > 0
+    if (answer) answer = bytes_of(symbol(s)%type) < 0
+  end function has_given_length
 
   function has_simple_start(s) result(answer)        ! the first value of a component is data
     integer, intent(in) :: s

@@ -68,6 +68,11 @@ def compare(path):
     whole = chain(f"{program}.whole")
     if (got.stdout, got.returncode) != (whole.stdout, whole.returncode):
         sys.exit(f"FAIL: {name}: other output if the library is translated with the program")
+    own = path[:-4] + ".expected"                    # for what gfortran cannot translate
+    if os.path.exists(own):
+        if (got.stdout, got.returncode) != (content(own), 0):
+            sys.exit(f"FAIL: {name}: status {got.returncode}, {got.stdout}")
+        return
     checks = ["-fcheck=all"] if name.endswith("_too_short.f90") else []
     standard = "gnu" if content(path).startswith(b"!$fo language(gnu)") else "f2018"
     host = run(["gfortran", "-w", "-fcoarray=single", *checks, f"-std={standard}", f"-J{folder}", "-o", f"{program}.host", path, f"{FORTOS}/tests/host/bytes.f90"])

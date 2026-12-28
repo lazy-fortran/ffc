@@ -1747,7 +1747,12 @@ contains
     if (spec > 0) then
       type = node(spec)%type
       if (types(type)%base == b_character .and. types(type)%length < 0) then
-        call write_as(node(spec)%symbol, t_i64)
+        if (node(spec)%symbol > 0) then
+          call write_as(node(spec)%symbol, t_i64)
+        else                                         ! *: as declared
+          call load_local(to, t_u64)
+          call load_box_field(d_length, t_i64)
+        end if
       else
         call add(o_constant, t_i64, 0, bytes_of(type))
       end if

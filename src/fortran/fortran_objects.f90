@@ -9,7 +9,7 @@ module fortran_objects
                 o_multiply, o_less, o_call, o_return, o_if, o_copy_memory
   use ir_writer, only: add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local, &
                        change_local, set_local, open_block, close_block, open_counted_loop, close_counted_loop
-  use fortran_layout, only: bytes_of, needs_free, final_of, has_start, needs_start_code, has_simple_start, &
+  use fortran_layout, only: bytes_of, needs_free, final_of, has_start, needs_start_code, has_simple_start, has_given_length, &
                             variable_bytes, dimension_place, is_text, d_address, d_length, d_lower, d_extent, d_stride, &
                             object, h_parameter
   use fortran_values, only: object_address, write_new_object, start_object, write_as, write_home, convert, prepared_count, &
@@ -230,7 +230,7 @@ contains
       call add_offset(symbol(s)%place)
       call add_plain(o_store, t_u64)
       if (symbol(s)%is_optional) call store_automatic_box(s, place)
-      if (is_text(s) .and. symbol(s)%length > 0 .and. bytes_of(symbol(s)%type) < 0 .and. .not. symbol(s)%is_optional) then
+      if (has_given_length(s) .and. .not. symbol(s)%is_optional) then
         call load_local(place, t_u64)                ! of an allocatable text
         call add_offset(int(d_length, int64))
         call write_as(symbol(s)%length, t_i64)

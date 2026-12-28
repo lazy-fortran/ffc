@@ -10,7 +10,7 @@ module fortran_values
   use names, only: enter_text
   use messages, only: reject
   use rule_numbers, only: r_lower_cobound, r_upper_cobound, r_type_spec, r_declaration_type_spec, r_derived_type_spec, &
-                          r_type_param_spec, r_keyword
+                          r_type_param_spec, r_type_param_value
   use tree, only: node, nodes, e_name, e_literal, e_unary, e_binary, e_member, e_empty, e_parentheses, e_element, &
                   e_part, e_substring, e_call, e_intrinsic, e_constructor, e_typed, e_implied_do, e_complex, e_choice, &
                   e_section, e_named, e_structure, e_images, e_alternate
@@ -1366,11 +1366,44 @@ contains
     call forget(before)
   end subroutine store_scalar_box
 
+  function is_sized_by_object(s) result(answer)      ! a component whose size a len parameter gives. See is_automatic
+    integer, intent(in) :: s
+    logical :: answer
+    answer = symbol(s)%kind == s_component .and. symbol(s)%is_optional
+  end function is_sized_by_object
+
+  function is_scattered(n) result(answer)            ! a%b(2) with an array a where each a has its own memory for b
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: a
+    answer = .false.
+    a = n
+    do while (.not. answer .and. (node(a)%kind == e_part .or. node(a)%kind == e_member .or. node(a)%kind == e_substring .or. &
+                                  node(a)%kind == e_element))
+      if (node(a)%kind == e_member .and. node(a)%symbol > 0) then
+        if (node(node(a)%child)%rank > 0) answer = is_sized_by_object(node(a)%symbol)
+      end if
+      a = node(a)%child
+    end do
+  end function is_scattered
+
+  recursive subroutine prepare_scattered(n)          ! the array of objects and the indices behind it
+    integer, intent(in) :: n
+    integer :: a
+    a = n
+    do while (is_scattered(a))
+      if (node(a)%kind == e_part) call prepare_all(node(node(a)%child)%next)
+      if (node(a)%kind == e_element) call prepare_all(node(node(a)%child)%next)
+      a = node(a)%child
+    end do
+    call prepare(a)
+  end subroutine prepare_scattered
+
   function has_vector(n) result(answer)              ! a([3, 1, 2]) is no array with equal distances
     integer, intent(in) :: n
     logical :: answer
     integer :: i, a
-    answer = .false.
+    answer = is_scattered(n)
     a = n
     do while (.not. answer .and. (node(a)%kind == e_part .or. node(a)%kind == e_member .or. node(a)%kind == e_substring .or. &
                                   node(a)%kind == e_element))
@@ -1630,6 +1663,8 @@ contains
       if (node(n)%kind == e_substring) then
         call prepare(node(n)%child)
         call save_bounds(n)
+      else if (is_scattered(n)) then
+        call prepare_scattered(n)
       else if (has_vector(n)) then
         call prepare_vectors(n)
       else
@@ -2388,7 +2423,13 @@ contains
       call write_symbol_length(node(n)%symbol)
     case (e_member)
       if (.not. is_box(node(n)%symbol)) call reject(node(n)%token, 'length not supported here')
-      call write_component_address(n)
+      if (node(node(n)%child)%rank > 0) then         ! the same in each element
+        call write_box(node(n)%child, .false.)
+        call load_box_field(d_address, t_u64)
+        call add_offset(symbol(node(n)%symbol)%place)
+      else
+        call write_component_address(n)
+      end if
       call load_box_field(d_length, t_i32)
     case (e_parentheses, e_element, e_part, e_images)
       call write_length(node(n)%child)
@@ -2576,9 +2617,11 @@ contains
       call write_address(n)
       return
     end if
-    if (is_procedure_value(n) .and. types(node(n)%type)%base == b_procedure) then
-      call write_closure(n)
-      return
+    if (is_procedure_value(n)) then
+      if (types(node(n)%type)%base == b_procedure) then
+        call write_closure(n)
+        return
+      end if
     end if
     type = node(n)%type
     if (types(type)%base == b_character) then
@@ -5158,7 +5201,7 @@ contains
     integer :: s
     s = node(a)%symbol
     if ((node(a)%kind == e_name .or. node(a)%kind == e_member) .and. s > 0) then
-      if (symbol(s)%is_allocatable .and. .not. symbol(s)%is_optional .and. &
+      if (symbol(s)%is_allocatable .and. .not. is_sized_by_object(s) .and. &
           .not. (node(a)%rank > 0 .and. node(b)%rank == 0)) then
         call open_address(to)
         call write_box_address(a)
@@ -5346,15 +5389,19 @@ contains
     type(nest_record) :: nest
     integer(int64) :: cursor, length, bytes, bounds, source
     integer :: type, before, k
-    logical :: is_new
+    logical :: is_new, is_fixed
     type = symbol(s)%type
     if (types(type)%is_class .or. types(type)%base == b_any) then
       call store_class(to, s, b)
       return
     end if
     before = prepared_count
+    is_fixed = types(type)%base == b_character .and. types(type)%length < 0 .and. symbol(s)%length > 0
     if (symbol(s)%rank == 0) then
-      if (types(type)%base == b_character .and. types(type)%length < 0) then
+      if (is_fixed) then
+        call store_fixed_text(to, type, b)
+        return
+      else if (types(type)%base == b_character .and. types(type)%length < 0) then
         call write_text(b)
         call load_local(to, t_u64)
         call add(o_call, t_none, n_keep_text, 3_int64)
@@ -5392,6 +5439,9 @@ contains
     call open_address(bytes)
     if (types(type)%length >= 0 .or. types(type)%base /= b_character) then
       call add(o_constant, t_i64, 0, bytes_of(type))
+    else if (is_fixed) then
+      call load_local(to, t_u64)
+      call load_box_field(d_length, t_i64)
     else
       call write_length(b)
       call convert(t_i32, t_i64)
@@ -5421,6 +5471,35 @@ contains
     call close_nest(nest)
     call forget(before)
   end subroutine store_allocatable
+
+  recursive subroutine store_fixed_text(to, type, b)             ! an allocatable text whose declaration has a length
+    integer(int64), intent(in) :: to
+    integer, intent(in) :: type, b
+    integer(int64) :: cursor, bytes
+    integer :: before
+    before = prepared_count
+    call save_value(b)
+    call open_address(bytes)
+    call load_local(to, t_u64)
+    call load_box_field(d_length, t_i64)
+    call add_plain(o_store, t_i64)
+    call load_local(to, t_u64)
+    call load_box_field(d_address, t_u64)
+    call add_number(o_equal, t_u64, 0_int64)
+    call open_block(o_if)
+    call load_local(to, t_u64)
+    call load_local(bytes, t_i64)
+    call add(o_call, t_i64, n_allocate, 1_int64)
+    call convert(t_i64, t_u64)
+    call add_plain(o_store, t_u64)
+    call close_block()
+    call open_address(cursor)
+    call load_local(to, t_u64)
+    call load_box_field(d_address, t_u64)
+    call add_plain(o_store, t_u64)
+    call store_value(cursor, type, local_length(bytes), b, .false.)
+    call forget(before)
+  end subroutine store_fixed_text
 
   recursive subroutine prepare_allocated_source(s, b)            ! a = a + 1 can work in place, a = a(2:) cannot
     integer, intent(in) :: s, b
@@ -5529,6 +5608,7 @@ contains
     integer, intent(in) :: spec, number, name
     integer, intent(out) :: value
     integer :: n, i, part
+    logical :: is_named_value
     value = 0
     if (spec == 0) return
     n = spec
@@ -5539,7 +5619,9 @@ contains
       i = i + 1
       part = n
       if (node(n)%kind == r_type_param_spec) part = node(n)%child
-      if (node(n)%kind == e_named .or. node(part)%kind == r_keyword) then
+      is_named_value = node(n)%kind == e_named
+      if (node(n)%kind == r_type_param_spec) is_named_value = node(part)%kind /= r_type_param_value
+      if (is_named_value) then
         if (token(node(part)%token)%value == name) then
           if (node(n)%kind == e_named) value = node(n)%child
           if (node(n)%kind /= e_named) value = node(node(part)%next)%child

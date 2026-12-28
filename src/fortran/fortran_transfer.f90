@@ -2,7 +2,7 @@
 ! value, finish. Then the variables that the statement sets, and the labels for errors.
 module fortran_transfer
   use, intrinsic :: iso_fortran_env, only: int64
-  use fortran_tokens, only: spelling, token, k_integer
+  use fortran_tokens, only: spelling, token, k_integer, k_name
   use names, only: enter_text
   use messages, only: reject
   use tree, only: node, nodes, e_name, e_literal, e_implied_do
@@ -334,11 +334,17 @@ contains
 
   ! ------ Results
 
+  function is_specifier(n, word) result(answer)      ! a label without a keyword has a number that can be that of a name
+    integer, intent(in) :: n, word
+    logical :: answer
+    answer = token(node(n)%token)%kind == k_name .and. token(node(n)%token)%value == word
+  end function is_specifier
+
   subroutine fetch_result(n, which, operation)
     integer, intent(in) :: n, which, operation
     integer :: child
     child = node(n)%child
-    if (token(node(n)%token)%value == w_iostat) then
+    if (is_specifier(n, w_iostat)) then
       call write_address(child)
       call load_local(transfer_status, t_i32)
       call convert(t_i32, ir_type(node(child)%type))
