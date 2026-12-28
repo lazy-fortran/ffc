@@ -4,7 +4,8 @@ module fortran_output
   use fortran_tokens, only: spelling, token, statement, statement_of, k_integer
   use names, only: enter_text
   use messages, only: reject, is_linked, is_extended
-  use tree, only: node, nodes, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_parentheses, e_member, &
+  use fortran_values, only: may_be_missing, may_be_empty, write_own_box
+  use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_parentheses, e_member, &
                e_images, e_named, e_constructor, new_node
   use symbols, only: is_procedure_kind, symbol, symbols_used, types, scope, entry, find_outward, b_real, b_complex, b_logical, &
                      b_character, b_any, b_integer, b_nothing, &
@@ -680,6 +681,12 @@ contains
     way = passing_of(d, .not. takes_addresses(this_procedure))
     call open_statement(statement)
     if (way == f_text) call check_length(d)
+    if ((way == f_text .or. way == f_raw_text) .and. symbol(d)%length > 0) then
+      if (types(symbol(d)%type)%length < 0) then
+        object(d)%length = -1                        ! the text given can be longer than declared
+        call store_length(d)
+      end if
+    end if
     if (way == f_raw .or. way == f_raw_text) call open_raw_array(d)
     if (way == f_box .and. symbol(d)%rank > 0) then
       if (symbol(d)%shape == a_assumed) call store_lower_bounds(d)
@@ -1726,7 +1733,7 @@ contains
 
   recursive subroutine write_statement_call(n, s, head, first)   ! head: name or a%b, 0 for an assignment
     integer, intent(in) :: n, s, head, first
-    integer :: rank_from, a, before
+    integer :: rank_from, a, value, before
     type(nest_record) :: nest
     rank_from = 0
     if (symbol(interface_or(s))%is_elemental) then
@@ -1737,7 +1744,12 @@ contains
       end if
       a = first
       do while (a > 0)
-        if (node(a)%rank > 0 .and. rank_from == 0) rank_from = a
+        value = a
+        if (node(a)%kind == e_named) value = node(a)%child
+        if (node(value)%rank > 0) then
+          if (rank_from == 0) rank_from = value
+          if (may_be_missing(rank_from) .or. may_be_empty(rank_from, 0)) rank_from = value
+        end if
         a = node(a)%next
       end do
     end if
@@ -1751,7 +1763,6 @@ contains
     end if
     call prepare_changed(first, head == 0)
     call prepare_all(first)
-    if (node(rank_from)%kind == 3009) rank_from = node(rank_from)%child
     call open_nest(rank_from, node(rank_from)%rank, nest)
     call write_call_of(n, s, head, first, -1_int64)
     call close_nest(nest)
@@ -2095,6 +2106,10 @@ contains
     if (source > 0) call prepare(source)
     if (mold > 0) then
       if (node(mold)%rank > 0) call prepare(mold)
+    end if
+    if (spec > 0) then                               ! a length is calculated once for all objects
+      if (types(node(spec)%type)%base == b_character .and. types(node(spec)%type)%length < 0 .and. node(spec)%symbol > 0) &
+        call prepare(node(spec)%symbol)
     end if
     call open_block(o_block)
     do while (child > 0)
@@ -2933,7 +2948,7 @@ contains
         call add(o_local, t_none, 0, box)
       else
         call add(o_local, t_none, 0, object(s)%place)
-        call write_box(selector, types(symbol(s)%type)%is_class)
+        call write_own_box(selector, types(symbol(s)%type)%is_class)
       end if
       call add_plain(o_store, t_u64)
       return
@@ -3111,7 +3126,7 @@ contains
     stmt = node(n)%child
     selector = node(child_of_kind(stmt, r_selector))%child
     call open_address(box)
-    call write_box(selector, node(n)%kind == r_select_type_construct)
+    call write_own_box(selector, node(n)%kind == r_select_type_construct)
     call add_plain(o_store, t_u64)
     call open_block(o_block)
     call open_construct(stmt, selection_name(stmt), depth, 0, 0)

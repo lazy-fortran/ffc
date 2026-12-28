@@ -579,6 +579,11 @@ contains
         call enter_name(spelling, long_name%c(1:long_name%length), c_name(s))
       end do
     end do
+    do s = 1, symbols_used
+      if (c_name(s) /= 0 .or. .not. is_procedure_kind(s)) cycle
+      call find_declaration(s, n)
+      if (n > 0) c_name(s) = c_name(n)
+    end do
   end subroutine find_c_names
 
   subroutine find_late_bounds()                      ! real :: x(product([2, 3])) in the main program: made when it starts
@@ -599,17 +604,26 @@ contains
 
   subroutine share_name(s)                           ! the body of a module procedure in a submodule has the name of the interface
     integer, intent(in) :: s
+    integer :: declared
+    call find_declaration(s, declared)
+    if (declared > 0) symbol(s)%place = symbol(declared)%place
+  end subroutine share_name
+
+  subroutine find_declaration(s, declared)           ! of the body s in a submodule: the interface in an ancestor, 0: none
+    integer, intent(in) :: s
+    integer, intent(out) :: declared
     integer :: owner, i
+    declared = 0
     owner = scope(symbol(s)%scope)%owner
     if (owner == 0) return
     if (symbol(owner)%kind /= s_module) return
     if (symbol(owner)%parent == 0) return
     do i = 1, s - 1
       if (symbol(i)%name == symbol(s)%name .and. symbol(i)%is_module_procedure .and. is_procedure_kind(i)) then
-        if (is_ancestor(scope(symbol(i)%scope)%owner, owner)) symbol(s)%place = symbol(i)%place
+        if (is_ancestor(scope(symbol(i)%scope)%owner, owner)) declared = i
       end if
     end do
-  end subroutine share_name
+  end subroutine find_declaration
 
   function is_ancestor(module, submodule) result(answer)         ! or another submodule of the same module
     integer, intent(in) :: module, submodule
