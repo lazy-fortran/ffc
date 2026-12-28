@@ -30,7 +30,7 @@ module fortran_transfer
   integer, parameter :: o_read = 1, o_write = 2, o_open = 3, o_close = 4, o_inquire = 5, o_backspace = 6, o_endfile = 7, &
                         o_rewind = 8, o_flush = 9, o_wait = 10, o_length = 11
   integer, parameter :: s_unit = 1, s_format = 2, s_list = 3, s_handled = 7, s_recl = 18, s_newunit = 23, s_iomsg = 25, &
-                        s_iolength = 40, specifiers = 43
+                        s_iolength = 40, specifiers = 44
   integer, parameter :: b_parent = 7                 ! in the description of a namelist
   integer :: word(specifiers), w_iostat, w_err, w_end, w_eor, w_nml
   integer :: this_operation
@@ -91,6 +91,7 @@ contains
     call enter_text(spelling, 'id', word(41))
     call enter_text(spelling, 'pending', word(42))
     call enter_text(spelling, 'leading_zero', word(43))
+    call enter_text(spelling, 'convert', word(44))
     call enter_text(spelling, 'iostat', w_iostat)
     call enter_text(spelling, 'err', w_err)
     call enter_text(spelling, 'end', w_end)
@@ -282,7 +283,7 @@ contains
   function is_result(which, operation) result(answer)            ! the statement sets the variable
     integer, intent(in) :: which, operation
     logical :: answer
-    answer = which >= s_newunit
+    answer = which >= s_newunit .and. word(which) /= word(specifiers)     ! convert=
     if (operation == o_inquire) answer = which /= s_unit .and. which /= 14               ! file=
   end function is_result
 
@@ -368,20 +369,17 @@ contains
     end do
   end subroutine write_assigned_format
 
-  subroutine find_format_text(n, name, length)       ! of the statement with this label, in the same procedure
-    use fortran_tokens, only: statement, statement_of
+  subroutine find_format_text(n, name, length)       ! of the statement with this label
+    use fortran_tokens, only: statement_of
+    use labels, only: labelled_statement
     integer, intent(in) :: n
     integer, intent(out) :: name
     integer(int64), intent(out) :: length
-    integer :: i, found, distance
+    integer :: i, found
     found = 0
-    distance = nodes
-    do i = 1, nodes                                  ! the nearest one
+    do i = 1, nodes
       if (node(i)%kind /= r_format_stmt) cycle
-      if (statement(statement_of(node(i)%token))%label /= token(node(n)%token)%value) cycle
-      if (found > 0 .and. abs(node(i)%token - node(n)%token) >= distance) cycle
-      found = i
-      distance = abs(node(i)%token - node(n)%token)
+      if (statement_of(node(i)%token) == labelled_statement(node(n)%token)) found = i
     end do
     if (found == 0) call reject(node(n)%token, 'no format with this label')
     call write_format(node(node(found)%child)%token, name, length)

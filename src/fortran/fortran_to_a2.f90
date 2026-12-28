@@ -13,8 +13,10 @@ program fortran_to_a2
   use defined_transfer, only: open_defined_transfer
   use assigned_parts, only: open_assigned_parts
   use completed_meaning, only: choose_missing_arguments, find_external_procedures
+  use messages, only: is_linked
   use assembly_calls, only: write_assembly_calls
-  use fortran_output, only: write_program
+  use c_calls, only: write_c_calls
+  use fortran_output, only: write_program, has_main
   implicit none
   external :: put_byte
   integer :: i
@@ -37,7 +39,11 @@ program fortran_to_a2
   call add_stored_data(constants)
   call write_a2(code, spelling)
   call add_stored_procedures(a2_text)
-  call write_assembly_calls(a2_text)
+  if (is_linked) then
+    call write_c_calls(a2_text, has_main)
+  else
+    call write_assembly_calls(a2_text)
+  end if
   call write_a2(constants, spelling)
   call close_a2()
   do i = 1, a2_text%length

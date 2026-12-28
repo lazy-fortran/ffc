@@ -3,14 +3,14 @@ module fortran_output
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token, statement, statement_of, k_integer
   use names, only: enter_text
-  use messages, only: reject
+  use messages, only: reject, is_linked, is_extended
   use tree, only: node, nodes, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_parentheses, e_member, &
                e_images, e_named, e_constructor, new_node
-  use symbols, only: symbol, symbols_used, types, scope, entry, find_outward, b_real, b_complex, b_logical, &
+  use symbols, only: is_procedure_kind, symbol, symbols_used, types, scope, entry, find_outward, b_real, b_complex, b_logical, &
                      b_character, b_any, b_integer, b_nothing, &
                      s_variable, s_constant, intent_out, a_assumed, a_explicit, a_assumed_size
-  use intrinsics, only: i_achar, i_char, i_lbound, i_move_alloc, intrinsic
-  use constant_values, only: is_control, find_value, next_character
+  use intrinsics, only: i_achar, i_new_line, i_char, i_lbound, i_move_alloc, intrinsic
+  use constant_values, only: find_start, is_control, find_value, next_character
   use array_sizes, only: part, count_elements
   use expression_types, only: fit_text
   use references, only: is_procedure_value
@@ -40,7 +40,8 @@ module fortran_output
                           r_lower_bound, r_stmt_function_stmt, r_specification_part, &
                               r_assumed_implied_spec, &
                           r_equivalence_stmt
-  use ir, only: t_none, t_i32, t_i64, t_u8, t_u64, o_data, o_end_data, o_zeros, o_constant, o_address, o_local, &
+  use ir, only: o_end, o_procedure_address, t_none, t_i32, t_i64, t_u8, t_u64, o_data, o_end_data, o_zeros, o_constant, &
+               o_address, o_local, &
                 o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, o_xor, o_equal, &
                 o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, o_return, o_block, &
                     o_loop, o_if, &
@@ -51,7 +52,10 @@ module fortran_output
   use data_image, only: constants, open_image, write_image
   use shared_storage, only: find_groups
   use assembly_calls, only: open_assembly_calls, note_procedure
-  use fortran_layout, only: is_kind_list, write_message, lay_out_types, name_symbols, open_objects, bytes_of, ir_type, &
+  use c_calls, only: open_c_calls, take_functions_of_c, note_export, note_pointer, exported, exports
+  use fortran_layout, only: takes_addresses, c_name, is_kind_list, is_wide, write_message, lay_out_types, name_symbols, &
+               open_objects, &
+               bytes_of, ir_type, &
                variable_bytes, &
                             parameter_count, passing_of, result_form, is_internal, needs_free, final_of, has_start, &
                             write_start, put_variable, storage, group, groups, group_limit, box_bytes, dimension_place, &
@@ -75,8 +79,9 @@ module fortran_output
                             interface_or, fill_intrinsic_slots, is_named, is_library_box, find_library, add_library_name, &
                             write_character, write_library_call, take_box, write_box_element, copy_class, copy_class_object, &
                                 call_comparison, scale_length, character_type, n_assign, write_text_address, write_length, &
-                            n_allocate, n_free, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, n_make_result
-  use fortran_types, only: write_requests
+                            n_allocate, n_free, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, n_make_result, &
+                            n_announce_text, n_announce_number
+  use fortran_types, only: write_end_of_library, write_requests
   use fortran_objects, only: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
                              write_bytes_of_box, renew_components
   use a2_output, only: is_library
@@ -85,7 +90,7 @@ module fortran_output
   use fortran_transfer, only: write_transfer_statement, open_transfer_output, transfer_label, transfer_status
   implicit none
   private
-  public :: write_program
+  public :: write_program, has_main
 
   ! Open constructs that exit and cycle can leave. A block with variables gives back their memory
   integer, parameter :: loop_limit = 200
@@ -107,6 +112,7 @@ module fortran_output
   integer :: lates
 
   integer :: group_unit(group_limit)                 ! the procedure that has reserved the memory of the group
+  logical :: has_main                                ! otherwise it is a library for C
   logical :: has_transfer                            ! the program reads or writes
   integer :: this_procedure                          ! 0: the main program
   integer(int64), parameter :: large = 65536         ! larger local variables are no part of the stack
@@ -136,6 +142,7 @@ contains
     call name_symbols()
     call open_objects()
     call open_assembly_calls()
+    call open_c_calls()
     call open_transfer_output()
     labels = 0
     cases = 0
@@ -143,6 +150,7 @@ contains
     do n = 1, 99999
       unit_with(n) = 0
     end do
+    has_main = .false.
     has_transfer = .false.
     do n = 1, nodes
       if (is_transfer(node(n)%kind)) has_transfer = .true.
@@ -158,9 +166,11 @@ contains
     end do
     call write_requests()
     if (is_library) return
-    call leave_out_unused(code, constants, spelling%count, n_start)
+    if (.not. has_main) call write_end_of_library(has_transfer)
+    if (is_linked) call take_functions_of_c()
+    call leave_out_unused(code, constants, spelling%count, n_start, exported, exports)
     call add_operation(constants, o_data, t_none, n_memory, 8_int64)       ! for library/memory.a2
-    call add_operation(constants, o_zeros, t_none, 0, 512_int64)
+    call add_operation(constants, o_zeros, t_none, 0, 1280_int64)      ! and behind 512 bytes for thread_memory
     call add_operation(constants, o_end_data, t_none, 0, 0_int64)
   end subroutine write_program
 
@@ -284,6 +294,7 @@ contains
   recursive subroutine write_unit(n, program)
     integer, intent(in) :: n, program
     integer :: child
+    if (node(n)%kind == r_main_program) has_main = .true.
     if (node(n)%kind == r_main_program) call write_procedure(n, n_start, program, 0)
     if (node(n)%kind == r_function_subprogram .or. node(n)%kind == r_subroutine_subprogram .or. &
         node(n)%kind == r_separate_module_subprogram) &
@@ -427,7 +438,7 @@ contains
         i = entry(i)%next
       end do
       if (is_given) cycle
-      way = passing_of(d, .not. symbol(base)%is_external)
+      way = passing_of(d, .not. takes_addresses(base))
       object(d)%is_open = .true.
       call reserve_local(16_int64, 8, zero)
       call clear(zero, 16_int64)
@@ -517,6 +528,9 @@ contains
     end if
     call open_procedure(name)
     call note_procedure(s)
+    if (is_linked .and. s > 0) then
+      if (c_name(s) /= 0) call note_export(s)
+    end if
     call begin_unit(symbol(base)%inner)
     units = units + 1
     this_procedure = s
@@ -573,7 +587,7 @@ contains
       e = scope(symbol(s)%inner)%first
       do i = 1, symbol(s)%arguments
         d = entry(e)%symbol
-        way = passing_of(d, .not. symbol(s)%is_external)
+        way = passing_of(d, .not. takes_addresses(s))
         object(d)%unit = this_unit
         object(d)%length = -1
         object(d)%lower = -1
@@ -658,7 +672,7 @@ contains
     if (object(d)%is_open) return
     object(d)%is_open = .true.
     call open_needed(d)
-    way = passing_of(d, .not. symbol(this_procedure)%is_external)
+    way = passing_of(d, .not. takes_addresses(this_procedure))
     call open_statement(statement)
     if (way == f_text) call check_length(d)
     if (way == f_raw .or. way == f_raw_text) call open_raw_array(d)
@@ -1634,23 +1648,51 @@ contains
     call write_jump(node(label)%next)
   end subroutine write_arithmetic_if
 
+  subroutine write_quiet(n)                          ! 0: without quiet=
+    integer, intent(in) :: n
+    if (n > 0) then
+      call write_as(n, t_i32)
+    else
+      call add(o_constant, t_i32, 0, 0_int64)
+    end if
+  end subroutine write_quiet
+
   subroutine write_stop(code, is_error)              ! stop, stop 'text', error stop 3, quiet = .true.
     integer, intent(in) :: code
     logical, intent(in) :: is_error
-    integer :: value, usual
+    integer :: value, usual, quiet
+    logical :: is_text
     usual = 0
     if (is_error) usual = 1
     value = 0
+    quiet = code
     if (code > 0) then
-      if (node(code)%kind == r_stop_code) value = node(code)%child
-    end if
-    if (value > 0) then
-      if (types(node(value)%type)%base == b_character) then
-        call write_text(value)
-        call add(o_call, t_none, n_end_text, 2_int64)
-        value = 0
+      if (node(code)%kind == r_stop_code) then
+        value = node(code)%child
+        quiet = node(code)%next
       end if
     end if
+    is_text = .false.
+    if (value > 0) is_text = types(node(value)%type)%base == b_character
+    if (is_extended .and. (value > 0 .or. is_error)) then      ! STOP 3, ERROR STOP text as gfortran writes them
+      if (value > 0 .and. .not. is_text) then        ! the last argument first
+        call write_quiet(quiet)
+        call add(o_constant, t_i32, 0, int(usual, int64))
+        call write_as(value, t_i64)
+        call add(o_call, t_none, n_announce_number, 3_int64)
+      else
+        if (is_text) call write_text(value)
+        if (value == 0) call add(o_constant, t_i64, 0, 0_int64)
+        if (value == 0) call add(o_constant, t_i64, 0, 0_int64)
+        call write_quiet(quiet)
+        call add(o_constant, t_i32, 0, int(usual, int64))
+        call add(o_call, t_none, n_announce_text, 4_int64)
+      end if
+    else if (is_text) then
+      call write_text(value)
+      call add(o_call, t_none, n_end_text, 2_int64)
+    end if
+    if (is_text) value = 0
     if (has_transfer) call add(o_call, t_none, n_finish, 0_int64)
     if (value > 0) call write_as(value, t_i64)
     if (value == 0) call add(o_constant, t_i64, 0, int(usual, int64))
@@ -1743,6 +1785,10 @@ contains
       call write_c_pointer(slot(1), slot(2), slot(3))
       return
     end if
+    if (is_named(n, 'c_f_procpointer')) then
+      call write_c_procedure_pointer(slot(1), slot(2))
+      return
+    end if
     if (is_collective(n)) then
       if (slot(status_place(n)) > 0) call set_status(slot(status_place(n)))
       return
@@ -1807,6 +1853,36 @@ contains
     call add(o_constant, t_u64, 0, 0_int64)
     call add_plain(o_store, t_u64)
   end subroutine write_move
+
+  ! c_f_procpointer: the bridge for its interface, and the address where an internal procedure has the local memory around it
+  subroutine write_c_procedure_pointer(address, pointer)
+    integer, intent(in) :: address, pointer
+    integer(int64) :: place, code
+    integer :: p, name
+    if (.not. is_linked) call reject(node(pointer)%token, 'c_f_procpointer needs links(c)')
+    p = interface_or(node(pointer)%symbol)
+    if (.not. is_procedure_kind(p)) p = 0
+    call note_pointer(p, name)
+    call open_address(code)
+    call write_reference(address)
+    call add_plain(o_load, t_u64)
+    call add_plain(o_store, t_u64)
+    call open_address(place)
+    call write_closure(pointer)
+    call add_plain(o_store, t_u64)
+    call load_local(place, t_u64)
+    call load_local(code, t_u64)
+    call add_number(o_not_equal, t_u64, 0_int64)
+    call add_plain(o_if, t_u64)
+    call add(o_procedure_address, t_none, name, 0_int64)
+    call add_plain(o_else, t_none)
+    call add(o_constant, t_u64, 0, 0_int64)
+    call add_plain(o_end, t_none)
+    call add_plain(o_store, t_u64)
+    call open_box_field(place, 8)
+    call load_local(code, t_u64)
+    call add_plain(o_store, t_u64)
+  end subroutine write_c_procedure_pointer
 
   subroutine write_c_pointer(address, pointer, shape)            ! c_f_pointer
     integer, intent(in) :: address, pointer, shape
@@ -2378,7 +2454,7 @@ contains
 
   recursive subroutine write_loop(first)             ! nonlabel-do-stmt, block, end-do-stmt
     integer, intent(in) :: first
-    integer :: control, variable, type, outer
+    integer :: control, variable, type, outer, number
     integer(int64) :: step, rest, change, begin
     logical :: is_known
     type(statement_record) :: around
@@ -2398,30 +2474,41 @@ contains
     if (variable > 0) then
       call open_statement(around)
       type = ir_type(node(variable)%type)
-      if (types(node(variable)%type)%base /= b_integer) call reject(node(variable)%token, 'loop over real numbers not supported')
-      if (part(control, 4) > 0) call find_value(part(control, 4), step, is_known)
+      number = t_i64                                 ! type in which the rounds are counted. Of real numbers Fortran 90 had loops too
+      if (types(node(variable)%type)%base /= b_integer) then
+        number = type
+        if (is_wide(node(variable)%type)) call reject(node(variable)%token, 'loop over real numbers of this kind not supported')
+        is_known = .false.
+      end if
+      if (part(control, 4) > 0 .and. number == t_i64) call find_value(part(control, 4), step, is_known)
       if (is_known .and. step == 0) call reject(node(part(control, 4))%token, 'the step is 0')
       if (.not. is_known) then
         call open_address(change)
-        call write_as(part(control, 4), t_i64)
-        call add_plain(o_store, t_i64)
+        if (part(control, 4) > 0) then
+          call write_as(part(control, 4), number)
+        else
+          call add(o_constant, t_i64, 0, 1_int64)
+          call convert(t_i64, number)
+        end if
+        call add_plain(o_store, number)
       end if
       call open_value(begin, type)
       call write_as(part(control, 2), type)
       call add_plain(o_store, type)
       call open_address(rest)
-      call write_as(part(control, 3), t_i64)
+      call write_as(part(control, 3), number)
       call load_local(begin, type)
-      call convert(type, t_i64)
-      call add_plain(o_subtract, t_i64)
+      call convert(type, number)
+      call add_plain(o_subtract, number)
       if (is_known) then
         call add_number(o_add, t_i64, step)
         if (step /= 1) call add_number(o_divide, t_i64, step)
       else
-        call load_local(change, t_i64)
-        call add_plain(o_add, t_i64)
-        call load_local(change, t_i64)
-        call add_plain(o_divide, t_i64)
+        call load_local(change, number)
+        call add_plain(o_add, number)
+        call load_local(change, number)
+        call add_plain(o_divide, number)
+        call convert(number, t_i64)
       end if
       call add_plain(o_store, t_i64)
       call write_address(variable)
@@ -2448,8 +2535,8 @@ contains
       if (is_known) then
         call add_number(o_add, type, step)
       else
-        call load_local(change, t_i64)
-        call convert(t_i64, type)
+        call load_local(change, number)
+        call convert(number, type)
         call add_plain(o_add, type)
       end if
       call add_plain(o_store, type)
@@ -3365,6 +3452,12 @@ contains
       call find_case_number(symbol(node(n)%symbol)%start, value)
     else if (node(n)%kind == e_intrinsic .and. (node(n)%symbol == i_achar .or. node(n)%symbol == i_char)) then
       call find_value(part(n, 2), value, is_known)
+    else if (node(n)%kind == e_intrinsic .and. node(n)%symbol == i_new_line) then
+      value = 10
+    else if (node(n)%kind == e_member) then
+      call find_start(n, at)
+      if (at == 0) call reject(node(n)%token, 'has to be constant')
+      call find_case_number(at, value)
     else
       is_known = .false.
     end if

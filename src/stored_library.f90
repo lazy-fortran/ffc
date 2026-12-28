@@ -13,7 +13,7 @@ module stored_library
   implicit none
   private
   public :: open_stored_library, read_stored_library, is_stored, mark_used_names, add_stored_data, add_stored_procedures
-  public :: write_stored_units
+  public :: write_stored_units, forget_stored_unit
 
   type(buffer) :: stored
   integer :: units, uses
@@ -124,6 +124,11 @@ contains
     answer = .false.
     if (name <= size(unit_of)) answer = unit_of(name) > 0
   end function is_stored
+
+  subroutine forget_stored_unit(name)                ! because the program gets it from elsewhere
+    integer, intent(in) :: name
+    if (is_stored(name)) unit_of(name) = 0
+  end subroutine forget_stored_unit
 
   subroutine mark_used_names(name, is_used, waiting, count)      ! that the unit mentions. The new ones are added to waiting
     integer, intent(in) :: name

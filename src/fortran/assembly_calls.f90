@@ -12,9 +12,10 @@ module assembly_calls
   use fortran_layout, only: d_address, d_length, d_lower, d_extent, d_stride, dimension_place, bytes_of, c_name
   implicit none
   private
-  public :: open_assembly_calls, note_call, note_procedure, write_assembly_calls
+  public :: open_assembly_calls, note_call, note_procedure, write_assembly_calls, line, with_number, end_line, outside, &
+               calls, is_inside
 
-  integer, parameter :: outside_limit = 500
+  integer, parameter :: outside_limit = 5000
   integer :: outside(outside_limit), given(outside_limit), calls         ! procedure that is called, number of its arguments
   integer :: inside(outside_limit), procedures       ! external procedures in the program
 
@@ -49,16 +50,21 @@ contains
 
   subroutine write_assembly_calls(out)
     type(buffer), intent(inout) :: out
-    integer :: i, k
-    logical :: is_inside
+    integer :: i
     do i = 1, calls
-      is_inside = .false.
-      do k = 1, procedures
-        if (inside(k) == symbol(outside(i))%place) is_inside = .true.
-      end do
-      if (.not. is_inside) call write_bridge(out, outside(i), given(i))
+      if (.not. is_inside(i)) call write_bridge(out, outside(i), given(i))
     end do
   end subroutine write_assembly_calls
+
+  function is_inside(i) result(answer)               ! the procedure of call i is a part of the program
+    integer, intent(in) :: i
+    logical :: answer
+    integer :: k
+    answer = .false.
+    do k = 1, procedures
+      if (inside(k) == symbol(outside(i))%place) answer = .true.
+    end do
+  end function is_inside
 
   subroutine write_bridge(out, s, count)
     type(buffer), intent(inout) :: out

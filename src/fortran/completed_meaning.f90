@@ -6,9 +6,11 @@
 !> The absent argument stays in the tree as an empty node, so that the positions of the others remain.
 module completed_meaning
   use tree, only: node, nodes, new_node, e_name, e_named, e_empty, e_parentheses, e_choice, e_intrinsic
-  use symbols, only: symbol, symbols_used, t_logical, is_procedure_kind, s_variable, s_function, s_subroutine, s_intrinsic
+  use symbols, only: global_scope, symbol, symbols_used, t_logical, is_procedure_kind, s_variable, s_function, s_subroutine, &
+               s_intrinsic
   use references, only: interface_of
-  use fortran_tokens, only: token
+  use fortran_tokens, only: token, spelling
+  use messages, only: is_linked
   use intrinsics, only: intrinsic, argument, i_present, i_null, i_allocated, i_associated, c_inquiry, i_size, i_lbound, i_ubound, &
                         x_nothing
   use fortran_layout, only: find_specific
@@ -43,7 +45,32 @@ contains
       symbol(s)%is_saved = .false.
       symbol(s)%target = 0
     end do
+    if (is_linked) call find_definitions()
   end subroutine find_external_procedures
+
+  ! external :: s, or only a call, and s stands in another file of the program: its arguments are known. Old programs give others
+  subroutine find_definitions()
+    integer :: s, d, i
+    integer, allocatable :: definition(:)            ! for each name
+    allocate (definition(spelling%count))
+    do i = 1, spelling%count
+      definition(i) = 0
+    end do
+    do s = 1, symbols_used
+      if (.not. is_procedure_kind(s) .or. symbol(s)%scope /= global_scope .or. symbol(s)%arguments < 0) cycle
+      if (symbol(s)%name > 0 .and. symbol(s)%inner > 0) definition(symbol(s)%name) = s
+    end do
+    do s = 1, symbols_used
+      if (.not. is_procedure_kind(s) .or. .not. symbol(s)%is_external .or. symbol(s)%arguments >= 0) cycle
+      if (symbol(s)%name == 0 .or. symbol(s)%argument > 0) cycle
+      d = definition(symbol(s)%name)
+      if (d == 0) cycle
+      symbol(s)%inner = symbol(d)%inner
+      symbol(s)%arguments = symbol(d)%arguments
+      symbol(s)%result = symbol(d)%result
+      if (symbol(d)%type > 0) symbol(s)%type = symbol(d)%type
+    end do
+  end subroutine find_definitions
 
   function can_be_absent(n) result(answer)
     integer, intent(in) :: n

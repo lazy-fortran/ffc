@@ -1,0 +1,273 @@
+! From a file on disk to the text that the compiler reads: preprocessed, with its include files, and with the first line that names its
+! form. Lines that say where a text comes from (# 12 "file") keep the places for messages.
+module driver_sources
+  use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, quoted, run, stop_with, &
+                          next_line, number_text, lower
+  implicit none
+  private
+  public :: source_options, read_source, preprocess, is_fortran_name
+
+  type :: source_options
+    type(text), allocatable :: includes(:)           ! folders
+    type(text), allocatable :: defines(:)            ! -DNAME=VALUE and -UNAME
+    logical :: is_preprocessed = .false.             ! -cpp for every name
+    logical :: is_not_preprocessed = .false.         ! -nocpp
+    logical :: is_fixed = .false.                    ! -ffixed-form for every name
+    logical :: is_free = .false.
+    logical :: has_escapes = .false.
+    logical :: has_openmp = .false.
+    integer :: width = 72                            ! of a line in fixed form, 0: as long as it is
+    character(len=:), allocatable :: work            ! folder for passing files
+  end type source_options
+
+  character(len=*), parameter :: known(*) = [character(len=48) :: '__GFORTRAN__=1', '__FFC__=1', '_LANGUAGE_FORTRAN=1', &
+    '__GNUC__=16', '__GNUC_MINOR__=1', '__GNUC_PATCHLEVEL__=0', '__VERSION__="16.1.0 (ffc)"', &
+    '__LP64__=1', '_LP64=1', '__CHAR_BIT__=8', '__SIZEOF_INT__=4', &
+    '__SIZEOF_LONG__=8', '__SIZEOF_LONG_LONG__=8', '__SIZEOF_SHORT__=2', '__SIZEOF_POINTER__=8', '__SIZEOF_FLOAT__=4', &
+    '__SIZEOF_DOUBLE__=8', '__SIZEOF_SIZE_T__=8', '__ORDER_LITTLE_ENDIAN__=1234', '__ORDER_BIG_ENDIAN__=4321', &
+    '__BYTE_ORDER__=1234', '__GFC_INT_1__=1', '__GFC_INT_2__=1', '__GFC_INT_8__=1', '__GFC_INT_16__=1', &
+    '__GFC_REAL_10__=1', '__GFC_REAL_16__=1']
+
+contains
+
+  function is_fortran_name(name) result(answer)
+    character(len=*), intent(in) :: name
+    logical :: answer
+    select case (lower(ending_of(name)))
+    case ('f', 'for', 'ftn', 'f77', 'fpp', 'f90', 'f95', 'f03', 'f08', 'f18', 'f23')
+      answer = .true.
+    case default
+      answer = .false.
+    end select
+  end function is_fortran_name
+
+  function has_fixed_name(name) result(answer)
+    character(len=*), intent(in) :: name
+    logical :: answer
+    select case (lower(ending_of(name)))
+    case ('f', 'for', 'ftn', 'f77', 'fpp')
+      answer = .true.
+    case default
+      answer = .false.
+    end select
+  end function has_fixed_name
+
+  function wants_preprocessor(name, options) result(answer)
+    character(len=*), intent(in) :: name
+    type(source_options), intent(in) :: options
+    logical :: answer
+    character(len=:), allocatable :: ending
+    ending = ending_of(name)
+    answer = options%is_preprocessed .or. lower(ending) == 'fpp'
+    if (len(ending) > 0) answer = answer .or. ending(1:1) == 'F'
+    if (options%is_not_preprocessed) answer = .false.
+  end function wants_preprocessor
+
+  subroutine preprocess(name, options, content)
+    character(len=*), intent(in) :: name
+    type(source_options), intent(in) :: options
+    character(len=:), allocatable, intent(out) :: content
+    character(len=:), allocatable :: command, folder
+    integer :: i, status
+    logical :: is_there
+    command = 'cc -E -traditional-cpp -undef -nostdinc -x c'
+    do i = 1, size(known)
+      command = command//' -D'//quoted(trim(known(i)))
+    end do
+    if (options%has_openmp) command = command//' -D_OPENMP=201511'
+    if (allocated(options%defines)) then
+      do i = 1, size(options%defines)
+        command = command//' '//quoted(options%defines(i)%s)
+      end do
+    end if
+    folder = folder_of(name)
+    if (folder == '') folder = '.'
+    command = command//' -I'//quoted(folder)
+    if (allocated(options%includes)) then
+      do i = 1, size(options%includes)
+        command = command//' -I'//quoted(options%includes(i)%s)
+      end do
+    end if
+    call run(command//' '//quoted(name)//' -o '//quoted(options%work//'/cpp'), status)
+    if (status /= 0) stop 1
+    call read_file(options%work//'/cpp', content, is_there)
+  end subroutine preprocess
+
+  subroutine read_source(name, options, content)     ! with a first line and an end of the last one
+    character(len=*), intent(in) :: name
+    type(source_options), intent(in) :: options
+    character(len=:), allocatable, intent(out) :: content
+    character(len=:), allocatable :: source, header
+    character(len=*), parameter :: end_of_line = new_line('a')
+    logical :: is_there, is_fixed
+    integer :: at, first, last, start, behind
+    if (wants_preprocessor(name, options)) then
+      call preprocess(name, options, source)
+    else
+      call read_file(name, source, is_there)
+      if (.not. is_there) call stop_with('cannot read '//name)
+    end if
+    is_fixed = (has_fixed_name(name) .or. options%is_fixed) .and. .not. options%is_free
+    header = '!$fo language(gnu) links(c)'
+    if (len(source) > 10) then
+      if (source(:4) == '!$fo') then                 ! the file names its language itself
+        at = 1
+        call next_line(source, at, first, last)
+        start = index(source(:last), 'language(')
+        if (start > 0) then
+          behind = start + index(source(start:last), ')') - 1
+          header = '!$fo '//source(start:behind)//' links(c)'
+          if (index(source(:last), 'form(fixed)') > 0) is_fixed = .true.
+          if (index(source(:last), 'escapes(backslash)') > 0) header = header//' escapes(backslash)'
+        end if
+      end if
+    end if
+    if (is_fixed) header = header//' form(fixed)'
+    if (options%has_escapes) header = header//' escapes(backslash)'
+    content = header//end_of_line//place_line(1, name)
+    call add_lines(name, source, is_fixed, options, 0, content)
+  end subroutine read_source
+
+  function place_line(line, name) result(s)
+    integer, intent(in) :: line
+    character(len=*), intent(in) :: name
+    character(len=:), allocatable :: s
+    s = '# '//number_text(line)//' "'//name//'"'//new_line('a')
+  end function place_line
+
+  recursive subroutine add_lines(name, source, is_fixed, options, depth, content)
+    character(len=*), intent(in) :: name, source
+    logical, intent(in) :: is_fixed
+    type(source_options), intent(in) :: options
+    integer, intent(in) :: depth
+    character(len=:), allocatable, intent(inout) :: content
+    character(len=:), allocatable :: line, included, path, now, result_text
+    integer :: at, first, last, number, used, status, i
+    allocate (character(len=len(source) + len(source)/8 + 1000) :: result_text)
+    used = 0
+    now = name                                       ! the preprocessor names others
+    number = 0
+    at = 1
+    if (len(source) == 0) at = 0
+    do while (at > 0)
+      call next_line(source, at, first, last)
+      number = number + 1
+      line = source(first:last)
+      if (len(line) > 0) then
+        if (line(len(line):) == achar(13)) line = line(:len(line) - 1)
+      end if
+      if (len(line) > 0) then
+        if (line(1:1) == '#') then
+          i = index(line, '"')
+          read (line(2:), *, iostat=status) number
+          if (status /= 0 .or. i == 0) cycle
+          number = number - 1
+          now = line(i + 1:i + index(line(i + 1:), '"') - 1)
+          if (now(1:min(1, len(now))) == '<') cycle
+          call add(place_line(number + 1, now))
+          cycle
+        end if
+        call find_include(line, path)
+        if (path /= '') then
+          if (depth > 30) call stop_with(name//': too many include files inside of each other')
+          call find_file(path, name, now, options, included)
+          call add(place_line(1, path))
+          call flush_text()
+          call add_lines(path, included, is_fixed, options, depth + 1, content)
+          call add(place_line(number + 1, now))
+          cycle
+        end if
+        if (options%has_openmp) call open_condition(line, is_fixed)
+        if (is_fixed .and. options%width > 0 .and. len(line) > options%width) then
+          if (index(line(:7), achar(9)) == 0) line = line(:options%width)
+        end if
+      end if
+      call add(line//new_line('a'))
+    end do
+    call flush_text()
+
+  contains
+
+    subroutine add(s)
+      character(len=*), intent(in) :: s
+      character(len=:), allocatable :: larger
+      if (used + len(s) > len(result_text)) then
+        allocate (character(len=2*(used + len(s))) :: larger)
+        larger(:used) = result_text(:used)
+        call move_alloc(larger, result_text)
+      end if
+      result_text(used + 1:used + len(s)) = s
+      used = used + len(s)
+    end subroutine add
+
+    subroutine flush_text()
+      content = content//result_text(:used)
+      used = 0
+    end subroutine flush_text
+  end subroutine add_lines
+
+  subroutine open_condition(line, is_fixed)          ! !$ use omp_lib becomes a statement with -fopenmp
+    character(len=*), intent(inout) :: line
+    logical, intent(in) :: is_fixed
+    integer :: i
+    if (is_fixed) then
+      if (len(line) < 3) return
+      if (index('!cC*', line(1:1)) == 0 .or. line(2:2) /= '$') return
+      if (verify(line(3:min(5, len(line))), ' 0123456789') > 0) return
+      line(1:2) = '  '
+    else
+      i = verify(line, ' ')
+      if (i == 0 .or. i + 2 > len(line)) return
+      if (line(i:i + 1) == '!$' .and. (line(i + 2:i + 2) == ' ' .or. line(i + 2:i + 2) == '&')) line(i:i + 1) = '  '
+    end if
+  end subroutine open_condition
+
+  subroutine find_include(line, path)                ! include 'path', otherwise nothing
+    character(len=*), intent(in) :: line
+    character(len=:), allocatable, intent(out) :: path
+    character(len=1) :: mark
+    integer :: i, first, last
+    path = ''
+    i = verify(line, ' '//achar(9))
+    if (i == 0 .or. i + 9 > len(line)) return
+    if (lower(line(i:i + 6)) /= 'include') return
+    first = i + 6 + verify(line(i + 7:), ' '//achar(9))
+    if (first < i + 7) return
+    mark = line(first:first)
+    if (mark /= '''' .and. mark /= '"') return
+    last = first + index(line(first + 1:), mark)
+    if (last <= first + 1) return
+    path = line(first + 1:last - 1)
+  end subroutine find_include
+
+  subroutine find_file(path, name, now, options, content)
+    character(len=:), allocatable, intent(inout) :: path
+    character(len=*), intent(in) :: name, now
+    type(source_options), intent(in) :: options
+    character(len=:), allocatable, intent(out) :: content
+    logical :: is_there
+    integer :: i
+    if (path(1:1) == '/') then
+      call read_file(path, content, is_there)
+      if (is_there) return
+    else
+      call read_file(folder_of(now)//path, content, is_there)
+      if (is_there) then
+        path = folder_of(now)//path
+        return
+      end if
+      call read_file(path, content, is_there)
+      if (is_there) return
+      if (allocated(options%includes)) then
+        do i = 1, size(options%includes)
+          call read_file(options%includes(i)%s//'/'//path, content, is_there)
+          if (.not. is_there) cycle
+          path = options%includes(i)%s//'/'//path
+          return
+        end do
+      end if
+    end if
+    call stop_with(name//': cannot open the include file '//path)
+  end subroutine find_file
+
+end module driver_sources
