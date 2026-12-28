@@ -1136,6 +1136,10 @@ contains
     end if
     call line(out, '02 >c_library_end.data')
     call line(out, '00')
+    call line(out, '01 >c_pthread_create.place')
+    call line(out, '"pthread_create" 00')
+    call line(out, '02 >c_thread_start.data')
+    call line(out, '00')
     call line(out, '01 >c_atexit.place')
     call line(out, '"atexit" 00')
     call line(out, '02 >c_main.data')

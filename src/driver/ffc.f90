@@ -228,7 +228,7 @@ contains
       case ('-fdec', '-fdec-format-defaults', '-fdec-blank-format-item')
         options%has_old_formats = .true.
       case ('-fopenmp')
-        options%has_openmp = .true.                  ! with teams of one thread
+        options%has_openmp = .true.                  ! directives become threads
         call append(for_linker, a)                   ! for C
       case ('-fdefault-integer-8')
         call add_kinds('integers(8)')
@@ -593,7 +593,9 @@ contains
     if (module_folder /= '') folder = module_folder//'/'
     at = 1
     call next_line(source, at, first, last)
-    header = '!$fo language(gnu) links(c)'//end_of_line
+    header = '!$fo language(gnu) links(c)'
+    if (options%has_openmp) header = header//' directives(openmp)'
+    header = header//end_of_line
     start = 1
     do while (start <= len(interfaces))              ! interface NAME, then its text
       at = start

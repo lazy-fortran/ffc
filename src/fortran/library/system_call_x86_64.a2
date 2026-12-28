@@ -12,3 +12,20 @@ stack_to t0
 0f 05                                   ! syscall
 49 89 c0                                ! mov r8, rax
 return
+
+! What several threads can do with one place in memory. The values stand on the stack from +8, the result is what stood there before
+:exchange_if                            ! address, old, new: 4 bytes become new if they are old
+stack_to t0
+load64 t1 t0 8
+load32 t2 t0 10
+load32 t3 t0 18
+44 89 d0                                ! mov eax, r10d
+f0 45 0f b1 19                          ! lock cmpxchg [r9], r11d
+4c 63 c0                                ! movsxd r8, eax
+return
+:add_to                                 ! address, amount: 8 bytes
+stack_to t0
+load64 t1 t0 8
+load64 t0 t0 10
+f0 4d 0f c1 01                          ! lock xadd [r9], r8
+return

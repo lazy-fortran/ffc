@@ -9,6 +9,10 @@ module fortran_values
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
   use messages, only: reject, is_linked, is_extended
+  use directive_constructs, only: d_parallel
+  use symbols, only: scopes
+  use fortran_layout, only: storage, group, variable_bytes
+  use rule_numbers, only: r_directive_construct
   use rule_numbers, only: r_lower_cobound, r_upper_cobound, r_type_spec, r_declaration_type_spec, r_derived_type_spec, &
                           r_type_param_spec, r_type_param_value
   use tree, only: node, nodes, e_name, e_literal, e_unary, e_binary, e_member, e_empty, e_parentheses, e_element, &
@@ -63,13 +67,14 @@ module fortran_values
   implicit none
   private
   public :: object_address, write_new_object, start_object, has_vector, is_behind_vector
+  public :: write_symbol_length, write_first_copy, writes_first_values, find_regions, set_link, has_region, write_frame_place
   public :: may_be_missing, may_be_empty, write_own_box
   public :: n_rank_or_star
   public :: open_bounds, write_bound, uses_temporary, n_count, n_narrow, run_ends, ends_place, r_assign_new, r_free_array, &
                r_free_own, &
                table_free_array, free_array, &
                call_final_of
-  public :: open_values, statement_record, open_statement, close_statement, begin_unit, this_unit, link_place
+  public :: open_values, statement_record, open_statement, close_statement, close_inside, begin_unit, this_unit, link_place
   public :: write_value, write_as, write_condition, write_address, write_text, write_text_address, write_character, write_length, &
             fix_text, is_one_character, write_home, write_box, write_box_address, write_reference, write_call_of, write_closure, &
             write_box_element, write_presence, write_element_bytes, write_table, write_dynamic_table, write_extension_test
@@ -108,9 +113,15 @@ module fortran_values
   integer :: w_c_funptr, n_rank_or_star
   integer :: w_get_environment, n_get_environment, w_get_arguments, n_get_arguments
   integer :: w_thread_memory, w_lock, w_unlock, n_thread_memory, n_lock, n_unlock
+  integer :: w_start_thread, w_exchange_if, w_add_to, n_start_thread, n_exchange_if, n_add_to
   integer :: w_get_state, w_set_state, n_get_state, n_set_state, n_c_address
 
   integer :: this_unit                               ! scope of the procedure that is written
+  logical :: writes_first_values = .false.           ! of data before the program begins
+  integer :: n_own_copy, n_first_copy
+  integer, allocatable :: outer_unit(:)              ! by scope of an internal procedure or region: the unit around it
+  integer(int64), allocatable :: unit_link(:)        ! and where the address of its local memory stands, -1: nowhere
+  logical, allocatable :: has_region(:)
   integer(int64) :: object_address = 0               ! place of the address of the object whose components get their first values
   integer(int64) :: link_place                       ! of the address of the local memory of the procedure around it
 
@@ -232,6 +243,12 @@ contains
     call enter_text(spelling, 'fortrt_lock_library', w_lock)
     call enter_text(spelling, 'fortrt_unlock_library', w_unlock)
     call enter_text(spelling, 'thread_memory', n_thread_memory)
+    call enter_text(spelling, 'fortrt_start_thread', w_start_thread)
+    call enter_text(spelling, 'fortrt_exchange_if', w_exchange_if)
+    call enter_text(spelling, 'fortrt_add_to', w_add_to)
+    call enter_text(spelling, 'start_thread', n_start_thread)
+    call enter_text(spelling, 'exchange_if', n_exchange_if)
+    call enter_text(spelling, 'add_to', n_add_to)
     call enter_text(spelling, 'lock_library', n_lock)
     call enter_text(spelling, 'unlock_library', n_unlock)
     call enter_text(spelling, 'fortrt_give_memory', w_give_memory)
@@ -240,6 +257,8 @@ contains
     call enter_text(spelling, 'fortrt_box', w_box)
     call enter_text(spelling, 'c_funptr', w_c_funptr)
     call enter_text(spelling, 'dim', w_dim)
+    call enter_text(spelling, 'fortrt_threads.own_copy', n_own_copy)
+    call enter_text(spelling, 'fortrt_threads.first_copy', n_first_copy)
     call enter_text(spelling, 'fortrt_boxes.gather', n_gather)
     call enter_text(spelling, 'fortrt_boxes.scatter', n_scatter)
     call enter_text(spelling, 'fortrt_boxes.close_up', n_close_up)
@@ -285,6 +304,10 @@ contains
     integer :: i
     this_unit = place
     link_place = -1
+    if (place > 0) then
+      outer_unit(place) = 0
+      unit_link(place) = -1
+    end if
     uses_temporary = .false.
     ends_place = -1
     index_place = 0
@@ -333,6 +356,21 @@ contains
     uses_temporary = s%uses_temporary
     ends_place = s%ends_place
   end subroutine close_statement
+
+  ! Values of a function in the first statement of a construct end behind the construct. The caller has another statement
+  ! around all of it
+  subroutine close_inside(s)
+    type(statement_record), intent(in) :: s
+    integer(int64) :: place
+    place = ends_place
+    if (place < 0) then
+      call close_statement(s)
+      return
+    end if
+    call forget(s%prepared)
+    uses_temporary = .true.
+    if (s%ends_place >= 0) ends_place = s%ends_place
+  end subroutine close_inside
 
   subroutine run_ends(place)                         ! of the results since there were as many as this
     integer(int64), intent(in) :: place
@@ -1142,16 +1180,44 @@ contains
 
   ! ------ Addresses
 
-  subroutine write_frame_place(unit, place)          ! in the local memory of this procedure or of the one around it
+  subroutine write_frame_place(unit, place)          ! in the local memory of this procedure or of one around it
     integer, intent(in) :: unit
     integer(int64), intent(in) :: place
+    integer :: at
     if (unit == this_unit) then
       call add(o_local, t_none, 0, place)
-    else
-      call load_local(link_place, t_u64)
-      call add_offset(place)
+      return
     end if
+    call load_local(link_place, t_u64)
+    at = outer_unit(this_unit)
+    do while (at > 0 .and. at /= unit)
+      if (unit_link(at) < 0) exit
+      call add_offset(unit_link(at))
+      call add_plain(o_load, t_u64)
+      at = outer_unit(at)
+    end do
+    call add_offset(place)
   end subroutine write_frame_place
+
+  subroutine find_regions()                          ! procedures with a parallel construct, which becomes a procedure within them
+    integer :: i
+    allocate (has_region(scopes + 1), outer_unit(scopes + 1), unit_link(scopes + 1))
+    do i = 1, scopes + 1
+      has_region(i) = .false.
+      outer_unit(i) = 0
+      unit_link(i) = -1
+    end do
+    do i = 1, nodes
+      if (node(i)%kind /= r_directive_construct .or. node(i)%type /= d_parallel) cycle
+      if (node(i)%symbol > 0) has_region(unit_scope((node(i)%symbol))) = .true.
+    end do
+  end subroutine find_regions
+
+  subroutine set_link(outer)                         ! of the procedure that begins. outer: unit around it. link_place is set
+    integer, intent(in) :: outer
+    outer_unit(this_unit) = outer
+    unit_link(this_unit) = link_place
+  end subroutine set_link
 
   recursive subroutine write_home(s)                           ! the address of the object, or of its box
     integer, intent(in) :: s
@@ -1166,7 +1232,11 @@ contains
     end if
     select case (object(s)%home)
     case (h_data)
-      call add(o_address, t_none, int(object(s)%place), object(s)%offset)
+      if (symbol(s)%is_threadprivate .and. .not. writes_first_values) then
+        call write_own_copy(s)
+      else
+        call add(o_address, t_none, int(object(s)%place), object(s)%offset)
+      end if
     case (h_value)
       call add(o_parameter, t_none, 0, object(s)%place)
     case (h_parameter)
@@ -1181,6 +1251,29 @@ contains
       call reject(symbol(s)%token, 'variable not supported here')
     end select
   end subroutine write_home
+
+  ! threadprivate: the data only have the first value, which each thread copies. Those that share memory are copied together
+  subroutine write_own_copy(s)
+    integer, intent(in) :: s
+    call write_copy_of(s, n_own_copy)
+  end subroutine write_own_copy
+
+  subroutine write_first_copy(s)                     ! that of the first thread, for copyin
+    integer, intent(in) :: s
+    call write_copy_of(s, n_first_copy)
+  end subroutine write_first_copy
+
+  subroutine write_copy_of(s, procedure_name)
+    integer, intent(in) :: s, procedure_name
+    integer(int64) :: bytes
+    bytes = variable_bytes(s)
+    if (storage(s)%group > 0) bytes = group(storage(s)%group)%behind - group(storage(s)%group)%first
+    call add(o_constant, t_i64, 0, bytes)
+    call add(o_address, t_none, int(object(s)%place), 0_int64)
+    call add(o_call, t_i64, procedure_name, 2_int64)
+    call convert(t_i64, t_u64)
+    if (storage(s)%group > 0) call add_offset(object(s)%offset)
+  end subroutine write_copy_of
 
   recursive subroutine write_pointed_home(s)         ! pointer (p, a): the address stands in p
     integer, intent(in) :: s
@@ -3922,11 +4015,7 @@ contains
 
   subroutine write_link(s)                           ! the local memory of the procedure around an internal one
     integer, intent(in) :: s
-    if (unit_scope(symbol(s)%scope) == this_unit) then
-      call add(o_local, t_none, 0, 0_int64)
-    else
-      call load_local(link_place, t_u64)
-    end if
+    call write_frame_place(unit_scope(symbol(s)%scope), 0_int64)
   end subroutine write_link
 
   subroutine copy_back(first)                        ! arrays that were packed for a call
@@ -3950,7 +4039,8 @@ contains
     answer = name == w_get_byte .or. name == w_put_byte .or. name == w_put_error_byte .or. name == w_take_memory .or. &
              name == w_give_memory .or. name == w_copy_memory .or. name == w_system_call .or. &
              name == w_get_state .or. name == w_set_state .or. name == w_get_environment .or. name == w_get_arguments .or. &
-             name == w_thread_memory .or. name == w_lock .or. name == w_unlock
+             name == w_thread_memory .or. name == w_lock .or. name == w_unlock .or. &
+             name == w_start_thread .or. name == w_exchange_if .or. name == w_add_to
   end function is_system_call
 
   ! What every program of the chain can use, and operations for the runtime library
@@ -3982,6 +4072,25 @@ contains
     else if (name == w_get_arguments) then
       call write_address(a)
       call add(o_call, t_i64, n_get_arguments, 0_int64)
+      call add_plain(o_store, t_i64)
+    else if (name == w_start_thread) then            ! procedure, status
+      call write_address(node(a)%next)
+      call write_closure(a)
+      call add_plain(o_load, t_u64)
+      call add(o_call, t_i32, n_start_thread, 1_int64)
+      call add_plain(o_store, t_i32)
+    else if (name == w_exchange_if) then             ! address, old, new, found
+      call write_address(node(node(node(a)%next)%next)%next)
+      call write_as(node(node(a)%next)%next, t_i32)
+      call write_as(node(a)%next, t_i32)
+      call write_as(a, t_i64)
+      call add(o_call, t_i32, n_exchange_if, 3_int64)
+      call add_plain(o_store, t_i32)
+    else if (name == w_add_to) then                  ! address, amount, before
+      call write_address(node(node(a)%next)%next)
+      call write_as(node(a)%next, t_i64)
+      call write_as(a, t_i64)
+      call add(o_call, t_i64, n_add_to, 2_int64)
       call add_plain(o_store, t_i64)
     else if (name == w_thread_memory) then
       call write_address(a)
