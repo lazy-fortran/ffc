@@ -7,7 +7,7 @@ module fortran_transfer
   use messages, only: reject
   use tree, only: node, nodes, e_name, e_literal, e_implied_do
   use constant_values, only: is_control
-  use symbols, only: symbol, types, scope, entry, s_component, b_character, b_derived, b_integer
+  use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer
   use rule_numbers, only: r_input_item, r_output_item, r_io_unit, r_format, r_file_unit_number, r_inquire_stmt, &
                           r_read_stmt, r_open_stmt, r_close_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, &
                           r_flush_stmt, r_wait_stmt, r_format_stmt, r_namelist_stmt, r_namelist_group_object
@@ -204,6 +204,7 @@ contains
     integer, intent(in) :: type
     integer :: number
     number = types(type)%base
+    if (is_unsigned(type)) number = 14
     if (types(type)%kind == 10 .or. number == b_character .and. types(type)%kind == 4) number = number + 10
   end function base_number
 

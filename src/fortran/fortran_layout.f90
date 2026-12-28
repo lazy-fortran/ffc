@@ -19,7 +19,8 @@ module fortran_layout
   use expressions, only: op_subtract, op_power, op_join
   use rule_numbers, only: r_language_binding_spec
   use fortran_tokens, only: k_text, k_hollerith, k_boz
-  use symbols, only: symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, b_logical, b_character, &
+  use symbols, only: is_unsigned, symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, b_logical, &
+               b_character, &
                b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
                      s_component, s_program, s_generic, intent_in, a_explicit, a_assumed_size, is_procedure_kind
@@ -27,10 +28,12 @@ module fortran_layout
   use expression_types, only: list_components
   use real_numbers, only: read_decimal, real_of_integer, real_to_single
   use wide_numbers, only: wide_number, unpack_short, pack_wide, read_wide, number_of_integer, integer_of_number
-  use ir, only: t_i8, t_i16, t_i32, t_i64, t_f32, t_f64, t_x10, t_x16, t_i128, o_address, o_procedure_address
+  use ir, only: type_is_signed, type_is_real, t_u64, t_i8, t_i16, t_i32, t_i64, t_f32, t_f64, t_x10, t_x16, t_i128, &
+               o_address, o_procedure_address
   use data_image, only: open_image, put_byte_in_image, put_address_in_image, write_image
   implicit none
   private
+  public :: unsigned_of, signed_of
   public :: has_assigned_part, lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, &
                is_wide, is_internal, &
             passing_of, result_form, parameter_count, has_allocatable, needs_free, has_final, final_of, has_start, &
@@ -145,7 +148,22 @@ contains
       t = t_i64
     end select
     if (types(type)%kind == 16 .and. types(type)%base == b_integer) t = t_i128
+    if (is_unsigned(type)) t = unsigned_of(t)
   end function ir_type
+
+  function unsigned_of(type) result(t)               ! the type of the output with the same bytes
+    integer, intent(in) :: type
+    integer :: t
+    t = type
+    if (type_is_signed(type)) t = type + t_u64 - t_i64
+  end function unsigned_of
+
+  function signed_of(type) result(t)
+    integer, intent(in) :: type
+    integer :: t
+    t = type
+    if (.not. type_is_signed(type) .and. .not. type_is_real(type)) t = type + t_i64 - t_u64
+  end function signed_of
 
   function is_value_type(type) result(answer)        ! one register holds a value
     integer, intent(in) :: type

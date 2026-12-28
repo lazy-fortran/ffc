@@ -60,7 +60,8 @@ contains
       call convert_wide(a, type)
     else if (operation >= o_equal .and. operation <= o_greater_equal) then
       if (type < t_i128) call push_number(kind_of(type))
-      call push_number(operation)
+      if (type == t_u128) call push_number(-operation)         ! less than 0: without sign
+      if (type /= t_u128) call push_number(operation)
       if (type < t_i128) call call_wide(w_compare, t_i32, 4)
       if (type >= t_i128) call call_wide(w_compare_long, t_i32, 3)
     else
@@ -82,7 +83,8 @@ contains
         call push_number(operation)
         call call_wide(w_operate, t_none, 5)
       else
-        call push_number(operation)
+        if (type == t_u128) call push_number(-operation)
+        if (type /= t_u128) call push_number(operation)
         call call_wide(w_operate_long, t_none, 4)
       end if
       call add_operation(code, o_local, t_none, 0, place)
@@ -138,8 +140,13 @@ contains
     if (to == t_i128 .and. from == t_u128 .or. to == t_u128 .and. from == t_i128) return
     if (to >= t_i128 .and. from >= t_x10) then
       call push_new_place(place)
-      call push_number(kind_of(from))
+      if (to == t_u128) call push_number(-kind_of(from))       ! without sign
+      if (to /= t_u128) call push_number(kind_of(from))
       call call_wide(w_long_from_wide, t_none, 3)
+    else if (to == t_u128 .and. from >= t_f32) then
+      call convert_wide(from, t_x16)
+      call convert_wide(t_x16, to)
+      return
     else if (to >= t_i128 .and. from >= t_f32) then
       if (from == t_f32) call add_operation(code, o_convert, t_f64, from, 0_int64)
       call push_new_place(place)
@@ -148,15 +155,21 @@ contains
       if (from /= t_i64) call add_operation(code, o_convert, t_i64, from, 0_int64)
       call push_new_place(place)
       call call_wide(w_long_from_integer, t_none, 2)
+      if (from == t_u64) call set_local(place + 8, t_i64, 0_int64)
     else if (to >= t_x10 .and. from >= t_i128) then
       call push_new_place(place)
-      call push_number(kind_of(to))
+      if (from == t_u128) call push_number(-kind_of(to))       ! without sign
+      if (from /= t_u128) call push_number(kind_of(to))
       call call_wide(w_long_to_wide, t_none, 3)
     else if (to >= t_x10 .and. from >= t_x10) then
       call push_new_place(place)
       call push_number(kind_of(to))
       call push_number(kind_of(from))
       call call_wide(w_change_kind, t_none, 4)
+    else if (to >= t_x10 .and. from == t_u64) then
+      call convert_wide(from, t_u128)
+      call convert_wide(t_u128, to)
+      return
     else if (to >= t_x10) then
       if (from == t_f32) call add_operation(code, o_convert, t_f64, from, 0_int64)
       if (from < t_f32 .and. from /= t_i64) call add_operation(code, o_convert, t_i64, from, 0_int64)
@@ -166,7 +179,8 @@ contains
       if (from < t_f32) call call_wide(w_from_integer, t_none, 3)
     else if (to >= t_f32) then
       call push_new_place(place)
-      call push_number(kind_of(to))
+      if (from == t_u128) call push_number(-kind_of(to))
+      if (from /= t_u128) call push_number(kind_of(to))
       if (from < t_i128) call push_number(kind_of(from))
       if (from < t_i128) call call_wide(w_to_real, t_none, 4)
       if (from >= t_i128) call call_wide(w_long_to_real, t_none, 3)
