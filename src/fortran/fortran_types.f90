@@ -245,12 +245,11 @@ contains
     call add(o_call, t_i64, n_allocate, 1_int64)
     call add_plain(o_store, t_i64)
     if (types(symbol(s)%type)%is_class .or. types(symbol(s)%type)%base == b_any) then
-      if (rank > 0) call reject(symbol(s)%token, 'copy of an array of a class not supported here')
       call open_address(table)
       call load_local(old, t_u64)
       call load_box_field(dimension_place(rank + 1, 0), t_u64)
       call add_plain(o_store, t_u64)
-      call copy_class(memory, old, table)
+      call copy_class(memory, old, table, rank)
     else if (has_allocatable(symbol(s)%type)) then
       call open_address(source)
       call load_local(old, t_u64)

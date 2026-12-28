@@ -64,7 +64,8 @@ module fortran_output
                             p_address, index_place, nest_record, open_nest, open_extents, open_loops, close_nest, &
                             constant_length, local_length, request_type, r_table, r_free, r_template, table_template, &
                             interface_or, fill_intrinsic_slots, is_named, is_library_box, find_library, add_library_name, &
-                            write_character, write_library_call, take_box, write_box_element, copy_class, n_compare, &
+                            write_character, write_library_call, take_box, write_box_element, copy_class, copy_class_object, &
+                                n_compare, &
                             n_allocate, n_free, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, n_make_result
   use fortran_types, only: write_requests
   use a2_output, only: is_library
@@ -2004,7 +2005,7 @@ contains
     integer :: value_type
     call open_first_element(to, cursor)
     if (types(node(source)%type)%is_class) then
-      call copy_dynamic(to, source, nest%rank)
+      call copy_dynamic(to, source, nest)
       return
     end if
     value_type = type
@@ -2021,11 +2022,11 @@ contains
     call close_nest(nest)
   end subroutine fill_from_source
 
-  subroutine copy_dynamic(to, source, rank)          ! an object of a class
+  subroutine copy_dynamic(to, source, nest)          ! objects of a class
     integer(int64), intent(in) :: to
-    integer, intent(in) :: source, rank
-    integer(int64) :: box, table, memory
-    if (rank > 0 .or. node(source)%rank > 0) call reject(node(source)%token, 'array of a class not supported here')
+    integer, intent(in) :: source
+    type(nest_record), intent(in) :: nest
+    integer(int64) :: box, table, memory, from
     call open_address(box)
     call write_box(source, .true.)
     call add_plain(o_store, t_u64)
@@ -2033,7 +2034,17 @@ contains
     call write_table(source)
     call add_plain(o_store, t_u64)
     call open_first_element(to, memory)
-    call copy_class(memory, box, table)
+    if (node(source)%rank == nest%rank) then
+      call copy_class(memory, box, table, nest%rank)
+      return
+    end if
+    call open_address(from)
+    call load_local(box, t_u64)
+    call load_box_field(d_address, t_u64)
+    call add_plain(o_store, t_u64)
+    call open_loops(nest)
+    call copy_class_object(memory, from, box, table)
+    call close_nest(nest)
   end subroutine copy_dynamic
 
   subroutine fill_new_objects(to, type, rank, is_dynamic)        ! with the initial values of the type

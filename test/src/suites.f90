@@ -82,14 +82,14 @@ contains
         integer :: i, k, at
         allocate (is_wanted(size(cases)))
         do i = 1, size(cases)
-            is_wanted(i) = contains_str(cases(i)%name, only)
+            is_wanted(i) = contains_one(cases(i)%name, only)
         end do
         if (file_exists(kept // '.txt')) then
             call read_file(kept // '.txt', text)
             lines = split(text, LINE_END)
             k = 1
             do i = 1, lines%n
-                if (.not. contains_str(lines%items(i)%s, only)) cycle
+                if (.not. contains_one(lines%items(i)%s, only)) cycle
                 at = index(lines%items(i)%s, TAB)
                 do k = 1, size(cases)
                     if (cases(k)%name == lines%items(i)%s(:at - 1)) is_wanted(k) = .true.
@@ -98,6 +98,18 @@ contains
         end if
         cases = pack(cases, is_wanted)
     end subroutine keep_only
+
+    logical function contains_one(text, parts)
+        !! One of the parts, which stand with | between them.
+        character(*), intent(in) :: text, parts
+        type(string_list_t) :: list
+        integer :: i
+        list = split(parts, '|')
+        contains_one = .false.
+        do i = 1, list%n
+            contains_one = contains_one .or. contains_str(text, list%items(i)%s)
+        end do
+    end function contains_one
 
     recursive subroutine judge(i)
         integer, intent(in) :: i

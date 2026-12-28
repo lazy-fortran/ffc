@@ -158,6 +158,7 @@ contains
     integer, intent(in) :: type
     integer :: alignment
     alignment = 8
+    if (types(type)%base == b_derived .and. .not. types(type)%is_class) alignment = int(symbol(types(type)%symbol)%lower)
     if (types(type)%base == b_character) alignment = 1
     if (is_value_type(type) .or. types(type)%base == b_complex) alignment = min(types(type)%kind, 8)
   end function alignment_of
@@ -204,25 +205,31 @@ contains
   end function variable_bytes
 
   subroutine lay_out_types()                         ! a type is declared before it is used in another one
-    integer :: s, c, e, alignment
+    integer :: s, c, e, alignment, largest
     integer(int64) :: top
     do s = 1, symbols_used
       if (symbol(s)%kind /= s_type .or. symbol(s)%inner == 0) cycle
       top = 0
-      if (symbol(s)%token == 0) top = 8              ! c_ptr
+      largest = 1
+      if (symbol(s)%token == 0) then                 ! c_ptr
+        top = 8
+        largest = 8
+      end if
       e = scope(symbol(s)%inner)%first
       do while (e /= 0)
         c = entry(e)%symbol
         if (symbol(c)%kind == s_component) then
           alignment = 8
           if (.not. is_box(c) .and. .not. symbol(c)%is_procedure) alignment = alignment_of(symbol(c)%type)
+          largest = max(largest, alignment)
           top = alignment*((top + alignment - 1)/alignment)
           symbol(c)%place = top
           top = top + variable_bytes(c)
         end if
         e = entry(e)%next
       end do
-      symbol(s)%place = 8*((top + 7)/8)
+      symbol(s)%lower = largest
+      symbol(s)%place = largest*((top + largest - 1)/largest)
       if (symbol(s)%is_fixed) symbol(s)%place = 8    ! the number of an enumerator
     end do
   end subroutine lay_out_types

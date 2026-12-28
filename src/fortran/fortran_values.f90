@@ -54,7 +54,7 @@ module fortran_values
             write_box_element, write_presence, write_element_bytes, write_table, write_extension_test
   public :: store_text, store_value, store_start, store_allocatable, store_pointer, store_new_components, free_box, &
                free_elements, free_name, call_final, make_constant_box, &
-            write_box_count, copy_class, write_assignment, assign_masked
+            write_box_count, copy_class, copy_class_object, write_assignment, assign_masked
   public :: open_address, take_box, load_box_field, add_offset, copy_local, clear, fail_if, take, convert, store_kind_of_box
   public :: prepare, prepare_all, open_loop, close_loop, forget, is_prepared, set_prepared, prepared_count, &
             p_address, p_value, p_text, p_box, index_place, &
@@ -73,7 +73,8 @@ module fortran_values
   ! Procedures of fortrt, of library/memory.a2 and of program_start.a2
   integer :: n_assign, n_compare, n_find, n_trimmed, n_fail, n_allocate, n_free, n_read_byte, n_write_byte, &
              n_write_error_byte, n_stop, n_start, n_memory, n_take, n_mark, n_release, n_system, n_gather, n_scatter, &
-             n_is_same, n_keep_text, n_refit, n_make, n_make_result, n_finish, n_end_text
+             n_is_same, n_keep_text, n_refit, n_make, n_make_result, n_finish, n_end_text, &
+             n_count, n_bound, n_bounds
   integer :: w_get_byte, w_put_byte, w_put_error_byte, w_take_memory, w_give_memory, w_copy_memory, w_system_call, w_box, w_dim
   integer :: w_get_state, w_set_state, n_get_state, n_set_state
 
@@ -177,6 +178,9 @@ contains
     call enter_text(spelling, 'fortrt_boxes.keep_text', n_keep_text)
     call enter_text(spelling, 'fortrt_boxes.refit', n_refit)
     call enter_text(spelling, 'fortrt_boxes.make', n_make)
+    call enter_text(spelling, 'fortrt_boxes.count_elements', n_count)
+    call enter_text(spelling, 'fortrt_boxes.bound', n_bound)
+    call enter_text(spelling, 'fortrt_boxes.bounds', n_bounds)
     call enter_text(spelling, 'fortrt_boxes.make_result', n_make_result)
     call enter_text(spelling, 'fortrt_transfer.finish_program', n_finish)
     call enter_text(spelling, 'fortrt_stop.end_text', n_end_text)
@@ -285,6 +289,11 @@ contains
       call reserve_local(bytes_of(node(n)%type), 8, place)
       call write_complex(n, ir_type(node(n)%type), place)
       call set_prepared(n, p_value, place)
+    else if (types(node(n)%type)%is_class .and. .not. is_designator(n)) then
+      call open_address(place)
+      call write_box(n, .true.)
+      call add_plain(o_store, t_u64)
+      call set_prepared(n, p_box, place)
     else
       call open_address(place)
       call write_derived(n)
@@ -1088,7 +1097,7 @@ contains
 
   ! ------ Boxes
 
-  subroutine write_element_bytes(n)                  ! i64
+  recursive subroutine write_element_bytes(n)            ! i64
     integer, intent(in) :: n
     integer(int64) :: bytes
     integer :: s
@@ -1113,38 +1122,84 @@ contains
 
   recursive subroutine write_source_box(n)           ! the box from which an element or part of a class array comes
     integer, intent(in) :: n
+    integer(int64) :: box
+    if (is_prepared(n)) then
+      if (prepared_kind(n) == p_box) then
+        call load_local(prepared_place(n), t_u64)
+        return
+      end if
+    end if
     if (has_box(n)) then
       call write_box_address(n)
-    else if (node(n)%kind == e_element .or. node(n)%kind == e_part .or. node(n)%kind == e_images) then
+    else if (node(n)%kind == e_element .or. node(n)%kind == e_part .or. node(n)%kind == e_images .or. &
+             node(n)%kind == e_parentheses) then
       call write_source_box(node(n)%child)
+    else if (node(n)%kind == e_intrinsic) then       ! the elements are those of the first argument
+      call write_source_box(first_argument(n))
+    else if (node(n)%kind == e_call .and. node(n)%rank == 0) then
+      call reserve_local(box_bytes(0, .true.), 8, box)
+      call write_call(n, box)
+      call add(o_local, t_none, 0, box)
     else
       call reject(node(n)%token, 'class not supported here')
     end if
   end subroutine write_source_box
 
-  subroutine write_table(n)                          ! the address of the table of the type
+  recursive subroutine write_table(n)                ! the address of the table of the type
     integer, intent(in) :: n
     integer :: name, rank, a
-    if (types(node(n)%type)%is_class) then
-      a = n
-      do while (.not. has_box(a) .and. (node(a)%kind == e_element .or. node(a)%kind == e_part .or. node(a)%kind == e_images))
-        a = node(a)%child
-      end do
-      if (is_prepared(n) .and. prepared_kind(n) == p_box) then
-        call load_local(prepared_place(n), t_u64)
-        call load_box_field(dimension_place(node(n)%rank + 1, 0), t_u64)
-        return
-      end if
-      if (.not. has_box(a)) call reject(node(n)%token, 'class not supported here')
-      rank = node(a)%rank
-      if (node(a)%kind == e_name) rank = symbol(node(a)%symbol)%rank
-      call write_box_address(a)
-      call load_box_field(dimension_place(rank + 1, 0), t_u64)
-    else
+    if (.not. types(node(n)%type)%is_class) then
       call request_type(r_table, node(n)%type, name)
       call add(o_address, t_none, name, 0_int64)
+      return
+    end if
+    a = n
+    do
+      if (is_prepared(a)) then
+        if (prepared_kind(a) == p_box) then
+          call load_local(prepared_place(a), t_u64)
+          call load_box_field(dimension_place(node(a)%rank + 1, 0), t_u64)
+          return
+        end if
+      end if
+      if (has_box(a)) exit
+      select case (node(a)%kind)
+      case (e_element, e_part, e_images, e_parentheses)
+        a = node(a)%child
+      case (e_intrinsic)
+        a = first_argument(a)
+        if (.not. types(node(a)%type)%is_class) then
+          call write_table(a)
+          return
+        end if
+      case (e_call)
+        if (node(a)%rank > 0) call reject(node(n)%token, 'class not supported here')
+        call write_source_box(a)
+        call load_box_field(dimension_place(1, 0), t_u64)
+        return
+      case default
+        call reject(node(n)%token, 'class not supported here')
+      end select
+    end do
+    rank = node(a)%rank
+    if (node(a)%kind == e_name) rank = symbol(node(a)%symbol)%rank
+    call write_box_address(a)
+    if (rank < 0) then
+      call write_box_address(a)
+      call add_box_end()
+      call add_plain(o_load, t_u64)
+    else
+      call load_box_field(dimension_place(rank + 1, 0), t_u64)
     end if
   end subroutine write_table
+
+  subroutine add_box_end()                           ! to the address of a box below its address: the bytes for its rank, that it knows
+    call load_box_field(d_rank, t_i32)
+    call add_number(o_multiply, t_i32, int(box_bytes(1, .false.) - box_bytes(0, .false.), int64))
+    call add_number(o_add, t_i32, int(box_bytes(0, .false.), int64))
+    call convert(t_i32, t_u64)
+    call add_plain(o_add, t_u64)
+  end subroutine add_box_end
 
   ! Tables and procedures of a type have names that tell the type. They are written at the end
   subroutine request_type(kind, type, name)
@@ -1232,8 +1287,23 @@ contains
         return
       end if
     end if
-    call reserve_local(box_bytes(node(n)%rank, .true.), 8, box)
-    call write_new_box(n, box, as_class)
+    if (node(n)%rank < 0) then                       ! an array whose rank only its box knows
+      call reserve_local(box_bytes(15, .true.), 8, box)
+      call add(o_local, t_none, 0, box)
+      call write_box_address(n)
+      call add(o_constant, t_u64, 0, 0_int64)
+      call write_box_address(n)
+      call add_box_end()
+      call add_plain(o_copy_memory, t_none)
+      call add(o_local, t_none, 0, box)
+      call add(o_local, t_none, 0, box)
+      call add_box_end()
+      call write_table(n)
+      call add_plain(o_store, t_u64)
+    else
+      call reserve_local(box_bytes(node(n)%rank, .true.), 8, box)
+      call write_new_box(n, box, as_class)
+    end if
     call add(o_local, t_none, 0, box)
   end subroutine write_box
 
@@ -1586,6 +1656,11 @@ contains
       call write_call(n, box)
     case (e_intrinsic)
       call write_array_intrinsic(n, box)
+      if (types(node(n)%type)%is_class) then         ! elements of the first argument
+        call open_field(box, dimension_place(node(n)%rank + 1, 0))
+        call write_table(first_argument(n))
+        call add_plain(o_store, t_u64)
+      end if
     case (e_name)                                    ! constant from the language
       call write_kinds(n, box)
     case (e_choice)
@@ -4214,7 +4289,11 @@ contains
       call write_one_bound(a, dim, i_size)
       return
     end if
-    if (node(a)%rank < 0) call reject(node(a)%token, 'the rank is not known here')
+    if (node(a)%rank < 0) then
+      call write_box_address(a)
+      call add(o_call, t_i64, n_count, 1_int64)
+      return
+    end if
     call open_bounds(a, box)
     do k = 1, node(a)%rank
       call write_bound(a, box, k, i_size)
@@ -4227,7 +4306,14 @@ contains
     integer(int64) :: box, value
     integer :: k
     logical :: is_known
-    if (dim == 0 .or. node(a)%rank < 0) call reject(node(a)%token, 'not supported here')
+    if (dim == 0) call reject(node(a)%token, 'not supported here')
+    if (node(a)%rank < 0) then
+      call write_bound_rule(a, rule)
+      call write_as(dim, t_i32)
+      call write_box_address(a)
+      call add(o_call, t_i64, n_bound, 3_int64)
+      return
+    end if
     call open_bounds(a, box)
     call find_value(dim, value, is_known)
     if (is_known) then
@@ -4359,15 +4445,35 @@ contains
     end do
   end subroutine write_image_index
 
+  subroutine write_bound_rule(a, rule)               ! as fortrt_boxes numbers them. a: an array of unknown rank
+    integer, intent(in) :: a, rule
+    integer(int64) :: number
+    logical :: has_own
+    has_own = symbol(node(a)%symbol)%is_allocatable .or. symbol(node(a)%symbol)%is_pointer
+    number = 0
+    if (rule == i_lbound) number = 3                 ! all are 1
+    if (rule == i_lbound .and. has_own) number = 1
+    if (rule == i_ubound .and. has_own) number = 2
+    call add(o_constant, t_i32, 0, number)
+  end subroutine write_bound_rule
+
   recursive subroutine write_all_bounds(n, a, box)   ! shape, lbound and ubound of an array
     integer, intent(in) :: n, a
     integer(int64), intent(in) :: box
     integer(int64) :: extent, own
     integer :: type, rule, k
-    if (node(a)%rank < 0) call reject(node(a)%token, 'the rank is not known here')
     type = ir_type(node(n)%type)
     rule = intrinsic(node(n)%symbol)%rule
     if (rule == i_shape) rule = i_size
+    if (node(a)%rank < 0) then
+      call add(o_constant, t_i32, 0, int(type_bytes(type), int64))
+      call write_bound_rule(a, rule)
+      call write_box_address(a)
+      call add(o_local, t_none, 0, box)
+      call add(o_call, t_none, n_bounds, 4_int64)
+      uses_temporary = .true.
+      return
+    end if
     call reserve_local(8_int64, 8, extent)
     call set_local(extent, t_i64, int(node(a)%rank, int64))
     call store_field(box, d_length, int(type_bytes(type), int64))
@@ -5474,60 +5580,108 @@ contains
   recursive subroutine store_class(to, s, b)         ! the value brings its type
     integer(int64), intent(in) :: to
     integer, intent(in) :: s, b
-    integer(int64) :: source, memory, table
-    integer :: rank
+    integer(int64) :: source, memory, table, new, box, lower, extent, bounds
+    integer :: rank, k
     rank = symbol(s)%rank
-    if (rank > 0) call reject(node(b)%token, 'assignment to an array of a class not supported here')
+    if (node(b)%rank /= rank) call reject(node(b)%token, 'one value for an array of a class not supported here')
+    call reserve_local(8_int64*max(rank, 1), 8, lower)
+    call reserve_local(8_int64*max(rank, 1), 8, extent)
+    if (rank > 0) call open_bounds(b, bounds)
+    do k = 1, rank
+      call add(o_local, t_none, 0, lower + 8*(k - 1))
+      call write_bound(b, bounds, k, i_lbound)
+      call add_plain(o_store, t_i64)
+    end do
     call open_address(source)
     call write_box(b, .true.)
     call add_plain(o_store, t_u64)
-    call open_address(memory)
+    do k = 1, rank
+      call add(o_local, t_none, 0, extent + 8*(k - 1))
+      call load_local(source, t_u64)
+      call load_box_field(dimension_place(k, d_extent), t_i64)
+      call add_plain(o_store, t_i64)
+    end do
+    call reserve_local(box_bytes(rank, .true.), 8, box)
+    call open_address(new)
+    call add(o_local, t_none, 0, box)
+    call add_plain(o_store, t_u64)
+    call add(o_local, t_none, 0, extent)
+    call add(o_local, t_none, 0, lower)
+    call add(o_constant, t_i32, 0, int(rank, int64))
     call load_local(source, t_u64)
     call load_box_field(d_length, t_i64)
-    call add(o_call, t_i64, n_allocate, 1_int64)
-    call add_plain(o_store, t_i64)
+    call add(o_local, t_none, 0, box)
+    call add(o_call, t_none, n_make, 5_int64)
     call open_address(table)
     call load_local(source, t_u64)
-    call load_box_field(dimension_place(1, 0), t_u64)
+    call load_box_field(dimension_place(rank + 1, 0), t_u64)
     call add_plain(o_store, t_u64)
-    call copy_class(memory, source, table)
+    call copy_local(box + dimension_place(rank + 1, 0), table, t_u64)
+    call open_address(memory)
+    call load_local(box + d_address, t_u64)
+    call add_plain(o_store, t_u64)
+    call copy_class(memory, source, table, rank)
     call free_box(to, symbol(s)%type, rank)
     call load_local(to, t_u64)
-    call load_local(memory, t_u64)
-    call add_plain(o_store, t_u64)
-    call load_local(to, t_u64)
-    call add_offset(int(d_length, int64))
-    call load_local(source, t_u64)
-    call load_box_field(d_length, t_i64)
-    call add_plain(o_store, t_i64)
-    call load_local(to, t_u64)
-    call add_offset(int(dimension_place(1, 0), int64))
-    call load_local(table, t_u64)
-    call add_plain(o_store, t_u64)
+    call add(o_local, t_none, 0, box)
+    call add(o_constant, t_u64, 0, box_bytes(rank, .true.))
+    call add_plain(o_copy_memory, t_none)
   end subroutine store_class
 
-  ! One object of any type. The places have: address of the new one, address of the box of the old one, address of its table
-  subroutine copy_class(memory, source, table)
+  ! All objects behind a box, whatever their type. The places have: address of the first new one, address of the box of the old
+  ! ones, address of their table
+  subroutine copy_class(memory, source, table, rank)
     integer(int64), intent(in) :: memory, source, table
+    integer, intent(in) :: rank
+    type(nest_record) :: nest
+    integer(int64) :: from, cursor
+    integer :: k
+    nest%rank = rank
+    nest%outer_index = index_place
+    call reserve_local(8_int64*max(rank, 1), 8, nest%extent)
+    call reserve_local(8_int64*max(rank, 1), 8, nest%index)
+    do k = 1, rank
+      call add(o_local, t_none, 0, nest%extent + 8*(k - 1))
+      call load_local(source, t_u64)
+      call load_box_field(dimension_place(k, d_extent), t_i64)
+      call add_plain(o_store, t_i64)
+    end do
+    call open_address(cursor)
+    call load_local(memory, t_u64)
+    call add_plain(o_store, t_u64)
+    call open_loops(nest)
+    call open_address(from)
+    call write_box_element(source, rank)
+    call add_plain(o_store, t_u64)
+    call copy_class_object(cursor, from, source, table)
+    call close_nest(nest)
+  end subroutine copy_class
+
+  subroutine copy_class_object(cursor, from, source, table)      ! moves the cursor behind the new object
+    integer(int64), intent(in) :: cursor, from, source, table
     call load_local(table, t_u64)
     call load_box_field(table_copy, t_u64)
     call add_number(o_not_equal, t_u64, 0_int64)
     call open_block(o_if)
-    call load_local(memory, t_u64)
-    call load_local(source, t_u64)
-    call load_box_field(d_address, t_u64)
+    call load_local(cursor, t_u64)
+    call load_local(from, t_u64)
     call load_local(table, t_u64)
     call load_box_field(table_copy, t_u64)
     call add(o_call_address, t_none, 0, 2_int64)
     call add_plain(o_else, t_none)
-    call load_local(memory, t_u64)
-    call load_local(source, t_u64)
-    call load_box_field(d_address, t_u64)
+    call load_local(cursor, t_u64)
+    call load_local(from, t_u64)
     call load_local(source, t_u64)
     call load_box_field(d_length, t_u64)
     call add_plain(o_copy_memory, t_none)
     call close_block()
-  end subroutine copy_class
+    call add(o_local, t_none, 0, cursor)
+    call load_local(cursor, t_u64)
+    call load_local(source, t_u64)
+    call load_box_field(d_length, t_u64)
+    call add_plain(o_add, t_u64)
+    call add_plain(o_store, t_u64)
+  end subroutine copy_class_object
 
   ! p => value: the box of the value as that of the pointer
   recursive subroutine store_pointer(to, value, rank, is_class)
