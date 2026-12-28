@@ -53,6 +53,11 @@ jump no_free_block
 push t3
 call get_memory
 drop 8
+set t1 0
+jump_less t0 t1 no_memory
+return
+:no_memory
+set t0 0
 return
 
 :free_memory                            ! address, bytes

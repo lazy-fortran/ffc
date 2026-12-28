@@ -1388,6 +1388,7 @@ contains
   recursive subroutine put_value(place, type, n, is_complete)
     integer, intent(in) :: place, type, n
     logical, intent(inout) :: is_complete
+    integer :: k
     integer(int64) :: value
     type(wide_number) :: x
     integer(int64) :: high
@@ -1420,6 +1421,11 @@ contains
       if (.not. is_known .and. types(type)%kind == 16 .and. node(n)%kind == e_literal) then
         call read_digits(n, x)
         call integer_of_number(x, high, value)
+        k = token(node(n)%token)%place + token(node(n)%token)%length - 1
+        if (high == 9223372036854775807_int64 .and. value == -1 .and. source_text%c(k) == '8') then         ! 2**127, for its negative value
+          high = -9223372036854775807_int64 - 1
+          value = 0
+        end if
         is_known = .true.
       end if
       if (.not. is_known) call reject(node(n)%token, 'has to be constant')
