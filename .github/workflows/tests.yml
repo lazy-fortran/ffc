@@ -11,6 +11,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    container: gcc:16                    # results are compared with this gfortran. Version 14 prints undefined values in some
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -19,9 +20,6 @@ jobs:
         with: {repository: lazy-fortran/fortfront, path: lazy-fortran/fortfront}
       - uses: actions/checkout@v4
         with: {repository: lazy-fortran/fortrt, path: lazy-fortran/fortrt}
-      - name: gfortran 14 as gfortran
-        run: |
-          mkdir -p "$HOME/bin" && ln -s "$(command -v gfortran-14)" "$HOME/bin/gfortran" && echo "$HOME/bin" >> "$GITHUB_PATH"
       - uses: fortran-lang/setup-fpm@v7
         with: {github-token: "${{ github.token }}"}
       - uses: actions/setup-node@v4        # exceptions of WebAssembly 3.0

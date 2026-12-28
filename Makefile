@@ -102,6 +102,8 @@ $(H)/ffc: src/driver/ffc.sh $(wildcard src/*_c.a2) $(wildcard src/fortran/librar
 	ln -sf ../ffc $(H)/bin/ffc
 	for name in gfortran cc gcc c++ g++; do ln -sf ../ffc $(H)/bin/$$name; done
 
+$(CHAIN)/a2 $(CHAIN)/starter: | fortos ;
+
 # FortOS with its Linux layer as a module, for the tests. It knows itself what is outdated.
 fortos: | $(FORTOS)/Makefile
 	+$(MAKE) -C $(FORTOS) all build/x86_64/webassembly/linux
