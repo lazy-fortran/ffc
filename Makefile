@@ -82,8 +82,9 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 H := build/ffc
 FAST_FLAGS := -O2
 DRIVER := $(addprefix src/driver/,driver_files.f90 driver_objects.f90 driver_sources.f90 ffc.f90)
-# fortcheck finds what -Wall warns about. It needs fpm, and without it there are no warnings
-command: $(addprefix $(H)/,driver fortran_to_a2 describe_file object_file library.x86_64 ffc $(if $(shell command -v fpm),fortcheck))
+# fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
+command: $(addprefix $(H)/,driver fortran_to_a2 describe_file object_file library.x86_64 ffc)
+	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)
 FORTCHECK_COMMIT := 3c7707a2a596604fa13eef63f9bc13d92b9de360
 build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml:
 	$(call fetch,fortcheck,$(FORTCHECK_COMMIT))

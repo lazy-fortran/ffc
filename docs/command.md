@@ -32,7 +32,7 @@ give first:
 main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
 ```
 
-`make command` builds fortcheck if `fpm` is there. Otherwise ffc takes it from `PATH`, and without it there are no warnings.
+`make command` builds fortcheck if `fpm` 0.14 is there. Otherwise ffc takes it from `PATH`, and without it there are no warnings.
 
 ## Differences from gfortran
 
