@@ -210,7 +210,7 @@ def operations():
             a = abs(some(type_))
             p.value(type_, a)
             p.code.append(f"square_root {type_}")
-            p.check(type_, single(a ** 0.5) if type_ == "f32" else a ** 0.5)
+            p.check(type_, single(math.sqrt(a)) if type_ == "f32" else math.sqrt(a))
             done(f"square_root {type_} {a}")
     return p.text(), what
 

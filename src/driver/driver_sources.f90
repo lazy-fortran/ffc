@@ -1,5 +1,5 @@
-! From a file on disk to the text that the compiler reads: preprocessed, with its include files, and with the first line that names its
-! form. Lines that say where a text comes from (# 12 "file") keep the places for messages.
+! From a file on disk to the text that the compiler reads: preprocessed, with its include files, and with the first line that names
+! its form. Lines that say where a text comes from (# 12 "file") keep the places for messages.
 module driver_sources
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, quoted, run, stop_with, &
                           next_line, number_text, lower

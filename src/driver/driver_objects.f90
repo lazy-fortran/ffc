@@ -1,5 +1,5 @@
-! The object files of ffc. They are ELF files for x86-64, so that ar, make and the linker of C take them, and carry the source in the
-! section .fortran, because the whole program is translated at once when it is linked.
+! The object files of ffc. They are ELF files for x86-64, so that ar, make and the linker of C take them, and carry the source in
+! the section .fortran, because the whole program is translated at once when it is linked.
 module driver_objects
   use, intrinsic :: iso_fortran_env, only: int64
   use driver_files, only: text, append, read_file, file_exists, folder_of
