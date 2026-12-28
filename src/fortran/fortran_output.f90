@@ -14,7 +14,7 @@ module fortran_output
   use array_sizes, only: part, count_elements
   use expression_types, only: fit_text
   use references, only: is_procedure_value
-  use statements_meaning, only: child_of_kind
+  use tree, only: child_of_kind
   use rule_numbers, only: r_main_program, r_execution_part, r_module_subprogram_part, r_internal_subprogram_part, &
                           r_function_subprogram, r_subroutine_subprogram, r_separate_module_subprogram, r_block, &
                           r_if_stmt, r_if_construct, r_if_then_stmt, r_else_if_stmt, r_else_stmt, r_end_if_stmt, &
