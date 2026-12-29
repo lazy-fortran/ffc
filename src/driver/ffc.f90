@@ -248,6 +248,10 @@ contains
         call add_kinds('kind'//a(8:8)//'('//a(15:)//')')
       case ('-fno-range-check')
         call add_kinds('overflow(wrap)')
+      case ('-fno-realloc-lhs')
+        call add_kinds('shapes(kept)')
+      case ('-fbounds-check')
+        call add_checks('bounds')
       case ('-finteger-4-integer-8')
         call stop_with('the option '//a//' would change the kinds of numbers, which ffc cannot do')
       case ('-shared')
@@ -292,7 +296,9 @@ contains
             if (index(value, 'cpp-input') > 0) options%is_preprocessed = .true.
           end select
         case default
-          if (index(a, '-Wl,') == 1) then
+          if (index(a, '-fcheck=') == 1) then
+            call add_checks(a(9:))
+          else if (index(a, '-Wl,') == 1) then
             call append(for_linker, a)
           else if (index(a, '-ffixed-line-length-') == 1) then
             read (a(21:), *, iostat=status) options%width
@@ -318,6 +324,19 @@ contains
     if (.not. allocated(options%kinds)) options%kinds = ''
     options%kinds = options%kinds//' '//kinds
   end subroutine add_kinds
+
+  ! bounds,do or all. The program looks for memory that it does not get in any case. bits and array-temps are ignored
+  subroutine add_checks(list)
+    character(len=*), intent(in) :: list
+    character(len=9), parameter :: names(4) = [character(len=9) :: 'bounds', 'do', 'pointer', 'recursion']
+    integer :: i
+    do i = 1, size(names)
+      if (index(','//list//',', ',no-'//trim(names(i))//',') > 0) cycle
+      if (names(i) == 'recursion' .and. (has(arguments, '-fopenmp') .or. has(arguments, '-frecursive'))) cycle
+      if (index(','//list//',', ',all,') > 0 .or. index(','//list//',', ','//trim(names(i))//',') > 0) &
+        call add_kinds('checks('//trim(names(i))//')')
+    end do
+  end subroutine add_checks
 
   subroutine show_preprocessed()
     character(len=:), allocatable :: content

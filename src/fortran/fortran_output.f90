@@ -4,7 +4,10 @@ module fortran_output
   use fortran_tokens, only: spelling, token, statement, statement_of, k_integer
   use names, only: enter_text
   use expressions, only: is_symbol
-  use messages, only: reject, is_linked, is_extended
+  use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion
+  use run_time_checks, only: is_own, open_report, add_report, add_name, stop_without_numbers
+  use fortran_values, only: check_lengths, check_shapes
+  use ir, only: type_bytes
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, &
                           e_parentheses, e_member, e_call, e_images, e_constructor, new_node, e_alternate
@@ -146,6 +149,8 @@ module fortran_output
   end type forall_record
 
   integer :: first_entry, entry_label                ! where the procedure begins, 0: at its beginning
+
+  integer, allocatable :: running(:)                 ! by procedure: data that are 1 while it runs, 0: none
 
 contains
 
@@ -520,10 +525,38 @@ contains
     end do
   end subroutine share_results
 
+  subroutine begin_run(s, n)                         ! of a procedure that is not recursive
+    integer, intent(in) :: s, n
+    integer :: i
+    if (.not. allocated(running)) then
+      allocate (running(symbols_used))
+      do i = 1, symbols_used
+        running(i) = 0
+      end do
+    end if
+    if (running(s) == 0) then
+      call new_name(running(s))
+      call open_image()
+      call write_image(running(s), 4_int64, 4)
+    end if
+    call add(o_address, t_none, running(s), 0_int64)
+    call add_plain(o_load, t_i32)
+    call open_block(o_if)
+    call open_report(node(n)%token)
+    call add_report('Recursive call to nonrecursive procedure ''')
+    call add_name(symbol(s)%name)
+    call add_report('''')
+    call stop_without_numbers()
+    call close_block()
+    call add(o_address, t_none, running(s), 0_int64)
+    call add(o_constant, t_i32, 0, 1_int64)
+    call add_plain(o_store, t_i32)
+  end subroutine begin_run
+
   subroutine write_procedure(n, name, program, entry_node)       ! program: 0 if this is not the main one. entry_node: 0 for the
     integer, intent(in) :: n, name, program, entry_node          ! procedure itself
     integer :: s, base, child, form
-    logical :: has_inner
+    logical :: has_inner, is_checked
     base = node(n)%symbol
     s = base
     if (entry_node > 0) s = node(entry_node)%symbol
@@ -569,6 +602,9 @@ contains
     if (program == 0) call open_arguments(s)
     call open_variables(symbol(base)%inner)
     if (entry_results > 0) call share_results(base, s)
+    is_checked = checks_recursion .and. program == 0
+    if (is_checked) is_checked = is_own(node(n)%token) .and. .not. symbol(base)%is_recursive
+    if (is_checked) call begin_run(base, n)
     call open_block(o_block)
     if (entry_node > 0) call add(o_jump, t_none, entry_label, 0_int64)
     child = node(n)%child
@@ -579,6 +615,11 @@ contains
     end do
     call write_label(node(n)%last)
     call close_block()
+    if (is_checked) then
+      call add(o_address, t_none, running(base), 0_int64)
+      call add(o_constant, t_i32, 0, 0_int64)
+      call add_plain(o_store, t_i32)
+    end if
     call free_variables(symbol(base)%inner)
     if (program > 0 .and. has_transfer) call add(o_call, t_none, n_finish, 0_int64)
     if (form /= f_none) then
@@ -1428,7 +1469,15 @@ contains
     end if
     call prepare_changed(first, head == 0)
     call prepare_all(first)
-    call open_nest(rank_from, node(rank_from)%rank, nest)
+    call open_extents(rank_from, node(rank_from)%rank, nest)
+    a = first
+    do while (a > 0 .and. checks_bounds)
+      value = a
+      if (node(a)%kind == e_named) value = node(a)%child
+      if (.not. may_be_empty(value, 0)) call check_shapes(value, 0, nest)
+      a = node(a)%next
+    end do
+    call open_loops(nest)
     call write_call_of(n, s, head, first, -1_int64)
     call close_nest(nest)
     call forget(before)
@@ -1647,6 +1696,22 @@ contains
 
   ! ------ Pointers
 
+  subroutine check_target(pointer, to)               ! has the length of the pointer. to: place of the address of its box
+    integer, intent(in) :: pointer
+    integer(int64), intent(in) :: to
+    integer(int64) :: wanted, found
+    if (types(node(pointer)%type)%length < 0) return
+    if (.not. is_own(node(pointer)%token)) return
+    call open_address(wanted)
+    call add(o_constant, t_i64, 0, types(node(pointer)%type)%length + 0_int64)
+    call add_plain(o_store, t_i64)
+    call open_address(found)
+    call load_local(to, t_u64)
+    call load_box_field(d_length, t_i64)
+    call add_plain(o_store, t_i64)
+    call check_lengths(wanted, found, node(pointer)%token, 'Unequal character lengths (', ') in pointer assignment')
+  end subroutine check_target
+
   recursive subroutine write_pointer_assignment(a, b)
     integer, intent(in) :: a, b
     integer(int64) :: to, stride
@@ -1673,6 +1738,7 @@ contains
     is_class = types(node(pointer)%type)%is_class .or. types(node(pointer)%type)%base == b_any
     if (bound == 0) then
       call store_pointer(to, b, node(pointer)%rank, is_class)
+      if (checks_bounds .and. types(node(pointer)%type)%base == b_character .and. .not. is_null(b)) call check_target(pointer, to)
       if (is_null(b)) call store_declared_type(to, node(pointer)%type, node(pointer)%rank)
       return
     end if
@@ -2162,7 +2228,7 @@ contains
     integer, intent(in) :: first
     integer :: control, variable, type, outer, number
     integer(int64) :: step, rest, change, begin
-    logical :: is_known
+    logical :: is_known, checks_variable
     type(statement_record) :: around
     outer = depth
     control = child_of_kind(first, r_loop_control)
@@ -2189,6 +2255,8 @@ contains
       end if
       if (part(control, 4) > 0 .and. number == t_i64) call find_value(part(control, 4), step, is_known)
       if (is_known .and. step == 0) call reject(node(part(control, 4))%token, 'the step is 0')
+      checks_variable = checks_loops
+      if (checks_variable) checks_variable = is_own(node(variable)%token)
       if (.not. is_known) then
         call open_address(change)
         if (part(control, 4) > 0) then
@@ -2198,6 +2266,7 @@ contains
           call convert(t_i64, number)
         end if
         call add_plain(o_store, number)
+        if (checks_variable .and. number == t_i64) call check_step(variable, change)
       end if
       call open_value(begin, type)
       call write_as(part(control, 2), type)
@@ -2225,6 +2294,7 @@ contains
       call write_address(variable)
       call load_local(begin, type)
       call add_plain(o_store, type)
+      if (checks_variable .and. is_known .and. abs(step) == 1) call check_last_value(variable, type, begin, rest, step)
       call close_inside(around)
       call open_counted_loop(rest)
     else
@@ -2240,6 +2310,13 @@ contains
     end if
     call write_loop_body(first, outer + 1)
     if (variable > 0) then
+      if (checks_variable) then
+        call write_address(variable)
+        call add_plain(o_load, type)
+        call load_local(begin, type)
+        call add_plain(o_not_equal, type)
+        call report_if('Loop variable has been modified', variable)
+      end if
       call write_address(variable)
       call write_address(variable)
       call add_plain(o_load, type)
@@ -2251,6 +2328,12 @@ contains
         call add_plain(o_add, type)
       end if
       call add_plain(o_store, type)
+      if (checks_variable) then
+        call add(o_local, t_none, 0, begin)
+        call write_address(variable)
+        call add_plain(o_load, type)
+        call add_plain(o_store, type)
+      end if
       call close_counted_loop(rest)
     else
       call branch(outer + 2, .false.)
@@ -2258,6 +2341,44 @@ contains
       call close_block()
     end if
   end subroutine write_loop
+
+  subroutine check_step(variable, change)
+    integer, intent(in) :: variable
+    integer(int64), intent(in) :: change
+    call load_local(change, t_i64)
+    call add_number(o_equal, t_i64, 0_int64)
+    call report_if('DO step value is zero', variable)
+  end subroutine check_step
+
+  subroutine check_last_value(variable, type, begin, rest, step)           ! behind the largest integer there is no other
+    integer, intent(in) :: variable, type
+    integer(int64), intent(in) :: begin, rest, step
+    integer(int64) :: largest
+    largest = ishft(-1_int64, -1)
+    if (type_bytes(type) < 8) largest = ishft(1_int64, int(8*type_bytes(type)) - 1) - 1
+    call load_local(begin, type)
+    call convert(type, t_i64)
+    call load_local(rest, t_i64)
+    call add_number(o_subtract, t_i64, 1_int64)
+    if (step > 0) call add_plain(o_add, t_i64)
+    if (step < 0) call add_plain(o_subtract, t_i64)
+    if (step > 0) call add_number(o_equal, t_i64, largest)
+    if (step < 0) call add_number(o_equal, t_i64, -1 - largest)
+    call load_local(rest, t_i64)
+    call add_number(o_greater, t_i64, 0_int64)
+    call add_plain(o_and, t_i32)
+    call report_if('Loop iterates infinitely', variable)
+  end subroutine check_last_value
+
+  subroutine report_if(message, n)                   ! if the value on the stack is 1
+    character(len=*), intent(in) :: message
+    integer, intent(in) :: n                         ! a node in the statement
+    call open_block(o_if)
+    call open_report(node(n)%token)
+    call add_report(message)
+    call stop_without_numbers()
+    call close_block()
+  end subroutine report_if
 
   ! i64, of a loop over integers with 8 bytes and a step that only the run knows. rest: the last value less the first one,
   ! that has the wrong sign if it needs 64 bits
