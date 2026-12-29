@@ -70,7 +70,8 @@ module fortran_values
                                 find_procedure, needs_adapter, &
                                 is_null, name_of_text, is_internal, &
                                 passing_of, &
-                            find_plain_real, result_form, parameter_count, d_address, d_length, d_version, d_rank, &
+                            find_plain_real, find_real, widen, &
+                            result_form, parameter_count, d_address, d_length, d_version, d_rank, &
                             d_lower, d_extent, &
                             d_stride, object, h_none, h_data, h_local, h_value, h_parameter, h_indirect, f_none, &
                             f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure, closure_bytes, &
@@ -801,9 +802,39 @@ contains
       return
     end if
     if (.not. is_value_type(node(n)%type)) call reject(node(n)%token, 'type not supported here')
+    if (type == t_f64 .and. ir_type(node(n)%type) == t_f32) then
+      call find_real_number(n, 4, value, is_known)
+      if (is_known) then
+        call widen(value, place)
+        call add(o_constant, t_f64, 0, place)
+        return
+      end if
+    end if
     call write_value(n)
     call convert(ir_type(node(n)%type), type)
   end subroutine write_as
+
+  subroutine find_real_number(n, kind, bits, is_known)         ! of 0.5, -0.5 and the name of a constant
+    integer, intent(in) :: n, kind
+    integer(int64), intent(out) :: bits
+    logical, intent(out) :: is_known
+    integer :: value
+    bits = 0
+    is_known = .false.
+    if (node(n)%rank /= 0 .or. is_prepared(n)) return
+    value = n
+    if (node(n)%kind == e_name) then
+      if (symbol(node(n)%symbol)%kind /= s_constant) return
+      if (symbol(node(n)%symbol)%rank /= 0) return
+      value = symbol(node(n)%symbol)%start
+      if (value == 0) return
+      if (types(node(value)%type)%base /= b_real) return
+      if (types(node(value)%type)%kind /= kind) return
+    end if
+    if (is_text_pattern(value)) return
+    call find_plain_real(value, is_known)
+    if (is_known) call find_real(value, kind, bits)
+  end subroutine find_real_number
 
   subroutine convert(from, to)
     integer, intent(in) :: from, to
@@ -826,7 +857,13 @@ contains
       call add_plain(o_load, type)
       return
     end if
-    if (node(n)%rank == 0 .and. .not. type_is_real(type)) then
+    if (type == t_f32 .or. type == t_f64) then
+      call find_real_number(n, type_bytes(type), value, is_known)
+      if (is_known) then
+        call add(o_constant, type, 0, value)
+        return
+      end if
+    else if (node(n)%rank == 0 .and. .not. type_is_real(type)) then
       call find_value(n, value, is_known)
       if (is_known) then
         call add(o_constant, type, 0, value)

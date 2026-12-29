@@ -48,7 +48,8 @@ module fortran_layout
                 needs_start_code, &
                 has_simple_start, has_given_length, write_start, &
                 write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, write_message, &
-            write_format, format_text, check_format_text, write_spelling, new_name, name_of_text, find_plain_real, &
+            write_format, format_text, check_format_text, write_spelling, new_name, name_of_text, find_plain_real, find_real, &
+            widen, &
             put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place, &
             cobound_place, alignment_of
@@ -1407,7 +1408,8 @@ contains
   subroutine widen(single, double)                   ! bits of a real number with 32 bits to those with 64
     integer(int64), intent(in) :: single
     integer(int64), intent(out) :: double
-    integer(int64) :: exponent, fraction
+    integer(int64) :: exponent, fraction, sign
+    sign = ishft(iand(ishft(single, -31), 1_int64), 63)
     exponent = iand(ishft(single, -23), 255_int64)
     fraction = iand(single, 8388607_int64)
     if (exponent == 0 .and. fraction /= 0) then
@@ -1418,11 +1420,11 @@ contains
       end do
       fraction = fraction - 8388608
     else if (exponent == 0) then
-      double = 0
+      double = sign
       return
     end if
     if (exponent == 255) exponent = 2047 - 896
-    double = ior(ishft(exponent + 896, 52), ishft(fraction, 29))
+    double = ior(sign, ior(ishft(exponent + 896, 52), ishft(fraction, 29)))
   end subroutine widen
 
   subroutine write_start(s, is_complete)             ! the data of a saved variable or constant
