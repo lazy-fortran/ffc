@@ -3943,7 +3943,7 @@ contains
 
   recursive subroutine write_derived(n)              ! the address of a value of a derived type
     integer, intent(in) :: n
-    integer :: slot(12)
+    integer :: slot(12), procedure_symbol
     integer(int64) :: place
     if (is_prepared(n) .or. is_designator(n)) then
       call write_address(n)
@@ -4001,6 +4001,15 @@ contains
         call add(o_call, t_i64, n_get_team, 1_int64)
         call add_plain(o_store, t_i64)
       else if (is_named(n, 'c_funloc')) then
+        if (.not. is_linked) then
+          procedure_symbol = node(slot(1))%symbol
+          if (node(slot(1))%kind /= e_name .or. procedure_symbol <= 0) &
+            call reject(node(slot(1))%token, 'native c_funloc requires a named procedure')
+          if (symbol(procedure_symbol)%kind == s_generic) procedure_symbol = symbol(procedure_symbol)%result
+          if (is_internal(procedure_symbol) .or. symbol(procedure_symbol)%is_procedure .or. &
+              symbol(procedure_symbol)%argument > 0) &
+            call reject(node(slot(1))%token, 'native c_funloc requires a procedure without a host context')
+        end if
         call add(o_local, t_none, 0, place)
         call write_closure(slot(1))
         if (is_linked) call add(o_call, t_u64, n_c_address, 1_int64)

@@ -1824,10 +1824,6 @@ contains
     integer, intent(in) :: address, pointer
     integer(int64) :: place, code
     integer :: p, name
-    if (.not. is_linked) call reject(node(pointer)%token, 'c_f_procpointer needs links(c)')
-    p = interface_or(node(pointer)%symbol)
-    if (.not. is_procedure_kind(p)) p = 0
-    call note_pointer(p, name)
     call open_address(code)
     call write_reference(address)
     call add_plain(o_load, t_u64)
@@ -1836,16 +1832,27 @@ contains
     call write_closure(pointer)
     call add_plain(o_store, t_u64)
     call load_local(place, t_u64)
-    call load_local(code, t_u64)
-    call add_number(o_not_equal, t_u64, 0_int64)
-    call add_plain(o_if, t_u64)
-    call add(o_procedure_address, t_none, name, 0_int64)
-    call add_plain(o_else, t_none)
-    call add(o_constant, t_u64, 0, 0_int64)
-    call add_plain(o_end, t_none)
+    if (is_linked) then
+      p = interface_or(node(pointer)%symbol)
+      if (.not. is_procedure_kind(p)) p = 0
+      call note_pointer(p, name)
+      call load_local(code, t_u64)
+      call add_number(o_not_equal, t_u64, 0_int64)
+      call add_plain(o_if, t_u64)
+      call add(o_procedure_address, t_none, name, 0_int64)
+      call add_plain(o_else, t_none)
+      call add(o_constant, t_u64, 0, 0_int64)
+      call add_plain(o_end, t_none)
+    else
+      call load_local(code, t_u64)
+    end if
     call add_plain(o_store, t_u64)
     call open_box_field(place, 8)
-    call load_local(code, t_u64)
+    if (is_linked) then
+      call load_local(code, t_u64)
+    else
+      call add(o_constant, t_u64, 0, 0_int64)
+    end if
     call add_plain(o_store, t_u64)
   end subroutine write_c_procedure_pointer
 
