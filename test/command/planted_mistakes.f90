@@ -117,5 +117,7 @@ program planted_mistakes
     y = matmul(reshape(y, [2, 2]), x)
   case (21)
     table(1:3, 1:k) => row(::2)
+  case (22)
+    print *, repeat(word, k - 5)
   end select
 end program planted_mistakes

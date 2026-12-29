@@ -4,9 +4,9 @@ module fortran_transfer
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token, k_integer, k_name, k_text
   use names, only: enter_text
-  use messages, only: reject, has_old_formats
+  use messages, only: reject, has_old_formats, has_unsigned_zeros
   use fortran_values, only: write_own_box
-  use tree, only: node, nodes, e_name, e_literal, e_implied_do
+  use tree, only: node, nodes, e_name, e_literal, e_implied_do, e_element
   use constant_values, only: is_control, get_character
   use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer
   use rule_numbers, only: r_input_item, r_output_item, r_io_unit, r_format, r_file_unit_number, r_inquire_stmt, &
@@ -20,12 +20,12 @@ module fortran_transfer
   use fortran_layout, only: bytes_of, ir_type, dimension_place, d_lower, d_extent, d_stride, d_length, box_bytes, &
                             write_format, write_spelling, object
   use defined_transfer, only: find_defined_transfer, name_defined_object, name_object_at, write_defined_call
-  use ir, only: o_copy_memory
+  use ir, only: o_copy_memory, o_subtract
   use fortran_values, only: has_vector, is_behind_vector, n_lock, n_unlock
   use fortran_values, only: write_as, write_text, write_box, write_reference, write_address, open_address, &
                             statement_record, open_statement, close_statement, open_implied_loop, close_implied_loop, &
                             prepare, open_nest, close_nest, nest_record, prepared_count, forget, convert, add_offset, &
-                            store_kind_of_box, make_constant_box
+                            store_kind_of_box, make_constant_box, write_home
   implicit none
   private
   public :: write_transfer_statement, open_transfer_output, transfer_label, transfer_status
@@ -34,7 +34,8 @@ module fortran_transfer
   integer, parameter :: o_read = 1, o_write = 2, o_open = 3, o_close = 4, o_inquire = 5, o_backspace = 6, o_endfile = 7, &
                         o_rewind = 8, o_flush = 9, o_wait = 10, o_length = 11
   integer, parameter :: s_unit = 1, s_format = 2, s_list = 3, s_handled = 7, s_recl = 18, s_newunit = 23, s_iomsg = 25, &
-                        s_iolength = 40, specifiers = 44, s_variable_format = 45, s_old_widths = 46
+                        s_iolength = 40, specifiers = 44, s_variable_format = 45, s_old_widths = 46, &
+                        s_unsigned_zeros = 47
   integer, parameter :: b_parent = 7                 ! in the description of a namelist
   integer :: word(specifiers), w_iostat, w_err, w_end, w_eor, w_nml
   integer :: this_operation
@@ -340,6 +341,7 @@ contains
     child = node(n)%child
     has_format = .true.
     if (has_old_formats .and. child /= 0) call set_constant(s_old_widths, 1)
+    if (has_unsigned_zeros) call set_constant(s_unsigned_zeros, 1)
     if (child == 0) then
       is_list = .true.
       call set_constant(s_list, 1)
@@ -369,6 +371,22 @@ contains
       call write_box(child, .false.)
       call add(o_call, t_none, n_set_format, 1_int64)
       return
+    end if
+    if (types(node(child)%type)%base == b_integer .and. node(child)%kind == e_element) then
+      if (node(node(child)%child)%kind == e_name) then               ! from this element to the end of the array
+        length = symbol(node(node(child)%child)%symbol)%elements*bytes_of(node(child)%type)
+        if (length > 0) then
+          call write_address(child)
+          call write_home(node(node(child)%child)%symbol)
+          call add_offset(length)
+          call write_address(child)
+          call add_plain(o_subtract, t_u64)
+          call convert(t_u64, t_i32)
+          call write_number(s_format)
+          call add(o_call, t_none, n_set_text, 3_int64)
+          return
+        end if
+      end if
     end if
     if (types(node(child)%type)%base == b_integer) then
       call write_assigned_format(child)
