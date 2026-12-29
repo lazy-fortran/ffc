@@ -24,7 +24,7 @@ All work is done on Linux x86-64 with fast local tests.
       bytes.
 - [x] Strings, `stop` and text of numbers in [fortrt](https://github.com/lazy-fortran/fortrt).
 - [ ] Memory in Fortran, in fortrt.
-- [ ] Tests in Fortran instead of Python.
+- [ ] Tests in Fortran instead of Python. Done for the kernel test on 2026-12-29, four drivers remain.
 
 Done when the files of the small compiler translate themselves twice with identical bytes, and the result equals
 the one that starts from gfortran, Flang and LFortran.
