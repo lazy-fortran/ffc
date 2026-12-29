@@ -16,7 +16,8 @@ module fortran_variables
   use c_calls, only: given
   use fortran_layout, only: find_unset
   use fortran_layout, only: has_allocatable, has_final, takes_addresses, bytes_of, variable_bytes, passing_of, &
-                          needs_free, has_start, storage, group, group_limit, box_bytes, dimension_place, is_text, &
+                          needs_free, has_start, has_given_start, &
+                          storage, group, group_limit, box_bytes, dimension_place, is_text, &
                           closure_bytes, d_address, d_length, object, h_none, h_local, h_parameter, h_indirect, &
                           f_value, f_box, f_text, f_raw, f_raw_text, f_closure
   use fortran_values, only: statement_record, open_statement, close_statement, this_unit, write_as, &
@@ -320,7 +321,7 @@ contains
     integer(int64) :: address
     logical :: is_class
     is_class = types(symbol(d)%type)%is_class .and. symbol(d)%rank >= 0
-    if (.not. symbol(d)%is_allocatable .and. .not. has_start(symbol(d)%type) .and. .not. needs_free(symbol(d)%type) .and. &
+    if (.not. symbol(d)%is_allocatable .and. .not. has_given_start(symbol(d)%type) .and. .not. needs_free(symbol(d)%type) .and. &
         .not. is_class) return
     if (symbol(d)%is_pointer .or. (is_class .and. symbol(d)%shape == a_assumed_size)) return
     if (symbol(d)%is_optional) call write_presence(d)

@@ -75,7 +75,8 @@ module fortran_output
                           write_extension_test, store_text, store_value, store_start, store_pointer, free_box, &
                           run_ends, ends_place, uses_temporary, open_bounds, write_bound, write_box_count, &
                           write_assignment, prepare_source, has_vector, save_changed_object, is_designator, &
-                          store_temporary, store_own_text, assign_masked, open_address, open_value, load_box_field, add_offset, &
+                          store_temporary, store_own_text, assign_masked, set_mask, &
+                          open_address, open_value, load_box_field, add_offset, &
                           copy_local, clear, fail_if, take, convert, store_kind_of_box, prepare, prepare_all, forget, &
                           set_prepared, prepared_count, p_address, p_box, p_text, index_place, nest_record, open_nest, &
                           open_extents, &
@@ -1359,7 +1360,7 @@ contains
     select case (node(n)%kind)
     case (r_assignment_stmt)
       if (node(n)%symbol > 0) then
-        call write_statement_call(n, node(n)%symbol, 0, child)
+        call write_statement_call(n, node(n)%symbol, 0, child, -1_int64)
       else
         call write_assignment(child, node(child)%next)
       end if
@@ -1374,7 +1375,7 @@ contains
       if (node(child)%kind == e_intrinsic) then
         call write_intrinsic_call(child)
       else
-        call write_statement_call(child, node(child)%symbol, node(child)%child, node(node(child)%child)%next)
+        call write_statement_call(child, node(child)%symbol, node(child)%child, node(node(child)%child)%next, -1_int64)
       end if
     case (r_if_stmt)
       call find_value(child, value, is_known)
@@ -1590,8 +1591,10 @@ contains
 
   ! ------ Calls of subroutines
 
-  recursive subroutine write_statement_call(n, s, head, first)   ! head: name or a%b, 0 for an assignment
+  ! head: name or a%b, 0 for an assignment. mask: place of the address of the box of its values in where, -1: all elements
+  recursive subroutine write_statement_call(n, s, head, first, mask)
     integer, intent(in) :: n, s, head, first
+    integer(int64), intent(in) :: mask
     integer :: rank_from, a, value, before
     type(nest_record) :: nest
     rank_from = 0
@@ -1623,8 +1626,10 @@ contains
     if (head > 0) then
       if (node(head)%kind == e_member) call prepare(node(head)%child)
     end if
+    call set_mask(mask)
     call prepare_changed(s, head, first)
     call prepare_all(first)
+    call set_mask(-1_int64)
     call open_extents(rank_from, node(rank_from)%rank, nest)
     a = first
     do while (a > 0 .and. checks_bounds)
@@ -1634,7 +1639,13 @@ contains
       a = node(a)%next
     end do
     call open_loops(nest)
+    if (mask >= 0) then
+      call write_box_element(mask, node(rank_from)%rank)
+      call add_plain(o_load, t_i32)
+      call open_block(o_if)
+    end if
     call write_call_of(n, s, head, first, -1_int64)
+    if (mask >= 0) call close_block()
     call close_nest(nest)
     call forget(before)
   end subroutine write_statement_call
@@ -3222,8 +3233,13 @@ contains
       return
     end if
     a = node(n)%child
-    if (node(n)%symbol > 0) call reject(node(n)%token, 'assignment of a program in where not supported here')
-    call assign_masked(a, node(a)%next, mask)
+    if (node(n)%symbol > 0) then
+      if (.not. symbol(interface_or(node(n)%symbol))%is_elemental) &
+        call reject(node(n)%token, 'an assignment in where needs an elemental procedure')
+      call write_statement_call(n, node(n)%symbol, 0, a, mask)
+    else
+      call assign_masked(a, node(a)%next, mask)
+    end if
   end subroutine assign_part
 
   recursive subroutine split_mask(condition, rest, mask)         ! gives a new mask, and a new rest without it

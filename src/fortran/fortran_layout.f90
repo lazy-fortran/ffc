@@ -42,7 +42,8 @@ module fortran_layout
   public :: unsigned_of, signed_of
   public :: has_assigned_part, lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, &
                is_wide, is_internal, &
-            find_unset, passing_of, result_form, parameter_count, has_allocatable, needs_free, has_final, final_of, has_start, &
+            find_unset, passing_of, result_form, parameter_count, has_allocatable, needs_free, has_final, final_of, &
+            has_start, has_given_start, &
                 needs_start_code, &
                 has_simple_start, has_given_length, write_start, &
                 write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, write_message, &
@@ -993,8 +994,22 @@ contains
     if (answer) symbol(owner)%cobounds = 2
   end function needs_start_code
 
-  recursive function has_start(type) result(answer)  ! a new variable of this type has a value
+  function has_start(type) result(answer)            ! a new variable of this type has a value
     integer, intent(in) :: type
+    logical :: answer
+    answer = begins_with_value(type, .true.)
+  end function has_start
+
+  ! An argument with intent(out) gets values. Programs rely on it that pointers of a type without any stay associated
+  function has_given_start(type) result(answer)
+    integer, intent(in) :: type
+    logical :: answer
+    answer = begins_with_value(type, .false.)
+  end function has_given_start
+
+  recursive function begins_with_value(type, counts_pointers) result(answer)
+    integer, intent(in) :: type
+    logical, intent(in) :: counts_pointers
     logical :: answer
     integer :: e, s
     answer = .false.
@@ -1005,15 +1020,16 @@ contains
     do while (e /= 0)
       s = entry(e)%symbol
       if (symbol(s)%kind == s_component) then
-        if (symbol(s)%start > 0 .or. symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure) answer = .true.
+        if (symbol(s)%start > 0 .or. symbol(s)%is_allocatable) answer = .true.
+        if (counts_pointers .and. (symbol(s)%is_pointer .or. symbol(s)%is_procedure)) answer = .true.
         if (symbol(s)%is_fixed) answer = .true.      ! a len parameter
         if (fills_types .and. .not. answer) answer = has_unset(s)
-        if (.not. answer) answer = has_start(symbol(s)%type)
+        if (.not. answer .and. .not. symbol(s)%is_pointer) answer = begins_with_value(symbol(s)%type, counts_pointers)
       end if
       if (answer) return
       e = entry(e)%next
     end do
-  end function has_start
+  end function begins_with_value
 
   ! ------ Values of variables that the program does not give any, with the options -finit-... of gfortran
 
