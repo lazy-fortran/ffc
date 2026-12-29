@@ -10,3 +10,39 @@ stack_to t0
 load64 t0 t0 8
 41 0f ae 10                             ! ldmxcsr [r8]
 return
+
+! 2 in rax: the processor has AVX2, and the system keeps its registers. Otherwise 1. All other registers stay as they are
+:find_vector_state
+51                                      ! push rcx
+52                                      ! push rdx
+53                                      ! push rbx
+31 c0                                   ! xor eax, eax
+0f a2                                   ! cpuid
+83 f8 07                                ! cmp eax, 7
+0f 8c >no_vectors                       ! jl
+b8 01 00 00 00                          ! mov eax, 1
+0f a2
+81 e1 00 00 00 18                       ! and ecx, 18000000: xgetbv is there, and AVX
+81 f9 00 00 00 18                       ! cmp ecx, 18000000
+0f 85 >no_vectors                       ! jne
+31 c9                                   ! xor ecx, ecx
+0f 01 d0                                ! xgetbv
+83 e0 06                                ! and eax, 6
+83 f8 06                                ! cmp eax, 6
+0f 85 >no_vectors
+b8 07 00 00 00                          ! mov eax, 7
+31 c9
+0f a2
+f6 c3 20                                ! test bl, 20
+0f 84 >no_vectors                       ! je
+b8 02 00 00 00
+5b                                      ! pop rbx
+5a                                      ! pop rdx
+59                                      ! pop rcx
+return
+:no_vectors
+b8 01 00 00 00
+5b
+5a
+59
+return

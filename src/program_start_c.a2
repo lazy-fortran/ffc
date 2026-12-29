@@ -348,3 +348,22 @@ pop t5
 pop t4
 31 c0                                   ! xor eax, eax
 return
+
+! 2 in rax: loops can use AVX2, see find_vector_state. It is asked once. All other registers stay as they are
+:vector_state
+push t0
+address t0 ffc_memory
+add t0 t6
+41 8b 80 f8 01 00 00                    ! mov eax, [t0 + 1f8]
+pop t0
+85 c0                                   ! test eax, eax
+0f 84 >ask_vector_state                 ! je
+return
+:ask_vector_state
+call find_vector_state
+push t0
+address t0 ffc_memory
+add t0 t6
+41 89 80 f8 01 00 00                    ! mov [t0 + 1f8], eax
+pop t0
+return

@@ -42,14 +42,32 @@ call stop_program
 .global add_to
 .global get_float_state
 .global set_float_state
-.data ffc_memory 10                     ! address of the thread with the lock, how often it has locked, the arguments of the command
-zeros 18
+.global vector_state
+.data ffc_memory 10                     ! address of the thread with the lock, how often it has locked, the arguments of the command, vector_state
+zeros 20
 .end
 :keep_arguments                         ! called by C before main, with the number of arguments and their addresses
 address t0 ffc_memory
 49 89 70 10                             ! mov [t0 + 16], rsi
 return
 .init keep_arguments
+
+! 2 in rax: loops can use AVX2, see find_vector_state. It is asked once. All other registers stay as they are
+:vector_state
+push t0
+address t0 ffc_memory
+41 8b 80 18 00 00 00                    ! mov eax, [t0 + 18]
+pop t0
+85 c0                                   ! test eax, eax
+0f 84 >ask_vector_state                 ! je
+return
+:ask_vector_state
+call find_vector_state
+push t0
+address t0 ffc_memory
+41 89 80 18 00 00 00                    ! mov [t0 + 18], eax
+pop t0
+return
 
 :c_address                              ! for C, of a procedure as a value, whose place is the parameter. In front of the procedure stand
 stack_to t0                             ! the distances from it to its twin, and to the word that leads to a function of C
