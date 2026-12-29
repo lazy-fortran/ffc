@@ -10,7 +10,8 @@ program c_to_a2
   use c_tokens, only: open_tokens, stop_with, stop_with_name
   use ir, only: open_code
   use ir_text, only: write_ir
-  use a2_output, only: open_a2, write_a2, close_a2, a2_text
+  use a2_lines, only: a2_text
+  use a2_output, only: open_a2, write_a2, close_a2
   use bytes_of_module, only: put, bytes_so_far, write_bytes
   use module_output, only: open_module, write_module, close_module
   use c_symbols, only: write_tentative, check_defined

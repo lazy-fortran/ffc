@@ -14,7 +14,8 @@ program store_library
   use ir_writer, only: code
   use data_image, only: constants, open_data
   use messages, only: makes_objects
-  use a2_output, only: open_a2, is_library, makes_object
+  use a2_lines, only: is_library, makes_object
+  use a2_output, only: open_a2
   use stored_library, only: open_stored_library, write_stored_units, write_members
   use fortran_values, only: open_values
   use fortran_output, only: write_program

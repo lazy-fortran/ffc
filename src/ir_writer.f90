@@ -2,9 +2,9 @@
 module ir_writer
   use, intrinsic :: iso_fortran_env, only: int64
   use ir, only: code_list, operation, add_operation, o_constant, o_end_procedure, o_load, o_store, o_local, o_procedure, t_none, &
-                t_i64, o_end, o_branch, o_branch_if, o_block, o_loop, o_less_equal, o_subtract, o_negate, o_square_root, &
-                o_equal, o_greater_equal, o_convert, o_call, o_copy_memory, o_shift_left, o_shift_right, o_if, &
-                t_i32, t_u64, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128
+                t_i64, o_end, o_variable, o_branch, o_branch_if, o_block, o_loop, o_less_equal, o_subtract, &
+                o_negate, o_square_root, o_equal, o_greater_equal, o_convert, o_call, o_copy_memory, o_shift_left, &
+                o_shift_right, o_if, t_i32, t_u64, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128
   use wide_numbers, only: wide_number, unpack_short, pack_wide
   implicit none
   private
@@ -24,6 +24,11 @@ module ir_writer
   integer(int64) :: local_top, local_most            ! bytes of local memory in use, and the most so far
   integer :: procedure_place                         ! operation that begins the present procedure
   integer :: depth                                   ! open blocks, if they are opened here
+
+  ! Each reserved memory is a variable: the operation behind which it begins to exist, its place and bytes
+  integer, allocatable :: variable_behind(:)
+  integer(int64), allocatable :: variable_offset(:), variable_bytes(:)
+  integer :: variables
 
 contains
 
@@ -203,15 +208,65 @@ contains
     integer, intent(in) :: name
     call add(o_procedure, t_none, name, 0_int64)
     procedure_place = code%count
-    local_top = 0
+    local_top = 8                                    ! address 0 always means the whole local memory, as inner procedures get it
     local_most = 0
     depth = 0
+    variables = 0
   end subroutine open_procedure
 
   subroutine close_procedure()
     call add_plain(o_end_procedure, t_none)
     code%op(procedure_place)%n = local_most
+    call insert_variables()
   end subroutine close_procedure
+
+  subroutine insert_variables()                      ! as operations at their places
+    type(operation) :: moved
+    integer :: i, k, from
+    from = code%count
+    do i = 1, variables
+      call add_plain(o_variable, t_none)
+    end do
+    k = code%count
+    i = variables
+    do while (i > 0)
+      do while (from > variable_behind(i))
+        moved = code%op(from)
+        code%op(k) = moved
+        from = from - 1
+        k = k - 1
+      end do
+      code%op(k)%code = o_variable
+      code%op(k)%type = t_none
+      code%op(k)%a = int(variable_bytes(i))
+      code%op(k)%n = variable_offset(i)
+      k = k - 1
+      i = i - 1
+    end do
+  end subroutine insert_variables
+
+  subroutine note_variable(offset, bytes)
+    integer(int64), intent(in) :: offset, bytes
+    integer, allocatable :: more_behind(:)
+    integer(int64), allocatable :: more_offset(:), more_bytes(:)
+    integer :: i
+    if (.not. allocated(variable_behind)) allocate (variable_behind(1000), variable_offset(1000), variable_bytes(1000))
+    if (variables == size(variable_behind)) then
+      allocate (more_behind(2*variables), more_offset(2*variables), more_bytes(2*variables))
+      do i = 1, variables
+        more_behind(i) = variable_behind(i)
+        more_offset(i) = variable_offset(i)
+        more_bytes(i) = variable_bytes(i)
+      end do
+      call move_alloc(more_behind, variable_behind)
+      call move_alloc(more_offset, variable_offset)
+      call move_alloc(more_bytes, variable_bytes)
+    end if
+    variables = variables + 1
+    variable_behind(variables) = code%count
+    variable_offset(variables) = offset
+    variable_bytes(variables) = min(bytes, 2147483647_int64)
+  end subroutine note_variable
 
   subroutine reserve_local(bytes, alignment, offset)
     integer(int64), intent(in) :: bytes
@@ -220,6 +275,7 @@ contains
     offset = alignment*((local_top + alignment - 1)/alignment)
     local_top = offset + bytes
     local_most = max(local_most, local_top)
+    call note_variable(offset, bytes)
   end subroutine reserve_local
 
   recursive subroutine load_local(offset, type)
@@ -301,6 +357,9 @@ contains
     do i = code%count, at + count + 1, -1
       moved = code%op(i - count)
       code%op(i) = moved
+    end do
+    do i = 1, variables
+      if (variable_behind(i) > at) variable_behind(i) = variable_behind(i) + count
     end do
   end subroutine make_room
 

@@ -19,10 +19,11 @@ module c_calls
   use data_image, only: constants
   use fortran_layout, only: has_no_label, is_elsewhere
   use messages, only: makes_objects
-  use a2_output, only: a2_text, declare_name
+  use a2_lines, only: a2_text
+  use a2_output, only: declare_name
   use fortran_layout, only: bytes_of, c_name, box_bytes, passing_of, result_form, is_value_type, is_wide, is_box, is_internal, &
                             f_none, f_value, f_box, f_text, f_raw_text, f_closure, f_address, name_of_text, ir_type
-  use a2_output, only: foreign_rows
+  use a2_lines, only: foreign_rows
   use c_data, only: write_commons, write_c_data, data_count
   use assembly_calls, only: line, with_number, end_line, outside, calls, is_inside
   implicit none

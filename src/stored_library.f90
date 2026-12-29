@@ -10,7 +10,8 @@ module stored_library
   use buffers, only: buffer, open_buffer, put_byte_to, put_text, put_decimal, put_buffer, put_part
   use names, only: name_table, enter_name, put_name
   use ir, only: operation, code_list, add_operation, o_address, o_procedure_address, o_call, o_end_data, o_end_procedure
-  use a2_output, only: a2_text, write_unit, declare_name, move_data_text
+  use a2_lines, only: a2_text
+  use a2_output, only: write_unit, declare_name, move_data_text
   implicit none
   private
   public :: is_left_out

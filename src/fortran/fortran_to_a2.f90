@@ -7,7 +7,8 @@ program fortran_to_a2
   use ir, only: open_code
   use ir_writer, only: code
   use data_image, only: constants, open_data
-  use a2_output, only: open_a2, place_empty_data, write_a2, close_a2, a2_text, makes_object
+  use a2_lines, only: a2_text, makes_object
+  use a2_output, only: open_a2, place_empty_data, write_a2, close_a2
   use stored_library, only: add_stored_data, open_stored_library, read_stored_library, add_stored_procedures
   use fortran_values, only: open_values
   use defined_transfer, only: open_defined_transfer

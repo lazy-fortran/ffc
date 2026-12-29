@@ -15,7 +15,7 @@ module fortran_layout
                       unset_integer, unset_real, unset_logical, &
                       unset_text, fills_integers, fills_types
   use format_rules, only: check_format
-  use a2_output, only: is_library
+  use a2_lines, only: is_library
   use stored_library, only: is_left_out
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
                   e_name, e_named, e_structure, e_element, e_substring, e_member, e_intrinsic, e_empty

@@ -13,7 +13,7 @@ module c_data
   use shared_storage, only: blocks, block_name, block_first
   use ir, only: code_list, o_data, o_zeros, o_end_data
   use a2_output, only: leave_out_data
-  use a2_output, only: distance_behind_data, add_foreign_data, foreign_limit
+  use a2_lines, only: distance_behind_data, add_foreign_data, foreign_limit
   implicit none
   private
   public :: write_commons, find_c_data, write_c_data, data_name, data_count
