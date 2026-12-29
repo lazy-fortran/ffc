@@ -111,9 +111,10 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 # The command ffc with all it needs in one folder, bin has it also under the name gfortran for build systems. FAST_FLAGS: for gfortran
 H := build/ffc
 FAST_FLAGS := -O2
-DRIVER := $(addprefix src/driver/,driver_files.f90 driver_words.f90 driver_objects.f90 driver_sources.f90 ffc.f90)
+DRIVER := $(addprefix src/driver/,driver_files.f90 driver_words.f90 driver_objects.f90 whole_program.f90 object_writer.f90 driver_sources.f90 \
+  ffc.f90)
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
-command: $(addprefix $(H)/,driver fortran_to_a2 describe_file object_file library.x86_64 descriptors.f90 ffc)
+command: $(addprefix $(H)/,driver fortran_to_a2 describe_file libffc.a library.names ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)
 FORTCHECK_COMMIT := e30c61b2a5271bc7bd617b3610b810b08527a8e6
 build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml:
@@ -127,19 +128,33 @@ $(H)/driver: $(DRIVER)
 	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
 # Its library has names of its own, because fortrt can also be a part of the program
 OWN_NAMES := sed s/fortrt_/ffc_rt_/g
-$(addprefix $(H)/,fortran_to_a2 describe_file object_file): $(H)/%: $(B)/%.f90 src/driver/bytes.f90
+$(addprefix $(H)/,fortran_to_a2 describe_file): $(H)/%: $(B)/%.f90 src/driver/bytes.f90
 	@mkdir -p $@-files
 	$(OWN_NAMES) $< > $@-files/$*.f90
 	gfortran -std=f2018 $(FAST_FLAGS) -J $@-files -o $@ $@-files/$*.f90 src/driver/bytes.f90
+# The library as an archive for object files of their own
+$(H)/make_archive: src/driver/driver_files.f90 src/driver/object_writer.f90 src/driver/make_archive.f90
+	@mkdir -p $@-files
+	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
+$(B)/members.a2: $(B)/store_library $(LIBRARY)
+	(echo '!$$fo language(2023) output(object)'; cat $(LIBRARY)) | $(SEED)/starter $< > $@
+$(H)/libffc.a: $(H)/make_archive $(H)/fortran_to_a2 $(B)/members.a2 $(H)/library.x86_64 $(H)/descriptors.f90 $(wildcard src/object_*.a2 src/fortran/library/*.a2)
+	(echo '!$$fo language(2023) links(c) output(functions)'; cat $(H)/library.x86_64) | $(H)/fortran_to_a2 > $@.functions
+	cat src/object_start.a2 $(addprefix src/fortran/library/,system_call_x86_64.a2 float_state_x86_64.a2) > $@.start
+	$(OWN_NAMES) $(B)/members.a2 | sed '/^\.global ffc_rt_transfer\.begin$$/r src/object_finish.a2' > $@.members
+	(echo '!$$fo language(2023) links(c) output(object)'; cat $(H)/descriptors.f90 $(H)/library.x86_64) | $(H)/fortran_to_a2 > $@.descriptors
+	$(H)/make_archive $@ $@.functions $@.descriptors $@.start $@.members
+# What a file needs of the library: the interfaces and the names of the units
+$(H)/library.names: $(H)/library.x86_64
+	(sed '/\x00/,$$d' $<; printf '\0'; sed 's/^\x00//' $< | LC_ALL=C grep -aE '^[pd] [^ ]+ [0-9]+$$' | sed 's/ [0-9]*$$/ 0\n/') > $@
 $(H)/library.x86_64: $(B)/library.x86_64
 	@mkdir -p $(H)
 	$(OWN_NAMES) $< > $@
 $(H)/descriptors.f90: $(FORTRT)/fortrt_descriptors.f90
 	@mkdir -p $(H)
 	$(OWN_NAMES) $< > $@
-$(H)/ffc: src/driver/ffc.sh $(wildcard src/*_c.a2) $(wildcard src/fortran/library/*.a2) $(CHAIN)/a2
+$(H)/ffc: src/driver/ffc.sh
 	@mkdir -p $(H)/bin
-	cp $(filter %.a2,$^) $(CHAIN)/a2 $(CHAIN)/starter $(H)
 	cp $< $@
 	ln -sf ../ffc $(H)/bin/ffc
 	for name in gfortran cc gcc c++ g++; do ln -sf ../ffc $(H)/bin/$$name; done

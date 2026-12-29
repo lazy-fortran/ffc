@@ -4,6 +4,10 @@ module fortran_output
   use fortran_tokens, only: spelling, token, statement, statement_of, k_integer
   use names, only: enter_text
   use expressions, only: is_symbol
+  use messages, only: makes_objects, rule_elsewhere
+  use fortran_layout, only: group_limit, is_elsewhere, is_in_module, is_same_everywhere, put_owner_name, is_shared_adapter
+  use c_calls, only: note_root, root, roots, write_object_calls
+  use a2_output, only: a2_text, declare_name
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion, rule_bounds, rule_loops, &
                       rule_recursion
   use run_time_checks, only: is_checked_for, open_report, add_report, add_name, add_marked_number, stop_with_numbers, &
@@ -12,11 +16,12 @@ module fortran_output
   use ir, only: type_bytes
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, &
-                          e_parentheses, e_member, e_call, e_images, e_constructor, new_node, e_alternate
+                          e_parentheses, e_member, e_call, e_images, e_constructor, new_node, e_alternate, &
+                          e_structure, e_binary, e_unary
   use symbols, only: intent_in, is_procedure_kind, symbol, symbols_used, types, scope, entry, find_outward, b_character, b_any, &
                      l_deferred, b_integer, b_nothing, b_derived, s_variable, s_constant, a_assumed_size
   use intrinsics, only: i_achar, i_new_line, i_char, i_lbound, i_move_alloc, intrinsic
-  use constant_values, only: find_start, is_control, find_value, next_character
+  use constant_values, only: find_start, is_control, find_value, next_character, is_constant_expression
   use array_sizes, only: part, count_elements
   use expression_types, only: fit_text
   use references, only: is_procedure_value
@@ -51,7 +56,7 @@ module fortran_output
                        reserve_local, load_local, set_local, change_local, open_block, close_block, branch, &
                        open_counted_loop, close_counted_loop
   use data_image, only: constants, open_image, write_image
-  use shared_storage, only: find_groups
+  use shared_storage, only: find_groups, blocks, block_first
   use assembly_calls, only: open_assembly_calls, note_procedure
   use c_data, only: find_c_data, data_name, data_count
   use c_calls, only: wanted_name, wanted, given_name, given, open_c_calls, take_functions_of_c, note_export, &
@@ -83,6 +88,7 @@ module fortran_output
                           write_text_address, write_length, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, &
                           n_make_result, n_announce_text, n_announce_number
   use fortran_types, only: write_requests
+  use fortran_values, only: request, requests, r_adapter
   use fortran_objects, only: store_declared_bounds, store_length, store_text_bytes, write_bytes_of_box, renew_components
   use a2_output, only: is_library
   use used_procedures, only: leave_out_unused
@@ -111,7 +117,9 @@ module fortran_output
   use fortran_layout, only: write_spelling
   implicit none
   private
-  public :: write_program, has_main
+  public :: write_program, has_main, first_values
+  logical, allocatable :: is_group_elsewhere(:)
+  integer :: first_values = 0                        ! procedure that calculates them in an object file of its own, 0: none
 
   ! Open constructs that exit and cycle can leave. A block with variables gives back their memory
   integer, parameter :: loop_limit = 200
@@ -174,6 +182,7 @@ contains
     call lay_out_types()
     call find_groups(program)
     call name_symbols()
+    if (makes_objects) call name_groups()
     call open_objects()
     call find_regions()
     call open_threads()
@@ -200,9 +209,17 @@ contains
     do n = 1, image_statuses
       if (image_status(n) > 0) call reject(node(image_status(n))%token, 'stat of an image not supported here')
     end do
-    if (.not. is_library .and. .not. has_main) call write_library_start(program)
+    if (makes_objects) then
+      call write_calculation(program)
+    else if (.not. is_library .and. .not. has_main) then
+      call write_library_start(program)
+    end if
     call write_requests()
     if (is_library) return
+    if (makes_objects) then
+      call finish_object()
+      return
+    end if
     data_count = 0
     if (is_linked) then
       call take_functions_of_c()
@@ -213,6 +230,71 @@ contains
     call add_operation(constants, o_zeros, t_none, 0, 1280_int64)      ! and behind 512 bytes for thread_memory
     call add_operation(constants, o_end_data, t_none, 0, 0_int64)
   end subroutine write_program
+
+  ! An object file of its own has everything that other files can use, and the library stays outside
+  subroutine finish_object()
+    integer :: i, start
+    data_count = 0
+    call find_c_data(wanted_name, wanted, given_name, 0)
+    if (first_values > 0) call note_root(first_values)
+    start = 0
+    if (has_main) start = n_start
+    if (roots == 0) call note_root(n_start)
+    call leave_out_unused(code, constants, spelling%count, n_start, root, roots, data_name, data_count)
+    do i = 1, requests
+      if (request(i)%kind == r_adapter) then
+        if (is_shared_adapter(request(i)%subject)) call declare_name('.weak ', spelling, request(i)%name)
+        cycle
+      end if
+      if (is_same_everywhere(request(i)%subject)) call declare_name('.weak ', spelling, request(i)%name)
+    end do
+    call write_object_calls(a2_text, start, first_values)
+  end subroutine finish_object
+
+  subroutine name_groups()                           ! equivalence in a module: by the first variable
+    integer :: s, g, b
+    logical, allocatable :: is_named(:)
+    allocate (is_group_elsewhere(group_limit), is_named(group_limit))
+    do g = 1, groups
+      is_group_elsewhere(g) = .false.
+      is_named(g) = .false.
+    end do
+    do b = 1, blocks                                 ! these have a name for C
+      is_named(storage(block_first(b))%group) = .true.
+    end do
+    do s = 1, symbols_used
+      g = storage(s)%group
+      if (g == 0) cycle
+      if (is_named(g) .or. .not. is_in_module(s)) cycle
+      is_named(g) = .true.
+      call put_owner_name(s, '..memory', group(g)%name)
+      is_group_elsewhere(g) = is_elsewhere(s)
+      if (is_elsewhere(s) .or. .not. group(g)%is_saved) cycle
+      call note_root(group(g)%name)
+      call declare_name('.global ', spelling, group(g)%name)
+    end do
+  end subroutine name_groups
+
+  subroutine write_calculation(program)
+    integer, intent(in) :: program
+    integer :: n
+    logical :: is_needed
+    is_needed = lates > 0
+    do n = 1, nodes
+      if (node(n)%kind /= r_data_stmt) cycle
+      if (.not. is_text_elsewhere(n)) is_needed = .true.
+    end do
+    if (.not. is_needed) return
+    call enter_text(spelling, 'ffc_calculate', first_values)
+    call begin_unit(0)
+    call open_procedure(first_values)
+    writes_first_values = .true.
+    call calculate_data()
+    call run_data_statements(program)
+    writes_first_values = .false.
+    call add_plain(o_return, t_none)
+    call close_procedure()
+  end subroutine write_calculation
 
   subroutine refuse_unsupported()                    ! what would otherwise give wrong results without a message
     integer :: n, s
@@ -305,6 +387,7 @@ contains
       object(s)%home = h_data
       object(s)%place = symbol(s)%place
       if (is_stored(int(symbol(s)%place))) cycle
+      if (is_elsewhere(s) .and. symbol(s)%kind == s_variable .and. storage(s)%group == 0) cycle
       if (storage(s)%group > 0) then
         object(s)%place = group(storage(s)%group)%name
         object(s)%offset = storage(s)%offset
@@ -312,6 +395,12 @@ contains
       end if
       if (symbol(s)%kind == s_constant .and. symbol(s)%rank > 0 .and. symbol(s)%elements < 0) &
         call reject(symbol(s)%token, 'the number of elements of this constant is not known here')
+      if (makes_objects .and. symbol(s)%kind == s_variable) then
+        if (is_in_module(s)) then
+          call note_root(int(symbol(s)%place))
+          call declare_name('.global ', spelling, int(symbol(s)%place))
+        end if
+      end if
       call write_start(s, is_complete)
       if (is_complete) cycle
       if (is_library) call reject(symbol(s)%token, 'has to be constant in a library')
@@ -326,6 +415,9 @@ contains
     logical :: is_complete
     do g = 1, groups
       if (.not. group(g)%is_saved) cycle
+      if (allocated(is_group_elsewhere)) then
+        if (is_group_elsewhere(g)) cycle
+      end if
       call open_image()
       do s = 1, symbols_used
         if (storage(s)%group /= g) cycle
@@ -350,6 +442,7 @@ contains
 
   recursive subroutine write_unit(n, program)
     integer, intent(in) :: n, program
+    if (is_text_elsewhere(n)) return
     if (node(n)%kind == r_main_program) has_main = .true.
     if (node(n)%kind == r_main_program) call write_procedure(n, n_start, program, 0)
     if (node(n)%kind == r_function_subprogram .or. node(n)%kind == r_subroutine_subprogram .or. &
@@ -357,6 +450,13 @@ contains
       call write_all_entries(n)
     call write_inner(n, program)
   end subroutine write_unit
+
+  function is_text_elsewhere(n) result(answer)       ! in the source of a module of another object file, whose submodule this is
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (makes_objects .and. node(n)%token > 0) answer = is_checked_for(node(n)%token, rule_elsewhere)
+  end function is_text_elsewhere
 
   recursive subroutine write_inner(n, program)       ! the procedures in a unit
     integer, intent(in) :: n, program
@@ -595,11 +695,17 @@ contains
         if (is_called_by_c(s)) call note_export(s)
       end if
     end if
+    if (makes_objects .and. s > 0) then
+      if (is_in_module(s) .and. .not. is_internal(s)) then
+        call note_root(name)
+        call declare_name('.global ', spelling, name)
+      end if
+    end if
     call begin_unit(symbol(base)%inner)
     units = units + 1
     this_procedure = s
-    if (program > 0) then
-      this_procedure = 0
+    if (program > 0) this_procedure = 0
+    if (program > 0 .and. .not. makes_objects) then
       writes_first_values = .true.
       call calculate_data()
       call run_data_statements(program)
@@ -867,6 +973,7 @@ contains
     if (n == 0) return
     do i = 1, nodes
       if (node(i)%kind /= r_data_stmt) cycle
+      if (is_text_elsewhere(i)) cycle
       set = node(i)%child
       do while (set > 0)
         call run_data_set(set)
@@ -885,6 +992,11 @@ contains
       if (node(value)%kind == r_data_stmt_value) exit
       value = node(value)%next
     end do
+    n = value
+    do while (n > 0)
+      if (node(n)%kind == r_data_stmt_value) call check_data_value(node(node(n)%child)%child)
+      n = node(n)%next
+    end do
     times = 0
     n = node(set)%child
     do while (n > 0)
@@ -892,6 +1004,20 @@ contains
       n = node(n)%next
     end do
   end subroutine run_data_set
+
+  recursive subroutine check_data_value(n)           ! no calculation with variables. A name can be the target of a pointer
+    integer, intent(in) :: n
+    integer :: part
+    if (node(n)%kind == e_structure) then
+      part = node(node(n)%child)%next
+      do while (part > 0)
+        call check_data_value(part)
+        part = node(part)%next
+      end do
+    else if (node(n)%kind == e_binary .or. node(n)%kind == e_unary) then
+      if (.not. is_constant_expression(n)) call reject(node(n)%token, 'has to be constant')
+    end if
+  end subroutine check_data_value
 
   subroutine next_value(value, times, constant)      ! value: node of the present one, times: how often it was used
     integer, intent(inout) :: value

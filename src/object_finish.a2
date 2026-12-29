@@ -1,0 +1,14 @@
+! Stands in the object file of the library that every output needs: C calls it at the end of the program
+:finish_output
+push t4
+push t5
+push t6
+push t7
+set t6 0
+call ffc_rt_transfer.finish_program
+pop t7
+pop t6
+pop t5
+pop t4
+return
+.fini finish_output

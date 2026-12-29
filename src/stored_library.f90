@@ -9,11 +9,11 @@ module stored_library
   use buffers, only: buffer, open_buffer, put_byte_to, put_text, put_decimal, put_buffer, put_part
   use names, only: name_table, enter_name, put_name
   use ir, only: operation, code_list, add_operation, o_address, o_procedure_address, o_call, o_end_data, o_end_procedure
-  use a2_output, only: a2_text, write_unit
+  use a2_output, only: a2_text, write_unit, declare_name, move_data_text
   implicit none
   private
   public :: open_stored_library, read_stored_library, is_stored, mark_used_names, add_stored_data, add_stored_procedures
-  public :: write_stored_units, forget_stored_unit
+  public :: write_members, write_stored_units, forget_stored_unit
 
   type(buffer) :: stored
   integer :: units, uses
@@ -208,6 +208,38 @@ contains
       first = i + 1
     end do
   end subroutine write_stored_units
+
+  ! The same for an archive: each procedure and each group of data becomes an object file, whose text begins with the line .member
+  subroutine write_members(code, data, table, out)
+    type(code_list), intent(in) :: code, data
+    type(name_table), intent(in) :: table
+    type(buffer), intent(inout) :: out
+    integer :: i, first
+    first = 1
+    do i = 1, code%count
+      if (code%op(i)%code /= o_end_procedure) cycle
+      a2_text%length = 0
+      call declare_name('.global ', table, code%op(first)%a)
+      call write_unit(code, first, i, table)
+      call put_text(out, '.member')
+      call put_byte_to(out, 10)
+      call put_buffer(out, a2_text)
+      first = i + 1
+    end do
+    a2_text%length = 0
+    first = 1
+    do i = 1, data%count
+      if (data%op(i)%code /= o_end_data) cycle
+      call declare_name('.global ', table, data%op(first)%a)
+      call write_unit(data, first, i, table)
+      call put_text(out, '.member')
+      call put_byte_to(out, 10)
+      call put_buffer(out, a2_text)
+      call move_data_text(out)
+      a2_text%length = 0
+      first = i + 1
+    end do
+  end subroutine write_members
 
   function uses_name(op) result(answer)
     type(operation), intent(in) :: op

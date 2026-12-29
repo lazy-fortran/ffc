@@ -15,9 +15,16 @@ real compiler.
 
 | Step | Result |
 |---|---|
-| `ffc -c a.f90` | checks the file and writes an object file with its source in the section `.fortran` |
+| `ffc -c a.f90` | writes an object file with machine code, and with the source in the section `.fortran` |
 | `.mod`, `.smod` | the interface of a module as Fortran text, the source of a module for its submodules. `ffc` comes first in the file, then names of modules and folders |
-| link | translates the whole program at once and links with `cc`. From archives it takes the files that the program uses. External procedures that C files call get the names of gfortran, such as `dgesv_` |
+| link | calls `cc` with the runtime library `libffc.a` |
+
+| Symbol in an object file | Meaning |
+|---|---|
+| `m.p`, `m.x` | procedure or variable of the module `m`, called by the convention of ffc |
+| `p_` | external procedure `p` for C and other compilers, with the names and calls of gfortran, or the common block `p` |
+| `p_.ffc.R.A` | the same procedure for object files of ffc. `R` and `A` stand for the way the result and the arguments are passed. If caller and procedure do not agree, the linker reports the missing name |
+| `.table.m.t` and other weak names | table of the type `t` and procedures that copy or free its values. Each file that needs one has it, and the linker keeps one |
 
 Libraries whose `.mod` files come from another compiler need a second set compiled by ffc. `FFC_MODULES` names the folder with their
 `.mod` files and one `library.a`, usually `build/ffc/modules`.
@@ -51,7 +58,7 @@ main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
 - With `-fopenmp` a program has threads, but a task runs at once in the thread that meets it and `target` runs on the host. Without it a
   program runs in one thread. Directives of OpenACC are comments.
 - The code is not optimised. In the plasma codes tried it takes 10 to 20 times as long as that of `gfortran -O3`.
-- Errors in the types of a file are found when it is compiled, those between files when they are linked.
+- Errors in the types of a file are found when it is compiled. Between files `-Wall` finds them at the link.
 - `sin`, `exp`, `x**n` and other elementary functions have the bits of gfortran, because they come from the C library, or multiply in
   the same order. Without the command, ffc rounds these functions correctly instead.
 - `-fdefault-integer-8`, `-fdefault-real-8`, `-freal-4-real-8` and the like hold for the whole program that is linked.

@@ -4,12 +4,13 @@
 ! of a procedure or of data. Where a variable of a procedure stands is in object, set by fortran_output.
 module fortran_layout
   use, intrinsic :: iso_fortran_env, only: int64
-  use buffers, only: buffer, open_buffer, put_text, put_byte_to
+  use buffers, only: buffer, open_buffer, put_text, put_byte_to, put_decimal
   use names, only: enter_name, put_name
   use expression_types, only: is_pattern
   use references, only: find_component, n_assignment
   use array_sizes, only: find_bounds_of
   use fortran_tokens, only: spelling, token, source_text, statement_of
+  use messages, only: makes_objects, rule_elsewhere
   use messages, only: reject, is_linked, has_old_formats, has_escapes, has_rule, rule_unset, &
                       unset_integer, unset_real, unset_logical, &
                       unset_text, fills_integers, fills_types
@@ -50,6 +51,8 @@ module fortran_layout
             cobound_place, alignment_of
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   public :: lower_is_one, c_name, has_no_label, find_label
+  public :: is_elsewhere, is_in_module, is_same_everywhere, name_of_type, put_owner_name
+  public :: name_adapter, is_shared_adapter
   public :: is_null, put_variable, storage, group, groups, group_limit, open_storage, find_place, needs_adapter, &
                takes_addresses, wanted, &
                wanted_name, &
@@ -617,7 +620,12 @@ contains
     do
       call get_character(node(node(n)%child)%token, at, byte)
       if (at == 0) exit
+      if (byte == 32 .and. long_name%length == 0) cycle          ! blanks around the name do not count
       call put_byte_to(long_name, byte)
+    end do
+    do while (long_name%length > 0)
+      if (long_name%c(long_name%length) /= ' ') exit
+      long_name%length = long_name%length - 1
     end do
     call enter_name(spelling, long_name%c(1:long_name%length), label)
   end subroutine find_label
@@ -713,6 +721,81 @@ contains
     call close_name(long)
     name = int(long)
   end subroutine new_name
+
+  function is_elsewhere(s) result(answer)            ! declared by the interface of a module of another object file
+    integer, intent(in) :: s
+    logical :: answer
+    answer = .false.
+    if (.not. makes_objects .or. symbol(s)%token == 0) return
+    answer = has_rule((token(symbol(s)%token)%place), rule_elsewhere)
+  end function is_elsewhere
+
+  function is_in_module(s) result(answer)            ! other object files can use it
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: owner
+    answer = .false.
+    if (scope(symbol(s)%scope)%is_block) return
+    owner = scope(symbol(s)%scope)%owner
+    if (owner > 0) answer = symbol(owner)%kind == s_module
+  end function is_in_module
+
+  function is_same_everywhere(type) result(answer)   ! its table has the same name in all object files
+    integer, intent(in) :: type
+    logical :: answer
+    answer = types(type)%symbol == 0
+    if (.not. answer) answer = is_in_module(types(type)%symbol)
+  end function is_same_everywhere
+
+  subroutine name_of_type(prefix, type, number, place)           ! number: of a type of the language
+    character(len=*), intent(in) :: prefix
+    integer, intent(in) :: type, number
+    integer, intent(out) :: place
+    integer(int64) :: long
+    integer :: s
+    s = types(type)%symbol
+    long_name%length = 0
+    call put_text(long_name, prefix)
+    if (s == 0) then
+      call put_text(long_name, '.')
+      call put_digits(number)
+    else
+      call put_owner(symbol(s)%scope)
+      call put_name(long_name, spelling, symbol(s)%name)
+      call put_kinds(s)
+    end if
+    call close_name(long)
+    place = int(long)
+  end subroutine name_of_type
+
+  recursive subroutine put_kinds(s)                  ! the values that distinguish the instances of a type with parameters
+    integer, intent(in) :: s
+    integer :: e, k
+    if (symbol(s)%parent > 0) call put_kinds(symbol(s)%parent)
+    if (symbol(s)%result == 0) return
+    e = scope(symbol(s)%inner)%first
+    do while (e > 0)
+      k = entry(e)%symbol
+      if (symbol(k)%kind == s_constant) then
+        call put_text(long_name, '.')
+        call put_decimal(long_name, symbol(k)%value)
+      end if
+      e = entry(e)%next
+    end do
+  end subroutine put_kinds
+
+  subroutine put_owner_name(s, behind, place)        ! module.s and what stands behind it
+    integer, intent(in) :: s
+    character(len=*), intent(in) :: behind
+    integer, intent(out) :: place
+    integer(int64) :: long
+    long_name%length = 0
+    call put_owner(symbol(s)%scope)
+    call put_name(long_name, spelling, symbol(s)%name)
+    call put_text(long_name, behind)
+    call close_name(long)
+    place = int(long)
+  end subroutine put_owner_name
 
   subroutine name_of_text(prefix, name, number, place)           ! prefix, a name of the program, a number if it is not 0
     character(len=*), intent(in) :: prefix
@@ -1401,10 +1484,24 @@ contains
     end do
   end subroutine put_target
 
+  subroutine name_adapter(s, name)
+    integer, intent(in) :: s
+    integer, intent(out) :: name
+    if (is_shared_adapter(s)) call put_owner_name(s, '..adapt', name)
+    if (.not. is_shared_adapter(s)) call name_of_text('.adapt.', symbol(s)%name, s, name)
+  end subroutine name_adapter
+
+  function is_shared_adapter(s) result(answer)       ! pointers to the procedure from all object files have the same address
+    integer, intent(in) :: s
+    logical :: answer
+    answer = .false.
+    if (makes_objects) answer = is_in_module(s)
+  end function is_shared_adapter
+
   subroutine want_adapter(s, name)
     integer, intent(in) :: s
     integer, intent(out) :: name
-    call name_of_text('.adapt.', symbol(s)%name, s, name)
+    call name_adapter(s, name)
     if (wanted_count == wanted_limit) call reject(symbol(s)%token, 'too many procedures in initial values')
     wanted_count = wanted_count + 1
     wanted(wanted_count) = s
