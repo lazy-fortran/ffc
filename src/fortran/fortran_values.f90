@@ -53,7 +53,7 @@ module fortran_values
                 o_procedure_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, &
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
-                o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root
+                o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence
   use ir_writer, only: wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
@@ -81,6 +81,7 @@ module fortran_values
   public :: may_be_missing, may_be_empty, write_own_box, n_lock, n_unlock, alternate_place
   public :: n_rank_or_star
   public :: ends_later
+  public :: take_for_caller
   public :: open_bounds, write_bound, uses_temporary, n_count, n_narrow, run_ends, ends_place, r_assign_new, r_free_array, &
                r_free_own, &
                table_free_array, free_array, &
@@ -164,10 +165,12 @@ module fortran_values
     integer :: start                                 ! last operation in front of it
     integer :: prepared
     logical :: uses_temporary                        ! what is around it
+    logical :: takes_elsewhere
     integer(int64) :: ends_place
     integer(int64) :: mark_place                     ! of the memory that it can give back, not used by the statements inside
   end type statement_record
   logical :: uses_temporary
+  logical :: takes_elsewhere                         ! a procedure that is called takes such memory, not only this one
   integer(int64) :: ends_place                       ! number of values to end that are older than the statement, -1: it has none
 
   type :: nest_record
@@ -341,6 +344,7 @@ contains
       unit_link(place) = -1
     end if
     uses_temporary = .false.
+    takes_elsewhere = .false.
     ends_place = -1
     index_place = 0
     is_masked = .false.
@@ -362,9 +366,11 @@ contains
     s%start = code%count
     s%prepared = prepared_count
     s%uses_temporary = uses_temporary
+    s%takes_elsewhere = takes_elsewhere
     s%ends_place = ends_place
     call reserve_local(8_int64, 8, s%mark_place)
     uses_temporary = .false.
+    takes_elsewhere = .false.
     ends_place = -1
   end subroutine open_statement
 
@@ -381,12 +387,14 @@ contains
     if (uses_temporary) then
       call make_room(s%start, 3)
       call set_operation(s%start + 1, o_local, t_none, 0, s%mark_place)
-      call set_operation(s%start + 2, o_call, t_i64, n_mark, 0_int64)
+      if (takes_elsewhere) call set_operation(s%start + 2, o_mark, t_none, n_mark, 0_int64)
+      if (.not. takes_elsewhere) call set_operation(s%start + 2, o_mark, t_none, n_mark, 1_int64)
       call set_operation(s%start + 3, o_store, t_i64, 0, 0_int64)
       call load_local(s%mark_place, t_i64)
-      call add(o_call, t_none, n_release, 1_int64)
+      call add(o_release, t_none, n_release, 0_int64)
     end if
     uses_temporary = s%uses_temporary
+    takes_elsewhere = s%takes_elsewhere
     ends_place = s%ends_place
   end subroutine close_statement
 
@@ -402,6 +410,7 @@ contains
     end if
     call forget(s%prepared)
     uses_temporary = .true.
+    takes_elsewhere = .true.
     if (s%ends_place >= 0) ends_place = s%ends_place
   end subroutine close_inside
 
@@ -489,10 +498,22 @@ contains
   end subroutine set_operation
 
   subroutine take()                                  ! the number of bytes on the stack becomes the address of new memory
-    call add(o_call, t_i64, n_take, 1_int64)
+    call add(o_take, t_none, n_take, 0_int64)
     call convert(t_i64, t_u64)
     uses_temporary = .true.
   end subroutine take
+
+  subroutine expect_taken()                          ! by a procedure that is called
+    uses_temporary = .true.
+    takes_elsewhere = .true.
+  end subroutine expect_taken
+
+  subroutine take_for_caller()                       ! the same for a result, which the caller still reads
+    call add(o_call, t_i64, n_take, 1_int64)
+    call convert(t_i64, t_u64)
+    uses_temporary = .true.
+    takes_elsewhere = .true.
+  end subroutine take_for_caller
 
   subroutine make_room_for(n)                        ! a node that came after the others
     integer, intent(in) :: n
@@ -1285,6 +1306,7 @@ contains
       call write_pointed_home(s)
       return
     end if
+    if (symbol(s)%is_volatile) call add_plain(o_fence, t_none)       ! what an earlier load found can have changed
     select case (object(s)%home)
     case (h_data)
       if (symbol(s)%is_threadprivate .and. .not. writes_first_values) then
@@ -4491,7 +4513,7 @@ contains
     end if
     result = place
     if (form > f_value .and. place < 0) call reserve_local(result_bytes(n), 8, result)
-    if (form == f_box) uses_temporary = .true.
+    if (form == f_box) call expect_taken()
     first_pack = packs
     count = 0
     if (closure >= 0) then
@@ -5020,7 +5042,8 @@ contains
       call reserve_local(box_bytes(0, .true.), 8, box)
       call store_scalar_box(a, box, as_class)
       call add(o_local, t_none, 0, box)
-    else if (needs_no_gaps(d) .and. node(a)%rank > 0 .and. is_designator(a) .and. .not. is_without_gaps(a)) then
+    else if (needs_no_gaps(d) .and. node(a)%rank > 0 .and. is_designator(a) .and. .not. is_without_gaps(a) .and. &
+             .not. is_row(a)) then
       call write_gathered_box(a, as_class, symbol(d)%intent /= intent_in)
     else if (symbol(d)%is_pointer) then
       call write_own_box(a, as_class)
@@ -5119,7 +5142,7 @@ contains
     integer, intent(in) :: a
     logical, intent(in) :: as_class, is_changed
     integer(int64) :: box, address, new
-    uses_temporary = .true.
+    call expect_taken()
     call open_address(box)
     call write_box(a, as_class)
     call add_plain(o_store, t_u64)
@@ -5177,12 +5200,12 @@ contains
         call add(o_local, t_none, 0, new)
         call add_plain(o_store, t_u64)
       end if
-      if (.not. is_designator(a) .and. .not. is_class .and. .not. gives_pointer_array(a)) then
+      if (.not. is_class .and. (is_row(a) .or. (.not. is_designator(a) .and. .not. gives_pointer_array(a)))) then
         call load_local(box, t_u64)
         call add_plain(o_load, t_u64)
         return
       end if
-      uses_temporary = .true.
+      call expect_taken()
       call open_address(address)
       call load_local(box, t_u64)
       call add(o_call, t_i64, n_gather, 1_int64)
@@ -5220,6 +5243,39 @@ contains
     answer = symbol(s)%is_allocatable .or. .not. is_box(s) .or. symbol(s)%is_contiguous
     if (.not. symbol(s)%is_pointer .and. (symbol(s)%shape == a_explicit .or. symbol(s)%shape == a_assumed_size)) answer = .true.
   end function is_without_gaps
+
+  ! A section whose elements stand behind each other for any bounds, such as a(:, 2:n, k) of an array without gaps: whole
+  ! dimensions, then one with a range, then single indices. The standard calls it simply contiguous
+  function is_row(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: i, step
+    integer(int64) :: value
+    logical :: is_last, is_known
+    answer = .false.
+    if (is_prepared(n) .or. node(n)%kind /= e_part) return
+    if (types(node(n)%type)%is_class .or. .not. is_without_gaps(node(n)%child)) return
+    is_last = .false.
+    i = node(node(n)%child)%next
+    do while (i > 0)
+      if (node(i)%kind == e_section) then
+        if (is_last) return
+        step = part(i, 3)
+        if (step > 0) then
+          if (node(step)%kind /= e_empty) then
+            call find_value(step, value, is_known)
+            if (.not. is_known .or. value /= 1) return
+          end if
+        end if
+        is_last = node(part(i, 1))%kind /= e_empty .or. node(part(i, 2))%kind /= e_empty
+      else
+        if (node(i)%rank > 0) return
+        is_last = .true.
+      end if
+      i = node(i)%next
+    end do
+    answer = .true.
+  end function is_row
 
   recursive subroutine write_references(actual, count)           ! for a procedure of which only the name is known
     integer, intent(in) :: actual
@@ -5397,7 +5453,7 @@ contains
       call add(o_local, t_none, 0, place)
       parameters = parameters + 1
     end if
-    if (form == f_box) uses_temporary = .true.
+    if (form == f_box) call expect_taken()
     type = t_none
     if (form == f_value) type = ir_type(symbol(s)%type)
     call add(o_call, type, int(symbol(s)%place), int(parameters, int64))
@@ -6818,7 +6874,7 @@ contains
       call write_box_address(a)
       call add(o_local, t_none, 0, box)
       call add(o_call, t_none, n_bounds, 4_int64)
-      uses_temporary = .true.
+      call expect_taken()
       return
     end if
     call reserve_local(8_int64, 8, extent)
@@ -6942,7 +6998,7 @@ contains
     call write_library_arguments(e, 1, arguments, slot, size(slot), count, back_node, back_type, back_place, backs)
     call add(o_local, t_none, 0, box)
     call add(o_call, t_none, int(symbol(s)%place), int(count, int64))
-    uses_temporary = .true.
+    call expect_taken()
   end subroutine write_result_call
 
   recursive subroutine write_matmul(n, a, b, box)

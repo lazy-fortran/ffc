@@ -8,7 +8,7 @@ module c_output
   use ir, only: type_bytes, type_is_signed, type_is_real, t_none, t_i8, t_i32, t_i64, t_u8, t_u64, o_constant, o_address, &
                 o_procedure_address, o_local, o_parameter, o_load, o_store, o_assign, o_duplicate, o_add, o_subtract, o_and, &
                 o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_greater_equal, o_convert, o_call, &
-                o_call_address, o_if, o_else, o_end, o_copy_memory
+                o_call_address, o_if, o_else, o_end, o_copy_memory, o_fence
   use ir_writer, only: add, add_plain, reserve_local, load_local, add_number
   use c_types, only: types, member, is_scalar, is_record, stack_type, c_bool
   use c_tree, only: node, wrapped, n_constant, n_local, n_parameter, n_data, n_procedure, n_load, n_bits, n_unary, n_binary, &
@@ -16,9 +16,17 @@ module c_output
   use c_tokens, only: stop_with
   implicit none
   private
-  public :: write_value, write_effect, write_condition, write_address, write_store
+  public :: uses_volatile, write_value, write_effect, write_condition, write_address, write_store
+
+  logical :: uses_volatile = .false.                 ! the file has the word. Then each load reads the memory again
 
 contains
+
+  subroutine add_load(type)
+    integer, intent(in) :: type
+    if (uses_volatile) call add_plain(o_fence, t_none)
+    call add_plain(o_load, type)
+  end subroutine add_load
 
   ! ------ Values
 
@@ -39,7 +47,7 @@ contains
       call add(o_procedure_address, t_none, node(n)%name, 0_int64)
     case (n_load)
       call write_value(node(n)%a)
-      if (is_scalar(node(n)%type)) call add_plain(o_load, type)
+      if (is_scalar(node(n)%type)) call add_load(type)
     case (n_bits)
       call write_value(node(n)%a)
       call read_bits(int(node(n)%value))
@@ -196,7 +204,7 @@ contains
     type = stack_type(node(n)%type)
     call write_value(node(a)%a)
     call add_plain(o_duplicate, t_none)
-    call add_plain(o_load, type)
+    call add_load(type)
     call write_new_value(n, type)
     if (.not. needed) then
       call add_plain(o_store, type)
@@ -237,7 +245,7 @@ contains
     integer :: type, wide, unit
     type = stack_type(member(m)%type)
     unit = 8*type_bytes(type)
-    call add_plain(o_load, type)
+    call add_load(type)
     if (type_is_signed(type)) then
       wide = t_i64
       call add(o_convert, wide, type, 0_int64)
@@ -295,7 +303,7 @@ contains
     mask = mask_of(m)
     call load_local(address, t_u64)
     call load_local(address, t_u64)
-    call add_plain(o_load, unsigned)
+    call add_load(unsigned)
     call add_number(o_and, unsigned, wrapped(-1 - ishft(mask, member(m)%bit), unsigned))
     call load_local(new, unsigned)
     call add_number(o_and, unsigned, wrapped(mask, unsigned))
