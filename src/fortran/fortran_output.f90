@@ -35,7 +35,8 @@ module fortran_output
                           r_sync_all_stmt, r_sync_images_stmt, r_sync_memory_stmt, r_sync_team_stmt, r_form_team_stmt, &
                           r_event_post_stmt, r_event_wait_stmt, r_event_wait_spec, r_until_spec, r_form_team_spec, &
                           r_lock_stmt, r_unlock_stmt, r_lock_stat, r_sync_stat, r_fail_image_stmt, &
-                          r_coarray_association, r_change_team_construct, r_allocate_object, r_stop_code, r_data_stmt, &
+                          r_coarray_association, r_change_team_construct, r_team_value, r_allocate_object, r_stop_code, &
+                          r_data_stmt, &
                           r_data_stmt_object, r_data_stmt_value, r_critical_construct, r_print_stmt, r_write_stmt, &
                           r_read_stmt, r_open_stmt, r_close_stmt, r_inquire_stmt, r_backspace_stmt, r_endfile_stmt, &
                           r_rewind_stmt, r_flush_stmt, r_wait_stmt, r_entry_stmt, r_include_stmt, r_namelist_stmt, &
@@ -57,7 +58,7 @@ module fortran_output
   use fortran_layout, only: lower_is_one, is_null, takes_addresses, c_name, is_kind_list, is_wide, write_message, &
                           lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, &
                           parameter_count, passing_of, result_form, is_internal, has_start, write_start, put_variable, &
-                          storage, group, groups, box_bytes, dimension_place, is_text, closure_bytes, d_address, &
+                          storage, group, groups, box_bytes, dimension_place, cobound_place, is_text, closure_bytes, d_address, &
                           d_length, d_lower, d_extent, d_stride, object, h_data, h_local, h_value, h_parameter, &
                           h_indirect, f_none, f_value, f_address, f_text, f_raw, f_raw_text
   use fortran_values, only: statement_record, open_statement, close_statement, close_inside, begin_unit, this_unit, &
@@ -76,6 +77,7 @@ module fortran_output
                           fill_intrinsic_slots, is_named, is_library_box, find_library, add_library_name, &
                           write_character, write_library_call, take_box, write_box_element, copy_class, &
                           copy_class_object, call_comparison, scale_length, character_type, n_assign, &
+                          write_derived, n_form_team, n_change_team, n_end_team, &
                           write_text_address, write_length, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, &
                           n_make_result, n_announce_text, n_announce_number
   use fortran_types, only: write_requests
@@ -130,7 +132,7 @@ module fortran_output
 
   logical :: has_main                                ! otherwise it is a library for C
   logical :: has_transfer                            ! the program reads or writes
-  integer :: w_stat, w_source, w_mold, w_errmsg, w_class, w_local, w_default
+  integer :: w_stat, w_source, w_mold, w_errmsg, w_class, w_local, w_local_init, w_default
 
   integer :: image_status(1000), image_statuses = 0  ! variables in x[1, stat=s] whose statement has not been written
 
@@ -163,6 +165,7 @@ contains
     call enter_text(spelling, 'errmsg', w_errmsg)
     call enter_text(spelling, 'class', w_class)
     call enter_text(spelling, 'local', w_local)
+    call enter_text(spelling, 'local_init', w_local_init)
     call enter_text(spelling, 'default', w_default)
     call refuse_unsupported()
     call leave_out_images()
@@ -225,6 +228,7 @@ contains
       if (node(n)%kind /= e_images) cycle
       a = node(n)%child
       if (a == 0) cycle
+      if (last_is_star(a)) cycle                     ! allocate (a[2:*])
       next = node(a)%next
       do while (next > 0)
         if (node(next)%kind == e_named) then
@@ -241,6 +245,19 @@ contains
       node(n)%next = next
     end do
   end subroutine leave_out_images
+
+  function last_is_star(first) result(answer)        ! [2:*] or [*]
+    integer, intent(in) :: first
+    logical :: answer
+    integer :: n
+    n = first
+    do while (node(n)%next > 0)
+      n = node(n)%next
+    end do
+    if (node(n)%kind == e_section) n = part(n, 2)
+    answer = n > 0
+    if (answer) answer = node(n)%kind == e_alternate
+  end function last_is_star
 
   subroutine clear_image_statuses(n)                 ! x[1, stat=s] in the statement n
     integer, intent(in) :: n
@@ -1254,12 +1271,16 @@ contains
       call clear_status(n)
     case (r_form_team_stmt)
       call clear_status(n)
+      call write_address(node(child)%next)
+      call write_as(node(child)%child, t_i64)
+      call add(o_call, t_i64, n_form_team, 1_int64)
+      call add_plain(o_store, t_i64)
     case (r_event_post_stmt, r_event_wait_stmt)
       call write_event(n, child)
     case (r_lock_stmt, r_unlock_stmt)
       call write_lock(n, child)
-    case (r_fail_image_stmt)
-      call write_stop(0, .true.)
+    case (r_fail_image_stmt)                         ! the others would go on without it
+      call write_stop(0, .false.)
     case default
       call reject(node(n)%token, 'statement not supported here')
     end select
@@ -1615,21 +1636,38 @@ contains
 
   subroutine write_move(from, to)                    ! move_alloc
     integer, intent(in) :: from, to
-    integer(int64) :: place, source
+    integer(int64) :: place, source, origin
+    integer :: corank
     logical :: is_class
     is_class = types(node(to)%type)%is_class .or. types(node(to)%type)%base == b_any
     call open_address(place)
     call write_box_address(to)
     call add_plain(o_store, t_u64)
     call free_box(place, node(to)%type, node(to)%rank)
-    call open_address(source)
-    call write_box(from, is_class)
+    call open_address(origin)
+    call write_box_address(from)
     call add_plain(o_store, t_u64)
+    if (is_class .neqv. (types(node(from)%type)%is_class .or. types(node(from)%type)%base == b_any)) then
+      call open_address(source)
+      call write_box(from, is_class)
+      call add_plain(o_store, t_u64)
+    else
+      source = origin
+    end if
     call load_local(place, t_u64)
     call load_local(source, t_u64)
     call add(o_constant, t_u64, 0, box_bytes(node(to)%rank, is_class))
     call add_plain(o_copy_memory, t_none)
-    call write_box_address(from)
+    corank = symbol(node(to)%symbol)%corank
+    if (corank > 0) then
+      call load_local(place, t_u64)
+      call add_offset(cobound_place(node(to)%rank, 1))
+      call load_local(origin, t_u64)
+      call add_offset(cobound_place(node(to)%rank, 1))
+      call add(o_constant, t_u64, 0, int(16*corank, int64))
+      call add_plain(o_copy_memory, t_none)
+    end if
+    call load_local(origin, t_u64)
     call add(o_constant, t_u64, 0, 0_int64)
     call add_plain(o_store, t_u64)
   end subroutine write_move
@@ -1877,11 +1915,17 @@ contains
     call add_plain(o_store, t_u64)
   end subroutine nullify_pointer
 
-  ! that a class pointer has without a target. to: place of the address of the box
+  ! that a class pointer has without a target, and the length 0 of a text, so that an assignment writes nothing.
+  ! to: place of the address of the box
   subroutine store_declared_type(to, type, rank)
     integer(int64), intent(in) :: to
     integer, intent(in) :: type, rank
     integer :: name
+    if (types(type)%base == b_character .and. types(type)%length < 0) then
+      call open_box_field(to, d_length)
+      call add(o_constant, t_i64, 0, 0_int64)
+      call add_plain(o_store, t_i64)
+    end if
     if (.not. types(type)%is_class .or. types(type)%base /= b_derived .or. rank < 0) return
     call request_type(r_table, type, name)
     call open_box_field(to, dimension_place(rank + 1, 0))
@@ -1985,11 +2029,15 @@ contains
     integer, intent(in) :: n, spec, status, text, source, mold
     integer(int64), intent(in) :: bounds             ! those of the source, -1: none
     integer(int64) :: to, lower, length
-    integer :: a, size, k, rank, shape, type, name
+    integer :: a, size, k, rank, shape, type, name, images
     logical :: is_class
     type(nest_record) :: nest
     a = n
-    if (node(a)%kind == e_images) call reject(node(a)%token, 'images not supported')
+    images = 0
+    if (node(a)%kind == e_images) then
+      a = node(a)%child
+      images = node(a)%next
+    end if
     size = 0
     if (node(a)%kind /= e_name .and. node(a)%kind /= e_member) then
       a = node(a)%child
@@ -2060,7 +2108,8 @@ contains
     call load_local(to, t_u64)
     call load_box_field(d_address, t_u64)
     call add_number(o_equal, t_u64, 0_int64)
-    call fail_or_set(status, text, 5014_int64, 'Allocation would exceed memory limit')
+    if (status == 0) call fail_if('Allocation would exceed memory limit')
+    if (status > 0) call fail_or_set(status, text, 5020_int64, 'Insufficient virtual memory')
     if (is_class) then
       call open_box_field(to, dimension_place(rank + 1, 0))
       if (spec == 0 .and. shape > 0) then
@@ -2072,12 +2121,46 @@ contains
       end if
       call add_plain(o_store, t_u64)
     end if
+    if (images > 0) call store_cobounds(to, rank, images)
     if (source > 0) then
       call fill_from_source(to, type, length, source, nest, is_class)
     else
       call fill_new_objects(a, to, type, spec, spec == 0 .and. shape > 0 .and. is_class)
     end if
   end subroutine write_allocation
+
+  ! [2:4, 0:*]: the program has one image, so the last upper bound is the lower one
+  subroutine store_cobounds(to, rank, first)         ! to: place of the address of the box
+    integer(int64), intent(in) :: to
+    integer, intent(in) :: rank, first
+    integer(int64) :: place, lower
+    integer :: n, last, k
+    n = first
+    k = 0
+    do while (n > 0)
+      k = k + 1
+      place = cobound_place(rank, k)
+      last = n
+      call open_address(lower)
+      if (node(n)%kind == e_section) then
+        last = part(n, 2)
+        call write_as(part(n, 1), t_i64)
+      else
+        call add(o_constant, t_i64, 0, 1_int64)
+      end if
+      call add_plain(o_store, t_i64)
+      call load_local(to, t_u64)
+      call add_offset(place)
+      call load_local(lower, t_i64)
+      call add_plain(o_store, t_i64)
+      call load_local(to, t_u64)
+      call add_offset(place + 8)
+      if (node(last)%kind == e_alternate) call load_local(lower, t_i64)
+      if (node(last)%kind /= e_alternate) call write_as(last, t_i64)
+      call add_plain(o_store, t_i64)
+      n = node(n)%next
+    end do
+  end subroutine store_cobounds
 
   subroutine store_size(n, lower, extent)            ! 5 or 0:4
     integer, intent(in) :: n
@@ -2520,10 +2603,10 @@ contains
         if (node(child)%kind == 0 .and. s > 0) then
           outside = find_outward(scope(symbol(s)%scope)%outer, symbol(s)%name)
           object(s) = object(outside)
-          if (token(node(locality)%token)%value == w_local) then
+          if (token(node(locality)%token)%value == w_local .or. token(node(locality)%token)%value == w_local_init) then
             if (object(s)%is_box .and. .not. symbol(s)%is_pointer) call reject(node(child)%token, 'array not supported here')
             call reserve_local(variable_bytes(s), 8, place)
-            if (object(s)%is_box) then               ! with the type of the pointer around the loop
+            if (object(s)%is_box .or. token(node(locality)%token)%value == w_local_init) then
               call add(o_local, t_none, 0, place)
               call write_home(outside)
               call add(o_constant, t_u64, 0, variable_bytes(s))
@@ -2532,6 +2615,9 @@ contains
             object(s)%home = h_local
             object(s)%unit = this_unit
             object(s)%place = place
+            if (token(node(locality)%token)%value == w_local .and. .not. object(s)%is_box) then
+              if (has_start(symbol(s)%type)) call renew_components(s)
+            end if
           end if
         end if
         child = node(child)%next
@@ -3062,6 +3148,32 @@ contains
 
   ! ------ associate, block, select type, select rank
 
+  ! The box of what an associate name stands for. It stays with its target when the pointer gets another one
+  subroutine write_kept_box(selector, is_class, changes_pointer)
+    integer, intent(in) :: selector
+    logical, intent(in) :: is_class, changes_pointer
+    integer(int64) :: box, address, bytes
+    logical :: is_pointer
+    is_pointer = .false.
+    if (node(selector)%kind == e_name .or. node(selector)%kind == e_member) then
+      if (node(selector)%symbol > 0) is_pointer = symbol(node(selector)%symbol)%is_pointer
+    end if
+    if (changes_pointer .or. .not. is_pointer .or. node(selector)%rank < 0) then
+      call write_own_box(selector, is_class)
+      return
+    end if
+    bytes = box_bytes(node(selector)%rank, is_class .or. types(node(selector)%type)%is_class)
+    call open_address(address)
+    call write_own_box(selector, is_class)
+    call add_plain(o_store, t_u64)
+    call reserve_local(box_bytes(node(selector)%rank, .true.), 8, box)
+    call add(o_local, t_none, 0, box)
+    call load_local(address, t_u64)
+    call add(o_constant, t_u64, 0, bytes)
+    call add_plain(o_copy_memory, t_none)
+    call add(o_local, t_none, 0, box)
+  end subroutine write_kept_box
+
   subroutine name_object(s, selector)                ! an associate name stands for this
     integer, intent(in) :: s, selector
     integer(int64) :: place, box
@@ -3080,7 +3192,7 @@ contains
         call add(o_local, t_none, 0, box)
       else
         call add(o_local, t_none, 0, object(s)%place)
-        call write_own_box(selector, types(symbol(s)%type)%is_class)
+        call write_kept_box(selector, types(symbol(s)%type)%is_class, symbol(s)%is_pointer)
       end if
       call add_plain(o_store, t_u64)
       return
@@ -3775,6 +3887,11 @@ contains
       end if
       child = node(child)%next
     end do
+    if (node(n)%kind == r_change_team_construct) then
+      call write_derived(node(child_of_kind(node(n)%child, r_team_value))%child)
+      call add_plain(o_load, t_i64)
+      call add(o_call, t_none, n_change_team, 1_int64)
+    end if
     call open_block(o_block)
     call open_construct(node(n)%child, construct_name(node(n)%child), depth, 0, 0)
     child = node(node(n)%child)%next
@@ -3788,8 +3905,35 @@ contains
     end do
     loops = loops - 1
     call close_block()
+    if (node(n)%kind == r_change_team_construct) then
+      call free_coarrays(node(n)%child)
+      call add(o_call, t_none, n_end_team, 0_int64)
+    end if
     call close_statement(around)
   end subroutine write_critical
+
+  recursive subroutine free_coarrays(first)          ! those that statements in the construct allocated, as end team does
+    integer, intent(in) :: first
+    integer :: n, a
+    integer(int64) :: place
+    n = first
+    do while (n > 0)
+      if (node(n)%kind == r_allocation) then
+        a = node(n)%child
+        if (node(a)%kind == e_images) then
+          a = node(a)%child
+          if (node(a)%kind /= e_name .and. node(a)%kind /= e_member) a = node(a)%child
+          call open_address(place)
+          call write_box_address(a)
+          call add_plain(o_store, t_u64)
+          call free_box(place, node(a)%type, node(a)%rank)
+        end if
+      else if (node(n)%child > 0) then
+        call free_coarrays(node(n)%child)
+      end if
+      n = node(n)%next
+    end do
+  end subroutine free_coarrays
 
   subroutine clear_status(n)                         ! stat = 0, if it is asked for. It can stand in the parts of parts
     integer, intent(in) :: n
@@ -3879,7 +4023,7 @@ contains
     stmt = node(n)%child
     selector = node(child_of_kind(stmt, r_selector))%child
     call open_address(box)
-    call write_own_box(selector, node(n)%kind == r_select_type_construct)
+    call write_kept_box(selector, node(n)%kind == r_select_type_construct, node(n)%kind /= r_select_type_construct)
     call add_plain(o_store, t_u64)
     call open_block(o_block)
     call open_construct(stmt, selection_name(stmt), depth, 0, 0)

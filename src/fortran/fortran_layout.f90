@@ -45,7 +45,8 @@ module fortran_layout
                 write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, write_message, &
             write_format, format_text, check_format_text, write_spelling, new_name, name_of_text, find_plain_real, &
             put_components_image, find_procedure
-  public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place
+  public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place, &
+            cobound_place, alignment_of
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   public :: lower_is_one, c_name, has_no_label, find_label
   public :: is_null, put_variable, storage, group, groups, group_limit, open_storage, find_place, needs_adapter, &
@@ -234,6 +235,12 @@ contains
     place = d_dimension + 24*(dimension - 1) + field
   end function dimension_place
 
+  function cobound_place(rank, dimension) result(place)          ! in the box of an allocatable coarray: lower and upper bound
+    integer, intent(in) :: rank, dimension
+    integer(int64) :: place
+    place = box_bytes(rank, .true.) + 16*(dimension - 1)
+  end function cobound_place
+
   ! Allocatable, pointer, class, or an array whose bounds are only known when the program runs
   function is_box(s) result(answer)
     integer, intent(in) :: s
@@ -256,6 +263,7 @@ contains
       bytes = closure_bytes
     else if (is_box(s)) then
       bytes = box_bytes(symbol(s)%rank, types(symbol(s)%type)%is_class)
+      if (symbol(s)%corank > 0 .and. symbol(s)%is_allocatable) bytes = cobound_place(symbol(s)%rank, symbol(s)%corank + 1)
     else
       bytes = symbol(s)%elements*max(bytes_of(symbol(s)%type), 0_int64)
     end if
@@ -664,6 +672,10 @@ contains
     s = scope(place)%owner
     if (s == 0) return
     if (.not. symbol(s)%is_external) call put_owner(symbol(s)%scope)
+    if (symbol(s)%kind == s_module .and. symbol(s)%parent > 0) then      ! a module can have the name of a submodule
+      call put_name(long_name, spelling, symbol(symbol(s)%parent)%name)
+      call put_text(long_name, '..')
+    end if
     if (symbol(s)%name > 0) call put_name(long_name, spelling, symbol(s)%name)
     if (symbol(s)%name == 0) call put_digits(place)  ! block data without a name
     call put_text(long_name, '.')

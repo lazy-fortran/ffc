@@ -252,6 +252,8 @@ contains
         call add_kinds('shapes(kept)')
       case ('-fno-automatic')
         call add_kinds('locals(saved)')
+      case ('-fno-align-commons')
+        call add_kinds('commons(packed)')
       case ('-fno-sign-zero')
         call add_kinds('zeros(unsigned)')
       case ('-finit-local-zero')

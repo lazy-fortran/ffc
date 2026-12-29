@@ -73,6 +73,11 @@ contains
     call run('variables without a value: gfortran', 'cd '//trim(work)//' && F=gfortran'//programs//'expected')
     call run('variables without a value: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
     call run('variables without a value: other output', 'cd '//trim(work)//' && diff unset.expected unset.output')
+    programs = '; for D in "" -fno-align-commons; do $F -w $D -o commons '//trim(sources)// &
+               '/aligned_commons.f90 && ./commons || exit 1; done > commons.'
+    call run('places in common blocks: gfortran', 'cd '//trim(work)//' && F=gfortran'//programs//'expected')
+    call run('places in common blocks: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
+    call run('places in common blocks: other output', 'cd '//trim(work)//' && diff commons.expected commons.output')
   end subroutine check_kinds
 
   subroutine check_fixed_form()                      ! the options change what a line means
@@ -89,7 +94,7 @@ contains
   subroutine check_run_time_checks()                 ! -fcheck=all finds each mistake with the same text and, if both give it, line
     call run('run-time checks: other output than with gfortran', 'cd '//trim(work)//' && mkdir -p checks && cd checks && '// &
              'cp '//trim(sources)//'/planted_mistakes.f90 . && gfortran -w -fcheck=all -o expected planted_mistakes.f90 && '// &
-             trim(ffc)//' -w -fcheck=all -o found planted_mistakes.f90 && for i in $(seq 0 21); do '// &
+             trim(ffc)//' -w -fcheck=all -o found planted_mistakes.f90 && for i in $(seq 0 22); do '// &
              'for p in expected found; do ./$p $i 2>&1 | sed -n ''/^At line/p;/^Fortran runtime/p;/^ /p'' > $p.$i; done; '// &
              'grep -q "^At" expected.$i || sed -i "/^At/d" found.$i; '// &       ! the library of gfortran gives no line
              'test -s expected.$i && cmp expected.$i found.$i || exit 1; done')

@@ -33,7 +33,7 @@ module fortran_values
                             i_ubound, i_matmul, i_maxloc, i_minloc, i_findloc, i_transfer, i_bessel, &
                         i_dot_product, i_present, i_associated, i_not, i_shiftl, i_shiftr, i_shifta, i_char, i_iachar, &
                         i_ibset, i_ibclr, i_btest, i_merge, i_logical, i_trim, i_real, i_reduce, i_sum, i_product, i_maxval, &
-                        i_minval, i_count, i_any, i_all, i_new_line, i_rank, i_c_sizeof, i_storage, i_huge
+                        i_minval, i_count, i_any, i_all, i_new_line, i_rank, i_c_sizeof, i_storage, i_huge, i_repeat
   use intrinsics, only: i_pack, i_unpack, i_cshift, i_eoshift
   use constant_values, only: is_control, find_value, next_character
   use array_sizes, only: find_bounds_of, part
@@ -56,7 +56,7 @@ module fortran_values
   use c_calls, only: find_shape, note_shape, add_shape, note_twin
   use fortran_layout, only: c_name, lower_is_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
-               is_box, box_bytes, &
+               is_box, box_bytes, cobound_place, &
                dimension_place, &
                             write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, &
                             write_message, &
@@ -104,14 +104,14 @@ module fortran_values
              find_library, &
             write_library_call, write_result_call, &
             add_library_name
-  public :: n_fill
+  public :: n_fill, n_form_team, n_change_team, n_end_team, write_derived
   public :: scale_length, character_type, call_comparison, n_assign, n_fail, n_allocate, n_free, n_stop, n_start, n_memory, &
                n_make, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number
 
   ! Procedures of fortrt, of library/memory.a2 and of program_start.a2
   integer :: n_end_later, n_count_ends, n_object_to_end, n_procedure_to_end, n_drop_ends
   integer :: n_fill_highest, n_assign_wide, n_compare_wide, n_trimmed_wide, n_widen, n_narrow_text
-  integer :: n_fill
+  integer :: n_fill, n_get_team, n_form_team, n_change_team, n_end_team
   integer :: n_assign, n_compare, n_find, n_trimmed, n_fail, n_allocate, n_free, n_read_byte, n_write_byte, &
              n_write_error_byte, n_stop, n_start, n_memory, n_take, n_mark, n_release, n_system, n_gather, n_scatter, &
                  n_close_up, n_narrow, n_element, n_for_c, &
@@ -281,6 +281,10 @@ contains
     call enter_text(spelling, 'fortrt_boxes.rank_or_star', n_rank_or_star)
     call enter_text(spelling, 'fortrt_boxes.element_of', n_element)
     call enter_text(spelling, 'fortrt_boxes.fill_elements', n_fill)
+    call enter_text(spelling, 'fortrt_images.fortrt_get_team', n_get_team)
+    call enter_text(spelling, 'fortrt_images.fortrt_form_team', n_form_team)
+    call enter_text(spelling, 'fortrt_images.fortrt_change_team', n_change_team)
+    call enter_text(spelling, 'fortrt_images.fortrt_end_team', n_end_team)
     call enter_text(spelling, 'fortrt_boxes.is_same', n_is_same)
     call enter_text(spelling, 'fortrt_boxes.keep_text', n_keep_text)
     call enter_text(spelling, 'fortrt_boxes.refit', n_refit)
@@ -1016,6 +1020,13 @@ contains
       call copy_part(place + step, type, address, type_bytes(own) + 0_int64, own)
       return
     end if
+    if (own /= type .and. node(n)%kind /= e_complex .and. node(n)%kind /= e_literal) then
+      call reserve_local(32_int64, 8, x)             ! calculated with its own precision
+      call write_complex(n, own, x)
+      call convert_part(place, type, x, own)
+      call convert_part(place + step, type, x + type_bytes(own), own)
+      return
+    end if
     select case (node(n)%kind)
     case (e_complex)
       call add(o_local, t_none, 0, place)
@@ -1040,17 +1051,10 @@ contains
       call write_complex_binary(n, a, type, place)
     case (e_choice)
       call write_chosen_complex(a, type, place)
-    case (e_call, e_intrinsic)
-      if (own == type) then
-        if (node(n)%kind == e_call) call write_call(n, place)
-        if (node(n)%kind == e_intrinsic) call write_complex_intrinsic(n, own, place)
-      else
-        call reserve_local(32_int64, 8, x)
-        if (node(n)%kind == e_call) call write_call(n, x)
-        if (node(n)%kind == e_intrinsic) call write_complex_intrinsic(n, own, x)
-        call convert_part(place, type, x, own)
-        call convert_part(place + step, type, x + type_bytes(own), own)
-      end if
+    case (e_call)
+      call write_call(n, place)
+    case (e_intrinsic)
+      call write_complex_intrinsic(n, own, place)
     case default
       call reject(node(n)%token, 'complex number not supported here')
     end select
@@ -2121,6 +2125,12 @@ contains
     logical, intent(in) :: as_class
     integer(int64) :: box
     logical :: has_table
+    if (node(n)%kind == e_parentheses .and. node(n)%rank == 0) then      ! a function is called once
+      if (node(inside(n))%kind == e_call .and. .not. is_prepared(n)) then
+        call write_box(inside(n), as_class)
+        return
+      end if
+    end if
     has_table = types(node(n)%type)%is_class .or. .not. as_class
     if (is_prepared(n) .and. has_table) then
       if (prepared_kind(n) == p_box) then
@@ -3744,11 +3754,33 @@ contains
     case (i_maxval, i_minval, i_reduce)
       call write_reduction(n, slot, number, -1_int64, place)
     case default
+      if (number == i_repeat) call check_copies(slot(2))
       if (a == 0) call add_library_name(n, s)
       if (a > 0) call find_library(n, a, s)
       call write_library_call(s, slot, intrinsic(node(n)%symbol)%count, place)
     end select
   end subroutine write_text_intrinsic
+
+  recursive subroutine check_copies(n)               ! the number of them that repeat gets, once
+    integer, intent(in) :: n
+    integer(int64) :: number, value
+    logical :: is_known
+    call find_value(n, value, is_known)
+    if (is_known) return
+    call save_value(n)
+    call open_address(number)
+    call write_as(n, t_i64)
+    call add_plain(o_store, t_i64)
+    call load_local(number, t_i64)
+    call add_number(o_less, t_i64, 0_int64)
+    call open_block(o_if)
+    call open_report(node(n)%token)
+    call add_report('Argument NCOPIES of REPEAT intrinsic is negative (its value is ')
+    call add_marked_number(1)
+    call add_report(')')
+    call stop_with_numbers(number, number)
+    call close_block()
+  end subroutine check_copies
 
   ! The text at this place, chosen by min or max, gets blanks up to the length of the longest argument
   recursive subroutine fill_to_longest(n, place)
@@ -3917,6 +3949,12 @@ contains
           call write_reference(slot(1))
         end if
         call add_plain(o_store, t_u64)
+      else if (is_named(n, 'get_team')) then
+        call add(o_local, t_none, 0, place)
+        if (slot(1) > 0) call write_as(slot(1), t_i64)
+        if (slot(1) == 0) call add(o_constant, t_i64, 0, -1_int64)
+        call add(o_call, t_i64, n_get_team, 1_int64)
+        call add_plain(o_store, t_i64)
       else if (is_named(n, 'c_funloc')) then
         call add(o_local, t_none, 0, place)
         call write_closure(slot(1))
@@ -4612,7 +4650,8 @@ contains
         return
       end if
       if (node(a)%type <= 0) call reject(node(a)%token, 'argument not supported here')
-      is_missing = is_null(a) .and. .not. symbol(d)%is_pointer .and. .not. symbol(d)%is_procedure
+      is_missing = is_null(a) .and. .not. symbol(d)%is_pointer .and. .not. symbol(d)%is_procedure .and. &
+                   .not. symbol(d)%is_allocatable
     end if
     if (is_missing) then
       call add(o_constant, t_u64, 0, 0_int64)
@@ -4644,6 +4683,7 @@ contains
       if (is_own(node(a)%token) .and. may_be_empty(a, d)) call check_actual(a)
     end if
     if (form == f_text .and. .not. symbol(d)%is_value .and. types(node(a)%type)%base == b_character) then
+      call copy_text(a)
       call write_text(a)
     else
       call write_passed(a, d, form, 1)
@@ -4792,6 +4832,10 @@ contains
         call write_boxed(a, d)
       end if
     case (f_raw, f_raw_text)
+      if (form == f_raw .and. node(a)%kind == e_literal .and. types(node(a)%type)%base == b_character) then
+        call write_text_for_numbers(a)
+        return
+      end if
       call write_raw(a, symbol(d)%intent /= intent_in)
     case (f_closure)
       if (.not. symbol(d)%is_optional .or. symbol(d)%is_pointer .or. is_null(a)) then
@@ -4832,7 +4876,7 @@ contains
       else if (node(a)%rank > 0 .and. symbol(d)%rank == 0 .and. index_place == 0) then
         call write_raw(a, symbol(d)%intent /= intent_in)
       else if (types(node(a)%type)%base == b_character .and. .not. is_text(d)) then
-        call write_text_address(a)
+        call write_text_for_numbers(a)
       else if (node(a)%kind == e_parentheses .and. types(node(a)%type)%base == b_derived .and. &
                .not. has_allocatable(node(a)%type)) then
         call reserve_local(bytes_of(node(a)%type), 8, place)
@@ -4843,6 +4887,40 @@ contains
       end if
     end select
   end subroutine write_passed
+
+  recursive subroutine write_text_for_numbers(a)     ! the address of a text for a dummy argument that is none
+    integer, intent(in) :: a
+    integer(int64) :: place, bytes
+    integer :: word
+    bytes = bytes_of(node(a)%type)
+    if (node(a)%kind /= e_literal .or. bytes > 2000) then
+      call write_text_address(a)
+      return
+    end if
+    bytes = 8*((bytes + 7)/8)                        ! blanks fill the last number
+    call reserve_local(bytes, 8, place)
+    do word = 1, int(bytes)/8
+      call set_local(place + 8*(word - 1), t_i64, 2314885530818453536_int64)
+    end do
+    call add(o_local, t_none, 0, place)
+    call write_text_address(a)
+    call add(o_constant, t_u64, 0, bytes_of(node(a)%type))
+    call add_plain(o_copy_memory, t_none)
+    call add(o_local, t_none, 0, place)
+  end subroutine write_text_for_numbers
+
+  recursive subroutine copy_text(n)                  ! (x) and trim(x) stay as they are when the procedure changes x
+    integer, intent(in) :: n
+    integer(int64) :: place
+    integer :: a
+    if (node(n)%rank /= 0 .or. types(node(n)%type)%base /= b_character .or. is_prepared(n)) return
+    a = inside(n)
+    if (is_named_trim(a)) a = inside(first_argument(a))
+    if (a == n .or. .not. is_designator(a) .or. is_constant(a)) return
+    call reserve_local(32_int64, 8, place)
+    call store_own_text(n, place)
+    call set_prepared(n, p_text, place)
+  end subroutine copy_text
 
   function inside(n) result(answer)                  ! of all parentheses around it
     integer, intent(in) :: n
@@ -4862,12 +4940,17 @@ contains
   recursive subroutine write_boxed(a, d)
     integer, intent(in) :: a, d
     integer(int64) :: box
+    integer :: rank
     logical :: as_class
     as_class = types(symbol(d)%type)%is_class .or. types(symbol(d)%type)%base == b_any
     if (is_null(a)) then
-      call reserve_local(box_bytes(max(symbol(d)%rank, 0), .true.), 8, box)
-      call clear(box, box_bytes(max(symbol(d)%rank, 0), .true.))
-      call store_kind_of_box(box, max(symbol(d)%rank, 0), (symbol(d)%type))
+      rank = max(symbol(d)%rank, 0)
+      if (symbol(d)%rank < 0) then                   ! that of the mold
+        if (first_argument(a) > 0) rank = node(first_argument(a))%rank
+      end if
+      call reserve_local(box_bytes(rank, .true.), 8, box)
+      call clear(box, box_bytes(rank, .true.))
+      call store_kind_of_box(box, rank, (symbol(d)%type))
       call add(o_local, t_none, 0, box)
     else if ((node(a)%rank > 0 .and. symbol(d)%rank == 0) .or. (as_class .and. symbol(d)%rank == 0 .and. &
              .not. symbol(d)%is_pointer .and. .not. symbol(d)%is_allocatable .and. is_scalar_pointer(a))) then
@@ -6353,6 +6436,11 @@ contains
     call write_dynamic_table(b)
     call add_plain(o_store, t_u64)
     call write_extension_test(type, base)
+    if (types(node(b)%type)%base /= b_any .or. .not. has_box(b)) return
+    call write_box_address(b)                        ! a class(*) without a value has no type, which all others extend
+    call load_box_field(d_address, t_u64)
+    call add_number(o_equal, t_u64, 0_int64)
+    call add_plain(o_or, t_i32)
   end subroutine write_type_comparison
 
   ! The places have the addresses of two tables: whether the first type is the second one or extends it. i32. Changes the first place
@@ -6498,25 +6586,56 @@ contains
     is_known = .true.
     if (dim > 0) call find_value(dim, value, is_known)
     if (is_known) then
-      call write_cobound_of(s, int(value), rule)
+      call write_cobound_of(a, int(value), rule)
       return
     end if
     do k = 1, symbol(s)%corank - 1
       call write_as(dim, t_i32)
       call add_number(o_equal, t_i32, int(k, int64))
       call add_plain(o_if, t_i64)
-      call write_cobound_of(s, k, rule)
+      call write_cobound_of(a, k, rule)
       call add_plain(o_else, t_none)
     end do
-    call write_cobound_of(s, symbol(s)%corank, rule)
+    call write_cobound_of(a, symbol(s)%corank, rule)
     do k = 1, symbol(s)%corank - 1
       call add_plain(o_end, t_none)
     end do
   end subroutine write_cobound
 
-  recursive subroutine write_cobound_of(s, k, rule)  ! rule: i_lcobound, i_ucobound, i_this_image or i_coshape
-    integer, intent(in) :: s, k, rule
-    integer :: n, i, lower, upper
+  function coarray_of(n) result(a)                   ! x%y(2)%z is a coarray if y is one
+    integer, intent(in) :: n
+    integer :: a, s
+    a = n
+    do
+      s = node(a)%symbol
+      if (node(a)%kind == e_name .or. (node(a)%kind /= e_member .and. node(a)%child == 0)) exit
+      if (node(a)%kind == e_member .and. s > 0) then
+        if (symbol(s)%corank > 0) exit
+      end if
+      a = node(a)%child
+    end do
+  end function coarray_of
+
+  recursive subroutine write_cobound_of(coarray, k, rule)        ! rule: i_lcobound, i_ucobound, i_this_image or i_coshape
+    integer, intent(in) :: coarray, k, rule
+    integer :: a, s, n, i, lower, upper
+    a = coarray_of(coarray)
+    s = node(a)%symbol
+    if (symbol(s)%is_allocatable) then               ! as the statement allocate gave them
+      if (rule == i_ucobound .or. rule == i_coshape) then
+        call write_box_address(a)
+        call add_offset(cobound_place(symbol(s)%rank, k) + 8)
+        call add_plain(o_load, t_i64)
+        if (rule == i_ucobound) return
+      end if
+      call write_box_address(a)
+      call add_offset(cobound_place(symbol(s)%rank, k))
+      call add_plain(o_load, t_i64)
+      if (rule /= i_coshape) return
+      call add_plain(o_subtract, t_i64)
+      call add_number(o_add, t_i64, 1_int64)
+      return
+    end if
     lower = 0
     upper = 0
     i = 1
@@ -6559,7 +6678,7 @@ contains
     do k = 1, corank
       call load_local(box + d_address, t_u64)
       call add_offset(int(type_bytes(type)*(k - 1), int64))
-      call write_cobound_of(node(a)%symbol, k, intrinsic(node(n)%symbol)%rule)
+      call write_cobound_of(a, k, intrinsic(node(n)%symbol)%rule)
       call convert(t_i64, type)
       call add_plain(o_store, type)
     end do
@@ -6582,7 +6701,7 @@ contains
       call add_plain(o_add, t_u64)
       call add_plain(o_load, ir_type(node(sub)%type))
       call convert(ir_type(node(sub)%type), t_i64)
-      call write_cobound_of(node(a)%symbol, k, i_lcobound)
+      call write_cobound_of(a, k, i_lcobound)
       call add_plain(o_equal, t_i64)
       call convert(t_i32, t_i64)
       call add_plain(o_and, t_i64)
@@ -7713,7 +7832,7 @@ contains
     integer(int64), intent(in) :: mask
     type(nest_record) :: nest
     integer(int64) :: to, length
-    integer :: before
+    integer :: before, index
     if (mask < 0 .and. has_final(node(a)%type) .and. .not. has_vector(a)) then
       if (.not. has_assigned_part(node(a)%type) .and. .not. types(node(a)%type)%is_class) then
         call assign_ended_array(a, b)
@@ -7726,6 +7845,13 @@ contains
     call prepare_source(a, b)
     is_masked = .false.
     mask_place = -1
+    if (node(a)%kind == e_part) then                 ! i(i) = b: the indices are those from before
+      index = node(node(a)%child)%next
+      do while (index > 0)
+        if (node(index)%rank > 0) call prepare_source(a, index)
+        index = node(index)%next
+      end do
+    end if
     call prepare(a)
     call open_length(a, length)
     call open_extents(a, node(a)%rank, nest)
@@ -8531,6 +8657,26 @@ contains
     logical, intent(in) :: is_class
     integer(int64) :: given, copy
     integer :: k, s
+    if (node(n)%rank < 0) then
+      s = node(n)%symbol
+      if (symbol(s)%is_allocatable .or. symbol(s)%is_pointer) then
+        call write_box(n, is_class)
+        return
+      end if
+      call open_address(given)                       ! the first indices are 1
+      call write_box(n, .true.)
+      call add_plain(o_store, t_u64)
+      call reserve_local(box_bytes(15, .true.), 8, copy)
+      call add(o_local, t_none, 0, copy)
+      call load_local(given, t_u64)
+      call add(o_constant, t_u64, 0, box_bytes(15, .true.))
+      call add_plain(o_copy_memory, t_none)
+      do k = 1, 15
+        call set_local(copy + dimension_place(k, d_lower), t_i64, 1_int64)
+      end do
+      call add(o_local, t_none, 0, copy)
+      return
+    end if
     if (.not. has_own_bounds(n) .or. node(n)%rank < 1) then
       call write_box(n, is_class)
       return

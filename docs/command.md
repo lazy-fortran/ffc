@@ -58,6 +58,7 @@ main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
 - `-fno-automatic` keeps the variables of procedures that are not recursive, `-finit-local-zero`, `-finit-integer=n`,
   `-finit-real=zero|inf|-inf|nan|snan`, `-finit-logical=true|false`, `-finit-character=n` and `-finit-derived` give variables a value that
   the program gives none, and `-fno-sign-zero` makes `sign(1.0, -0.0)` positive.
+- `-fno-align-commons` leaves no gaps in common blocks. Without it a variable begins at a multiple of its size, as with gfortran.
 - `-fcheck=all` and its parts `bounds`, `do`, `pointer` and `recursion` stop the program at a mistake with the messages of gfortran:
   indices, sections, parts of texts, shapes and lengths that do not fit, loops with step 0 or a changed variable, arguments without
   memory and recursion that is not declared. `mem`, `bits` and `array-temps` have no effect.

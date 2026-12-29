@@ -7,7 +7,9 @@ module shared_storage
   use tree, only: node
   use rule_numbers, only: r_execution_part, r_common_stmt, r_common_block_object, r_equivalence_stmt
   use symbols, only: symbol, symbols_used
-  use fortran_layout, only: storage, group, groups, group_limit, open_storage, find_place, variable_bytes, new_name
+  use fortran_layout, only: storage, group, groups, group_limit, open_storage, find_place, variable_bytes, new_name, alignment_of, &
+                            is_box
+  use messages, only: packs_commons
   implicit none
   private
   public :: find_groups, blocks, block_name, block_first
@@ -113,7 +115,7 @@ contains
 
   subroutine add_common(n)                           ! common /b/ x, y // z
     integer, intent(in) :: n
-    integer :: child, name, s, b, p, i
+    integer :: child, name, s, b, p, i, alignment
     child = node(n)%child
     name = 0
     do while (child > 0)
@@ -144,6 +146,11 @@ contains
           position_block(p) = b
           position_scope(p) = symbol(s)%scope
           position(p) = 0
+        end if
+        if (.not. packs_commons) then                ! as gfortran and C place it
+          alignment = 8
+          if (.not. is_box(s) .and. .not. symbol(s)%is_procedure) alignment = alignment_of(symbol(s)%type)
+          position(p) = alignment*((position(p) + alignment - 1)/alignment)
         end if
         call join(block_first(b), position(p), s, 0_int64, node(child)%token)
         position(p) = position(p) + variable_bytes(s)
