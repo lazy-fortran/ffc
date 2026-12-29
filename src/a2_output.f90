@@ -18,10 +18,14 @@ module a2_output
   implicit none
   private
   public :: distance_behind_data, add_foreign_data, foreign_rows, foreign_limit
+  public :: makes_object, move_data_text, declare_name, leave_out_data
   public :: open_a2, place_empty_data, write_a2, write_unit, close_a2, a2_text, is_library
 
   type(buffer) :: a2_text                            ! the output
   logical :: is_library = .false.                    ! labels and names differ from those of a program
+
+  logical :: makes_object = .false.                  ! the text is for object_writer.f90, which has more statements
+  logical, allocatable :: is_left_out(:)             ! for each name: data that are written elsewhere
 
   integer, parameter :: window = 6, value_limit = 2000, block_limit = 1000
   integer, parameter :: t6 = 6, t7 = 7
@@ -59,6 +63,7 @@ contains
     call open_buffer(a2_text, 65536)
     call open_buffer(data_text, 65536)
     call open_buffer(relocations, 65536)
+    if (makes_object) return
     call put_text(data_text, ':data_start')
     call put_byte_to(data_text, 10)
     data_bytes = 0
@@ -73,6 +78,10 @@ contains
 
   subroutine close_a2()                              ! behind the data stands how much empty memory they need
     integer :: i
+    if (makes_object) then
+      call put_buffer(a2_text, data_text)
+      return
+    end if
     call align(8_int64)
     call put_buffer(a2_text, data_text)
     call line(':data_end')
@@ -85,6 +94,34 @@ contains
     call put_buffer(a2_text, relocations)
     call line(':relocations_end')
   end subroutine close_a2
+
+  subroutine declare_name(word, table, name)         ! .global or .weak: for other object files
+    character(len=*), intent(in) :: word
+    type(name_table), intent(in) :: table
+    integer, intent(in) :: name
+    call put_text(a2_text, word)
+    call put_name(a2_text, table, name)
+    call put_byte_to(a2_text, 10)
+  end subroutine declare_name
+
+  subroutine move_data_text(out)
+    type(buffer), intent(inout) :: out
+    call put_buffer(out, data_text)
+    data_text%length = 0
+  end subroutine move_data_text
+
+  subroutine leave_out_data(table, name)             ! before anything is written
+    type(name_table), intent(in) :: table
+    integer, intent(in) :: name
+    integer :: i
+    if (.not. allocated(is_left_out)) then
+      allocate (is_left_out(table%count))
+      do i = 1, table%count
+        is_left_out(i) = .false.
+      end do
+    end if
+    is_left_out(name) = .true.
+  end subroutine leave_out_data
 
   ! For a program whose data are all in one list, before anything is written
   subroutine place_empty_data(list, table)
@@ -186,7 +223,9 @@ contains
       if (list%op(i)%code == o_data) in_data = .true.
       if (in_data) then
         if (list%op(i)%code == o_data) skipped = is_empty(list%op(i)%a) .or. foreign_number(list%op(i)%a) > 0
-        if (.not. skipped) call write_data(list%op(i), table)
+        if (list%op(i)%code == o_data .and. allocated(is_left_out)) skipped = is_left_out(list%op(i)%a)
+        if (.not. skipped .and. makes_object) call write_object_data(list%op(i), table)
+        if (.not. skipped .and. .not. makes_object) call write_data(list%op(i), table)
       else
         call write_operation(list, i, table)
       end if
@@ -249,6 +288,36 @@ contains
     end select
     call put_byte_to(data_text, 10)
   end subroutine write_data
+
+  subroutine write_object_data(op, table)
+    type(operation), intent(in) :: op
+    type(name_table), intent(in) :: table
+    integer :: i
+    select case (op%code)
+    case (o_data)
+      call put_text(data_text, '.data ')
+      call put_name(data_text, table, op%a)
+      call put_byte_to(data_text, 32)
+      call put_hexadecimal(data_text, op%n, 0)
+    case (o_end_data)
+      call put_text(data_text, '.end')
+    case (o_zeros)
+      if (op%n == 0) return
+      call put_text(data_text, 'zeros ')
+      call put_hexadecimal(data_text, op%n, 0)
+    case (o_constant)
+      do i = 1, type_bytes(op%type)
+        call put_hexadecimal(data_text, ishft(op%n, 8 - 8*i), 2)
+        call put_byte_to(data_text, 32)
+      end do
+    case (o_address, o_procedure_address)
+      call put_text(data_text, '.word ')
+      call put_name(data_text, table, op%a)
+      call put_byte_to(data_text, 32)
+      call put_hexadecimal(data_text, op%n, 0)
+    end select
+    call put_byte_to(data_text, 10)
+  end subroutine write_object_data
 
   ! ------ Lines of the output
 
@@ -442,7 +511,8 @@ contains
     n = list%op(i)%n
     select case (code)
     case (o_procedure)
-      call put_text(a2_text, ':')
+      if (makes_object) call put_text(a2_text, '.procedure ')
+      if (.not. makes_object) call put_text(a2_text, ':')
       call put_name(a2_text, table, list%op(i)%a)
       call put_byte_to(a2_text, 10)
       call instruction1('push', t7)
@@ -483,7 +553,7 @@ contains
         call put_name(a2_text, table, list%op(i)%a)
       end if
       call put_byte_to(a2_text, 10)
-      if (code == o_address) call instruction2('add', r, t6)
+      if (code == o_address .and. .not. makes_object) call instruction2('add', r, t6)
       number(depth) = n
     case (o_load)
       call need_values(1)

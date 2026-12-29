@@ -13,8 +13,9 @@ program store_library
   use ir, only: open_code
   use ir_writer, only: code
   use data_image, only: constants, open_data
-  use a2_output, only: open_a2, is_library
-  use stored_library, only: open_stored_library, write_stored_units
+  use messages, only: makes_objects
+  use a2_output, only: open_a2, is_library, makes_object
+  use stored_library, only: open_stored_library, write_stored_units, write_members
   use fortran_values, only: open_values
   use fortran_output, only: write_program
   implicit none
@@ -39,13 +40,16 @@ program store_library
     n = node(n)%next
   end do
   call put_byte_to(output, 0)
+  if (makes_objects) output%length = 0               ! an archive needs no interfaces
+  makes_object = makes_objects
   call find_meaning(1)
   call open_stored_library()
   call open_code(code)
   call open_data()
   call open_a2()
   call write_program(1)
-  call write_stored_units(code, constants, spelling, output)
+  if (makes_objects) call write_members(code, constants, spelling, output)
+  if (.not. makes_objects) call write_stored_units(code, constants, spelling, output)
   do i = 1, output%length
     call put_byte(ichar(output%c(i)))
   end do

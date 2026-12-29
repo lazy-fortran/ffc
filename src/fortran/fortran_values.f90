@@ -8,6 +8,8 @@ module fortran_values
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
+  use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
+  use messages, only: makes_objects
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros, &
                       rule_shapes, rule_bounds, rule_pointers
   use run_time_checks, only: is_checked_for, open_report, add_report, add_designator, add_marked_number, close_report, &
@@ -55,7 +57,7 @@ module fortran_values
   use ir_writer, only: wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
-  use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin
+  use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin, find_twin
   use fortran_layout, only: c_name, lower_is_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
                is_box, box_bytes, cobound_place, &
@@ -2066,28 +2068,41 @@ contains
     end if
     select case (kind)
     case (r_table)
-      call name_of_text('.table.', symbol(s)%name, number, name)
+      call name_helper('.table.', type, s, number, name)
     case (r_copy)
-      call name_of_text('.copy.', symbol(s)%name, number, name)
+      call name_helper('.copy.', type, s, number, name)
     case (r_free)
-      call name_of_text('.free.', symbol(s)%name, number, name)
+      call name_helper('.free.', type, s, number, name)
     case (r_free_parts)
-      call name_of_text('.freeparts.', symbol(s)%name, number, name)
+      call name_helper('.freeparts.', type, s, number, name)
     case (r_free_array)
-      call name_of_text('.freearray.', symbol(s)%name, number, name)
+      call name_helper('.freearray.', type, s, number, name)
     case (r_free_own)
-      call name_of_text('.freeown.', symbol(s)%name, number, name)
+      call name_helper('.freeown.', type, s, number, name)
     case (r_start)
-      call name_of_text('.start.', symbol(s)%name, number, name)
+      call name_helper('.start.', type, s, number, name)
     case (r_assign_new)
-      call name_of_text('.assignnew.', symbol(s)%name, number, name)
+      call name_helper('.assignnew.', type, s, number, name)
     case (r_assign)
-      call name_of_text('.assign.', symbol(s)%name, number, name)
+      call name_helper('.assign.', type, s, number, name)
     case default
-      call name_of_text('.new.', symbol(s)%name, number, name)
+      call name_helper('.new.', type, s, number, name)
     end select
     call add_request(kind, type, name)
   end subroutine request_type
+
+  subroutine name_helper(prefix, type, s, number, name)
+    character(len=*), intent(in) :: prefix
+    integer, intent(in) :: type, s, number
+    integer, intent(out) :: name
+    if (makes_objects) then
+      if (is_same_everywhere(type)) then
+        call name_of_type(prefix, type, number, name)
+        return
+      end if
+    end if
+    call name_of_text(prefix, symbol(s)%name, number, name)
+  end subroutine name_helper
 
   subroutine add_request(kind, subject, name)
     integer, intent(in) :: kind, subject, name
@@ -5202,8 +5217,9 @@ contains
   recursive subroutine write_closure(n)
     integer, intent(in) :: n
     integer(int64) :: place
-    integer :: s, name, link
+    integer :: s, name, link, twin
     call reserve_local(closure_bytes, 8, place)
+    twin = 0
     s = node(n)%symbol
     if (is_null(n)) then
       call clear(place, closure_bytes)
@@ -5248,13 +5264,19 @@ contains
         call write_link(s)
         call add_plain(o_store, t_u64)
       end if
+      if (is_elsewhere(s)) call find_twin(name, twin)
     end if
     call add(o_local, t_none, 0, place)
     call add(o_procedure_address, t_none, name, 0_int64)
     call add_plain(o_store, t_u64)
     call add(o_local, t_none, 0, place + 8)
-    if (is_internal(s)) call write_link(s)
-    if (.not. is_internal(s)) call add(o_constant, t_u64, 0, 0_int64)
+    if (is_internal(s)) then
+      call write_link(s)
+    else if (twin > 0) then                          ! c_address finds what C calls behind a procedure of another object file
+      call add(o_procedure_address, t_none, twin, 0_int64)
+    else
+      call add(o_constant, t_u64, 0, 0_int64)
+    end if
     call add_plain(o_store, t_u64)
     call add(o_local, t_none, 0, place)
   end subroutine write_closure
@@ -5269,7 +5291,7 @@ contains
   subroutine request_adapter(s, name)
     integer, intent(in) :: s
     integer, intent(out) :: name
-    call name_of_text('.adapt.', symbol(s)%name, s, name)
+    call name_adapter(s, name)
     call add_request(r_adapter, s, name)
   end subroutine request_adapter
 
@@ -6382,6 +6404,18 @@ contains
     call add_offset(8_int64)
     call add_plain(o_load, t_u64)
     call add_plain(o_equal, t_u64)
+    if (makes_objects) then                          ! only other object files need the word for C behind a procedure of a module
+      call load_local(first, t_u64)
+      call add_offset(8_int64)
+      call add_plain(o_load, t_u64)
+      call add_number(o_equal, t_u64, 0_int64)
+      call add_plain(o_or, t_i32)
+      call load_local(second, t_u64)
+      call add_offset(8_int64)
+      call add_plain(o_load, t_u64)
+      call add_number(o_equal, t_u64, 0_int64)
+      call add_plain(o_or, t_i32)
+    end if
     call load_local(first, t_u64)
     call add_plain(o_load, t_u64)
     call add_number(o_not_equal, t_u64, 0_int64)

@@ -11,10 +11,12 @@ module c_data
   use symbols, only: symbol, symbols_used, s_variable
   use fortran_layout, only: storage, group, find_label
   use shared_storage, only: blocks, block_name, block_first
+  use ir, only: code_list, o_data, o_zeros, o_end_data
+  use a2_output, only: leave_out_data
   use a2_output, only: distance_behind_data, add_foreign_data, foreign_limit
   implicit none
   private
-  public :: find_c_data, write_c_data, data_name, data_count
+  public :: write_commons, find_c_data, write_c_data, data_name, data_count
 
   integer, parameter :: limit = 5000
   integer :: data_name(limit), data_count            ! of the data in the output
@@ -139,6 +141,63 @@ contains
     data_name(data_count) = name
     data_offset(data_count) = offset
   end subroutine add_data
+
+  ! For an object file of its own: data without a value become memory that all object files share, whichever has the largest one.
+  ! Those with values get only their name for C
+  subroutine write_commons(list, out, rows)
+    type(code_list), intent(in) :: list
+    type(buffer), intent(inout) :: out, rows
+    integer :: i, k
+    logical :: is_common, is_here, is_known
+    do i = 1, data_count
+      is_common = .false.
+      is_here = .false.
+      is_known = .false.
+      do k = 1, i - 1                                ! bind(c) and the plain name of a common block
+        if (data_name(k) == data_name(i)) is_known = .true.
+      end do
+      if (is_known) cycle
+      do k = 1, list%count - 2
+        if (list%op(k)%code /= o_data) cycle
+        if (list%op(k)%a /= data_name(i)) cycle
+        is_here = .true.
+        if (list%op(k + 1)%code == o_zeros) is_common = list%op(k + 2)%code == o_end_data
+        exit
+      end do
+      if (data_offset(i) /= 0) call reject(1, 'variable for C in the middle of common memory not supported')
+      if (.not. is_here) then                        ! the object file of the module has it
+        call put_text(out, '.same ')
+        call put_name(out, spelling, data_name(i))
+        call put_text(out, ' "')
+        call put_label(out, i)
+        call put_line(out, '"')
+      else if (is_common) then
+        call leave_out_data(spelling, data_name(i))
+        call put_text(out, '.common ')
+        call put_name(out, spelling, data_name(i))
+        call put_byte_to(out, 32)
+        call put_hexadecimal(out, list%op(k + 1)%n, 0)
+        call put_byte_to(out, 32)
+        call put_hexadecimal(out, max(list%op(k)%n, 16_int64), 0)
+        call put_text(out, ' "')
+        call put_label(out, i)
+        call put_line(out, '"')
+      else
+        call put_text(rows, '03 >')
+        call put_name(rows, spelling, data_name(i))
+        call put_text(rows, ' "')
+        call put_label(rows, i)
+        call put_line(rows, '" 00')
+      end if
+    end do
+  end subroutine write_commons
+
+  subroutine put_label(out, i)
+    type(buffer), intent(inout) :: out
+    integer, intent(in) :: i
+    call put_name(out, spelling, data_label(i))
+    if (is_plain(i)) call put_text(out, '_')
+  end subroutine put_label
 
   ! For the object file: 7 and the start of the data, 8 and their end, 9 and a place in them, whose name begins with 4 bytes more
   subroutine write_c_data(rows)

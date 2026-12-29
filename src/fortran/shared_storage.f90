@@ -160,7 +160,8 @@ contains
   end subroutine add_common
 
   subroutine number_groups()
-    integer :: s, r, g
+    integer :: s, r, g, b
+    logical, allocatable :: is_block(:)
     integer(int64) :: offset
     do s = 1, symbols_used                           ! the roots first
       if (storage(s)%group == 0) cycle
@@ -187,8 +188,18 @@ contains
       group(g)%behind = max(group(g)%behind, offset + variable_bytes(s))
       if (symbol(s)%is_saved) group(g)%is_saved = .true.
     end do
+    allocate (is_block(groups + 1))
+    do g = 1, groups
+      is_block(g) = .false.
+    end do
+    do b = 1, blocks                                 ! nothing stands in front of a common block
+      call find_root(block_first(b), r, offset)
+      g = storage(r)%group
+      group(g)%first = offset
+      is_block(g) = .true.
+    end do
     do g = 1, groups                                 ! a large one is no part of the stack
-      group(g)%first = 8*((group(g)%first - 7)/8)
+      if (.not. is_block(g)) group(g)%first = 8*((group(g)%first - 7)/8)
       if (group(g)%behind - group(g)%first > 65536) group(g)%is_saved = .true.
     end do
     do s = 1, symbols_used

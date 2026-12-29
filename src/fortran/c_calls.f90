@@ -17,15 +17,17 @@ module c_calls
   use used_procedures, only: is_reachable, is_needed_by_start
   use ir, only: t_none, o_data, o_zeros, o_end_data, type_bytes, add_operation
   use data_image, only: constants
-  use fortran_layout, only: has_no_label
+  use fortran_layout, only: has_no_label, is_elsewhere
+  use messages, only: makes_objects
+  use a2_output, only: a2_text, declare_name
   use fortran_layout, only: bytes_of, c_name, box_bytes, passing_of, result_form, is_value_type, is_wide, is_box, is_internal, &
-                            f_none, f_value, f_box, f_text, f_raw_text, f_closure, name_of_text, ir_type
+                            f_none, f_value, f_box, f_text, f_raw_text, f_closure, f_address, name_of_text, ir_type
   use a2_output, only: foreign_rows
-  use c_data, only: write_c_data, data_count
+  use c_data, only: write_commons, write_c_data, data_count
   use assembly_calls, only: line, with_number, end_line, outside, calls, is_inside
   implicit none
   private
-  public :: find_shape
+  public :: find_shape, find_twin, note_root, root, roots, write_object_calls, write_functions
   public :: open_c_calls, take_functions_of_c, note_shape, add_shape, name_shape, note_pointer, note_twin, note_export, exported, &
                exports, is_called_by_c, write_c_calls, wanted_name, wanted, given_name, given
 
@@ -40,6 +42,10 @@ module c_calls
   integer :: given_name(20*limit), given             ! data that files of C define
   integer :: shape_of(limit), shape_first(limit), shapes         ! calls of procedures of which only the name is known
   integer :: shape_procedure(limit)                  ! that has a bridge for each further shape, otherwise 0
+  integer :: direct_of(limit), directs = 0           ! procedures that other object files of ffc can call
+  integer, allocatable :: root(:)                    ! names that other object files can use
+  integer :: roots = 0
+  logical :: has_all_functions = .false.
   type(buffer) :: shape_text                         ! for each argument a: address, t: text, p: procedure. Then a blank
 
   integer, parameter :: c_integer = 1, c_real = 2    ! classes of 8 bytes
@@ -48,6 +54,7 @@ module c_calls
   integer :: integers, reals, words                  ! registers and words of the stack that are in use
   integer(int64) :: extra                            ! lowest memory of the frame that is in use
   integer(int64), parameter :: integer_area = -48, real_area = -112, result_area = -128
+  type(buffer) :: long_name
   type(buffer) :: rows                               ! names for the object file
 
   ! Functions of the library that a linked program takes from C, because these are faster and give the results of gfortran: the
@@ -88,7 +95,9 @@ contains
     integer :: i, name
     logical :: is_short, has_two
     do i = 1, functions
-      if (.not. is_reachable(function_name(i))) cycle
+      if (.not. has_all_functions) then
+        if (.not. is_reachable(function_name(i))) cycle
+      end if
       is_short = i <= 5
       has_two = i == 5 .or. i == 10 .or. i == 15 .or. i == 23
       call write_name(out, ':', function_name(i), '')
@@ -115,8 +124,12 @@ contains
       call enter_text(spelling, c_function(i)(1:len_trim(c_function(i))), name)
       call write_row_name(name, '')
     end do
-    if (is_reachable(power_name(1))) call write_power(out, power_name(1), .true.)
-    if (is_reachable(power_name(2))) call write_power(out, power_name(2), .false.)
+    do i = 1, 2
+      if (.not. has_all_functions) then
+        if (.not. is_reachable(power_name(i))) cycle
+      end if
+      call write_power(out, power_name(i), i == 1)
+    end do
   end subroutine write_functions_of_c
 
   ! x**n by squares, with the rounding of libgcc, which gfortran calls for it. The library rounds correctly, but takes 50 times as long
@@ -158,6 +171,39 @@ contains
     call line(out, 'return')
   end subroutine write_power
 
+  subroutine write_functions(out)                    ! all of them, for the archive with the library
+    type(buffer), intent(inout) :: out
+    integer :: i
+    has_all_functions = .true.
+    call open_buffer(rows, 10000)
+    call take_functions_of_c()
+    call write_functions_of_c(out)
+    do i = 1, functions
+      call declare_name('.global ', spelling, function_name(i))
+    end do
+    call declare_name('.global ', spelling, power_name(1))
+    call declare_name('.global ', spelling, power_name(2))
+    call line(out, ':c_names')
+    call put_buffer(out, rows)
+    call line(out, '00')
+  end subroutine write_functions
+
+  subroutine note_root(name)
+    integer, intent(in) :: name
+    integer, allocatable :: larger(:)
+    integer :: i
+    if (.not. allocated(root)) allocate (root(1000))
+    if (roots == size(root)) then
+      allocate (larger(2*roots))
+      do i = 1, roots
+        larger(i) = root(i)
+      end do
+      call move_alloc(larger, root)
+    end if
+    roots = roots + 1
+    root(roots) = name
+  end subroutine note_root
+
   subroutine open_c_calls()
     bridges = 0
     twins = 0
@@ -165,6 +211,7 @@ contains
     shapes = 0
     call read_names(' exports(', wanted_name, wanted)
     call read_names(' data(', given_name, given)
+    if (makes_objects) wanted = -1
     call open_buffer(shape_text, 10000)
     call open_buffer(rows, 10000)
   end subroutine open_c_calls
@@ -210,7 +257,7 @@ contains
     integer :: i, e
     answer = .false.
     if (wanted == 0) return
-    if (symbol(s)%name == 0) return
+    if (symbol(s)%name == 0 .or. .not. is_procedure_kind(s)) return
     e = find_in(global_scope, symbol(s)%name)
     if (e == 0) return
     if (entry(e)%symbol /= s) return
@@ -279,11 +326,32 @@ contains
     twin_link(twins) = link
   end subroutine note_twin
 
+  subroutine find_twin(name, twin)                   ! the name of the twin of a procedure with this name, 0: it has none
+    integer, intent(in) :: name
+    integer, intent(out) :: twin
+    integer :: i
+    twin = 0
+    do i = 1, twins
+      if (twin_name(i) /= name) cycle
+      call open_buffer(long_name, 100)
+      call put_name(long_name, spelling, name)
+      call put_text(long_name, '.twin')
+      call enter_name(spelling, long_name%c(1:long_name%length), twin)
+      return
+    end do
+  end subroutine find_twin
+
   subroutine note_export(s)
     integer, intent(in) :: s
     integer :: link
     if (is_internal(s)) return                       ! C cannot know its name
     if (has_no_label(s)) return
+    if (makes_objects) then
+      if (directs == limit) call reject(symbol(s)%token, 'too many external procedures')
+      directs = directs + 1
+      direct_of(directs) = s
+      call note_root(int(symbol(s)%place))
+    end if
     if (.not. has_plain_arguments(s)) return
     if (exports == limit) call reject(symbol(s)%token, 'too many procedures for C')
     exports = exports + 1
@@ -781,7 +849,15 @@ contains
     is_c = .true.
     if (p > 0) then
       is_c = c_name(p) /= 0
-      if (.not. has_plain_arguments(p)) then         ! the linker shows this name, if the procedure is needed
+      if (makes_objects .and. is_pointer .and. .not. has_plain_arguments(p)) then
+        call begin_label(out, name)                  ! C cannot give such a procedure
+        call line(out, '0f 0b')                      ! ud2
+        return
+      end if
+      if (makes_objects .and. .not. is_pointer) then
+        call write_direct_jump(out, p, name)
+        if (.not. has_plain_arguments(p)) return     ! C cannot have it
+      else if (.not. has_plain_arguments(p)) then         ! the linker shows this name, if the procedure is needed
         call write_name(out, ':', name, '')
         call line(out, 'ff 15')
         call write_name(out, ':', name, '.place')
@@ -791,7 +867,7 @@ contains
         return
       end if
     end if
-    call write_name(out, ':', name, '')
+    if (is_pointer .or. .not. makes_objects) call begin_label(out, name)
     call line(out, 'push t7')
     call line(out, 'stack_to t7')
     start = out%length                               ! the first time only counts
@@ -820,8 +896,97 @@ contains
     call line(out, 'return')
   end subroutine write_bridge
 
+  subroutine begin_label(out, name)
+    type(buffer), intent(inout) :: out
+    integer, intent(in) :: name
+    if (makes_objects) call write_name(out, '.procedure ', name, '')
+    if (.not. makes_objects) call write_name(out, ':', name, '')
+  end subroutine begin_label
+
+  ! If another object file of ffc has the procedure with these arguments, it is called as within a program. Its name for the linker
+  ! tells how it gets them, so others are called as procedures of C
+  subroutine write_direct_jump(out, p, name)
+    type(buffer), intent(inout) :: out
+    integer, intent(in) :: p, name
+    logical :: is_plain
+    integer :: shape
+    is_plain = has_plain_arguments(p)
+    call begin_label(out, name)
+    call line(out, '4c 8b 05')                       ! mov t0, [rip + n]
+    call write_name(out, ':', name, '.direct')
+    call line(out, '00 00 00 00')
+    if (is_plain) call line(out, '4d 85 c0 74 03')   ! test t0, t0. je behind the jump
+    call line(out, 'jump_address t0')
+    if (is_plain) call write_name(rows, '05 >', name, '.direct')
+    if (.not. is_plain) call write_name(rows, '01 >', name, '.direct')
+    shape = 1                                        ! an argument itself, of which nothing is known
+    if (symbol(p)%arguments < 0) shape = find_shape(name)
+    call write_direct_name(p, name, shape > 0)
+  end subroutine write_direct_jump
+
+  subroutine write_direct_name(s, name, has_shape)   ! name_.ffc.n.ap: no result, gets an address and a procedure
+    integer, intent(in) :: s, name
+    logical, intent(in) :: has_shape
+    integer :: e, d, i, shape, form
+    call put_byte_to(rows, 34)
+    if (c_name(s) /= 0) call put_name(rows, spelling, c_name(s))
+    if (c_name(s) == 0) call put_name(rows, spelling, symbol(s)%name)
+    if (c_name(s) == 0) call put_text(rows, '_')
+    call put_text(rows, '.ffc')
+    if (.not. has_shape) then
+      call line(rows, '" 00')
+      return
+    end if
+    call put_text(rows, '.')
+    call put_form(result_form(s), symbol(s)%type)
+    call put_text(rows, '.')
+    if (symbol(s)%arguments < 0) then
+      shape = find_shape(name)
+      if (shape > 0) then
+        do while (shape_text%c(shape) /= ' ')
+          call put_byte_to(rows, ichar(shape_text%c(shape)))
+          shape = shape + 1
+        end do
+      end if
+    else if (symbol(s)%arguments > 0) then
+      e = scope(symbol(s)%inner)%first
+      do i = 1, symbol(s)%arguments
+        d = entry(e)%symbol
+        form = passing_of(d, .false.)
+        if (symbol(d)%is_star) form = f_address      ! callers pass a value without a meaning
+        if (form /= f_none) call put_form(form, symbol(d)%type)
+        e = entry(e)%next
+      end do
+    end if
+    call put_byte_to(rows, 34)
+    call line(rows, ' 00')
+  end subroutine write_direct_name
+
+  subroutine put_form(form, type)                    ! the letters are those of the shapes
+    integer, intent(in) :: form, type
+    select case (form)
+    case (f_none)
+      call put_text(rows, 'n')
+    case (f_value)
+      call put_text(rows, 'v')
+      call put_decimal(rows, int(ir_type(type), int64))
+    case (f_text, f_raw_text)
+      call put_text(rows, 't')
+    case (f_box)
+      call put_text(rows, 'b')
+    case (f_closure)
+      call put_text(rows, 'p')
+    case default
+      call put_text(rows, 'a')
+    end select
+  end subroutine put_form
+
   subroutine write_import(name)                      ! a library may not have what only procedures for C need, perhaps nobody calls them
     integer, intent(in) :: name
+    if (makes_objects .or. has_all_functions) then
+      call write_name(rows, '01 >', name, '.place')
+      return
+    end if
     if (is_needed_by_start(name)) call write_name(rows, '01 >', name, '.place')
     if (.not. is_needed_by_start(name)) call write_name(rows, '05 >', name, '.place')
   end subroutine write_import
@@ -1086,11 +1251,15 @@ contains
     lowest = extra - bytes
     call with_number(out, 'reserve', -lowest)
     call store_registers(out)
-    call line(out, '4c 8b 35')                       ! mov t6, [rip + n]
-    call write_name(out, ':', name, '.data')
-    call line(out, '00 00 00 00')
-    call write_name(rows, '02 >', name, '.data')
-    call line(rows, '00')
+    if (makes_objects) then                          ! the data stand where they are
+      call line(out, 'set t6 0')
+    else
+      call line(out, '4c 8b 35')                     ! mov t6, [rip + n]
+      call write_name(out, ':', name, '.data')
+      call line(out, '00 00 00 00')
+      call write_name(rows, '02 >', name, '.data')
+      call line(rows, '00')
+    end if
     call get_arguments(out, s, link, lowest, behind)
     do i = int(bytes/8), 1, -1
       call with_number(out, 'load64 t0 t7', lowest + 8*(i - 1))
@@ -1134,9 +1303,8 @@ contains
 
   ! Names for the object file: 1 and the place of a call of a function from elsewhere, 2 and the place of a use of the word that keeps t6,
   ! 3 and a procedure for others, 10 and the place of a use of the memory for data. Behind the distance to the place stands the name with a byte 0. A byte 0 ends the table
-  subroutine write_c_calls(out, has_program)
+  subroutine write_all_calls(out)
     type(buffer), intent(inout) :: out
-    logical, intent(in) :: has_program               ! otherwise it is a library
     integer :: i, k
     do i = 1, calls
       k = int(symbol(outside(i))%place)
@@ -1153,6 +1321,55 @@ contains
       k = bridge_name(i)
       if (is_bridge_needed(i) .or. is_reachable(k)) call write_bridge(out, bridge_of(i), k, .true.)
     end do
+  end subroutine write_all_calls
+
+  subroutine write_object_calls(out, start, first_values)        ! names of the main program and of the procedure for first values
+    type(buffer), intent(inout) :: out
+    integer, intent(in) :: start, first_values       ! 0: there is none
+    integer :: i, s
+    call write_commons(constants, out, rows)
+    call write_all_calls(out)
+    if (first_values > 0) then
+      call line(out, ':ffc_first_values')            ! called by C before main
+      call line(out, 'push t4')
+      call line(out, 'push t5')
+      call line(out, 'push t6')
+      call line(out, 'push t7')
+      call line(out, 'set t6 0')
+      call write_name(out, 'call ', first_values, '')
+      call line(out, 'pop t7')
+      call line(out, 'pop t6')
+      call line(out, 'pop t5')
+      call line(out, 'pop t4')
+      call line(out, 'return')
+      call line(out, '.init ffc_first_values')
+    end if
+    do i = 1, exports
+      call write_name(rows, '03 >', exported(i), '.twin')
+      if (export_name(i) > 0) call write_row_name(export_name(i), '')
+      if (export_name(i) == 0) call write_row_name(symbol(export_of(i))%name, '_')
+    end do
+    do i = 1, directs
+      s = direct_of(i)
+      call write_name(rows, '03 >', int(symbol(s)%place), '')
+      call write_direct_name(s, int(symbol(s)%place), .true.)
+      call write_name(rows, '03 >', int(symbol(s)%place), '')
+      call write_direct_name(s, int(symbol(s)%place), .false.)
+    end do
+    if (start > 0) then
+      call write_name(rows, '03 >', start, '')
+      call line(rows, '"ffc.program" 00')
+    end if
+    call line(out, ':c_names')
+    call put_buffer(out, rows)
+    call line(out, '00')
+  end subroutine write_object_calls
+
+  subroutine write_c_calls(out, has_program)
+    type(buffer), intent(inout) :: out
+    logical, intent(in) :: has_program               ! otherwise it is a library
+    integer :: i, k
+    call write_all_calls(out)
     call write_functions_of_c(out)
     call line(out, ':c_twins')                       ! distances to a procedure and its twin
     do i = 1, twins

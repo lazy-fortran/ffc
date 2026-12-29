@@ -1,53 +1,15 @@
-! The object files of ffc. They are ELF files for x86-64, so that ar, make and the linker of C take them, and carry the source in
-! the section .fortran, because the whole program is translated at once when it is linked.
+! The sources that object files, libraries and archives of ffc carry in the section .fortran
 module driver_objects
   use, intrinsic :: iso_fortran_env, only: int64
   use driver_files, only: text, append, read_file, file_exists, folder_of
   implicit none
   private
-  public :: object_with, sources_in
+  public :: sources_in
 
   character(len=*), parameter :: section = '.fortran'
   integer, parameter :: header_bytes = 64
 
 contains
-
-  function object_with(content) result(object)
-    character(len=*), intent(in) :: content
-    character(len=:), allocatable :: object
-    character(len=*), parameter :: zero = achar(0)
-    character(len=*), parameter :: names = zero//section//zero//'.note.GNU-stack'//zero//'.shstrtab'//zero
-    character(len=:), allocatable :: body
-    integer :: table
-    body = content//names
-    body = body//repeat(zero, modulo(-len(body), 8))
-    table = header_bytes + len(body)
-    object = achar(127)//'ELF'//bytes(2, 1)//bytes(1, 1)//bytes(1, 1)//repeat(zero, 9)//bytes(1, 2)//bytes(62, 2)//bytes(1, 4)// &
-             bytes(0, 8)//bytes(0, 8)//bytes(table, 8)//bytes(0, 4)//bytes(header_bytes, 2)//bytes(0, 4)//bytes(64, 2)// &
-             bytes(4, 2)//bytes(3, 2)//body// &
-             repeat(zero, 64)// &
-             section_entry(1, 1, header_bytes, len(content))// &
-             section_entry(2 + len(section), 1, header_bytes, 0)// &
-             section_entry(3 + len(section) + len('.note.GNU-stack'), 3, header_bytes + len(content), len(names))
-  end function object_with
-
-  function section_entry(name, kind, start, length) result(entry)
-    integer, intent(in) :: name, kind, start, length
-    character(len=:), allocatable :: entry
-    entry = bytes(name, 4)//bytes(kind, 4)//bytes(0, 8)//bytes(0, 8)//bytes(start, 8)//bytes(length, 8)//bytes(0, 8)// &
-            bytes(1, 8)//bytes(0, 8)
-  end function section_entry
-
-  function bytes(n, count) result(s)                 ! the lowest byte first
-    integer, intent(in) :: n, count
-    character(len=count) :: s
-    integer :: i, rest
-    rest = n
-    do i = 1, count
-      s(i:i) = achar(modulo(rest, 256))
-      rest = rest/256
-    end do
-  end function bytes
 
   function number_at(content, at, count) result(n)   ! at: from 0
     character(len=*), intent(in) :: content
@@ -62,44 +24,38 @@ contains
   end function number_at
 
   ! The contents of the sections in an object file, a library or an archive. Nothing if it has none
-  ! has_others: it can also have names of other compilers
-  subroutine sources_in(name, found, is_archive, has_others)
+  subroutine sources_in(name, found, is_archive)
     character(len=*), intent(in) :: name
     type(text), allocatable, intent(out) :: found(:)
-    logical, intent(out) :: is_archive, has_others
+    logical, intent(out) :: is_archive
     character(len=:), allocatable :: content
     logical :: is_there
     allocate (found(0))
     is_archive = .false.
-    has_others = .true.
     call read_file(name, content, is_there)
     if (.not. is_there) return
     if (len(content) < 8) return
     if (content(:8) == '!<arch>'//new_line('a')) then
       is_archive = .true.
-      call read_archive(content, found, has_others)
+      call read_archive(content, found)
     else if (content(:8) == '!<thin>'//new_line('a')) then
       is_archive = .true.
-      call read_thin_archive(name, content, found, has_others)
+      call read_thin_archive(name, content, found)
     else if (content(:4) == achar(127)//'ELF') then
       call read_object(content, found)
     end if
   end subroutine sources_in
 
-  subroutine read_archive(content, found, has_others)
+  subroutine read_archive(content, found)
     character(len=*), intent(in) :: content
     type(text), allocatable, intent(inout) :: found(:)
-    logical, intent(out) :: has_others
-    integer :: at, length, before
-    has_others = .false.
+    integer :: at, length
     at = 9
     do while (at + 60 <= len(content))
       read (content(at + 48:at + 57), *) length
       at = at + 60
       if (length > header_bytes .and. .not. is_table(content(at - 60:at - 54))) then
-        before = size(found)
         if (content(at:at + 3) == achar(127)//'ELF') call read_object(content(at:at + length - 1), found)
-        if (size(found) == before) has_others = .true.
       end if
       at = at + length + modulo(length, 2)
     end do
@@ -111,14 +67,12 @@ contains
     answer = name(:2) == '//' .or. name(:2) == '/ ' .or. name == '/SYM64/'
   end function is_table
 
-  subroutine read_thin_archive(name, content, found, has_others)
+  subroutine read_thin_archive(name, content, found)
     character(len=*), intent(in) :: name, content
     type(text), allocatable, intent(inout) :: found(:)
     character(len=:), allocatable :: names, member, object
-    logical, intent(out) :: has_others
-    integer :: at, length, place, last, before
+    integer :: at, length, place, last
     logical :: is_there
-    has_others = .false.
     names = ''
     at = 9
     do while (at + 59 <= len(content))
@@ -136,11 +90,9 @@ contains
         end if
         if (member(1:1) /= '/') member = folder_of(name)//member
         call read_file(member, object, is_there)
-        before = size(found)
         if (is_there) then
           if (len(object) > header_bytes) call read_object(object, found)
         end if
-        if (size(found) == before) has_others = .true.
         length = 0
       end if
       at = at + 60 + length + modulo(length, 2)

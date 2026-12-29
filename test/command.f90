@@ -12,6 +12,7 @@ program command
                '$F -o main main.o -L. -lall')
   call compare('shared library', '$F -shared -o libnumbers.so numbers.o by_c.o && '// &
                '$F -o main main.o spline_module.o spline_procedure.o field.o -L. -lnumbers -Wl,-rpath,.')
+  call check_separate_files()
   call check_warnings()
   call check_errors()
   call check_kinds()
@@ -24,12 +25,27 @@ program command
   call check_with_c('descriptors')
   call check_with_c('callbacks')
   call check_with_c('any_arguments')
-  print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value, '// &
+  print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, types, procedures and data are the same '// &
+    'in all object files, -Wall warns about a missing value, '// &
     'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &
     'C calls procedures without bind(c), and shares variables, descriptors and callbacks with Fortran, '// &
     'options for fixed form do what they do with gfortran, and -fopenmp gives threads with the results of gfortran'
 
 contains
+
+  ! Tables of types, pointers to procedures, common blocks and calls without an interface have to agree between object files. In an
+  ! archive in any order, and also if the linker gets no other object file that uses them
+  subroutine check_separate_files()
+    character(len=:), allocatable :: command
+    command = ' && mkdir -p separate && cd separate && for s in types show calls main; do '// &
+              '$F -w -c -o $s.o '//trim(sources)//'/separate/$s.f90 || exit 1; done && '// &
+              '$F -o one main.o calls.o show.o types.o && rm -f libshared.a && ar rc libshared.a types.o calls.o && '// &
+              '$F -o two main.o show.o libshared.a && '// &
+              './one > one.output && ./two > two.output && cmp one.output two.output && cp one.output '
+    call run('separate files: gfortran', 'F=gfortran; cd '//trim(work)//command//'expected 2> messages')
+    call run('separate files: ffc', 'F='//trim(ffc)//'; cd '//trim(work)//command//'output')
+    call run('separate files: other output than with gfortran', 'cd '//trim(work)//'/separate && diff expected output')
+  end subroutine check_separate_files
 
   subroutine check_warnings()                        ! of a mistake that only the whole program shows
     character(len=:), allocatable :: start

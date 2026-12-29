@@ -46,11 +46,14 @@ constant 3 is `x*x*x`. As ffc translates the library without optimisation, they 
 With `links(c)` in the first line, such as `!$fo language(gnu) links(c)`, the output has the names and calls of the C convention on
 x86-64, and [object_file](../src/object_file.f90) makes an object file of it. Elementary functions then come from the C library.
 With `exports(NAME,NAME)` in the first line of all, C can call these external procedures without `bind(c)` as `NAME_`, as with gfortran,
-and with `exports(*)` all of them. The [command ffc](command.md) does this for the usual build tools.
+and with `exports(*)` all of them.
 
 Variables and common blocks with `bind(c)` are symbols of the object file, and so are the common blocks in `exports`, as `NAME_`. If a C
-file defines such a variable, `data(NAME,NAME)` in the first line says so and the program uses the variable of C. The command `ffc` writes
-both lists itself.
+file defines such a variable, `data(NAME,NAME)` in the first line says so and the program uses the variable of C.
+
+With `output(object)` in the first line the output is one object file of a program whose other files are translated on their own, for
+[object_writer](../src/driver/object_writer.f90). `modules(elsewhere)` in the first line of a file means that its modules stand in another
+object file. The [command ffc](command.md) works like this for the usual build tools.
 
 ## Language of the source
 
