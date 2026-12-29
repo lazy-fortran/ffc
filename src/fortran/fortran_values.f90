@@ -7996,9 +7996,80 @@ contains
     answer = prepared_kind(a) == p_box .and. prepared_kind(b) == p_box
   end function can_be_block
 
+  ! All elements are copied at once if neither side has gaps, otherwise those of the first dimension
+  recursive subroutine copy_blocks(a, b, nest)
+    integer, intent(in) :: a, b
+    type(nest_record), intent(in) :: nest
+    integer(int64) :: gaps, bytes
+    if (nest%rank == 1) then
+      call copy_columns(a, b, nest)
+      return
+    end if
+    call reserve_local(8_int64, 8, gaps)
+    call reserve_local(8_int64, 8, bytes)
+    call find_gaps(a, b, nest, gaps, bytes)
+    call load_local(gaps, t_i64)
+    call add(o_constant, t_i64, 0, 0_int64)
+    call add_plain(o_equal, t_i64)
+    call open_block(o_if)
+    call load_local(prepared_place(a), t_u64)
+    call load_box_field(d_address, t_u64)
+    call load_local(prepared_place(b), t_u64)
+    call load_box_field(d_address, t_u64)
+    call load_local(bytes, t_i64)
+    call convert(t_i64, t_u64)
+    call add_plain(o_copy_memory, t_none)
+    call close_block()
+    call load_local(gaps, t_i64)
+    call add(o_constant, t_i64, 0, 0_int64)
+    call add_plain(o_not_equal, t_i64)
+    call open_block(o_if)
+    call copy_columns(a, b, nest)
+    call close_block()
+    index_place = nest%outer_index
+  end subroutine copy_blocks
+
+  ! gaps: 0 if each distance is the size of all before it, and no dimension is empty. bytes: of all elements
+  subroutine find_gaps(a, b, nest, gaps, bytes)
+    integer, intent(in) :: a, b
+    type(nest_record), intent(in) :: nest
+    integer(int64), intent(in) :: gaps, bytes        ! places
+    integer :: k
+    call set_local(gaps, t_i64, 0_int64)
+    call set_local(bytes, t_i64, bytes_of(node(a)%type))
+    do k = 1, nest%rank
+      call add(o_local, t_none, 0, gaps)
+      call load_local(gaps, t_i64)
+      call add_difference(prepared_place(a), k, bytes)
+      call add_difference(prepared_place(b), k, bytes)
+      call load_local(nest%extent + 8*(k - 1), t_i64)          ! the sign of the number of elements - 1
+      call add(o_constant, t_i64, 0, 1_int64)
+      call add_plain(o_subtract, t_i64)
+      call add(o_constant, t_i64, 0, 63_int64)
+      call add_plain(o_shift_right, t_i64)
+      call add_plain(o_or, t_i64)
+      call add_plain(o_store, t_i64)
+      call add(o_local, t_none, 0, bytes)
+      call load_local(bytes, t_i64)
+      call load_local(nest%extent + 8*(k - 1), t_i64)
+      call add_plain(o_multiply, t_i64)
+      call add_plain(o_store, t_i64)
+    end do
+  end subroutine find_gaps
+
+  subroutine add_difference(box, k, bytes)
+    integer(int64), intent(in) :: box, bytes         ! places
+    integer, intent(in) :: k
+    call load_local(box, t_u64)
+    call load_box_field(int(dimension_place(k, d_stride)), t_i64)
+    call load_local(bytes, t_i64)
+    call add_plain(o_xor, t_i64)
+    call add_plain(o_or, t_i64)
+  end subroutine add_difference
+
   ! The elements of the first dimension are copied at once if there are at least 8 without gaps on both sides. Fewer are faster
   ! one by one
-  recursive subroutine copy_blocks(a, b, nest)
+  recursive subroutine copy_columns(a, b, nest)
     integer, intent(in) :: a, b
     type(nest_record), intent(in) :: nest
     integer(int64) :: is_block, bytes
@@ -8047,7 +8118,7 @@ contains
       call close_loop(nest%index + 8*(k - 1))
     end do
     index_place = nest%outer_index
-  end subroutine copy_blocks
+  end subroutine copy_columns
 
   subroutine open_if_dense(box, bytes)               ! box: place of its address
     integer(int64), intent(in) :: box, bytes
