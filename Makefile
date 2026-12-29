@@ -6,7 +6,7 @@ FORTSEED := $(if $(wildcard fortseed/f0.a2),fortseed,build/fortseed-$(FORTSEED_C
 SEED = $(FORTSEED)/build/x86_64
 FORTFRONT := $(if $(wildcard fortfront/src),,../)fortfront/src
 FORTRT := $(if $(wildcard fortrt/src),,../)fortrt/src
-FORTBACK_COMMIT := b9f183d62dd03a2bb224a082d7b21f0623cac765
+FORTBACK_COMMIT := 400c9596e8f67e928fccd0e1692ae9c2909f1773
 FORTBACK := $(if $(wildcard fortback/src),fortback/src,$(if $(wildcard ../fortback/src),../fortback/src,build/fortback-$(FORTBACK_COMMIT)/src))
 FORTOS_COMMIT := e77f2dbc9761611e7d287ee84f29457f69061f36
 FORTOS := build/fortos-$(FORTOS_COMMIT)
@@ -22,8 +22,8 @@ $(shell rm -f $(STRAY))
 endif
 
 SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
-IR := $(addprefix $(FORTBACK)/,ir.f90 ir_text.f90 values.f90 edges.f90 memory.f90 branches.f90 promotion.f90 simplify.f90 temporaries.f90 loops.f90 registers.f90 a2_lines.f90 \
-  machine_code.f90 optimiser.f90 a2_output.f90)
+IR := $(addprefix $(FORTBACK)/,ir.f90 ir_text.f90 values.f90 edges.f90 memory.f90 branches.f90 promotion.f90 simplify.f90 temporaries.f90 loops.f90 vectors.f90 registers.f90 a2_lines.f90 \
+  instructions.f90 wide_code.f90 machine_code.f90 optimiser.f90 a2_output.f90)
 MODULE := $(FORTOS)/chain/webassembly/module_writer.f90 module_output.f90
 WRITER := $(B)/wide_numbers.f90 ir_writer.f90 data_image.f90 real_numbers.f90 stored_library.f90 used_procedures.f90
 C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)

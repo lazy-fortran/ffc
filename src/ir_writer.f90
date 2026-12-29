@@ -1,14 +1,14 @@
 ! Writes the operations of a procedure one behind the other. Fortran and C use it.
 module ir_writer
   use, intrinsic :: iso_fortran_env, only: int64
-  use ir, only: code_list, operation, add_operation, o_constant, o_end_procedure, o_load, o_store, o_local, o_procedure, t_none, &
-                t_i64, o_end, o_variable, o_branch, o_branch_if, o_block, o_loop, o_less_equal, o_subtract, &
+  use ir, only: code_list, operation, add_operation, o_constant, o_end_procedure, o_load, o_store, o_local, o_procedure, &
+                o_vectors, t_none, t_i64, o_end, o_variable, o_branch, o_branch_if, o_block, o_loop, o_less_equal, o_subtract, &
                 o_negate, o_square_root, o_equal, o_greater_equal, o_convert, o_call, o_copy_memory, o_shift_left, &
                 o_shift_right, o_if, t_i32, t_u64, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128
   use wide_numbers, only: wide_number, unpack_short, pack_wide
   implicit none
   private
-  public :: code, local_top, add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local
+  public :: code, local_top, add, add_plain, add_number, open_procedure, vector_name, close_procedure, reserve_local, load_local
   public :: depth, open_block, close_block, branch, set_local, change_local, open_counted_loop, close_counted_loop, make_room
 
   ! Names of the procedures for numbers with 16 bytes, see fortrt_wide
@@ -29,6 +29,7 @@ module ir_writer
   integer, allocatable :: variable_behind(:)
   integer(int64), allocatable :: variable_offset(:), variable_bytes(:)
   integer :: variables
+  integer :: vector_name = 0                         ! the procedure that tells if the processor has AVX2, 0: not to be used
 
 contains
 
@@ -208,6 +209,7 @@ contains
     integer, intent(in) :: name
     call add(o_procedure, t_none, name, 0_int64)
     procedure_place = code%count
+    if (vector_name > 0) call add(o_vectors, t_none, vector_name, 0_int64)
     local_top = 8                                    ! address 0 always means the whole local memory, as inner procedures get it
     local_most = 0
     depth = 0

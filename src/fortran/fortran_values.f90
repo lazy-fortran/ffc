@@ -55,7 +55,8 @@ module fortran_values
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object
-  use ir_writer, only: wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, change_local, &
+  use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
+                       change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
   use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin, find_twin
@@ -268,6 +269,7 @@ contains
     call enter_text(spelling, 'fortrt_set_float_state', w_set_state)
     call enter_text(spelling, 'start', n_start)
     call enter_text(spelling, 'ffc_memory', n_memory)
+    call enter_text(spelling, 'vector_state', vector_name)
     call enter_text(spelling, 'get_byte', w_get_byte)
     call enter_text(spelling, 'put_byte', w_put_byte)
     call enter_text(spelling, 'put_error_byte', w_put_error_byte)
