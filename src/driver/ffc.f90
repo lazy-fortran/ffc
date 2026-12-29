@@ -23,6 +23,7 @@ program ffc
   character(len=:), allocatable :: home, output, module_folder, compiler, modules, linker
   logical :: only_compile, only_preprocess, only_check, is_shared
   logical :: has_warnings = .false., are_errors = .false.
+  logical :: is_silent = .false., lists_unproven = .false.
   integer :: i
 
   home = own_folder()
@@ -250,8 +251,12 @@ contains
         has_warnings = .true.
       case ('-Werror')
         are_errors = .true.
+      case ('-Wstrict')
+        has_warnings = .true.
+        lists_unproven = .true.
       case ('-w')
         has_warnings = .false.
+        is_silent = .true.
       case ('-cpp')
         options%is_preprocessed = .true.
       case ('-nocpp')
@@ -599,6 +604,49 @@ contains
     stop 1, quiet=.true.
   end subroutine stop_with_mistakes
 
+  ! ffc a.f90 b.f90, in the form that fortcheck expects. Tools that build in steps check in their own way, if at all
+  function has_only_sources() result(answer)
+    logical :: answer
+    integer :: i
+    answer = .false.
+    if (options%is_fixed .or. options%is_free .or. options%is_preprocessed .or. options%is_not_preprocessed) return
+    do i = 1, size(for_linker)
+      if (for_linker(i)%s(1:1) == '-') cycle
+      answer = is_fortran_name(for_linker(i)%s)
+      if (.not. answer) return
+    end do
+  end function has_only_sources
+
+  ! What is wrong each time, and how many places are not proven to be right: rules of Safe Fortran, see the README of fortcheck
+  subroutine check_sources()
+    character(len=:), allocatable :: files, found
+    integer :: i, ignored_status                     ! mistakes were found
+    logical :: is_there
+    files = '--strict'
+    do i = 1, size(folders)
+      files = files//' -I '//quoted(folders(i)%s)
+    end do
+    do i = 1, size(options%defines)
+      if (options%defines(i)%s(1:2) == '-D') files = files//' -D '//quoted(options%defines(i)%s(3:))
+    end do
+    do i = 1, size(for_linker)
+      if (for_linker(i)%s(1:1) /= '-') files = files//' '//quoted(for_linker(i)%s)
+    end do
+    call run('p='//quoted(home//'/fortcheck')//'; [ -x "$p" ] && "$p" '//files//' 2> /dev/null | awk '// &
+             merge('-v all=1 ', '         ', lists_unproven)//"'"// &
+             '/^[^ ].*:[0-9]+: (error|advice): /{keep = /: error: /; '// &
+             'if (/\[(leak|data-race|dangling-pointer|never-set)\]$/) keep = 1; '// &
+             'if (/\[aliasing\]$/ && !/: perhaps /) keep = 1; '// &
+             'if (!keep && /\[(not-proven|unsafe|missing-case|aliasing)\]$/) {n++; keep = all} '// &
+             'sub(/: (error|advice): /, ": warning: ")} keep{print} '// &
+             'END{if (n && !all) print "ffc: " n " place(s) not proven to be right, -Wstrict lists them"}'// &
+             "' > "//quoted(options%work//'/warnings'), ignored_status)
+    call read_file(options%work//'/warnings', found, is_there)
+    if (.not. is_there) return
+    write (error_unit, '(a)', advance='no') found
+    if (are_errors .and. index(found, ': warning: ') > 0) call stop_with('warnings are errors because of -Werror')
+  end subroutine check_sources
+
   function checker(name) result(command)             ! fortcheck of ffc or another one, for this file
     character(len=*), intent(in) :: name
     character(len=:), allocatable :: command
@@ -848,7 +896,11 @@ contains
       end if
       call append(command, name)
     end do
-    if (has_warnings) call warn()
+    if (has_only_sources() .and. .not. is_silent) then
+      call check_sources()
+    else if (has_warnings) then
+      call warn()
+    end if
     if (file_exists(modules//'/library.a')) call append(command, modules//'/library.a')
     call append(command, home//'/libffc.a')
     call append(command, '-lm')
