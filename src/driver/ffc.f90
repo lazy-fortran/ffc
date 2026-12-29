@@ -37,6 +37,7 @@ program ffc
   logical :: only_compile, only_preprocess, only_check, is_shared
   logical :: has_warnings = .false., are_errors = .false.
   integer :: place_now = 0                           ! of the file in the command whose units are read
+  character(len=:), allocatable :: unchecked         ! the last file, until its mistakes would have been found
   character(len=:), allocatable :: files_of_c        ! quoted, that perhaps call the program
   character(len=:), allocatable :: data_of_c         ! names of variables that they define, each with a comma
   character(len=:), allocatable :: missing_in_c      ! names that they do not have, in lines, without the _ at the end
@@ -401,7 +402,7 @@ contains
       call compile_with_c(name, output)
       return
     end if
-    call translate(name, source, facts)
+    call translate(name, source, facts, .false.)
     if (only_check) return
     object = output
     if (object == '') object = without_ending(base_of(name))//'.o'
@@ -457,12 +458,13 @@ contains
     if (status /= 0) stop 1, quiet=.true.
   end subroutine compile_with_c
 
-  subroutine translate(name, source, facts)          ! checks a file and writes the interfaces of its modules
+  ! Checks a file and writes the interfaces of its modules. With is_whole the link checks it, because it is the only file
+  subroutine translate(name, source, facts, is_whole)
     character(len=*), intent(in) :: name
+    logical, intent(in) :: is_whole
     character(len=:), allocatable, intent(out) :: source, facts
     character(len=:), allocatable :: interfaces, used
     type(text), allocatable :: known(:)
-    integer :: status
     if (.not. file_exists(name)) call stop_with(name//': no such file')
     call read_source(name, options, source)
     facts = ''
@@ -471,12 +473,20 @@ contains
     allocate (known(0))
     used = ''
     call add_used(name, facts, facts, known, used)
-    call write_file(options%work//'/program', used//source)
-    call run('cat '//quoted(options%work//'/program')//' '//quoted(home//'/library.x86_64')//' | '//tool('fortran_to_a2')// &
-             ' > '//quoted(options%work//'/checked')//' 2> '//quoted(options%work//'/message'), status)
-    if (status /= 0) call stop_with_mistakes(used//source)
+    unchecked = used//source
+    if (.not. is_whole) call check_file()
     call write_interfaces(facts, interfaces, source)
   end subroutine translate
+
+  subroutine check_file()                            ! unchecked: with the interfaces of the modules that it uses
+    integer :: status
+    if (.not. allocated(unchecked)) return
+    call write_file(options%work//'/checked_file', unchecked)
+    call run('cat '//quoted(options%work//'/checked_file')//' '//quoted(home//'/library.x86_64')//' | '//tool('fortran_to_a2')// &
+             ' > '//quoted(options%work//'/checked')//' 2> '//quoted(options%work//'/message'), status)
+    if (status /= 0) call stop_with_mistakes(unchecked)
+    deallocate (unchecked)
+  end subroutine check_file
 
   ! The compiler ends at the first mistake and says little about it. fortcheck shows all of them, so it takes over where it is there
   ! and agrees that something is wrong. content: all that the compiler has read, or empty
@@ -722,7 +732,7 @@ contains
   subroutine link()
     character(len=:), allocatable :: source, facts, rest, command, program_text, name, program_facts, file, object
     type(text), allocatable :: found(:)
-    logical :: is_archive
+    logical :: is_archive, has_others
     integer :: i, status
     program_text = options%work//'/program'
     rest = ''
@@ -732,7 +742,7 @@ contains
       place_now = i
       if (name(1:1) /= '-') then
         if (is_fortran_name(name)) then
-          call translate(name, source, facts)
+          call translate(name, source, facts, count_of_sources() == 1)
           call add_unit(name, facts, source, .true.)
           cycle
         end if
@@ -741,21 +751,21 @@ contains
           call compile_with_c(name, object)
           name = object
         end if
-        call sources_in(name, found, is_archive)
+        call sources_in(name, found, is_archive, has_others)
         call add_units(found, .not. is_archive)
         if (size(found) > 0 .and. .not. is_archive .and. ending_of(name) == 'o') cycle
-        files_of_c = files_of_c//' '//quoted(name)
+        if (has_others) files_of_c = files_of_c//' '//quoted(name)
       else if (index(name, '-l') == 1) then
-        call find_library(name(3:), found, file)
+        call find_library(name(3:), found, file, has_others)
         call add_units(found, .false.)
-        if (file /= '') files_of_c = files_of_c//' '//quoted(file)
+        if (file /= '' .and. has_others) files_of_c = files_of_c//' '//quoted(file)
       end if
       rest = rest//' '//quoted(name)
     end do
     if (output == '') output = 'a.out'
     if (size(units) > 0 .and. file_exists(modules//'/library.a')) then
       are_foreign = .true.
-      call sources_in(modules//'/library.a', found, is_archive)
+      call sources_in(modules//'/library.a', found, is_archive, has_others)
       call add_units(found, .false.)
       rest = ' -Wl,--copy-dt-needed-entries'//rest   ! the C libraries below the Fortran library of another compiler
     end if
@@ -780,7 +790,10 @@ contains
               tool('object_file')//' < '//quoted(options%work//'/image')//' > '//quoted(options%work//'/program.o')// &
               '; } 2> '//quoted(options%work//'/message')
     call run(command, status)
-    if (status /= 0) call stop_with_mistakes('')
+    if (status /= 0) then
+      call check_file()                              ! names the line in its own file
+      call stop_with_mistakes('')
+    end if
     if (is_shared) then                              ! a library keeps its source for the programs that use it
       call write_file(options%work//'/source.o', object_with(all_records()))
       rest = ' '//quoted(options%work//'/source.o')//rest
@@ -788,6 +801,15 @@ contains
     call run(linker//' -o '//quoted(output)//' '//quoted(options%work//'/program.o')//rest//' -lm', status)
     if (status /= 0) stop 1, quiet=.true.
   end subroutine link
+
+  function count_of_sources() result(count)          ! in Fortran, which this call of the command translates
+    integer :: count, i
+    count = 0
+    do i = 1, size(for_linker)
+      if (for_linker(i)%s(1:1) == '-') cycle
+      if (is_fortran_name(for_linker(i)%s)) count = count + 1
+    end do
+  end function count_of_sources
 
   ! Mistakes that show in the whole program only, such as a value that another procedure has to give first
   subroutine warn(own_text)
@@ -813,18 +835,20 @@ contains
     end do
   end function all_records
 
-  subroutine find_library(name, found, file)         ! the first one in the folders of -L, otherwise file is empty
+  subroutine find_library(name, found, file, has_others)         ! the first one in the folders of -L, otherwise file is empty
     character(len=*), intent(in) :: name
     type(text), allocatable, intent(out) :: found(:)
     character(len=:), allocatable, intent(out) :: file
+    logical, intent(out) :: has_others
     logical :: is_archive
     integer :: i
     allocate (found(0))
+    has_others = .true.
     do i = 1, size(library_folders)
       file = library_folders(i)%s//'/lib'//name//'.so'
       if (.not. file_exists(file)) file = library_folders(i)%s//'/lib'//name//'.a'
       if (.not. file_exists(file)) cycle
-      call sources_in(file, found, is_archive)
+      call sources_in(file, found, is_archive, has_others)
       return
     end do
     file = ''
@@ -836,14 +860,14 @@ contains
     missing_in_c = end_of_line
     data_of_c = ''
     if (files_of_c == '') return
-    call run("for f in"//files_of_c//"; do case $f in *.so*) o=-D;; *) o=;; esac; nm -u $o ""$f""; done "// &
-             "2> /dev/null | sed -n 's/^ *U \([a-z0-9_]*\)_$/\1/p; s/^ *U \(__BLNK_\)_$/\1/p; s/^ *U CFI_.*/CFI_/p' | "// &
-             "sort -u > "//quoted(options%work//'/missing'), status)
+    call run("for f in"//files_of_c//"; do case $f in *.so*) nm -D ""$f"";; *) nm ""$f"";; esac; done "// &
+             "2> /dev/null > "//quoted(options%work//'/names')//"; sed -n 's/^ *U \([a-z0-9_]*\)_$/\1/p; "// &
+             "s/^ *U \(__BLNK_\)_$/\1/p; s/^ *U CFI_.*/CFI_/p' "//quoted(options%work//'/names')//' | sort -u > '// &
+             quoted(options%work//'/missing'), status)
     call read_file(options%work//'/missing', missing_in_c, is_there)
     if (.not. is_there) missing_in_c = ''
     missing_in_c = end_of_line//missing_in_c
-    call run("for f in"//files_of_c//"; do case $f in *.so*) o=-D;; *) o=;; esac; nm --defined-only $o ""$f""; done "// &
-             "2> /dev/null | sed -n 's/^[0-9a-f]* [BCDGRSV] \([A-Za-z0-9_]*\)$/\1/p' | sort -u | "// &
+    call run("sed -n 's/^[0-9a-f]* [BCDGRSV] \([A-Za-z0-9_]*\)$/\1/p' "//quoted(options%work//'/names')//' | sort -u | '// &
              "tr '\n' ',' > "//quoted(options%work//'/data'), status)
     call read_file(options%work//'/data', data_of_c, is_there)
     if (.not. is_there) data_of_c = ''

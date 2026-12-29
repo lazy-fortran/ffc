@@ -127,10 +127,10 @@ $(H)/driver: $(DRIVER)
 	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
 # Its library has names of its own, because fortrt can also be a part of the program
 OWN_NAMES := sed s/fortrt_/ffc_rt_/g
-$(addprefix $(H)/,fortran_to_a2 describe_file object_file): $(H)/%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f90
+$(addprefix $(H)/,fortran_to_a2 describe_file object_file): $(H)/%: $(B)/%.f90 src/driver/bytes.f90
 	@mkdir -p $@-files
 	$(OWN_NAMES) $< > $@-files/$*.f90
-	gfortran -std=f2018 $(FAST_FLAGS) -J $@-files -o $@ $@-files/$*.f90 $(FORTOS)/tests/host/bytes.f90
+	gfortran -std=f2018 $(FAST_FLAGS) -J $@-files -o $@ $@-files/$*.f90 src/driver/bytes.f90
 $(H)/library.x86_64: $(B)/library.x86_64
 	@mkdir -p $(H)
 	$(OWN_NAMES) $< > $@
