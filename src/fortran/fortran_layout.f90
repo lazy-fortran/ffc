@@ -52,6 +52,7 @@ module fortran_layout
             put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place, &
             cobound_place, alignment_of
+  public :: is_fixed_result
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   public :: lower_is_one, c_name, has_no_label, find_label
   public :: is_elsewhere, is_in_module, is_same_everywhere, name_of_type, put_owner_name
@@ -393,6 +394,17 @@ contains
     form = f_address
     if (is_value_type(symbol(s)%type) .and. .not. is_wide(symbol(s)%type)) form = f_value
   end function result_form
+
+  function is_fixed_result(s) result(answer)         ! of a function: an array of known size, for which the caller has memory
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: r
+    answer = .false.
+    r = symbol(s)%result
+    if (r <= 0) return
+    if (symbol(r)%rank <= 0 .or. symbol(r)%is_procedure .or. symbol(s)%type == 0) return
+    answer = .not. is_box(r) .and. types(symbol(r)%type)%base /= b_character
+  end function is_fixed_result
 
   function is_internal(s) result(answer)             ! a procedure within another one, whose variables it can use
     integer, intent(in) :: s

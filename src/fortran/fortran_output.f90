@@ -5,6 +5,7 @@ module fortran_output
   use names, only: enter_text
   use expressions, only: is_symbol
   use messages, only: makes_objects, rule_elsewhere
+  use fortran_layout, only: is_fixed_result
   use fortran_layout, only: group_limit, is_elsewhere, is_in_module, is_same_everywhere, put_owner_name, is_shared_adapter
   use c_calls, only: note_root, root, roots, write_object_calls
   use a2_lines, only: a2_text
@@ -727,7 +728,7 @@ contains
     end do
     if (program == 0) call place_arguments(s, form, has_inner)
     if (program == 0) call place_missing_arguments(base, s)
-    if (form /= f_none) call open_result(symbol(s)%result, form, has_inner)
+    if (form /= f_none) call open_result(s, symbol(s)%result, form, has_inner)
     if (program == 0) call open_arguments(s)
     call open_variables(symbol(base)%inner)
     if (entry_results > 0) call share_results(base, s)
@@ -819,8 +820,8 @@ contains
 
   ! ------ The result of a function: a value, or memory of the caller for a value or a box
 
-  subroutine open_result(r, form, has_inner)
-    integer, intent(in) :: r, form
+  subroutine open_result(p, r, form, has_inner)      ! p: the function
+    integer, intent(in) :: p, r, form
     logical, intent(in) :: has_inner
     integer(int64) :: place
     integer :: k
@@ -867,10 +868,13 @@ contains
       if (object(r)%length >= 0) then
         call load_local(object(r)%length, t_i32)
         call convert(t_i32, t_i64)
+      else if (is_fixed_result(p)) then
+        call load_parameter(0_int64)
+        call load_box_field(d_address, t_u64)
       else
         call add(o_constant, t_i64, 0, symbol(r)%elements*bytes_of(symbol(r)%type))
       end if
-      call take_for_caller()
+      if (.not. is_fixed_result(p)) call take_for_caller()
       call add_plain(o_store, t_u64)
       object(r)%home = h_indirect
       object(r)%place = place
