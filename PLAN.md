@@ -102,6 +102,7 @@ Runs in parallel with the other steps, because FortOS compiles and runs C and Fo
 
 - [ ] OpenMP on threads, tested with LLVM's library and with that of fortrt. `do concurrent` on GPUs, images, debug information, macOS and Windows.
 - [ ] Rows of the table in the design, one test each.
+- [ ] The programs of [fortsuite](https://github.com/lazy-fortran/fortsuite) that are not right yet, in the order of [#1102](https://github.com/lazy-fortran/ffc/issues/1102).
 
 The code generator for AArch64 follows after step 4, RISC-V only for FortOS and at the end.
 
