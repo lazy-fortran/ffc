@@ -80,7 +80,9 @@ contains
     call end_line(out)
     call line(out, 'push t7')
     call line(out, 'stack_to t7')
-    call with_number(out, 'reserve', 16_int64*arguments)
+    call with_number(out, 'reserve', 16_int64*arguments + 16)
+    call line(out, '48 89 1c 24')                    ! mov [rsp], rbx. mov [rsp + 8], rbp: ffc keeps values there, assembly need not
+    call line(out, '48 89 6c 24 08')
     call line(out, 'address t1 data_start')
     call line(out, 'add t6 t1')
     place = 16
@@ -113,10 +115,25 @@ contains
         e = entry(e)%next
       end if
     end do
+    call register_back(out, '49 8b 9f', -16_int64*arguments - 16)      ! mov rbx, [t7 + n]. mov rbp, [t7 + n]
+    call register_back(out, '49 8b af', -16_int64*arguments - 8)
     call line(out, 'stack_from t7')
     call line(out, 'pop t7')
     call line(out, 'return')
   end subroutine write_bridge
+
+  subroutine register_back(out, instruction, place)
+    type(buffer), intent(inout) :: out
+    character(len=*), intent(in) :: instruction
+    integer(int64), intent(in) :: place
+    integer :: i
+    call put_text(out, instruction)
+    do i = 1, 4
+      call put_text(out, ' ')
+      call put_hexadecimal(out, ishft(place, 8 - 8*i), 2)
+    end do
+    call end_line(out)
+  end subroutine register_back
 
   subroutine push_argument(out, a, place, copy)
     type(buffer), intent(inout) :: out

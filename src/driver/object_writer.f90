@@ -412,6 +412,11 @@ contains
       call put_bytes(code, [76, 141, 5 + 8*a, 0, 0, 0, 0])
       b = next_name(text, at)
       call add_fix(f_address, s_text, int(code%length - 4, int64), b, 0_int64)
+    case ('address_in')                              ! the same for register 0 to 15 of x86-64
+      a = int(next_number(text, at))
+      call put_bytes(code, [72 + 4*(a/8), 141, 5 + 8*iand(a, 7), 0, 0, 0, 0])
+      b = next_name(text, at)
+      call add_fix(f_address, s_text, int(code%length - 4, int64), b, 0_int64)
     case ('jump')
       call put_bytes(code, [233])
       call put_distance(next_name(text, at))

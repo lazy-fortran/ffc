@@ -7,7 +7,8 @@ module fortran_output
   use messages, only: makes_objects, rule_elsewhere
   use fortran_layout, only: group_limit, is_elsewhere, is_in_module, is_same_everywhere, put_owner_name, is_shared_adapter
   use c_calls, only: note_root, root, roots, write_object_calls
-  use a2_output, only: a2_text, declare_name
+  use a2_lines, only: a2_text
+  use a2_output, only: declare_name
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion, rule_bounds, rule_loops, &
                       rule_recursion
   use run_time_checks, only: is_checked_for, open_report, add_report, add_name, add_marked_number, stop_with_numbers, &
@@ -92,7 +93,7 @@ module fortran_output
   use fortran_types, only: write_requests
   use fortran_values, only: request, requests, r_adapter
   use fortran_objects, only: store_declared_bounds, store_length, store_text_bytes, write_bytes_of_box, renew_components
-  use a2_output, only: is_library
+  use a2_lines, only: is_library
   use used_procedures, only: leave_out_unused
   use stored_library, only: is_stored
   use fortran_transfer, only: write_transfer_statement, open_transfer_output, transfer_label, transfer_status
