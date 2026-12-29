@@ -29,7 +29,7 @@ program store_library
   call open_values()
   call read_program()
   call find_directives()
-  call open_module_interfaces()
+  call open_module_interfaces(.false.)
   call open_buffer(output, 100000)
   call put_text(output, '!$fo language(2023)')       ! the program in front of it can have another one
   call put_byte_to(output, 10)

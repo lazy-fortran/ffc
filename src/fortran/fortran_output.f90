@@ -28,7 +28,7 @@ module fortran_output
   use expression_types, only: fit_text
   use references, only: is_procedure_value
   use tree, only: child_of_kind
-  use rule_numbers, only: r_main_program, r_execution_part, r_module_subprogram_part, r_internal_subprogram_part, &
+  use rule_numbers, only: r_main_program, r_execution_part, r_module, r_module_subprogram_part, r_internal_subprogram_part, &
                           r_function_subprogram, r_subroutine_subprogram, r_separate_module_subprogram, r_block, &
                           r_if_stmt, r_if_construct, r_if_then_stmt, r_else_if_stmt, r_else_stmt, r_do_construct, &
                           r_end_do_stmt, r_case_construct, r_assignment_stmt, r_call_stmt, r_allocate_stmt, &
@@ -54,7 +54,7 @@ module fortran_output
                 o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, &
                 o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, &
                 o_return, o_block, o_loop, o_if, o_else, o_label, o_jump, o_switch, o_case, o_copy_memory, add_operation
-  use ir_writer, only: code, local_top, depth, add, add_plain, add_number, open_procedure, close_procedure, &
+  use ir_writer, only: stands_elsewhere, code, local_top, depth, add, add_plain, add_number, open_procedure, close_procedure, &
                        reserve_local, load_local, set_local, change_local, open_block, close_block, branch, &
                        open_counted_loop, close_counted_loop
   use data_image, only: constants, open_image, write_image
@@ -123,6 +123,7 @@ module fortran_output
   private
   public :: write_program, has_main, first_values
   logical, allocatable :: is_group_elsewhere(:)
+  integer, parameter :: short_limit = 400            ! tokens of a procedure from another file that is read in place of its call
   integer :: first_values = 0                        ! procedure that calculates them in an object file of its own, 0: none
 
   ! Open constructs that exit and cycle can leave. A block with variables gives back their memory
@@ -210,6 +211,7 @@ contains
       call write_unit(n, program)
       n = node(n)%next
     end do
+    if (makes_objects) call write_called_elsewhere(program)
     do n = 1, image_statuses
       if (image_status(n) > 0) call reject(node(image_status(n))%token, 'stat of an image not supported here')
     end do
@@ -455,6 +457,78 @@ contains
     call write_inner(n, program)
   end subroutine write_unit
 
+  ! Short procedures of modules in other object files: the optimiser reads them in place of their calls and writes no code for them.
+  ! Those that nothing here calls are not translated
+  subroutine write_called_elsewhere(program)
+    integer, intent(in) :: program
+    integer, allocatable :: body(:)                  ! by name: the procedure, 0: none or already written
+    logical, allocatable :: is_module_data(:)        ! by name: a variable or a group of them
+    integer :: n, part, child, name, i
+    allocate (body(spelling%count), is_module_data(spelling%count))
+    do i = 1, size(body)
+      body(i) = 0
+      is_module_data(i) = .false.
+    end do
+    do i = 1, symbols_used
+      if (symbol(i)%kind /= s_variable .or. object(i)%home /= h_data) cycle
+      if (is_in_module(i)) is_module_data(int(object(i)%place)) = .true.
+    end do
+    n = node(program)%child
+    do while (n > 0)
+      part = 0
+      if (node(n)%kind == r_module) then
+        if (is_text_elsewhere(n)) part = child_of_kind(n, r_module_subprogram_part)
+      end if
+      child = 0
+      if (part > 0) child = node(part)%child
+      do while (child > 0)
+        if (is_short_body(child)) body(int(symbol(node(child)%symbol)%place)) = child
+        child = node(child)%next
+      end do
+      n = node(n)%next
+    end do
+    i = 0
+    do while (i < code%count)                        ! the bodies written here can call others
+      i = i + 1
+      if (code%op(i)%code /= o_call) cycle
+      name = code%op(i)%a
+      if (name > size(body)) cycle
+      if (body(name) == 0) cycle
+      call write_elsewhere((body(name)), is_module_data)
+      body(name) = 0
+    end do
+  end subroutine write_called_elsewhere
+
+  function is_short_body(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (node(n)%kind /= r_function_subprogram .and. node(n)%kind /= r_subroutine_subprogram) return
+    if (node(n)%behind - node(n)%token > short_limit) return
+    answer = child_of_kind(n, r_internal_subprogram_part) == 0
+  end function is_short_body
+
+  ! It may use variables of modules, but no constants in memory larger than a number, because those would stand here once more
+  subroutine write_elsewhere(n, is_module_data)
+    integer, intent(in) :: n
+    logical, intent(in) :: is_module_data(:)         ! by name
+    integer :: before, name, i
+    before = code%count
+    stands_elsewhere = .true.
+    call write_procedure(n, int(symbol(node(n)%symbol)%place), 0, 0)
+    stands_elsewhere = .false.
+    do i = before + 1, code%count
+      if (code%op(i)%code /= o_address .and. code%op(i)%code /= o_procedure_address) cycle
+      if (code%op(i + 1)%code == o_load) cycle
+      name = code%op(i)%a
+      if (name <= size(is_module_data)) then
+        if (is_module_data(name)) cycle
+      end if
+      code%count = before
+      return
+    end do
+  end subroutine write_elsewhere
+
   function is_text_elsewhere(n) result(answer)       ! in the source of a module of another object file, whose submodule this is
     integer, intent(in) :: n
     logical :: answer
@@ -695,14 +769,14 @@ contains
       entry_label = labels
     end if
     call open_procedure(name)
-    call note_procedure(s)
-    if (is_linked .and. s > 0) then
+    if (.not. stands_elsewhere) call note_procedure(s)
+    if (is_linked .and. s > 0 .and. .not. stands_elsewhere) then
       if (c_name(s) /= 0) call note_export(s)
       if (c_name(s) == 0) then
         if (is_called_by_c(s)) call note_export(s)
       end if
     end if
-    if (makes_objects .and. s > 0) then
+    if (makes_objects .and. s > 0 .and. .not. stands_elsewhere) then
       if (is_in_module(s) .and. .not. is_internal(s)) then
         call note_root(name)
         call declare_name('.global ', spelling, name)
