@@ -62,56 +62,70 @@ contains
   end function number_at
 
   ! The contents of the sections in an object file, a library or an archive. Nothing if it has none
-  subroutine sources_in(name, found, is_archive)
+  ! has_others: it can also have names of other compilers
+  subroutine sources_in(name, found, is_archive, has_others)
     character(len=*), intent(in) :: name
     type(text), allocatable, intent(out) :: found(:)
-    logical, intent(out) :: is_archive
+    logical, intent(out) :: is_archive, has_others
     character(len=:), allocatable :: content
     logical :: is_there
     allocate (found(0))
     is_archive = .false.
+    has_others = .true.
     call read_file(name, content, is_there)
     if (.not. is_there) return
     if (len(content) < 8) return
     if (content(:8) == '!<arch>'//new_line('a')) then
       is_archive = .true.
-      call read_archive(content, found)
+      call read_archive(content, found, has_others)
     else if (content(:8) == '!<thin>'//new_line('a')) then
       is_archive = .true.
-      call read_thin_archive(name, content, found)
+      call read_thin_archive(name, content, found, has_others)
     else if (content(:4) == achar(127)//'ELF') then
       call read_object(content, found)
     end if
   end subroutine sources_in
 
-  subroutine read_archive(content, found)
+  subroutine read_archive(content, found, has_others)
     character(len=*), intent(in) :: content
     type(text), allocatable, intent(inout) :: found(:)
-    integer :: at, length
+    logical, intent(out) :: has_others
+    integer :: at, length, before
+    has_others = .false.
     at = 9
     do while (at + 60 <= len(content))
       read (content(at + 48:at + 57), *) length
       at = at + 60
-      if (length > header_bytes) then
+      if (length > header_bytes .and. .not. is_table(content(at - 60:at - 54))) then
+        before = size(found)
         if (content(at:at + 3) == achar(127)//'ELF') call read_object(content(at:at + length - 1), found)
+        if (size(found) == before) has_others = .true.
       end if
       at = at + length + modulo(length, 2)
     end do
   end subroutine read_archive
 
-  subroutine read_thin_archive(name, content, found)
+  function is_table(name) result(answer)             ! of an archive: the names of its members or symbols
+    character(len=*), intent(in) :: name
+    logical :: answer
+    answer = name(:2) == '//' .or. name(:2) == '/ ' .or. name == '/SYM64/'
+  end function is_table
+
+  subroutine read_thin_archive(name, content, found, has_others)
     character(len=*), intent(in) :: name, content
     type(text), allocatable, intent(inout) :: found(:)
     character(len=:), allocatable :: names, member, object
-    integer :: at, length, place, last
+    logical, intent(out) :: has_others
+    integer :: at, length, place, last, before
     logical :: is_there
+    has_others = .false.
     names = ''
     at = 9
     do while (at + 59 <= len(content))
       read (content(at + 48:at + 57), *) length
       if (content(at:at + 1) == '//') then
         names = content(at + 60:at + 59 + length)
-      else if (content(at:at + 1) /= '/ ' .and. content(at:at + 6) /= '/SYM64/') then
+      else if (.not. is_table(content(at:at + 6))) then
         member = trim(content(at:at + 15))
         if (member(1:1) == '/') then
           read (member(2:), *) place
@@ -122,9 +136,11 @@ contains
         end if
         if (member(1:1) /= '/') member = folder_of(name)//member
         call read_file(member, object, is_there)
+        before = size(found)
         if (is_there) then
           if (len(object) > header_bytes) call read_object(object, found)
         end if
+        if (size(found) == before) has_others = .true.
         length = 0
       end if
       at = at + 60 + length + modulo(length, 2)
