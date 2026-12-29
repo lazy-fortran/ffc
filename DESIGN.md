@@ -47,16 +47,17 @@ LIRIC stays a project of its own with LFortran as second user. ffc must be compl
 | Folder of `src/` | Task | Uses |
 |---|---|---|
 | `c/`, `fortran/` | a language to the IR | FortFront, IR |
-| `back/` | IR to every output | IR only |
+| [fortback](https://github.com/lazy-fortran/fortback) | IR to every output | IR only |
 
-`back/` stays in ffc until another project uses it and the IR has been stable for some time.
+The back end lives in [fortback](https://github.com/lazy-fortran/fortback) since 2026-12-29, pinned at a fixed commit,
+with its history and its own test. ffc produces the IR and consumes the outputs.
 
 **Unit of work.** A procedure is translated alone once the module interfaces it uses are known. ffc keeps the result under the hash of its tree, these interfaces and the options, in a
 folder that the caller names. Without a folder it translates everything. Files are the task of fo, procedures that of ffc.
 
 ## Intermediate representation
 
-[docs/ir.md](docs/ir.md) describes what exists.
+[The documentation of fortback](https://github.com/lazy-fortran/fortback/blob/main/docs/ir.md) describes what exists.
 
 - Types: `i8` to `i64`, `u8` to `u64`, `f32`, `f64`, later `f128`. Complex numbers and strings are pairs.
 - About 60 operations for a stack of values. Each has a type field, so there is one `add` and not one per type.

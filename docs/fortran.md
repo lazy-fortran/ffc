@@ -1,6 +1,6 @@
 # Fortran mode
 
-`fortran_to_a2` translates a whole Fortran program to the [intermediate representation](ir.md) and from there to the language of A2. What it does not
+`fortran_to_a2` translates a whole Fortran program to the [intermediate representation](https://github.com/lazy-fortran/fortback/blob/main/docs/ir.md) and from there to the language of A2. What it does not
 know yet it rejects with the line.
 
 ```sh

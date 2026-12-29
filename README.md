@@ -14,13 +14,14 @@ source -> FortFront (Fortran) or src/c (C) -> intermediate representation -> mac
 ```
 
 The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfront), the runtime library is
-[fortrt](https://github.com/lazy-fortran/fortrt). [DESIGN.md](DESIGN.md) describes the target, [PLAN.md](PLAN.md) the steps and
-[docs/ir.md](docs/ir.md) the intermediate representation.
+[fortrt](https://github.com/lazy-fortran/fortrt), the back end is [fortback](https://github.com/lazy-fortran/fortback).
+[DESIGN.md](DESIGN.md) describes the target, [PLAN.md](PLAN.md) the steps and
+[the documentation of fortback](https://github.com/lazy-fortran/fortback/blob/main/docs/ir.md) the intermediate representation.
 
 ## Build and test
 
-On Linux x86-64 with gfortran, gcc and Python for the tests. FortFront and fortrt stand beside ffc, or `FORTFRONT` and `FORTRT`
-give their places. The build downloads fortseed and FortOS at fixed commits.
+On Linux x86-64 with gfortran, gcc and Python for the tests. FortFront, fortrt and fortback stand beside ffc, or `FORTFRONT`,
+`FORTRT` and `FORTBACK` give their places. The build downloads fortseed, FortOS and fortback at fixed commits.
 
 ```sh
 make -j -O test
