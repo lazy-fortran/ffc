@@ -10,7 +10,7 @@ module fortran_layout
   use references, only: find_component, n_assignment
   use array_sizes, only: find_bounds_of
   use fortran_tokens, only: spelling, token, source_text, statement_of
-  use messages, only: reject, is_linked, has_old_formats
+  use messages, only: reject, is_linked, has_old_formats, has_escapes
   use format_rules, only: check_format
   use a2_output, only: is_library
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
@@ -26,7 +26,7 @@ module fortran_layout
                b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
                      s_component, s_program, s_generic, intent_in, a_explicit, a_assumed_size, is_procedure_kind
-  use constant_values, only: find_value, get_character, next_character, get_long_bits
+  use constant_values, only: find_value, get_character, next_character, get_long_bits, read_escape
   use expression_types, only: list_components
   use real_numbers, only: read_decimal, real_of_integer, real_to_single
   use wide_numbers, only: wide_number, unpack_short, pack_wide, read_wide, number_of_integer, integer_of_number
@@ -1569,7 +1569,7 @@ contains
     integer, intent(in) :: t
     integer, intent(out) :: name
     integer(int64), intent(out) :: length
-    integer :: i, k, last, count
+    integer :: i, k, last, count, byte
     call new_name(name)
     call open_image()
     count = 0
@@ -1589,7 +1589,9 @@ contains
           if (source_text%c(i) == '&') i = i + 1
         end if
       end if
-      call put_byte_in_image(count, ichar(source_text%c(i)))
+      byte = ichar(source_text%c(i))
+      if (has_escapes .and. byte == 92) call read_escape(i, byte)
+      call put_byte_in_image(count, byte)
       count = count + 1
       if (count <= len(format_text)) format_text(count:count) = source_text%c(i)
       i = i + 1

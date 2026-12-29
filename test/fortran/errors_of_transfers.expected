@@ -1,0 +1,117 @@
+           1        5002 Unit number is negative and unit was not already opened with OPEN(NEWUNIT=...)
+           2        5002 Unit number is negative and unit was not already opened with OPEN(NEWUNIT=...)
+           3        5002 Bad unit number in OPEN statement
+           5           0 
+           6        5005 Unattached unit
+           7        5002 Bad unit number in statement
+           8       -5005 Specified UNIT in FLUSH is not connected
+           9           0  F
+          10        5018 Inquire statement identifies an internal file F
+          11           0  F
+          12        5005 Unit number in I/O statement too large
+          13        5005 Unit number in I/O statement too large
+          14        5005 Unit number in I/O statement too large
+          15        5005 Unit number in I/O statement too small
+          16        5006 Scale factor out of range in format specifier 'E' or 'D'
+          21           0          1.E+05     
+          22        5006 Scale factor out of range in format specifier 'E' or 'D'         1.E+05     
+          23        5006 Scale factor out of range in format specifier 'E' or 'D'         1.E+05     
+          24        5016 I/O past end of record on unformatted file
+          25        5010 Bad repeat count in item 3 of list input
+          26        5010 Bad repeat count in item 3 of list input
+          27        5010 Bad logical value while reading item 4
+          28        5010 Bad repeat count in item 1 of list input
+          29        5006 Positive integer required in format
+(i0)
+  ^
+          30        5006 Zero width in format descriptor
+(f0.2)
+  ^
+          31        5010 Bad value on logical read
+          31        5006 Zero width in format descriptor
+(f0.2)              
+  ^
+          32        5006 Zero width in format descriptor
+(a0)                
+  ^
+          34        5001 Cannot perform ENDFILE on a file already positioned after the EOF marker
+          35        5001 Sequential READ or WRITE not allowed after EOF marker, possibly use REWIND or BACKSPACE
+          41 l        5010 Bad repeat count in item 1 of list input
+          41 i        5010 Bad integer for item 1 in list input
+          41 x        5010 Bad real number in item 1 of list input
+          41 z        5010 Bad repeat count in item 1 of list input
+          41 t           0 1.5x                
+          42 l        5010 Bad logical value while reading item 1
+          42 i        5010 Bad integer for item 1 in list input
+          42 x        5010 Bad real number in item 1 of list input
+          42 z        5010 Bad complex value in item 1 of list input
+          42 t           0 .x                  
+          43 l           0 
+          43 i        5010 Bad integer for item 1 in list input
+          43 x        5010 Bad real number in item 1 of list input
+          43 z        5010 Bad complex value in item 1 of list input
+          43 t           0 t                   
+          44 l        5010 Bad repeat count in item 1 of list input
+          44 i        5010 Bad integer for item 1 in list input
+          44 x        5010 Bad real number in item 1 of list input
+          44 z        5010 Bad repeat count in item 1 of list input
+          44 t           0 1x                  
+          45 l        5010 Bad repeat count in item 1 of list input
+          45 i        5010 Bad integer for item 1 in list input
+          45 x           0 
+          45 z        5010 Bad repeat count in item 1 of list input
+          45 t           0 2.                  
+          46 l        5010 Bad repeat count in item 1 of list input
+          46 i           0 
+          46 x           0 
+          46 z        5010 Bad repeat count in item 1 of list input
+          46 t           0 3                   
+          47 l        5010 Bad logical value while reading item 1
+          47 i        5010 Bad integer for item 1 in list input
+          47 x        5010 Bad real number in item 1 of list input
+          47 z        5010 Bad complex value in item 1 of list input
+          47 t           0 x                   
+          48 l        5010 Zero repeat count in item 1 of list input
+          48 i        5010 Zero repeat count in item 1 of list input
+          48 x        5010 Zero repeat count in item 1 of list input
+          48 z        5010 Zero repeat count in item 1 of list input
+          48 t        5010 Zero repeat count in item 1 of list inputx                   
+  9223372034707292159 ASIS                
+ APPEND              
+ REWIND              
+ UNSPECIFIED         
+ APPEND              
+ APPEND              
+ REWIND              
+ APPEND              
+           1
+          60          -1 End of file
+          61        5002 Conflicting ACCESS and POSITION flags in OPEN statement
+           1        5010 Missing colon in substring qualifier for namelist variable x%ch
+           2        5010 Substring out of range for namelist variable x%ch
+           3        5010 Bad character in substring qualifier for namelist variable x%ch
+           4        5010 Substring out of range for namelist variable s
+           5        5010 Index 1 out of range for namelist variable v
+           6        5010 Index 1 out of range for namelist variable v
+           7        5010 Bad character in index for namelist variable v
+           8        5010 Bad number of index fields for namelist variable v
+           9        5010 Cannot match namelist object name 4
+          10        5010 Bad range in index 1 for namelist variable v
+          11        5010 Cannot match namelist object name q
+          12        5010 Equal sign must follow namelist object name v
+          13        5010 Missing quote while reading item 1
+          14        5010 Qualifier for a scalar or non-character namelist object v
+          15        5010 Multiple sub-objects with non-zero rank in namelist object x%ch
+          16        5010 Cannot match namelist object name 3
+         252
+    11111100
+                    (NaN,2.00000000)
+   3.00000000       3.00000000    
+        5010
+   2          1       
+ ---------- ----------
+   4          3       
+ abcdefxxx                     
+  1 2 3 4                      
+          10
+ T
