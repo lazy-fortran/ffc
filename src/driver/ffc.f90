@@ -179,6 +179,7 @@ contains
         if (a /= '') call append(for_linker, a)
         cycle
       end if
+      if (is_undone(i)) cycle
       select case (a)
       case ('--version')
         write (output_unit, '(a)') 'GNU Fortran (ffc, a compiler with the options of gfortran) 16.1.0'
@@ -337,6 +338,20 @@ contains
       call append(options%includes, folders(i)%s)
     end do
   end subroutine read_options
+
+  function is_undone(place) result(answer)           ! by the opposite later in the command: -fX and -fno-X
+    integer, intent(in) :: place
+    logical :: answer
+    character(len=:), allocatable :: opposite
+    integer :: i
+    answer = .false.
+    if (index(arguments(place)%s, '-f') /= 1) return
+    opposite = '-fno-'//arguments(place)%s(3:)
+    if (index(arguments(place)%s, '-fno-') == 1) opposite = '-f'//arguments(place)%s(6:)
+    do i = place + 1, size(arguments)
+      if (arguments(i)%s == opposite) answer = .true.
+    end do
+  end function is_undone
 
   subroutine add_kinds(kinds)
     character(len=*), intent(in) :: kinds

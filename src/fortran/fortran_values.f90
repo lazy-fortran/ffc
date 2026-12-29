@@ -55,7 +55,7 @@ module fortran_values
   use ir_writer, only: wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
-  use c_calls, only: find_shape, note_shape, add_shape, note_twin
+  use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin
   use fortran_layout, only: c_name, lower_is_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
                is_box, box_bytes, cobound_place, &
@@ -4387,7 +4387,7 @@ contains
     integer, parameter :: argument_limit = 250
     integer :: slot(argument_limit)
     integer(int64) :: result, closure
-    integer :: p, object, form, count, type, first_pack, table_number
+    integer :: p, object, form, count, type, first_pack, table_number, name
     logical :: is_direct, is_member, is_array_element
     if (symbol(s)%is_external .and. is_system_call(symbol(s)%name)) then
       call write_system_call(symbol(s)%name, first)
@@ -4469,9 +4469,13 @@ contains
       call load_box_field(table_bytes + 8*(table_number - 1), t_u64)
       call add(o_call_address, type, 0, int(count, int64))
     else
-      if (symbol(p)%arguments < 0) call describe_arguments(p, first)
+      name = int(symbol(p)%place)
+      if (symbol(p)%arguments < 0) then
+        call describe_arguments(p, first)
+        if (is_linked) call name_shape(p, name)
+      end if
       call note_call(p, count)
-      call add(o_call, type, int(symbol(p)%place), int(count, int64))
+      call add(o_call, type, name, int(count, int64))
     end if
     call copy_back(first_pack)
     is_array_element = .false.

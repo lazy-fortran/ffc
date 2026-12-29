@@ -23,6 +23,7 @@ program command
   call check_with_c('data_of_c')
   call check_with_c('descriptors')
   call check_with_c('callbacks')
+  call check_with_c('any_arguments')
   print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, -Wall warns about a missing value, '// &
     'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &
     'C calls procedures without bind(c), and shares variables, descriptors and callbacks with Fortran, '// &
@@ -79,7 +80,8 @@ contains
     call run('places in common blocks: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
     call run('places in common blocks: other output', 'cd '//trim(work)//' && diff commons.expected commons.output')
     programs = ' -w -finit-logical=false -fno-realloc-lhs -fno-automatic -fcheck=bounds -c -o own.o '//trim(sources)// &
-               '/own_options.f90 && $F -w -c -o rest.o '//trim(sources)//'/without_options.f90 && '// &
+               '/own_options.f90 && $F -w -fno-realloc-lhs -frealloc-lhs -c -o rest.o '//trim(sources)// &
+               '/without_options.f90 && '// &
                '$F own.o rest.o -o own && ./own > own.'
     call run('options of one file: gfortran', 'cd '//trim(work)//' && F=gfortran && $F'//programs//'expected')
     call run('options of one file: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//' && $F'//programs//'output')
@@ -119,8 +121,8 @@ contains
   subroutine check_with_c(name)                      ! both print, so the order of the lines depends on their buffers
     character(len=*), intent(in) :: name
     character(len=:), allocatable :: command
-    command = ' -w -J. -o with_c '//trim(sources)//'/with_c/'//name//'.f90 '//trim(sources)//'/with_c/'//name// &
-              '_c.c && ./with_c > lines && sort lines > '//name//'.'
+    command = ' -w -fallow-argument-mismatch -J. -o with_c '//trim(sources)//'/with_c/'//name//'.f90 '// &
+              trim(sources)//'/with_c/'//name//'_c.c && ./with_c > lines && sort lines > '//name//'.'
     call run(name//': gfortran', 'cd '//trim(work)//' && gfortran'//command//'expected 2> /dev/null')
     call run(name//': ffc', 'cd '//trim(work)//' && '//trim(ffc)//command//'output')
     call run(name//': other output than with gfortran', 'cd '//trim(work)//' && diff '//name//'.expected '//name//'.output')
