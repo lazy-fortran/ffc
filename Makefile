@@ -243,8 +243,9 @@ test-c: all fortos
 test-fortran: all fortos
 	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
 test-fortran-core: all fortos $(B)/test-fortran
-	@mkdir -p $(B)/test-work/fortran
-	$(B)/test-fortran $(B) $(FORTOS) $(FORTRT) $(CURDIR)/src $(FILTER)
+	@parts=; for part in 1 2 3 4 5 6 7 8; do mkdir -p $(B)/test-work/fortran/$$part; \
+	  $(B)/test-fortran $(B) $(FORTOS) $(FORTRT) $(CURDIR)/src $$part 8 $(FILTER) & parts="$$parts $$!"; done; \
+	failed=0; for part in $$parts; do wait $$part || failed=1; done; exit $$failed
 $(B)/test-fortran: test/harness.f90 test/fortran.f90
 	@mkdir -p $(B)/test-work/modules
 	gfortran -std=f2018 -Wall -Werror -O1 -J $(B)/test-work/modules -o $@ test/harness.f90 test/fortran.f90
