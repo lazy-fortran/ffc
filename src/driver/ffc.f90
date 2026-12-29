@@ -244,8 +244,11 @@ contains
         call add_kinds('reals('//a(16:)//')')
         if (.not. has(arguments, '-fdefault-double-8')) call add_kinds('doubles(16)')
       case ('-fdefault-double-8')
-      case ('-freal-4-real-8', '-freal-8-real-4', &
-            '-freal-4-real-16', '-freal-8-real-16', '-finteger-4-integer-8')
+      case ('-freal-4-real-8', '-freal-4-real-10', '-freal-4-real-16', '-freal-8-real-4', '-freal-8-real-10', '-freal-8-real-16')
+        call add_kinds('kind'//a(8:8)//'('//a(15:)//')')
+      case ('-fno-range-check')
+        call add_kinds('overflow(wrap)')
+      case ('-finteger-4-integer-8')
         call stop_with('the option '//a//' would change the kinds of numbers, which ffc cannot do')
       case ('-shared')
         is_shared = .true.

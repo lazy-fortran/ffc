@@ -56,6 +56,11 @@ contains
     call run('default kinds: gfortran', 'cd '//trim(work)//' && F=gfortran'//programs//'expected')
     call run('default kinds: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
     call run('default kinds: other output than with gfortran', 'cd '//trim(work)//' && diff kinds.expected kinds.output')
+    programs = '; for D in -freal-4-real-8 -freal-4-real-16 -freal-8-real-4 "-freal-8-real-16 -freal-4-real-8"; do '// &
+               '$F -w -fno-range-check $D -o changed '//trim(sources)//'/changed_kinds.f90 && ./changed || exit 1; done > changed.'
+    call run('changed kinds: gfortran', 'cd '//trim(work)//' && F=gfortran'//programs//'expected')
+    call run('changed kinds: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
+    call run('changed kinds: other output than with gfortran', 'cd '//trim(work)//' && diff changed.expected changed.output')
   end subroutine check_kinds
 
   subroutine check_fixed_form()                      ! the options change what a line means
@@ -64,6 +69,9 @@ contains
              '"-ffixed-line-length-100 -fd-lines-as-comments"; do $f $o -o long '//trim(sources)//'/long_lines.f && '// &
              './long || exit 1; done > out.$(basename $f).$(dirname $f | wc -c); done && test $(ls out.* | wc -l) = 2 && '// &
              'cmp out.*')
+    call run('fixed form: words without blanks', 'cd '//trim(work)//'/fixed && for f in gfortran '//trim(ffc)//'; do '// &
+             '$f -w -o words '//trim(sources)//'/words_without_blanks.f && ./words > words.$(basename $f) || exit 1; done && '// &
+             'cmp words.gfortran words.'//trim(ffc(index(ffc, '/', back=.true.) + 1:)))
   end subroutine check_fixed_form
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library

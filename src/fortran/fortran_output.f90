@@ -50,6 +50,7 @@ module fortran_output
   use c_data, only: find_c_data, data_name, data_count
   use c_calls, only: wanted_name, wanted, given_name, given, open_c_calls, take_functions_of_c, note_export, &
                      note_pointer, exported, exports, is_called_by_c
+  use fortran_layout, only: new_name
   use fortran_layout, only: lower_is_one, is_null, takes_addresses, c_name, is_kind_list, is_wide, write_message, &
                           lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, &
                           parameter_count, passing_of, result_form, is_internal, has_start, write_start, put_variable, &
@@ -324,12 +325,17 @@ contains
 
   recursive subroutine write_unit(n, program)
     integer, intent(in) :: n, program
-    integer :: child
     if (node(n)%kind == r_main_program) has_main = .true.
     if (node(n)%kind == r_main_program) call write_procedure(n, n_start, program, 0)
     if (node(n)%kind == r_function_subprogram .or. node(n)%kind == r_subroutine_subprogram .or. &
         node(n)%kind == r_separate_module_subprogram) &
       call write_all_entries(n)
+    call write_inner(n, program)
+  end subroutine write_unit
+
+  recursive subroutine write_inner(n, program)       ! the procedures in a unit
+    integer, intent(in) :: n, program
+    integer :: child
     if (node(n)%kind == r_main_program .or. node(n)%kind == r_function_subprogram .or. node(n)%kind == &
         r_subroutine_subprogram .or. &
         node(n)%kind == r_separate_module_subprogram) call write_statement_functions(n)
@@ -342,7 +348,7 @@ contains
       end select
       child = node(child)%next
     end do
-  end subroutine write_unit
+  end subroutine write_inner
 
   ! ------ Procedures
 
@@ -403,42 +409,53 @@ contains
   end subroutine write_statement_functions
 
   ! A procedure with entry statements is written once for each of them. Each begins with a jump to its place
-  subroutine write_all_entries(n)
+  recursive subroutine write_all_entries(n)
     integer, intent(in) :: n
     integer :: part
-    logical :: has_entry
-    has_entry = .false.
     call write_procedure(n, int(symbol(node(n)%symbol)%place), 0, 0)
     part = node(n)%child
     do while (part > 0)
       if (node(part)%kind == r_specification_part .or. node(part)%kind == r_execution_part) &
-        call write_entries(part, n, has_entry)
+        call write_entries(part, n)
       part = node(part)%next
     end do
-    if (has_entry .and. (child_of_kind(n, r_internal_subprogram_part) > 0 .or. has_statement_function(n))) &
-      call reject(node(n)%token, 'entry and internal procedures not supported here')
   end subroutine write_all_entries
 
-  recursive subroutine write_entries(part, n, has_entry)
+  recursive subroutine write_entries(part, n)
     integer, intent(in) :: part, n
-    logical, intent(inout) :: has_entry
     integer :: child, base, s
     base = node(n)%symbol
     child = node(part)%child
     do while (child > 0)
-      if (node(child)%kind == r_implicit_part) call write_entries(child, n, has_entry)
+      if (node(child)%kind == r_implicit_part) call write_entries(child, n)
       if (node(child)%kind == r_entry_stmt) then
-        has_entry = .true.
         s = node(child)%symbol
         if (symbol(base)%result > 0 .and. symbol(s)%result /= symbol(base)%result) then
           if (result_form(s) /= result_form(base) .or. symbol(symbol(s)%result)%is_allocatable) &
             call reject(node(child)%token, 'entry with this result not supported here')
         end if
+        call write_inner(n, 0)
+        call rename_inner((symbol(base)%inner))
         call write_procedure(n, int(symbol(s)%place), 0, child)
       end if
       child = node(child)%next
     end do
   end subroutine write_entries
+
+  ! The variables of the host have other places behind each entry, so that its internal procedures are written again
+  subroutine rename_inner(host)
+    integer, intent(in) :: host                      ! scope
+    integer :: e, s, name
+    e = scope(host)%first
+    do while (e > 0)
+      s = entry(e)%symbol
+      e = entry(e)%next
+      if (.not. is_procedure_kind(s) .or. symbol(s)%scope /= host) cycle
+      if (symbol(s)%is_external .or. symbol(s)%argument > 0) cycle
+      call new_name(name)
+      symbol(s)%place = name
+    end do
+  end subroutine rename_inner
 
   recursive subroutine place_entry(n)                          ! between the declarations: in front of the first statement
     integer, intent(in) :: n
@@ -1139,7 +1156,8 @@ contains
   recursive subroutine write_action(n)
     integer, intent(in) :: n
     integer :: child
-    type(statement_record) :: around
+    integer(int64) :: value
+    logical :: is_known
     child = node(n)%child
     if (is_transfer(node(n)%kind)) then
       call write_transfer_statement(n)
@@ -1166,12 +1184,9 @@ contains
         call write_statement_call(child, node(child)%symbol, node(child)%child, node(node(child)%child)%next)
       end if
     case (r_if_stmt)
-      call open_statement(around)
-      call write_condition(child)
-      call close_statement(around)
-      call open_block(o_if)
-      call write_statement(node(child)%next)
-      call close_block()
+      call find_value(child, value, is_known)
+      if (is_known) is_known = value == 0
+      if (.not. is_known) call write_if_statement(child)       ! otherwise what it calls need not exist
     case (r_where_stmt)
       call write_where(n, -1_int64)
     case (r_forall_stmt)
@@ -2091,6 +2106,17 @@ contains
   end subroutine write_deallocations
 
   ! ------ if
+
+  recursive subroutine write_if_statement(condition)
+    integer, intent(in) :: condition
+    type(statement_record) :: around
+    call open_statement(around)
+    call write_condition(condition)
+    call close_statement(around)
+    call open_block(o_if)
+    call write_statement(node(condition)%next)
+    call close_block()
+  end subroutine write_if_statement
 
   recursive subroutine write_if(first)               ! if-then-stmt, block, else-if-stmt, block, ...
     integer, intent(in) :: first

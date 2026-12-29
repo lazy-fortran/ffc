@@ -5198,6 +5198,11 @@ contains
       if (types(node(a)%type)%base /= b_complex) call write_absolute(a, type)
     case (i_int, i_real, i_logical)
       call write_as(a, type)
+      if (types(node(n)%type)%base == b_logical .and. types(node(a)%type)%base == b_integer) then
+        call add(o_constant, type, 0, 0_int64)       ! any number but 0 is true
+        call add_plain(o_not_equal, type)
+        call convert(t_i32, type)
+      end if
     case (i_ichar, i_iachar)
       if (is_one_character(a)) then
         call write_character(a)
