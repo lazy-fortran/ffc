@@ -240,6 +240,12 @@ test-c: all fortos
 	python3 test/c.py $(B) $(CHAIN) $(FORTRT)
 test-fortran: all fortos
 	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
+test-fortran-core: all fortos $(B)/test-fortran
+	@mkdir -p $(B)/test-work/fortran
+	$(B)/test-fortran $(B) $(FORTOS) $(FORTRT) $(CURDIR)/src $(FILTER)
+$(B)/test-fortran: test/harness.f90 test/fortran.f90
+	@mkdir -p $(B)/test-work/modules
+	gfortran -std=f2018 -Wall -Werror -O1 -J $(B)/test-work/modules -o $@ test/harness.f90 test/fortran.f90
 # The command ffc builds a program as fpm, CMake and Make do
 test-command: command $(H)/fortcheck
 	@mkdir -p $(B)/command
