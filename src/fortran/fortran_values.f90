@@ -125,6 +125,7 @@ module fortran_values
                  n_close_up, n_narrow, n_element, n_for_c, &
              n_is_same, n_keep_text, n_refit, n_make, n_make_result, n_finish, n_end_text, n_announce_text, n_announce_number, &
              n_count, n_bound, n_bounds
+  integer :: w_public_system_call
   integer :: w_get_byte, w_put_byte, w_put_error_byte, w_take_memory, w_give_memory, w_copy_memory, w_system_call, w_box, w_dim
   integer :: w_c_funptr, n_rank_or_star
   integer :: w_get_environment, n_get_environment, w_get_arguments, n_get_arguments
@@ -278,6 +279,8 @@ contains
     call enter_text(spelling, 'fortrt_give_memory', w_give_memory)
     call enter_text(spelling, 'fortrt_copy_memory', w_copy_memory)
     call enter_text(spelling, 'fortrt_system_call', w_system_call)
+    ! The packaged compiler renames its own runtime, but callers use the public spelling.
+    call enter_text(spelling, 'fortrt_system_call', w_public_system_call)
     call enter_text(spelling, 'fortrt_box', w_box)
     call enter_text(spelling, 'c_funptr', w_c_funptr)
     call enter_text(spelling, 'dim', w_dim)
@@ -4582,6 +4585,7 @@ contains
     logical :: answer
     answer = name == w_get_byte .or. name == w_put_byte .or. name == w_put_error_byte .or. name == w_take_memory .or. &
              name == w_give_memory .or. name == w_copy_memory .or. name == w_system_call .or. &
+             name == w_public_system_call .or. &
              name == w_get_state .or. name == w_set_state .or. name == w_get_environment .or. name == w_get_arguments .or. &
              name == w_thread_memory .or. name == w_lock .or. name == w_unlock .or. &
              name == w_start_thread .or. name == w_exchange_if .or. name == w_add_to

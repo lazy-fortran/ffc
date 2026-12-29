@@ -21,6 +21,8 @@ program command
   call check_run_time_checks()
   call check_calls_from_c()
   call check_threads()
+  call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &
+           ' --system=fortos -o native_system_call '//trim(sources)//'/native_system_call.f90')
   call check_with_c('data_for_c')
   call check_with_c('data_of_c')
   call check_with_c('descriptors')

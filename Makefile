@@ -138,7 +138,7 @@ $(H)/ffc: $(DRIVER)
 	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
 	for name in ffc gfortran cc gcc c++ g++; do ln -sf ../ffc $(H)/bin/$$name; done
 # Its library has names of its own, because fortrt can also be a part of the program
-OWN_NAMES := sed s/fortrt_/ffc_rt_/g
+OWN_NAMES := sed '/w_public_system_call/!s/fortrt_/ffc_rt_/g'
 $(addprefix $(H)/,fortran_to_a2 describe_file): $(H)/%: $(B)/%.f90 src/driver/bytes.f90
 	@mkdir -p $@-files
 	$(OWN_NAMES) $< > $@-files/$*.f90
