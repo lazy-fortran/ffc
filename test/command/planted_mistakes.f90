@@ -37,6 +37,8 @@ program planted_mistakes
   character(len=8) :: word, number
   character(len=:), allocatable :: other
   character(len=3), pointer :: part
+  integer, pointer :: table(:, :)
+  integer, target :: row(10)
   character(len=8), target :: whole = 'abcdefgh'
   integer :: mistake, a(5), b(2, 3), i, k, zero
   real, allocatable :: x(:), y(:), nothing(:)
@@ -113,5 +115,7 @@ program planted_mistakes
     print *, merge(word(1:k), other, k > 3)
   case (20)
     y = matmul(reshape(y, [2, 2]), x)
+  case (21)
+    table(1:3, 1:k) => row(::2)
   end select
 end program planted_mistakes

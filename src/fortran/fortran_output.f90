@@ -5,13 +5,13 @@ module fortran_output
   use names, only: enter_text
   use expressions, only: is_symbol
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion
-  use run_time_checks, only: is_own, open_report, add_report, add_name, stop_without_numbers
+  use run_time_checks, only: is_own, open_report, add_report, add_name, add_marked_number, stop_with_numbers, stop_without_numbers
   use fortran_values, only: check_lengths, check_shapes
   use ir, only: type_bytes
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, &
                           e_parentheses, e_member, e_call, e_images, e_constructor, new_node, e_alternate
-  use symbols, only: is_procedure_kind, symbol, symbols_used, types, scope, entry, find_outward, b_character, b_any, &
+  use symbols, only: intent_in, is_procedure_kind, symbol, symbols_used, types, scope, entry, find_outward, b_character, b_any, &
                      b_integer, b_nothing, b_derived, s_variable, s_constant, a_assumed_size
   use intrinsics, only: i_achar, i_new_line, i_char, i_lbound, i_move_alloc, intrinsic
   use constant_values, only: find_start, is_control, find_value, next_character
@@ -1467,7 +1467,7 @@ contains
     if (head > 0) then
       if (node(head)%kind == e_member) call prepare(node(head)%child)
     end if
-    call prepare_changed(first, head == 0)
+    call prepare_changed(s, head, first)
     call prepare_all(first)
     call open_extents(rank_from, node(rank_from)%rank, nest)
     a = first
@@ -1483,17 +1483,22 @@ contains
     call forget(before)
   end subroutine write_statement_call
 
-  recursive subroutine prepare_changed(first, is_assignment)     ! expressions with elements that the calls for others change
-    integer, intent(in) :: first
-    logical, intent(in) :: is_assignment
+  recursive subroutine prepare_changed(s, head, first)     ! expressions with elements that the calls for others change
+    integer, intent(in) :: s, head, first
+    logical :: is_assignment, is_source
     integer :: a, b
+    is_assignment = head == 0
     b = first
     if (is_assignment) then
       b = node(first)%next
       call save_changed_object(first, b)
     end if
     do while (b > 0)
-      if (node(b)%rank > 0 .and. (is_assignment .or. .not. is_designator(b) .or. has_vector(b)) .and. node(b)%kind /= e_named) then
+      is_source = is_assignment .or. .not. is_designator(b)
+      if (.not. is_source .and. node(b)%kind /= e_named) then
+        if (has_vector(b)) is_source = is_only_read(s, head, first, b)
+      end if
+      if (node(b)%rank > 0 .and. is_source .and. node(b)%kind /= e_named) then
         a = first
         do while (a > 0)
           if (a /= b .and. node(a)%rank > 0 .and. is_designator(a)) call prepare_source(a, b)
@@ -1503,6 +1508,22 @@ contains
       b = node(b)%next
     end do
   end subroutine prepare_changed
+
+  function is_only_read(s, head, first, b) result(answer)       ! the argument b of a procedure with a name
+    integer, intent(in) :: s, head, first, b
+    logical :: answer
+    integer :: a, e
+    answer = .false.
+    if (node(head)%kind /= e_name) return
+    e = scope(symbol(interface_or(s))%inner)%first
+    a = first
+    do while (a > 0 .and. a /= b)
+      if (node(a)%kind == e_named) return
+      a = node(a)%next
+      if (e > 0) e = entry(e)%next
+    end do
+    if (e > 0) answer = symbol(entry(e)%symbol)%intent == intent_in
+  end function is_only_read
 
   function is_collective(n) result(answer)           ! the value of the only image is already the result
     integer, intent(in) :: n
@@ -1757,7 +1778,35 @@ contains
     end if
     if (is_class) call reject(node(a)%token, 'not supported here')
     call remap_pointer(to, b, bound, node(pointer)%rank, stride)
+    if (checks_bounds) call check_remapped(to, b, node(pointer)%rank)
   end subroutine write_pointer_assignment
+
+  subroutine check_remapped(to, b, rank)             ! the target has all elements
+    integer(int64), intent(in) :: to
+    integer, intent(in) :: b, rank
+    integer(int64) :: wanted, given, box
+    call open_address(box)
+    call write_box(b, .false.)
+    call add_plain(o_store, t_u64)
+    call open_value(wanted, t_i64)
+    call write_box_count(to, rank)
+    call add_plain(o_store, t_i64)
+    call open_value(given, t_i64)
+    call write_box_count(box, (node(b)%rank))
+    call add_plain(o_store, t_i64)
+    call load_local(given, t_i64)
+    call load_local(wanted, t_i64)
+    call add_plain(o_less, t_i64)
+    call open_block(o_if)
+    call open_report(node(b)%token)
+    call add_report('Target of rank remapping is too small (')
+    call add_marked_number(1)
+    call add_report(' < ')
+    call add_marked_number(2)
+    call add_report(')')
+    call stop_with_numbers(given, wanted)
+    call close_block()
+  end subroutine check_remapped
 
   recursive subroutine remap_pointer(to, b, first, rank, stride)           ! p(1:2, 1:3) => b
     integer(int64), intent(in) :: to

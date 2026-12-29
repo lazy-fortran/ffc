@@ -8,7 +8,7 @@ module fortran_values
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
-  use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes
+  use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros
   use run_time_checks, only: is_own, open_report, add_report, add_designator, add_marked_number, close_report, stop_with_report, &
                              stop_with_numbers, stop_without_numbers, add_name
   use directive_constructs, only: d_parallel
@@ -104,12 +104,14 @@ module fortran_values
              find_library, &
             write_library_call, write_result_call, &
             add_library_name
+  public :: n_fill
   public :: scale_length, character_type, call_comparison, n_assign, n_fail, n_allocate, n_free, n_stop, n_start, n_memory, &
                n_make, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number
 
   ! Procedures of fortrt, of library/memory.a2 and of program_start.a2
   integer :: n_end_later, n_count_ends, n_object_to_end, n_procedure_to_end, n_drop_ends
   integer :: n_fill_highest, n_assign_wide, n_compare_wide, n_trimmed_wide, n_widen, n_narrow_text
+  integer :: n_fill
   integer :: n_assign, n_compare, n_find, n_trimmed, n_fail, n_allocate, n_free, n_read_byte, n_write_byte, &
              n_write_error_byte, n_stop, n_start, n_memory, n_take, n_mark, n_release, n_system, n_gather, n_scatter, &
                  n_close_up, n_narrow, n_element, n_for_c, &
@@ -278,6 +280,7 @@ contains
     call enter_text(spelling, 'fortrt_boxes.for_c', n_for_c)
     call enter_text(spelling, 'fortrt_boxes.rank_or_star', n_rank_or_star)
     call enter_text(spelling, 'fortrt_boxes.element_of', n_element)
+    call enter_text(spelling, 'fortrt_boxes.fill_elements', n_fill)
     call enter_text(spelling, 'fortrt_boxes.is_same', n_is_same)
     call enter_text(spelling, 'fortrt_boxes.keep_text', n_keep_text)
     call enter_text(spelling, 'fortrt_boxes.refit', n_refit)
@@ -6057,6 +6060,13 @@ contains
     call open_value(second, type)
     call write_as(b, type)
     call add_plain(o_store, type)
+    if (has_unsigned_zeros .and. type_is_real(type)) then
+      call load_local(second, type)
+      call add_number(o_equal, type, 0_int64)
+      call open_block(o_if)
+      call clear(second, int(type_bytes(type), int64))
+      call close_block()
+    end if
     if (type == t_x10 .or. type == t_x16) then
       call add(o_local, t_none, 0, first + 8)
       call load_local(first + 8, t_i64)

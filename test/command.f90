@@ -66,6 +66,13 @@ contains
     call run('usual widths of formats: gfortran', 'cd '//trim(work)//' && gfortran'//programs//'expected')
     call run('usual widths of formats: ffc', 'cd '//trim(work)//' && '//trim(ffc)//programs//'output')
     call run('usual widths of formats: other output', 'cd '//trim(work)//' && diff widths.expected widths.output')
+    programs = '; for D in "-finit-integer=-7 -finit-real=inf -finit-character=89 -finit-logical=true" '// &
+               '"-finit-local-zero -fno-automatic -fno-sign-zero" '// &
+               '"-finit-integer=2 -finit-real=nan -finit-character=48 -finit-logical=false"; do '// &
+               '$F -w -finit-derived $D -o unset '//trim(sources)//'/unset_values.f90 && ./unset || exit 1; done > unset.'
+    call run('variables without a value: gfortran', 'cd '//trim(work)//' && F=gfortran'//programs//'expected')
+    call run('variables without a value: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
+    call run('variables without a value: other output', 'cd '//trim(work)//' && diff unset.expected unset.output')
   end subroutine check_kinds
 
   subroutine check_fixed_form()                      ! the options change what a line means
@@ -82,7 +89,7 @@ contains
   subroutine check_run_time_checks()                 ! -fcheck=all finds each mistake with the same text and, if both give it, line
     call run('run-time checks: other output than with gfortran', 'cd '//trim(work)//' && mkdir -p checks && cd checks && '// &
              'cp '//trim(sources)//'/planted_mistakes.f90 . && gfortran -w -fcheck=all -o expected planted_mistakes.f90 && '// &
-             trim(ffc)//' -w -fcheck=all -o found planted_mistakes.f90 && for i in $(seq 0 20); do '// &
+             trim(ffc)//' -w -fcheck=all -o found planted_mistakes.f90 && for i in $(seq 0 21); do '// &
              'for p in expected found; do ./$p $i 2>&1 | sed -n ''/^At line/p;/^Fortran runtime/p;/^ /p'' > $p.$i; done; '// &
              'grep -q "^At" expected.$i || sed -i "/^At/d" found.$i; '// &       ! the library of gfortran gives no line
              'test -s expected.$i && cmp expected.$i found.$i || exit 1; done')

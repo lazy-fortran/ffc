@@ -249,6 +249,13 @@ contains
   read (10, '(a)') c
   print *, c
   close (10)
+  open (10, status='scratch')
+  write (10, '(a4, tl2)', advance='no') 'abcd'
+  write (10, '(a2)') 'xy'
+  rewind (10)
+  read (10, '(a)') c
+  print *, c
+  close (10)
   open (10, file='names.txt')
   inquire (file='./names.txt', number=i)
   print *, i
