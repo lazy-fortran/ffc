@@ -50,7 +50,7 @@ module fortran_output
                           r_read_stmt, r_open_stmt, r_close_stmt, r_inquire_stmt, r_backspace_stmt, r_endfile_stmt, &
                           r_rewind_stmt, r_flush_stmt, r_wait_stmt, r_entry_stmt, r_include_stmt, r_namelist_stmt, &
                           r_implicit_part, r_stmt_function_stmt, r_specification_part, r_equivalence_stmt
-  use ir, only: o_end, o_procedure_address, t_none, t_i32, t_i64, t_u64, o_data, o_end_data, o_zeros, o_constant, &
+  use ir, only: o_fence, o_end, o_procedure_address, t_none, t_i32, t_i64, t_u64, o_data, o_end_data, o_zeros, o_constant, &
                 o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, &
                 o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, &
                 o_return, o_block, o_loop, o_if, o_else, o_label, o_jump, o_switch, o_case, o_copy_memory, add_operation
@@ -644,7 +644,10 @@ contains
     e = scope(symbol(base)%inner)%first
     do while (e > 0)
       r = entry(e)%symbol
-      if (r /= own .and. is_result_of_entry(r)) object(r) = object(own)
+      if (r /= own .and. is_result_of_entry(r)) then
+        object(own)%is_alias = .true.
+        object(r) = object(own)
+      end if
       e = entry(e)%next
     end do
   end subroutine share_results
@@ -1822,6 +1825,7 @@ contains
     call load_local(origin, t_u64)
     call add(o_constant, t_u64, 0, 0_int64)
     call add_plain(o_store, t_u64)
+    call add_plain(o_fence, t_none)                  ! memory of one object now belongs to another
   end subroutine write_move
 
   ! c_f_procpointer: the bridge for its interface, and the address where an internal procedure has the local memory around it
@@ -3352,6 +3356,7 @@ contains
     object(s)%unit = this_unit
     object(s)%home = h_indirect
     object(s)%selector = selector
+    object(s)%is_alias = .true.
     object(s)%length = -1
     object(s)%lower = -1
     object(s)%is_box = node(selector)%rank > 0 .or. types(symbol(s)%type)%is_class .or. types(symbol(s)%type)%base == b_any
@@ -4345,6 +4350,7 @@ contains
     object(s)%length = -1
     object(s)%lower = -1
     object(s)%home = h_indirect
+    object(s)%is_alias = .true.
     object(s)%is_box = symbol(s)%rank /= 0 .or. types(symbol(s)%type)%is_class .or. types(symbol(s)%type)%base == b_any .or. &
                        symbol(s)%is_allocatable .or. symbol(s)%is_pointer
     if (is_default .and. selector > 0) object(s)%is_box = object(s)%is_box .or. types(node(selector)%type)%is_class

@@ -35,7 +35,7 @@ START = content(f"{SOURCE}/program_start.a2", *[f"{SOURCE}/fortran/library/{name
 
 
 def run(command, data=b""):
-    return subprocess.run(command, input=data, capture_output=True, timeout=60)
+    return subprocess.run(command, input=data, capture_output=True, timeout=300)    # against endless loops, CI has little processor time
 
 
 def chain(program, data=b""):

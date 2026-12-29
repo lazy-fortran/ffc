@@ -52,7 +52,7 @@ module fortran_layout
             put_components_image, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place, &
             cobound_place, alignment_of
-  public :: is_fixed_result
+  public :: is_fixed_result, object_number, box_number, part_number, existing_bytes
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   public :: lower_is_one, c_name, has_no_label, find_label
   public :: is_elsewhere, is_in_module, is_same_everywhere, name_of_type, put_owner_name
@@ -66,6 +66,7 @@ module fortran_layout
   ! A box is the descriptor of an array, allocatable variable, pointer or class object, as in ISO_Fortran_binding.h: address, bytes of
   ! an element, version, rank, and for each dimension the first index, the number of elements and the distance between two of them
   ! in bytes. For class the address of the table of the type stands behind them.
+  integer, parameter :: of_pointers = 2              ! memory that pointers can reach. Numbers of objects: see docs/ir.md of fortback
   integer, parameter :: d_address = 0, d_length = 8, d_version = 16, d_rank = 20, d_dimension = 24
   integer, parameter :: d_lower = 0, d_extent = 8, d_stride = 16             ! in a dimension
   integer(int64), parameter :: closure_bytes = 16    ! a procedure as value: its address, variables of the procedure around it
@@ -97,6 +98,7 @@ module fortran_layout
     logical :: is_box                                ! the object is found through a box, which is what stands at the home
     integer :: selector                              ! node that an associate name stands for, 0: none
     logical :: is_open                               ! what it needs in the present procedure is calculated
+    logical :: is_alias                              ! another name for memory that also has a different one
   end type object_record
   type(object_record), allocatable :: object(:)      ! for each symbol
   integer(int64), parameter :: lower_is_one = -2     ! whatever the box says: in select rank
@@ -141,6 +143,7 @@ contains
       object(s)%is_box = is_box(s)
       object(s)%is_open = .false.
       object(s)%selector = 0
+      object(s)%is_alias = .false.
     end do
   end subroutine open_objects
 
@@ -405,6 +408,51 @@ contains
     if (symbol(r)%rank <= 0 .or. symbol(r)%is_procedure .or. symbol(s)%type == 0) return
     answer = .not. is_box(r) .and. types(symbol(r)%type)%base /= b_character
   end function is_fixed_result
+
+  ! Number of a variable for the operation object, 0: its memory can also be reached in another way. The language forbids a program to
+  ! change a variable in one way while a procedure uses it in another one, unless it is a target
+  function object_number(s) result(number)
+    integer, intent(in) :: s
+    integer :: number
+    number = 0
+    if (is_library .or. s <= 0) return
+    if (symbol(s)%kind /= s_variable .or. symbol(s)%is_volatile .or. symbol(s)%address > 0 .or. symbol(s)%is_procedure) return
+    if (symbol(s)%corank /= 0 .or. symbol(s)%common /= 0 .or. symbol(s)%is_threadprivate .or. symbol(s)%type <= 0) return
+    if (object(s)%is_alias) return
+    if (allocated(storage)) then
+      if (storage(s)%group > 0) return
+    end if
+    number = 4*s
+    if (symbol(s)%is_target) number = 4*s + of_pointers
+    if (symbol(s)%is_target .and. symbol(s)%argument > 0 .or. symbol(s)%is_pointer) number = of_pointers
+  end function object_number
+
+  function box_number(s) result(number)              ! the same for its box
+    integer, intent(in) :: s
+    integer :: number
+    number = object_number(s)
+    if (number == of_pointers .and. symbol(s)%argument > 0) number = 0
+    if (number > 0) number = 4*s + 1
+  end function box_number
+
+  function part_number(s, whole) result(number)      ! of a component with memory of its own in the object whole
+    integer, intent(in) :: s, whole
+    integer :: number
+    number = 0
+    if (is_library .or. symbol(s)%corank /= 0) return
+    if (symbol(s)%is_pointer) number = of_pointers
+    if (symbol(s)%is_allocatable) number = -4*s
+    if (symbol(s)%is_allocatable .and. (whole == 0 .or. iand(abs(whole), 3) == of_pointers)) number = -4*s - of_pointers
+  end function part_number
+
+  function existing_bytes(s) result(bytes)           ! of what stands at the home of the object, 0: not known
+    integer, intent(in) :: s
+    integer(int64) :: bytes
+    bytes = 0
+    if (symbol(s)%type <= 0) return
+    if (symbol(s)%is_optional .or. symbol(s)%shape == a_assumed_size .or. symbol(s)%rank < 0) return
+    bytes = min(max(variable_bytes(s), 0_int64), 1073741824_int64)
+  end function existing_bytes
 
   function is_internal(s) result(answer)             ! a procedure within another one, whose variables it can use
     integer, intent(in) :: s
