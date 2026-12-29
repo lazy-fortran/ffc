@@ -13,6 +13,7 @@ program command
   call compare('shared library', '$F -shared -o libnumbers.so numbers.o by_c.o && '// &
                '$F -o main main.o spline_module.o spline_procedure.o field.o -L. -lnumbers -Wl,-rpath,.')
   call check_separate_files()
+  call check_memory()
   call check_warnings()
   call check_errors()
   call check_kinds()
@@ -46,6 +47,11 @@ contains
     call run('separate files: ffc', 'F='//trim(ffc)//'; cd '//trim(work)//command//'output')
     call run('separate files: other output than with gfortran', 'cd '//trim(work)//'/separate && diff expected output')
   end subroutine check_separate_files
+
+  subroutine check_memory()                          ! gfortran loses memory in some of these copies and crashes in others
+    call run('copies of arrays lose memory', 'cd '//trim(work)//' && '//trim(ffc)//' -w -o copies '//trim(sources)// &
+             '/array_copies_memory.f90 && ./copies')
+  end subroutine check_memory
 
   subroutine check_warnings()                        ! of a mistake that only the whole program shows
     character(len=:), allocatable :: start

@@ -40,7 +40,8 @@ module fortran_layout
   implicit none
   private
   public :: unsigned_of, signed_of
-  public :: has_assigned_part, lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, &
+  public :: has_assigned_part, has_pointer_part, &
+            lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, &
                is_wide, is_internal, &
             find_unset, passing_of, result_form, parameter_count, has_allocatable, needs_free, has_final, final_of, &
             has_start, has_given_start, &
@@ -881,6 +882,30 @@ contains
       e = entry(e)%next
     end do
   end function has_allocatable
+
+  recursive function has_pointer_part(type) result(answer)       ! a part of an object can be memory of something else
+    integer, intent(in) :: type
+    logical :: answer
+    integer :: e, s, i
+    answer = types(type)%is_class
+    if (answer .or. types(type)%base /= b_derived) return
+    if (symbol(types(type)%symbol)%inner == 0) return
+    do i = 1, asked_count                            ! a list has components of its own type
+      if (asked(i) == type) return
+    end do
+    if (asked_count == size(asked)) call reject(symbol(types(type)%symbol)%token, 'types in types: too many')
+    asked_count = asked_count + 1
+    asked(asked_count) = type
+    e = scope(symbol(types(type)%symbol)%inner)%first
+    do while (e /= 0 .and. .not. answer)
+      s = entry(e)%symbol
+      e = entry(e)%next
+      if (symbol(s)%kind /= s_component .or. symbol(s)%is_procedure) cycle
+      answer = symbol(s)%is_pointer
+      if (.not. answer) answer = has_pointer_part(symbol(s)%type)
+    end do
+    asked_count = asked_count - 1
+  end function has_pointer_part
 
   recursive function has_assigned_part(type) result(answer)      ! a component whose type has a defined assignment
     integer, intent(in) :: type
