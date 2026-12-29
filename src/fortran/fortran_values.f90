@@ -8,7 +8,7 @@ module fortran_values
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
-  use fortran_layout, only: is_fixed_result
+  use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
   use messages, only: makes_objects
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros, &
@@ -54,7 +54,7 @@ module fortran_values
                 o_procedure_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, &
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
-                o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence
+                o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object
   use ir_writer, only: wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
@@ -1395,7 +1395,69 @@ contains
     case default
       call reject(symbol(s)%token, 'variable not supported here')
     end select
+    if (object(s)%home == h_value) return            ! nothing else has this value
+    if (object(s)%is_box) call note_box(s)
+    if (.not. object(s)%is_box) call note_object(object_number(s), existing_bytes(s))
   end subroutine write_home
+
+  ! The address on the stack belongs to this object, or to the box of a variable, which is an object of its own
+  subroutine note_object(number, bytes)
+    integer, intent(in) :: number
+    integer(int64), intent(in) :: bytes
+    if (number /= 0) call add(o_object, t_none, int(bytes), int(number, int64))
+  end subroutine note_object
+
+  subroutine note_box(s)
+    integer, intent(in) :: s
+    call note_object(box_number(s), existing_bytes(s))
+  end subroutine note_box
+
+  recursive function object_of(n) result(number)     ! that has the memory of this variable or part
+    integer, intent(in) :: n
+    integer :: number, s
+    number = 0
+    s = node(n)%symbol
+    select case (node(n)%kind)
+    case (e_name)
+      if (.not. is_constant(n) .and. .not. is_procedure_value(n)) number = object_number(s)
+    case (e_member)
+      if (s == 0) then
+        if (is_designator(n)) number = object_of(node(n)%child)
+      else if (is_box(s)) then
+        number = part_number(s, object_of(node(n)%child))
+      else if (symbol(s)%kind == s_component .and. .not. is_sized_by_object(s)) then
+        number = object_of(node(n)%child)
+      end if
+    case (e_element, e_part, e_substring, e_images)
+      number = object_of(node(n)%child)
+    end select
+  end function object_of
+
+  subroutine write_box_place(array, box)             ! box: place of the address of its box
+    integer, intent(in) :: array
+    integer(int64), intent(in) :: box
+    integer(int64) :: bytes
+    call load_local(box, t_u64)
+    if (node(array)%kind == e_name) call note_box((node(array)%symbol))
+    if (node(array)%kind /= e_member) return
+    bytes = 0
+    if (is_part_of_variable(node(array)%child)) bytes = box_bytes(symbol(node(array)%symbol)%rank, .false.)
+    call note_object(object_of(node(array)%child), bytes)
+  end subroutine write_box_place
+
+  recursive function is_part_of_variable(n) result(answer)     ! whose memory is there without any condition
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (node(n)%kind == e_name) then
+      if (object_number(node(n)%symbol) == 0) return
+      answer = .not. object(node(n)%symbol)%is_box .and. existing_bytes(node(n)%symbol) > 0
+    else if (node(n)%kind == e_member) then
+      if (node(n)%symbol == 0) return
+      if (is_box(node(n)%symbol) .or. is_sized_by_object(node(n)%symbol)) return
+      answer = is_part_of_variable(node(n)%child)
+    end if
+  end function is_part_of_variable
 
   ! threadprivate: the data only have the first value, which each thread copies. Those that share memory are copied together
   subroutine write_own_copy(s)
@@ -1475,7 +1537,10 @@ contains
         return
       end if
       call write_home(node(n)%symbol)
-      if (object(node(n)%symbol)%is_box) call load_box_field(d_address, t_u64)
+      if (object(node(n)%symbol)%is_box) then
+        call load_box_field(d_address, t_u64)
+        call note_object(object_of(n), 0_int64)
+      end if
     case (e_member)
       if (node(n)%symbol == 0) then
         name = token(node(node(node(n)%child)%next)%token)%value
@@ -1488,7 +1553,10 @@ contains
         return
       end if
       call write_component_address(n)
-      if (is_box(node(n)%symbol)) call load_box_field(d_address, t_u64)
+      if (is_box(node(n)%symbol)) then
+        call load_box_field(d_address, t_u64)
+        call note_object(object_of(n), 0_int64)
+      end if
     case (e_element)
       call write_element(node(n)%child, node(node(n)%child)%next)
     case (e_substring)
@@ -1574,7 +1642,7 @@ contains
              .not. types(symbol(s)%type)%is_class) then
       call add(o_constant, t_i64, 0, bytes_of(symbol(s)%type))
     else
-      call load_local(box, t_u64)
+      call write_box_place(array, box)
       call load_box_field(dimension_place(k, field), t_i64)
     end if
   end subroutine write_array_field
@@ -1618,8 +1686,9 @@ contains
     integer, intent(in) :: array
     integer(int64), intent(in) :: box
     if (box >= 0) then
-      call load_local(box, t_u64)
+      call write_box_place(array, box)
       call load_box_field(d_address, t_u64)
+      call note_object(object_of(array), 0_int64)
     else if (node(array)%kind == e_name) then
       call write_home(node(array)%symbol)
     else
@@ -2911,6 +2980,7 @@ contains
       return
     end if
     call write_box_element(prepared_place(n), node(n)%rank)
+    if (is_designator(n)) call note_object(object_of(n), 0_int64)
   end subroutine write_present_element
 
   subroutine write_box_element(place, rank)          ! the same for a box whose address is at this place
