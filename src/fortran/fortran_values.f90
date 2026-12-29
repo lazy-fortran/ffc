@@ -522,10 +522,12 @@ contains
     takes_elsewhere = .true.
   end subroutine expect_taken
 
-  subroutine give_memory(p, box)                     ! for the array that the function p gives, if its size is known
+  ! For the array that the function p gives. If its size is known, the function gets only the address of the elements
+  subroutine give_memory(p, box)
     integer, intent(in) :: p
     integer(int64), intent(in) :: box
-    integer :: r
+    integer(int64) :: lower, extent, bytes
+    integer :: r, k
     if (.not. is_fixed_result(p)) then
       call expect_taken()
       return
@@ -535,7 +537,27 @@ contains
     call add(o_constant, t_u64, 0, symbol(r)%elements*bytes_of(symbol(r)%type))
     call take()
     call add_plain(o_store, t_u64)
+    bytes = bytes_of(symbol(r)%type)
+    call store_field(box, d_length, bytes)
+    call store_kind_of_box(box, symbol(r)%rank, (symbol(r)%type))
+    do k = 1, symbol(r)%rank                         ! the first index of a value is 1
+      call find_bounds_of(r, k, lower, extent)
+      call store_field(box, dimension_place(k, d_lower), 1_int64)
+      call store_field(box, dimension_place(k, d_extent), extent)
+      call store_field(box, dimension_place(k, d_stride), bytes)
+      bytes = bytes*extent
+    end do
   end subroutine give_memory
+
+  subroutine pass_result(p, form, place)             ! the last argument of a call: memory for the result
+    integer, intent(in) :: p, form
+    integer(int64), intent(in) :: place
+    if (form == f_box .and. is_fixed_result(p)) then
+      call load_local(place, t_u64)
+    else
+      call add(o_local, t_none, 0, place)
+    end if
+  end subroutine pass_result
 
   function is_rounding(s) result(answer)             ! a function of the library that is written here
     integer, intent(in) :: s
@@ -4833,7 +4855,7 @@ contains
       call write_references(first, count)
     end if
     if (form > f_value) then
-      call add(o_local, t_none, 0, result)
+      call pass_result(p, form, result)
       count = count + 1
     end if
     type = t_none
@@ -5762,11 +5784,11 @@ contains
       call write_library_arguments(scope(symbol(s)%inner)%first, 1, symbol(s)%arguments, slot, count, parameters, &
                                    back_node, back_type, back_place, backs)
     form = result_form(s)
+    if (form == f_box) call give_memory(s, place)
     if (form > f_value) then
-      call add(o_local, t_none, 0, place)
+      call pass_result(s, form, place)
       parameters = parameters + 1
     end if
-    if (form == f_box) call give_memory(s, place)
     type = t_none
     if (form == f_value) type = ir_type(symbol(s)%type)
     if (is_rounding(s)) then
