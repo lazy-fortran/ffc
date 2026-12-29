@@ -27,10 +27,23 @@ module a2_output
   logical :: makes_object = .false.                  ! the text is for object_writer.f90, which has more statements
   logical, allocatable :: is_left_out(:)             ! for each name: data that are written elsewhere
 
-  integer, parameter :: window = 6, value_limit = 2000, block_limit = 1000
+  ! Registers t0 to t5 are the window of the value stack, t6 and t7 stand for data and frame as above.
+  ! A procedure can give up to two of them to locals that are used often: window says how many remain
+  ! for the stack. A cached local is held in its register and every store also goes to its place in
+  ! the frame, so the frame is always current. At a merge of control flow and after a call the registers
+  ! are unknown and the cache is invalidated; a loop remembers the cache at its head and every back
+  ! edge refills what the head expects. A local whose address is taken is never cached again.
+  integer :: window = 6
+  integer, parameter :: value_limit = 2000, block_limit = 1000
   integer, parameter :: t6 = 6, t7 = 7
   ! What is known of a value. The number is added to the register or the frame
-  integer, parameter :: v_register = 0, v_constant = 1, v_frame = 2
+  integer, parameter :: v_register = 0, v_constant = 1, v_frame = 2, v_cached = 3
+  ! v_cached: a local in a register of the cache, number = its byte in the local memory
+  integer, parameter :: cache_count = 2
+  integer(int64) :: cache_place(cache_count)         ! byte of the local, -1: none or address taken
+  integer :: cache_register(cache_count)             ! its register, window to 5
+  logical :: cache_valid(cache_count)                ! the register holds the present value
+  integer :: cache_type(cache_count)                 ! the access type a slot serves, 0: not yet known
   integer :: kind(value_limit)
   integer(int64) :: number(value_limit)
   integer :: depth, pushed                           ! number of values, those of them on the stack
@@ -38,6 +51,8 @@ module a2_output
 
   integer :: blocks                                  ! open blocks, loops and ifs
   integer :: block_code(block_limit), block_start(block_limit), block_end(block_limit), block_depth(block_limit)
+  integer(int64) :: block_head_place(block_limit*cache_count)    ! cache at the head of a loop, per block and slot
+  logical :: block_head_valid(block_limit*cache_count)
   integer :: labels, label_base                      ! labels made here, first label of the present list
 
   type(buffer) :: data_text, relocations             ! written behind all procedures
@@ -60,9 +75,15 @@ module a2_output
 contains
 
   subroutine open_a2()
+    integer :: s
     call open_buffer(a2_text, 65536)
     call open_buffer(data_text, 65536)
     call open_buffer(relocations, 65536)
+    do s = 1, cache_count
+      cache_place(s) = -1
+      cache_valid(s) = .false.
+      cache_type(s) = 0
+    end do
     if (makes_object) return
     call put_text(data_text, ':data_start')
     call put_byte_to(data_text, 10)
@@ -466,14 +487,19 @@ contains
   subroutine to_register(d)
     integer, intent(in) :: d
     integer :: r
+    integer(int64) :: addend
     r = register_of(d)
+    addend = number(d)
     select case (kind(d))
     case (v_constant)
       call set_register(r, number(d))
     case (v_frame)
       call instruction2('copy', r, t7)
+    case (v_cached)
+      call instruction2('copy', r, t7)
+      addend = number(d) - frame
     end select
-    if (kind(d) /= v_constant .and. number(d) /= 0) call instruction_number('add_number', r, number(d))
+    if (kind(d) /= v_constant .and. addend /= 0) call instruction_number('add_number', r, addend)
     kind(d) = v_register
     number(d) = 0
   end subroutine to_register
@@ -483,6 +509,7 @@ contains
     integer :: d
     call need_values(count)
     do d = depth - count + 1, depth
+      call drop_value_slot(d)               ! a materialised address can be written through
       call to_register(d)
     end do
   end subroutine use_values
@@ -493,9 +520,141 @@ contains
     integer(int64), intent(out) :: distance
     base = register_of(d)
     if (kind(d) == v_constant) call to_register(d)
-    if (kind(d) == v_frame) base = t7
+    if (kind(d) == v_frame .or. kind(d) == v_cached) base = t7
     distance = number(d)
+    if (kind(d) == v_cached) distance = number(d) - frame
   end subroutine find_place
+
+  ! ------ Cached locals
+
+  function cacheable(type) result(ok)                 ! types whose values a register can hold in canonical form
+    integer, intent(in) :: type
+    logical :: ok
+    ok = .not. type_is_real(type) .and. (type == t_i32 .or. type_bytes(type) == 8)
+  end function cacheable
+
+  function slot_of(d) result(s)                      ! cache slot of the local that value d addresses
+    integer, intent(in) :: d
+    integer :: s, k
+    s = 0
+    if (kind(d) /= v_cached) return
+    do k = 1, cache_count
+      if (cache_place(k) == number(d)) then
+        s = k
+        return
+      end if
+    end do
+  end function slot_of
+
+  subroutine drop_slot(s)                            ! never cached again: its address was taken
+    integer, intent(in) :: s
+    cache_place(s) = -1                              ! stores go through, the frame is always current
+  end subroutine drop_slot
+
+  subroutine invalidate_slots()                      ! at a merge of control flow the registers are unknown
+    integer :: s
+    do s = 1, cache_count
+      cache_valid(s) = .false.
+    end do
+  end subroutine invalidate_slots
+
+  subroutine refill_head(b)                          ! a back edge must leave what the head of the loop expects
+    integer, intent(in) :: b
+    integer :: s
+    do s = 1, cache_count
+      if (block_head_valid((b - 1)*cache_count + s) .and. .not. cache_valid(s)) then
+        if (cache_type(s) /= 0) then
+          call load(cache_type(s), cache_register(s), t7, block_head_place((b - 1)*cache_count + s) - frame)
+        end if
+      end if
+    end do
+  end subroutine refill_head
+
+  subroutine drop_value_slot(d)                      ! the address of value d escapes into a register
+    integer, intent(in) :: d
+    integer :: k
+    if (kind(d) /= v_cached) return
+    k = slot_of(d)
+    if (k > 0) call drop_slot(k)
+  end subroutine drop_value_slot
+
+  subroutine choose_cached(list, first)              ! locals used often get a register each
+    type(code_list), intent(in) :: list
+    integer, intent(in) :: first
+    integer(int64) :: place(256), chosen(cache_count)
+    integer :: score(256)
+    integer :: counts, j, k, s, open_blocks, is_loop(block_limit), best, best_score, assigned, code
+    counts = 0
+    open_blocks = 0
+    do s = 1, 256
+      place(s) = -1
+      score(s) = 0
+    end do
+    do s = 1, cache_count
+      chosen(s) = -1
+    end do
+    j = first + 1
+    do while (j <= list%count)
+      code = list%op(j)%code
+      if (code == o_end_procedure) exit
+      if (code == o_block .or. code == o_loop .or. code == o_if) then
+        open_blocks = open_blocks + 1
+        is_loop(open_blocks) = 0
+        if (code == o_loop) is_loop(open_blocks) = 1
+      else if (code == o_end) then
+        open_blocks = max(0, open_blocks - 1)
+      else if (code == o_local) then
+        k = 0
+        do s = 1, counts
+          if (place(s) == list%op(j)%n) k = s
+        end do
+        if (k == 0 .and. counts < 256) then
+          counts = counts + 1
+          k = counts
+          place(k) = list%op(j)%n
+          score(k) = 0
+        end if
+        if (k > 0) then
+          score(k) = score(k) + 1
+          do s = 1, open_blocks
+            if (is_loop(s) == 1) score(k) = score(k) + 8
+          end do
+          ! a read right after the address is the pattern that pays most
+          if (j < list%count) then
+            if (list%op(j + 1)%code == o_load) then
+              if (cacheable(list%op(j + 1)%type)) score(k) = score(k) + 2
+            end if
+          end if
+        end if
+      end if
+      j = j + 1
+    end do
+    assigned = 0
+    do s = 1, cache_count
+      best = 0
+      best_score = 5                                  ! at least this many uses pay for a register
+      do k = 1, counts
+        if (score(k) > best_score) then
+          best = k
+          best_score = score(k)
+        end if
+      end do
+      if (best == 0) exit
+      assigned = assigned + 1
+      chosen(assigned) = place(best)
+      score(best) = 0
+    end do
+    window = 6 - assigned
+    do s = 1, cache_count
+      cache_place(s) = -1
+      cache_valid(s) = .false.
+      cache_type(s) = 0
+    end do
+    do s = 1, assigned
+      cache_place(s) = chosen(s)
+      cache_register(s) = window + s - 1
+    end do
+  end subroutine choose_cached
 
   ! ------ Operations
 
@@ -503,7 +662,7 @@ contains
     type(code_list), intent(in) :: list
     integer, intent(in) :: i
     type(name_table), intent(in) :: table
-    integer :: code, type, r, base, k
+    integer :: code, type, r, base, k, s
     integer(int64) :: n, distance
     logical :: jump_follows
     code = list%op(i)%code
@@ -526,12 +685,21 @@ contains
       depth = 0
       pushed = 0
       blocks = 0
+      call choose_cached(list, i)
     case (o_end_procedure)
       if (list%op(i - 1)%code /= o_return) call leave_procedure()
     case (o_constant)
       call add_value(v_constant, n)
     case (o_local)
-      call add_value(v_frame, n - frame)
+      k = 0
+      do s = 1, cache_count
+        if (cache_place(s) == n) k = s
+      end do
+      if (k > 0) then
+        call add_value(v_cached, n)
+      else
+        call add_value(v_frame, n - frame)
+      end if
     case (o_parameter)
       call add_value(v_frame, 16 + 8*n)
     case (o_address, o_procedure_address)
@@ -557,15 +725,71 @@ contains
       number(depth) = n
     case (o_load)
       call need_values(1)
+      k = slot_of(depth)
+      if (k > 0) then
+        if (cache_type(k) == 0) then
+          if (cacheable(type)) cache_type(k) = type
+        end if
+        if (cache_type(k) == 0 .or. type /= cache_type(k)) call drop_slot(k)
+      end if
+      k = slot_of(depth)
+      if (k > 0) then
+        if (cache_valid(k)) then
+          call instruction2('copy', register_of(depth), cache_register(k))
+          kind(depth) = v_register
+          number(depth) = 0
+          return
+        end if
+      end if
       call find_place(depth, base, distance)
       call load(type, register_of(depth), base, distance)
+      k = slot_of(depth)
+      if (k > 0) then
+        if (type == cache_type(k)) then
+          call instruction2('copy', cache_register(k), register_of(depth))
+          cache_valid(k) = .true.
+        end if
+      end if
       kind(depth) = v_register
       number(depth) = 0
     case (o_store, o_assign)
       call need_values(2)
+      call drop_value_slot(depth)
       call to_register(depth)
+      k = slot_of(depth - 1)
+      if (k > 0) then
+        if (cache_type(k) == 0) then
+          if (cacheable(type)) cache_type(k) = type
+        end if
+        if (cache_type(k) == 0 .or. type /= cache_type(k)) call drop_slot(k)
+      end if
+      k = slot_of(depth - 1)
+      if (k > 0) then
+        if (cache_valid(k)) then
+          call instruction2('copy', cache_register(k), register_of(depth))
+          if (cache_type(k) == t_i32) call instruction1('extend32', cache_register(k))
+          call store(type, register_of(depth), t7, cache_place(k) - frame)
+          if (code == o_assign) then
+            call instruction2('copy', register_of(depth - 1), register_of(depth))
+            kind(depth - 1) = v_register
+            number(depth - 1) = 0
+            depth = depth - 1
+          else
+            depth = depth - 2
+          end if
+          return
+        end if
+      end if
       call find_place(depth - 1, base, distance)
       call store(type, register_of(depth), base, distance)
+      k = slot_of(depth - 1)
+      if (k > 0) then
+        if (type == cache_type(k)) then
+          call instruction2('copy', cache_register(k), register_of(depth))
+          if (cache_type(k) == t_i32) call instruction1('extend32', cache_register(k))
+          cache_valid(k) = .true.
+        end if
+      end if
       if (code == o_assign) then
         call instruction2('copy', register_of(depth - 1), register_of(depth))
         kind(depth - 1) = v_register
@@ -627,6 +851,9 @@ contains
         r = register_of(depth)
         depth = depth - 1
       end if
+      do s = depth - int(n) + 1, depth     ! addresses passed to the call escape
+        call drop_value_slot(s)
+      end do
       call push_values(depth)
       if (code == o_call_address) then
         call instruction1('call_address', r)
@@ -638,6 +865,7 @@ contains
       call drop_stack(int(n))
       depth = depth - int(n)
       pushed = depth
+      call invalidate_slots()              ! the call destroys the registers of the cache
       if (type /= t_none) then
         call add_value(v_register, 0_int64)
         if (register_of(depth) /= 0) call instruction2('copy', register_of(depth), 0)
@@ -664,27 +892,37 @@ contains
       block_start(blocks) = labels + 1               ! of an if: the else
       block_end(blocks) = labels + 2
       labels = labels + 2
-      if (code == o_loop) call put_label(':', block_start(blocks))
+      if (code == o_loop) then
+        call put_label(':', block_start(blocks))
+        do s = 1, cache_count                         ! back edges refill what this head expects
+          block_head_place((blocks - 1)*cache_count + s) = cache_place(s)
+          block_head_valid((blocks - 1)*cache_count + s) = cache_valid(s)
+        end do
+      end if
       if (code == o_if) call jump_if(.false., register_of(depth + 1), block_start(blocks))
     case (o_else)
       call end_of_part(blocks)
       call put_label('jump ', block_end(blocks))
       call put_label(':', block_start(blocks))
+      call invalidate_slots()              ! the condition and the then part arrive here
       block_code(blocks) = o_else
     case (o_end)
       k = depth - block_depth(blocks)
       call end_of_part(blocks)
       if (block_code(blocks) == o_if) call put_label(':', block_start(blocks))
       if (block_code(blocks) /= o_loop) call put_label(':', block_end(blocks))
+      call invalidate_slots()              ! branches and the finished part arrive here
       depth = depth + k
       blocks = blocks - 1
     case (o_branch, o_branch_if)
       call branch(code, blocks - int(n))
     case (o_label)
       call put_label(':l', label_base + list%op(i)%a)
+      call invalidate_slots()              ! jumps arrive here from unknown states
     case (o_jump)
       call drop_stack(pushed)
       call put_label('jump l', label_base + list%op(i)%a)
+      call invalidate_slots()
     case (o_switch)
       call use_values(1)
       depth = depth - 1
@@ -865,10 +1103,12 @@ contains
     integer :: x, y
     if (jump_follows) call push_values(depth - 2)    ! this would change the flags later
     call need_values(2)
+    call drop_value_slot(depth - 1)
     call to_register(depth - 1)
     x = register_of(depth - 1)
     y = register_of(depth)
     if (type_is_real(type)) then
+      call drop_value_slot(depth)
       call to_register(depth)
       depth = depth - 1
       if (code == o_greater .or. code == o_greater_equal) then
@@ -894,6 +1134,7 @@ contains
     if (kind(depth) == v_constant .and. is_small(number(depth))) then
       call compare_number(x, number(depth))
     else
+      call drop_value_slot(depth)
       call to_register(depth)
       call bytes('4d 39', y, x)                      ! cmp x, y
     end if
@@ -965,10 +1206,14 @@ contains
     integer, intent(in) :: code, b
     integer :: label, over
     label = block_end(b)
-    if (block_code(b) == o_loop) label = block_start(b)
+    if (block_code(b) == o_loop) then
+      label = block_start(b)
+      call refill_head(b)
+    end if
     if (code == o_branch) then
       call drop_stack(pushed - min(pushed, block_depth(b)))
       call put_label('jump ', label)
+      call invalidate_slots()
       return
     end if
     if (condition == 0) call use_values(1)
@@ -1026,10 +1271,12 @@ contains
     if (.not. (type_is_real(from) .or. type_is_real(to))) then
       if (type_bytes(to) == 8) return
       if (type_bytes(from) < type_bytes(to) .and. (type_is_signed(to) .or. .not. type_is_signed(from))) return
+      call drop_value_slot(depth)
       call to_register(depth)
       call wrap(to, register_of(depth))
       return
     end if
+    call drop_value_slot(depth)
     call to_register(depth)
     r = register_of(depth)
     if (type_is_real(from) .and. type_is_real(to)) then
