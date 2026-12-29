@@ -9,3 +9,5 @@ static int cube(int *a) { return *a * *a * *a; }
 char previous_letter(char c);
 void keep(int (*f)(int)) { int x = 5, r; apply_(add3, cube, &x, &r); printf("%d %d\n", f(10), r); fflush(stdout); }
 char next_letter(char c) { return previous_letter(c + 2); }
+int a_number = 42;
+int is_own_address(void *f) { return f == (void *) is_own_address; }

@@ -59,6 +59,13 @@ module unlabelled
             import :: c_funptr
             type(c_funptr), value :: f
         end subroutine
+        function is_own_address(f) result(r) bind(c)
+            import :: c_funptr, c_int
+            type(c_funptr), value :: f
+            integer(c_int) :: r
+        end function
+        subroutine a_number() bind(c)                ! data of C, of which only the address is taken
+        end subroutine
         function next_letter(c) result(r) bind(c)
             import :: c_char
             character(kind=c_char), value :: c
@@ -73,6 +80,12 @@ contains
     integer(c_int) function two(i) bind(c, name='')
         integer(c_int), value :: i
         two = i + 2
+    end function
+    integer(c_int) function value_of(f)
+        type(c_funptr), intent(in) :: f
+        integer(c_int), pointer :: number
+        call c_f_pointer(transfer(f, c_null_ptr), number)
+        value_of = number
     end function
     function previous_letter(c) result(r) bind(c)
         character(kind=c_char), value :: c
@@ -89,5 +102,6 @@ program p
  call go()
  call keep(c_funloc(one))
  call keep(c_funloc(two))
+ print *, 'address', is_own_address(c_funloc(is_own_address)), value_of(c_funloc(a_number))
  print *, next_letter('a')//next_letter('x')
 end program
