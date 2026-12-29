@@ -7257,11 +7257,7 @@ contains
     end do
     call close_block()
     if ((r == i_maxval .or. r == i_minval) .and. is_real_type(s%type)) then
-      call load_local(s%z, t_i32)
-      call add_number(o_equal, t_i32, 0_int64)
-      call open_block(o_if)
-      call set_first_value(s)
-      call close_block()
+      call finish_extreme(s)
     end if
     if (r == i_reduce) call set_missing_result(s)
     if (s%is_text .and. .not. s%is_location .and. r /= i_reduce) call fill_missing_text(s)
@@ -7469,6 +7465,35 @@ contains
     answer = type >= t_f32 .and. type <= t_x16
   end function is_real_type
 
+  function bits_of_infinity(type, is_negative) result(bits)          ! those of kind 8 for all longer ones
+    integer, intent(in) :: type
+    logical, intent(in) :: is_negative
+    integer(int64) :: bits
+    bits = 9218868437227405312_int64
+    if (is_negative) bits = ior(bits, ishft(1_int64, 63))
+    if (type == t_f32) bits = 2139095040
+    if (type == t_f32 .and. is_negative) bits = 4286578688_int64
+  end function bits_of_infinity
+
+  recursive subroutine finish_extreme(s)             ! of an array of reals, if nothing was beyond the infinity at the start
+    type(sum_record), intent(in) :: s
+    call load_local(s%acc, s%type)
+    call add(o_constant, s%type, 0, bits_of_infinity(s%type, s%r == i_maxval))
+    call add_plain(o_equal, s%type)
+    call open_block(o_if)
+    call load_local(s%z, t_i32)
+    call add_number(o_equal, t_i32, 0_int64)
+    call open_block(o_if)
+    call set_first_value(s)
+    call close_block()
+    call load_local(s%z, t_i32)
+    call add_number(o_equal, t_i32, 1_int64)
+    call open_block(o_if)
+    call copy_local(s%acc, s%x, s%type)              ! the last one, NaN
+    call close_block()
+    call close_block()
+  end subroutine finish_extreme
+
   function bits_of_one(type) result(bits)            ! those of kind 8 for all longer ones
     integer, intent(in) :: type
     integer(int64) :: bits
@@ -7479,7 +7504,6 @@ contains
 
   recursive subroutine start_reduction(s)
     type(sum_record), intent(in) :: s
-    integer(int64) :: value
     if (s%r == i_reduce) then
       call set_local(s%z, t_i32, 0_int64)
       if (.not. s%is_text) return
@@ -7497,11 +7521,9 @@ contains
       call set_local(s%acc + 8, t_i64, 0_int64)
       if (.not. s%is_location) return
     end if
-    if ((s%r == i_maxval .or. s%r == i_minval) .and. is_real_type(s%type)) then      ! no number until there is an element
+    if ((s%r == i_maxval .or. s%r == i_minval) .and. is_real_type(s%type)) then
       call set_local(s%z, t_i32, 0_int64)
-      value = 2143289344
-      if (s%type >= t_f64) value = 9221120237041090560_int64
-      call set_local(s%acc, s%type, value)
+      call set_local(s%acc, s%type, bits_of_infinity(s%type, s%r == i_maxval))      ! a comparison with NaN would set a flag
       return
     end if
     call set_first_value(s)
@@ -7641,12 +7663,16 @@ contains
       if (s%r == i_minval) call add_plain(o_less, s%type)
       call open_block(o_if)
       call copy_local(s%acc, s%x, s%type)
-      if (is_real_type(s%type)) then
+      if (is_real_type(s%type)) then                 ! z: 0 without an element, 1 if all were NaN, 2 if not
         call add_plain(o_else, t_none)
-        call write_no_number(s%acc, s%type)
+        call load_local(s%z, t_i32)
+        call add_number(o_less, t_i32, 2_int64)
         call open_block(o_if)
-        call copy_local(s%acc, s%x, s%type)
+        call set_local(s%z, t_i32, 2_int64)
+        call write_no_number(s%x, s%type)
+        call open_block(o_if)
         call set_local(s%z, t_i32, 1_int64)
+        call close_block()
         call close_block()
       end if
       call close_block()
