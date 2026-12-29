@@ -70,6 +70,7 @@ build/fortseed-$(FORTSEED_COMMIT)/f0.a2:
 	$(call fetch,fortseed,$(FORTSEED_COMMIT))
 $(SEED)/f0: $(FORTSEED)/f0.a2
 	+$(MAKE) -C $(FORTSEED) ARCH=x86_64 all
+$(SEED)/a2 $(SEED)/starter: | $(SEED)/f0 ;
 $(FORTSEED)/first_stage.f90 $(FORTSEED)/tests/bytes.f90: $(FORTSEED)/f0.a2
 $(B)/f1: $(FORTSEED)/first_stage.f90 chain/f1.f90 $(SEED)/f0
 	@mkdir -p $(B)
