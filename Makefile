@@ -72,13 +72,17 @@ $(B)/fortran_to_a2: $(B)/fortran_to_a2.f90 $(B)/f1 chain/f1_runtime.a2
 	$(SEED)/starter $(B)/f1 < $< > $@.a2
 	cat $@.a2 chain/f1_runtime.a2 $(FORTSEED)/runtime.a2 | $(SEED)/starter $(SEED)/a2 > $@
 LIBRARY := $(addprefix $(FORTRT)/,$(shell cat src/fortran/library/files.txt))
+LIBRARY_FORTOS := $(subst $(FORTRT)/fortrt_system.f90,$(FORTRT)/../fortos/fortrt_system.f90,$(LIBRARY))
 START := src/program_start.a2 $(addprefix src/fortran/library/,memory.a2 system_call_x86_64.a2 float_state_x86_64.a2)
+START_FORTOS := src/program_start.a2 $(addprefix src/fortran/library/,memory.a2 system_call_fortos.a2 float_state_x86_64.a2)
 # The library is translated once. Only the program that does it needs its source, and a test compares both ways
 $(B)/store_library: $(B)/store_library.f90 $(B)/fortran_to_a2 $(LIBRARY) $(START)
 	cat $< $(LIBRARY) | $(SEED)/starter $(B)/fortran_to_a2 > $@.a2
 	cat $(START) $@.a2 | $(SEED)/starter $(SEED)/a2 > $@
 $(B)/library.x86_64: $(B)/store_library $(LIBRARY)
 	cat $(LIBRARY) | $(SEED)/starter $(B)/store_library > $@
+$(B)/library_fortos.x86_64: $(B)/store_library $(LIBRARY_FORTOS)
+	cat $(LIBRARY_FORTOS) | $(SEED)/starter $(B)/store_library > $@
 $(filter-out %/fortran_to_a2 %/store_library,$(PROGRAMS:%=$(B)/%)): $(B)/%: $(B)/%.f90 $(B)/fortran_to_a2 $(B)/library.x86_64 $(START)
 	cat $< $(B)/library.x86_64 | $(SEED)/starter $(B)/fortran_to_a2 > $@.a2
 	cat $(START) $@.a2 | $(SEED)/starter $(SEED)/a2 > $@
@@ -120,7 +124,7 @@ FAST_FLAGS := -O2
 DRIVER := $(addprefix src/driver/,driver_files.f90 driver_system.f90 driver_words.f90 library_parts.f90 driver_objects.f90 whole_program.f90 object_writer.f90 driver_sources.f90 \
   ffc.f90)
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
-command: $(addprefix $(H)/,fortran_to_a2 describe_file libffc.a library.parts ffc)
+command: $(addprefix $(H)/,fortran_to_a2 describe_file libffc.a library.parts library_fortos.x86_64 fortos_start.a2 a2 starter ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)
 FORTCHECK_COMMIT := dc7e3c551ac1a1073af3f10f4977278abbbe8093
 build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml:
@@ -169,6 +173,18 @@ $(H)/library.parts: $(H)/make_library_parts $(H)/library.x86_64
 $(H)/library.x86_64: $(B)/library.x86_64
 	@mkdir -p $(H)
 	$(OWN_NAMES) $< > $@
+$(H)/library_fortos.x86_64: $(B)/library_fortos.x86_64
+	@mkdir -p $(H)
+	$(OWN_NAMES) $< > $@
+$(H)/fortos_start.a2: $(START_FORTOS)
+	@mkdir -p $(H)
+	cat $^ > $@
+$(H)/a2: $(SEED)/a2
+	@mkdir -p $(H)
+	cp $< $@
+$(H)/starter: $(SEED)/starter
+	@mkdir -p $(H)
+	cp $< $@
 $(H)/descriptors.f90: $(FORTRT)/fortrt_descriptors.f90
 	@mkdir -p $(H)
 	$(OWN_NAMES) $< > $@

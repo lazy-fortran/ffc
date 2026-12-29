@@ -1,0 +1,36 @@
+! Call of the FortOS kernel (int 30): operation, handle, up to five arguments, result in t0.
+! Parameters from +8 on stack. Preserves t4, t5, t6 (relocation base) and t7 (frame pointer).
+:linux
+stack_to t0
+push t4
+push t5
+push t6
+load64 t6 t0 38
+load64 t5 t0 30
+load64 t4 t0 28
+load64 t3 t0 20
+load64 t2 t0 18
+load64 t1 t0 10
+load64 t0 t0 8
+cd 30                                   ! int 30
+pop t6
+pop t5
+pop t4
+return
+
+! Atomic operations on memory, identical to system_call_x86_64.a2
+:exchange_if                            ! address, old, new: 4 bytes become new if they are old
+stack_to t0
+load64 t1 t0 8
+load32 t2 t0 10
+load32 t3 t0 18
+44 89 d0                                ! mov eax, r10d
+f0 45 0f b1 19                          ! lock cmpxchg [r9], r11d
+4c 63 c0                                ! movsxd r8, eax
+return
+:add_to                                 ! address, amount: 8 bytes
+stack_to t0
+load64 t1 t0 8
+load64 t0 t0 10
+f0 4d 0f c1 01                          ! lock xadd [r9], r8
+return
