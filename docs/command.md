@@ -26,6 +26,9 @@ real compiler.
 | `p_.ffc.R.A` | the same procedure for object files of ffc. `R` and `A` stand for the way the result and the arguments are passed. If caller and procedure do not agree, the linker reports the missing name |
 | `.table.m.t` and other weak names | table of the type `t` and procedures that copy or free its values. Each file that needs one has it, and the linker keeps one |
 
+Each file is translated with the interfaces of those modules of the runtime library whose names it has. If another one turns out to be
+needed, it is translated again with all of them.
+
 Libraries whose `.mod` files come from another compiler need a second set compiled by ffc. `FFC_MODULES` names the folder with their
 `.mod` files and one `library.a`, usually `build/ffc/modules`.
 

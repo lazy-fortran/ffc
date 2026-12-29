@@ -1,22 +1,30 @@
 !> Makes the runtime library as an archive from texts for object_writer: make_archive ARCHIVE TEXT ... A line .member begins an
-!> object file. If two have a name, the linker takes the first one.
+!> object file. A member is left out if a former one has one of its names. TEXT can also be -without=FILE,
+!> whose lines are names that no member in the archive defines.
 program make_archive
   use, intrinsic :: iso_fortran_env, only: int64
   use driver_files, only: read_file, write_file, stop_with
   use object_writer, only: assemble, defined_names
   implicit none
   character(len=*), parameter :: border = '.member'//new_line('a')
-  character(len=:), allocatable :: content, members, names, numbers, table
+  character(len=:), allocatable :: content, members, names, numbers, table, unwanted, file
   integer, allocatable :: place(:)                   ! of the member with a name, from the first one
   integer :: i, at, next
   logical :: is_there
 
   members = ''
   names = ''
+  unwanted = ''
   allocate (place(0))
   do i = 2, command_argument_count()
-    call read_file(argument(i), content, is_there)
-    if (.not. is_there) call stop_with(argument(i)//': no such file')
+    file = argument(i)
+    if (index(file, '-without=') == 1) then
+      call read_file(file(10:), unwanted, is_there)
+      unwanted = new_line('a')//unwanted
+      cycle
+    end if
+    call read_file(file, content, is_there)
+    if (.not. is_there) call stop_with(file//': no such file')
     at = 1
     do while (at <= len(content))
       next = index(content(at + 1:), new_line('a')//border)
@@ -49,11 +57,19 @@ contains
 
   subroutine add_member(text)
     character(len=*), intent(in) :: text
-    character(len=:), allocatable :: object, mistake
-    integer :: number
+    character(len=:), allocatable :: object, mistake, own
+    integer :: number, first, last
     call assemble(text, '', object, mistake)
     if (mistake /= '') call stop_with(mistake)
-    names = names//defined_names(number)
+    own = defined_names(number)
+    first = 1
+    do while (first <= len(own))
+      last = first + index(own(first:), achar(0)) - 2
+      if (index(unwanted, new_line('a')//own(first:last)//new_line('a')) > 0) return
+      if (index(achar(0)//names, achar(0)//own(first:last)//achar(0)) > 0) return
+      first = last + 2
+    end do
+    names = names//own
     place = [place, spread(len(members), 1, number)]
     members = members//header('ffc.o/', len(object))//object//repeat(new_line('a'), modulo(len(object), 2))
   end subroutine add_member

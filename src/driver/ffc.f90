@@ -3,12 +3,14 @@
 !   ffc -c a.f90       translates the file with the modules it uses and writes a.o and the interfaces NAME.mod of its modules
 !   ffc a.o b.f90 -lx  links by cc
 !
-! An object file also carries the source. FFC_HOME is the folder of the compiler and FFC_WORK one for passing files, both set by ffc.sh.
+! An object file also carries the source.
 program ffc
   use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, base_of, ending_of, quoted, run, &
                           stop_with, next_line, number_text, lower
+  use driver_system, only: own_folder, make_folder, set_environment, start, become
   use driver_objects, only: sources_in
+  use library_parts, only: choose_library
   use whole_program, only: add_units, write_program, own_modules
   use object_writer, only: assemble
   use driver_sources, only: source_options, read_source, preprocess, is_fortran_name
@@ -23,12 +25,11 @@ program ffc
   logical :: has_warnings = .false., are_errors = .false.
   integer :: i
 
-  call read_environment('FFC_HOME', home)
-  call read_environment('FFC_WORK', options%work)
-  if (home == '' .or. options%work == '') call stop_with('to be started by the command ffc, which sets FFC_HOME and FFC_WORK')
+  home = own_folder()
+  call clean_path()
+  call find_linker()
   call read_environment('FFC_MODULES', modules)      ! libraries of others compiled by ffc: NAME.mod and library.a
   if (modules == '') modules = home//'/modules'
-  call read_environment('FFC_LINKER', linker)        ! the C or C++ compiler in whose place the command stands
   call read_environment('FFC_TOOLS', compiler)       ! host- for the programs built by gfortran
   allocate (used_folders(0), noted_folders(0))
   allocate (arguments(0), inputs(0), folders(0), library_folders(0), for_linker(0), options%defines(0), options%includes(0))
@@ -39,6 +40,10 @@ program ffc
   only_check = .false.
   is_shared = .false.
   call read_arguments()
+  call read_environment('TMPDIR', options%work)
+  if (options%work == '') options%work = '/tmp'
+  options%work = make_folder(options%work//'/ffc.')
+  if (options%work == '') call stop_with('cannot make a folder for passing files')
   if (linker /= '') then
     call read_link_options()
     call link()
@@ -68,6 +73,71 @@ contains
     allocate (character(len=length) :: value)
     if (length > 0) call get_environment_variable(name, value)
   end subroutine read_environment
+
+  subroutine clean_path()                            ! cc, gcc and so on are now those behind the folder of the command
+    character(len=:), allocatable :: path, rest, folder, cleaned
+    integer :: at
+    call read_environment('PATH', path)
+    rest = path//':'
+    cleaned = ''
+    do while (rest /= '')
+      at = index(rest, ':')
+      folder = rest(:at - 1)
+      rest = rest(at + 1:)
+      if (folder == '' .or. folder == home//'/bin' .or. folder == home//'/bin/') cycle
+      cleaned = cleaned//':'//folder
+    end do
+    if (len(cleaned) > 0) call set_environment('PATH', cleaned(2:))
+  end subroutine clean_path
+
+  ! Under the name of a C or C++ compiler the command only links object files, and leaves everything else to that compiler
+  subroutine find_linker()
+    character(len=:), allocatable :: a
+    type(text), allocatable :: command(:)
+    integer :: i, length
+    logical :: links
+    call get_command_argument(0, length=length)
+    allocate (character(len=length) :: a)
+    call get_command_argument(0, a)
+    linker = base_of(a)
+    if (linker /= 'cc' .and. linker /= 'gcc' .and. linker /= 'c++' .and. linker /= 'g++') then
+      linker = ''
+      return
+    end if
+    links = .false.
+    call append(command, linker)
+    do i = 1, command_argument_count()
+      deallocate (a)
+      call get_command_argument(i, length=length)
+      allocate (character(len=length) :: a)
+      call get_command_argument(i, a)
+      call append(command, a)
+      if (a == '') cycle
+      if (a(1:1) == '@') links = .true.
+      select case (a)
+      case ('-c', '-S', '-E', '-M', '-MM', '-fsyntax-only', '-r')
+        links = .false.
+        exit
+      end select
+      select case (ending_of(a))
+      case ('c', 'cc', 'cpp', 'cxx', 'C')
+        links = .false.
+        exit
+      case ('o', 'a', 'so')
+        links = .true.
+      end select
+    end do
+    if (links) return
+    do i = i + 1, command_argument_count()
+      deallocate (a)
+      call get_command_argument(i, length=length)
+      allocate (character(len=length) :: a)
+      call get_command_argument(i, a)
+      call append(command, a)
+    end do
+    call become(command)
+    call stop_with('there is no '//linker)
+  end subroutine find_linker
 
   ! ------ Options
 
@@ -366,8 +436,9 @@ contains
 
   function tool(name) result(command)
     character(len=*), intent(in) :: name
-    character(len=:), allocatable :: command
-    command = quoted(home//'/'//compiler//name)
+    type(text), allocatable :: command(:)
+    allocate (command(1))
+    command(1)%s = home//'/'//compiler//name
   end function tool
 
   subroutine describe(source, facts, interfaces)     ! facts: a line for each unit and use statement
@@ -377,8 +448,8 @@ contains
     integer :: status, at
     logical :: is_there
     call write_file(options%work//'/source', source)
-    call run(tool('describe_file')//' < '//quoted(options%work//'/source')//' > '//quoted(options%work//'/facts')// &
-             ' 2> '//quoted(options%work//'/message'), status)
+    call start(tool('describe_file'), status, input=options%work//'/source', output=options%work//'/facts', &
+               messages=options%work//'/message')
     if (status /= 0) call stop_with_mistakes(source)
     call read_file(options%work//'/facts', content, is_there)
     at = index(end_of_line//content, end_of_line//'interface ')
@@ -449,15 +520,18 @@ contains
 
   subroutine compile_with_c(name, object)            ! object can be empty
     character(len=*), intent(in) :: name, object
-    character(len=:), allocatable :: command
+    type(text), allocatable :: command(:)
     integer :: i, status
-    command = 'cc -c'
+    call append(command, 'cc')
+    call append(command, '-c')
     do i = 1, size(arguments)
       if (index(arguments(i)%s, '-I') == 1 .or. index(arguments(i)%s, '-D') == 1 .or. index(arguments(i)%s, '-O') == 1 .or. &
-          arguments(i)%s == '-fPIC' .or. arguments(i)%s == '-fopenmp') command = command//' '//quoted(arguments(i)%s)
+          arguments(i)%s == '-fPIC' .or. arguments(i)%s == '-fopenmp') call append(command, arguments(i)%s)
     end do
-    if (object /= '') command = command//' -o '//quoted(object)
-    call run(command//' '//quoted(name), status)
+    if (object /= '') call append(command, '-o')
+    if (object /= '') call append(command, object)
+    call append(command, name)
+    call start(command, status)
     if (status /= 0) stop 1, quiet=.true.
   end subroutine compile_with_c
 
@@ -481,11 +555,19 @@ contains
 
   subroutine translate_text(source)                  ! with the interfaces of the modules that it uses
     character(len=*), intent(in) :: source
-    integer :: status
-    call write_file(options%work//'/checked_file', with_word(source, 'output(object)'))
-    call run('cat '//quoted(options%work//'/checked_file')//' '//quoted(home//'/library.names')//' | '//tool('fortran_to_a2')// &
-             ' > '//quoted(options%work//'/checked')//' 2> '//quoted(options%work//'/message'), status)
-    if (status /= 0) call stop_with_mistakes(source)
+    character(len=:), allocatable :: library
+    logical :: is_there
+    integer :: status, attempt
+    call read_file(home//'/library.parts', library, is_there)
+    if (.not. is_there) call stop_with(home//' has no library.parts')
+    do attempt = 1, 2                                ! at first with the modules of the library that the file seems to use
+      call write_file(options%work//'/checked_file', with_word(source, 'output(object)')// &
+                      choose_library(library, source, attempt == 2))
+      call start(tool('fortran_to_a2'), status, input=options%work//'/checked_file', output=options%work//'/checked', &
+                 messages=options%work//'/message')
+      if (status == 0) return
+    end do
+    call stop_with_mistakes(source)
   end subroutine translate_text
 
   ! The compiler ends at the first mistake and says little about it. fortcheck shows all of them, so it takes over where it is there
@@ -743,9 +825,14 @@ contains
   end function is_source_of_c
 
   subroutine link()
-    character(len=:), allocatable :: names, name, source, facts, object
+    character(len=:), allocatable :: name, source, facts, object
+    type(text), allocatable :: command(:)
     integer :: i, status
-    names = ''
+    if (output == '') output = 'a.out'
+    call append(command, linker)
+    call append(command, '-o')
+    call append(command, output)
+    if (file_exists(modules//'/library.a')) call append(command, '-Wl,--copy-dt-needed-entries')     ! the C libraries below it
     do i = 1, size(for_linker)
       name = for_linker(i)%s
       if (name(1:1) /= '-') then
@@ -759,14 +846,13 @@ contains
           name = object
         end if
       end if
-      names = names//' '//quoted(name)
+      call append(command, name)
     end do
     if (has_warnings) call warn()
-    if (output == '') output = 'a.out'
-    if (file_exists(modules//'/library.a')) then     ! the C libraries below the Fortran library of another compiler
-      names = ' -Wl,--copy-dt-needed-entries'//names//' '//quoted(modules//'/library.a')
-    end if
-    call run(linker//' -o '//quoted(output)//names//' '//quoted(home//'/libffc.a')//' -lm', status)
+    if (file_exists(modules//'/library.a')) call append(command, modules//'/library.a')
+    call append(command, home//'/libffc.a')
+    call append(command, '-lm')
+    call start(command, status)
     if (status /= 0) stop 1, quiet=.true.
   end subroutine link
 
