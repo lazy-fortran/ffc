@@ -8,6 +8,7 @@ module fortran_values
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
+  use fortran_layout, only: is_fixed_result
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
   use messages, only: makes_objects
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros, &
@@ -120,6 +121,7 @@ module fortran_values
   ! Procedures of fortrt, of library/memory.a2 and of program_start.a2
   integer :: n_end_later, n_count_ends, n_object_to_end, n_procedure_to_end, n_drop_ends
   integer :: n_fill_highest, n_assign_wide, n_compare_wide, n_trimmed_wide, n_widen, n_narrow_text
+  integer :: n_floor, n_ceiling, n_nint
   integer :: n_fill, n_get_team, n_form_team, n_change_team, n_end_team
   integer :: n_assign, n_compare, n_find, n_trimmed, n_fail, n_allocate, n_free, n_read_byte, n_write_byte, &
              n_write_error_byte, n_stop, n_start, n_memory, n_take, n_mark, n_release, n_system, n_gather, n_scatter, &
@@ -238,6 +240,9 @@ contains
     call enter_text(spelling, 'fortrt_strings.trimmed', n_trimmed)
     call enter_text(spelling, 'fortrt_stop.fail', n_fail)
     call enter_text(spelling, 'fortrt_temporaries.take', n_take)
+    call enter_text(spelling, 'floor_r8', n_floor)
+    call enter_text(spelling, 'ceiling_r8', n_ceiling)
+    call enter_text(spelling, 'nint_r8', n_nint)
     call enter_text(spelling, 'fortrt_temporaries.mark', n_mark)
     call enter_text(spelling, 'fortrt_temporaries.release', n_release)
     call enter_text(spelling, 'fortrt_temporaries.end_later', n_end_later)
@@ -507,6 +512,69 @@ contains
     uses_temporary = .true.
     takes_elsewhere = .true.
   end subroutine expect_taken
+
+  subroutine give_memory(p, box)                     ! for the array that the function p gives, if its size is known
+    integer, intent(in) :: p
+    integer(int64), intent(in) :: box
+    integer :: r
+    if (.not. is_fixed_result(p)) then
+      call expect_taken()
+      return
+    end if
+    r = symbol(p)%result
+    call open_field(box, d_address)
+    call add(o_constant, t_u64, 0, symbol(r)%elements*bytes_of(symbol(r)%type))
+    call take()
+    call add_plain(o_store, t_u64)
+  end subroutine give_memory
+
+  function is_rounding(s) result(answer)             ! a function of the library that is written here
+    integer, intent(in) :: s
+    logical :: answer
+    answer = symbol(s)%name == n_floor .or. symbol(s)%name == n_ceiling .or. symbol(s)%name == n_nint
+  end function is_rounding
+
+  subroutine write_rounding(name, number)            ! of a real number with 64 bits in local memory, to an integer with 64 bits
+    integer, intent(in) :: name
+    integer(int64), intent(in) :: number
+    integer(int64) :: whole, rest
+    call reserve_local(8_int64, 8, whole)
+    call add(o_local, t_none, 0, whole)
+    call load_local(number, t_f64)
+    call convert(t_f64, t_i64)
+    call add_plain(o_store, t_i64)
+    if (name == n_nint) then
+      call reserve_local(8_int64, 8, rest)
+      call add(o_local, t_none, 0, rest)
+    end if
+    if (name /= n_nint) call load_local(whole, t_i64)
+    call load_local(number, t_f64)
+    call load_local(whole, t_i64)
+    call convert(t_i64, t_f64)
+    if (name == n_floor) then                        ! toward zero was too much for a negative number
+      call add_plain(o_less, t_f64)
+      call convert(t_i32, t_i64)
+      call add_plain(o_subtract, t_i64)
+    else if (name == n_ceiling) then
+      call add_plain(o_greater, t_f64)
+      call convert(t_i32, t_i64)
+      call add_plain(o_add, t_i64)
+    else                                             ! the difference is exact
+      call add_plain(o_subtract, t_f64)
+      call add_plain(o_store, t_f64)
+      call load_local(whole, t_i64)
+      call load_local(rest, t_f64)
+      call add(o_constant, t_f64, 0, 4602678819172646912_int64)            ! 0.5
+      call add_plain(o_greater_equal, t_f64)
+      call convert(t_i32, t_i64)
+      call add_plain(o_add, t_i64)
+      call load_local(rest, t_f64)
+      call add(o_constant, t_f64, 0, -4620693217682128896_int64)           ! -0.5
+      call add_plain(o_less_equal, t_f64)
+      call convert(t_i32, t_i64)
+      call add_plain(o_subtract, t_i64)
+    end if
+  end subroutine write_rounding
 
   subroutine take_for_caller()                       ! the same for a result, which the caller still reads
     call add(o_call, t_i64, n_take, 1_int64)
@@ -4513,7 +4581,7 @@ contains
     end if
     result = place
     if (form > f_value .and. place < 0) call reserve_local(result_bytes(n), 8, result)
-    if (form == f_box) call expect_taken()
+    if (form == f_box) call give_memory(p, result)
     first_pack = packs
     count = 0
     if (closure >= 0) then
@@ -5443,8 +5511,13 @@ contains
     integer(int64) :: back_place(20)
     integer :: back_node(20), back_type(20)
     integer :: parameters, backs, form, type
+    integer(int64) :: number
     parameters = 0
     backs = 0
+    if (is_rounding(s)) then
+      call reserve_local(8_int64, 8, number)
+      call add(o_local, t_none, 0, number)
+    end if
     if (symbol(s)%arguments > 0) &
       call write_library_arguments(scope(symbol(s)%inner)%first, 1, symbol(s)%arguments, slot, count, parameters, &
                                    back_node, back_type, back_place, backs)
@@ -5453,10 +5526,15 @@ contains
       call add(o_local, t_none, 0, place)
       parameters = parameters + 1
     end if
-    if (form == f_box) call expect_taken()
+    if (form == f_box) call give_memory(s, place)
     type = t_none
     if (form == f_value) type = ir_type(symbol(s)%type)
-    call add(o_call, type, int(symbol(s)%place), int(parameters, int64))
+    if (is_rounding(s)) then
+      call add_plain(o_store, t_f64)
+      call write_rounding(int(symbol(s)%name), number)
+    else
+      call add(o_call, type, int(symbol(s)%place), int(parameters, int64))
+    end if
     do while (backs > 0)
       type = ir_type(node(back_node(backs))%type)
       if (may_be_missing(back_node(backs))) then
@@ -6997,8 +7075,8 @@ contains
     backs = 0
     call write_library_arguments(e, 1, arguments, slot, size(slot), count, back_node, back_type, back_place, backs)
     call add(o_local, t_none, 0, box)
+    call give_memory(s, box)
     call add(o_call, t_none, int(symbol(s)%place), int(count, int64))
-    call expect_taken()
   end subroutine write_result_call
 
   recursive subroutine write_matmul(n, a, b, box)
