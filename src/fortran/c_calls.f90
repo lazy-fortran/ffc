@@ -26,7 +26,7 @@ module c_calls
   implicit none
   private
   public :: find_shape
-  public :: open_c_calls, take_functions_of_c, note_shape, add_shape, note_pointer, note_twin, note_export, exported, &
+  public :: open_c_calls, take_functions_of_c, note_shape, add_shape, name_shape, note_pointer, note_twin, note_export, exported, &
                exports, is_called_by_c, write_c_calls, wanted_name, wanted, given_name, given
 
   integer, parameter :: limit = 5000
@@ -39,6 +39,7 @@ module c_calls
   integer :: wanted_name(limit), wanted              ! procedures without bind(c) that C calls, -1: C may call all of them
   integer :: given_name(20*limit), given             ! data that files of C define
   integer :: shape_of(limit), shape_first(limit), shapes         ! calls of procedures of which only the name is known
+  integer :: shape_procedure(limit)                  ! that has a bridge for each further shape, otherwise 0
   type(buffer) :: shape_text                         ! for each argument a: address, t: text, p: procedure. Then a blank
 
   integer, parameter :: c_integer = 1, c_real = 2    ! classes of 8 bytes
@@ -226,6 +227,7 @@ contains
     if (shapes == limit) call reject(0, 'too many external procedures')
     shapes = shapes + 1
     shape_of(shapes) = name
+    shape_procedure(shapes) = 0
     shape_first(shapes) = shape_text%length + 1
     call put_text(shape_text, ' ')
   end subroutine note_shape
@@ -616,6 +618,57 @@ contains
     end if
     place = place + 8
   end subroutine give_length
+
+  ! A procedure of C may get a text in one call and a number in another, as those of MPI do. Each kind of call needs its own bridge.
+  ! name: of the bridge for the shape that was noted last. s: the procedure
+  subroutine name_shape(s, name)
+    integer, intent(in) :: s
+    integer, intent(out) :: name
+    integer :: i, place, e
+    place = int(symbol(s)%place)
+    name = place
+    e = find_in(global_scope, symbol(s)%name)
+    if (e > 0) then
+      if (symbol(entry(e)%symbol)%arguments >= 0) then               ! the program has the procedure
+        call forget_last_shape()
+        return
+      end if
+    end if
+    do i = 1, shapes - 1
+      if (shape_of(i) /= place) then
+        if (shape_procedure(i) == 0) cycle
+        if (int(symbol(shape_procedure(i))%place) /= place) cycle
+      end if
+      name = shape_of(i)
+      if (is_same_shape(shape_first(i), shape_first(shapes))) then
+        call forget_last_shape()
+        return
+      end if
+      name = 0
+    end do
+    if (name > 0) return                             ! the first call
+    call name_of_text('.shape.', symbol(s)%name, shapes, name)
+    shape_of(shapes) = name
+    shape_procedure(shapes) = s
+  end subroutine name_shape
+
+  subroutine forget_last_shape()
+    shape_text%length = shape_first(shapes) - 1
+    shapes = shapes - 1
+  end subroutine forget_last_shape
+
+  function is_same_shape(first, second) result(answer)
+    integer, intent(in) :: first, second
+    logical :: answer
+    integer :: i
+    i = 0
+    do while (shape_text%c(first + i) == shape_text%c(second + i))
+      answer = shape_text%c(first + i) == ' '
+      if (answer) return
+      i = i + 1
+    end do
+    answer = .false.
+  end function is_same_shape
 
   function find_shape(name) result(first)            ! 0: none
     integer, intent(in) :: name
@@ -1088,6 +1141,10 @@ contains
     do i = 1, calls
       k = int(symbol(outside(i))%place)
       if (.not. is_inside(i) .and. is_reachable(k)) call write_bridge(out, outside(i), k, .false.)
+    end do
+    do i = 1, shapes
+      if (shape_procedure(i) == 0) cycle
+      if (is_reachable(shape_of(i))) call write_bridge(out, shape_procedure(i), shape_of(i), .false.)
     end do
     do i = 1, twins
       if (is_reachable(twin_name(i))) call write_twin(out, twin_of(i), twin_name(i), twin_link(i))
