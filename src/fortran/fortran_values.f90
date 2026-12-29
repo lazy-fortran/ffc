@@ -8,8 +8,10 @@ module fortran_values
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
-  use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros
-  use run_time_checks, only: is_own, open_report, add_report, add_designator, add_marked_number, close_report, stop_with_report, &
+  use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros, &
+                      rule_shapes, rule_bounds, rule_pointers
+  use run_time_checks, only: is_checked_for, open_report, add_report, add_designator, add_marked_number, close_report, &
+                             stop_with_report, &
                              stop_with_numbers, stop_without_numbers, add_name
   use directive_constructs, only: d_parallel
   use symbols, only: scopes
@@ -1589,7 +1591,7 @@ contains
     integer(int64) :: value, lower, extent
     logical :: is_known
     place = -1
-    if (.not. is_own(node(i)%token)) return
+    if (.not. is_checked_for(node(i)%token, rule_bounds)) return
     if (box < 0) then
       call find_value(i, value, is_known)
       call find_bounds_of(node(array)%symbol, k, lower, extent)
@@ -1643,7 +1645,7 @@ contains
     integer, intent(in) :: array, k, section
     integer(int64), intent(in) :: from, first, extent, step
     integer(int64) :: last
-    if (.not. is_own(node(array)%token)) return
+    if (.not. is_checked_for(node(array)%token, rule_bounds)) return
     call load_local(extent, t_i64)
     call add_number(o_greater, t_i64, 0_int64)
     call open_block(o_if)
@@ -1667,7 +1669,7 @@ contains
     integer(int64) :: place(3), value, last_value
     integer :: i, bound, text
     logical :: is_known, is_last_known
-    if (.not. is_own(node(n)%token)) return
+    if (.not. is_checked_for(node(n)%token, rule_bounds)) return
     text = node(n)%child
     call find_value(part(node(text)%next, 1), value, is_known)
     if (node(part(node(text)%next, 1))%kind == e_empty) then
@@ -1731,7 +1733,7 @@ contains
     integer(int64) :: dim
     integer :: k, number
     logical :: is_known
-    if (.not. is_own(node(n)%token)) return
+    if (.not. is_checked_for(node(n)%token, rule_bounds)) return
     number = intrinsic(node(n)%symbol)%rule
     select case (number)
     case (i_matmul)
@@ -1845,7 +1847,7 @@ contains
   recursive subroutine check_choice(a, b)            ! two texts of merge
     integer, intent(in) :: a, b
     integer(int64) :: first, second
-    if (.not. is_own(node(a)%token)) return
+    if (.not. is_checked_for(node(a)%token, rule_bounds)) return
     call open_address(first)
     call write_length(a)
     call convert(t_i32, t_i64)
@@ -1903,7 +1905,7 @@ contains
     integer(int64) :: extent
     if (n == 0) return
     if (node(n)%rank /= nest%rank) return
-    if (.not. is_own(node(n)%token)) return
+    if (.not. is_checked_for(node(n)%token, rule_bounds)) return
     if (.not. is_prepared(n)) then
       child = node(n)%child
       if (node(n)%kind == e_intrinsic .or. node(n)%kind == e_call) child = node(child)%next
@@ -3150,7 +3152,7 @@ contains
           call open_nest(a, node(a)%rank, nest)
         end if
         if (needs_same_lengths .and. checks_bounds .and. length < 0) then
-          if (is_own(node(a)%token)) call check_item_length(a, length)
+          if (is_checked_for(node(a)%token, rule_bounds)) call check_item_length(a, length)
         else if (needs_same_lengths .and. .not. is_extended .and. length < 0) then
           if (node(a)%rank == 0) call fix_text(a)
           call write_length(a)
@@ -4680,7 +4682,7 @@ contains
       return
     end if
     if (checks_pointers .and. .not. symbol(d)%is_optional) then
-      if (is_own(node(a)%token) .and. may_be_empty(a, d)) call check_actual(a)
+      if (is_checked_for(node(a)%token, rule_pointers) .and. may_be_empty(a, d)) call check_actual(a)
     end if
     if (form == f_text .and. .not. symbol(d)%is_value .and. types(node(a)%type)%base == b_character) then
       call copy_text(a)
@@ -6482,7 +6484,8 @@ contains
     box = -1
     if (is_whole(a) .and. .not. is_prepared(a)) then
       if (checks_pointers) then
-        if (is_own(node(a)%token) .and. may_be_empty(a, 0) .and. .not. may_be_missing(a)) call check_actual(a)
+        if (is_checked_for(node(a)%token, rule_pointers) .and. may_be_empty(a, 0) .and. .not. may_be_missing(a)) &
+          call check_actual(a)
       end if
       call open_array(a, box)
     else
@@ -7148,7 +7151,7 @@ contains
     if (s%other > 0 .and. r == i_reduce) call save_value(s%other)
     if (s%mask > 0) call prepare(s%mask)
     if (s%back > 0) call save_value(s%back)
-    if (checks_bounds .and. is_own(node(n)%token)) then
+    if (checks_bounds .and. is_checked_for(node(n)%token, rule_bounds)) then
       do k = 1, node(array)%rank
         if (s%mask > 0) call check_extent(s%mask, k, array, k, 'MASK argument', n)
         if (r == i_dot_product) call check_extent(s%other, k, array, k, 'argument B', n)
@@ -7780,10 +7783,13 @@ contains
     integer, intent(in) :: a, b
     integer(int64) :: to, length
     integer :: s
+    logical :: keeps_shape
     s = node(a)%symbol
     if ((node(a)%kind == e_name .or. node(a)%kind == e_member) .and. s > 0) then
+      keeps_shape = node(b)%rank == 0
+      if (keeps_shapes .and. .not. keeps_shape) keeps_shape = is_checked_for(node(a)%token, rule_shapes)
       if (symbol(s)%is_allocatable .and. .not. is_sized_by_object(s) .and. &
-          .not. (node(a)%rank > 0 .and. (node(b)%rank == 0 .or. keeps_shapes) .and. .not. types(symbol(s)%type)%is_class)) then
+          .not. (node(a)%rank > 0 .and. keeps_shape .and. .not. types(symbol(s)%type)%is_class)) then
         call open_address(to)
         call write_box_address(a)
         call add_plain(o_store, t_u64)
@@ -8671,8 +8677,13 @@ contains
       call load_local(given, t_u64)
       call add(o_constant, t_u64, 0, box_bytes(15, .true.))
       call add_plain(o_copy_memory, t_none)
-      do k = 1, 15
+      do k = 1, 15                                   ! what follows the last dimension stays
+        call add(o_local, t_none, 0, copy)
+        call load_box_field(d_rank, t_i8)
+        call add_number(o_greater_equal, t_i32, int(k, int64))
+        call open_block(o_if)
         call set_local(copy + dimension_place(k, d_lower), t_i64, 1_int64)
+        call close_block()
       end do
       call add(o_local, t_none, 0, copy)
       return

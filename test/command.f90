@@ -78,6 +78,12 @@ contains
     call run('places in common blocks: gfortran', 'cd '//trim(work)//' && F=gfortran'//programs//'expected')
     call run('places in common blocks: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
     call run('places in common blocks: other output', 'cd '//trim(work)//' && diff commons.expected commons.output')
+    programs = ' -w -finit-logical=false -fno-realloc-lhs -fno-automatic -fcheck=bounds -c -o own.o '//trim(sources)// &
+               '/own_options.f90 && $F -w -c -o rest.o '//trim(sources)//'/without_options.f90 && '// &
+               '$F own.o rest.o -o own && ./own > own.'
+    call run('options of one file: gfortran', 'cd '//trim(work)//' && F=gfortran && $F'//programs//'expected')
+    call run('options of one file: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//' && $F'//programs//'output')
+    call run('options of one file: other output', 'cd '//trim(work)//' && diff own.expected own.output')
   end subroutine check_kinds
 
   subroutine check_fixed_form()                      ! the options change what a line means
