@@ -16,7 +16,7 @@ real compiler.
 | Step | Result |
 |---|---|
 | `ffc -c a.f90` | writes an object file with machine code, and with the source in the section `.fortran` |
-| `.mod`, `.smod` | the interface of a module as Fortran text, the source of a module for its submodules. `ffc` comes first in the file, then names of modules and folders |
+| `.mod`, `.smod` | the interface of a module as Fortran text, the source of a module for its submodules. `ffc` comes first in the file, then names of modules and folders. Procedures of up to 300 tokens stand there with their bodies, which the optimiser reads in place of calls |
 | link | calls `cc` with the runtime library `libffc.a` |
 
 | Symbol in an object file | Meaning |

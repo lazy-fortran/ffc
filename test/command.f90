@@ -43,13 +43,16 @@ contains
   ! archive in any order, and also if the linker gets no other object file that uses them
   subroutine check_separate_files()
     character(len=:), allocatable :: command
-    command = ' && mkdir -p separate && cd separate && for s in types show calls main; do '// &
+    command = ' && mkdir -p separate && cd separate && for s in types show calls main bodies use_bodies; do '// &
               '$F -w -c -o $s.o '//trim(sources)//'/separate/$s.f90 || exit 1; done && '// &
               '$F -o one main.o calls.o show.o types.o && rm -f libshared.a && ar rc libshared.a types.o calls.o && '// &
               '$F -o two main.o show.o libshared.a && '// &
-              './one > one.output && ./two > two.output && cmp one.output two.output && cp one.output '
+              '$F -o three use_bodies.o bodies.o && ./three > three.output && '// &
+              './one > one.output && ./two > two.output && cmp one.output two.output && cat one.output three.output > '
     call run('separate files: gfortran', 'F=gfortran; cd '//trim(work)//command//'expected 2> messages')
     call run('separate files: ffc', 'F='//trim(ffc)//'; cd '//trim(work)//command//'output')
+    call run('separate files: calls of short procedures are left', 'cd '//trim(work)//'/separate && nm use_bodies.o > names && '// &
+             'grep -q " U bodies.first" names && ! grep -E " U bodies.(over|half|scaled|count_call|with_hidden|mean_real)$" names')
     call run('separate files: other output than with gfortran', 'cd '//trim(work)//'/separate && diff expected output')
   end subroutine check_separate_files
 

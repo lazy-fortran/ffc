@@ -32,7 +32,7 @@ program describe_file
     if (node(n)%kind == r_use_stmt) call describe_use(node(n)%token + 1)
   end do
   call describe_bindings(1, 0, 0)
-  call open_module_interfaces()
+  call open_module_interfaces(.true.)
   n = node(1)%child
   do while (n > 0)
     if (node(n)%kind == r_module) then
