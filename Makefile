@@ -247,7 +247,11 @@ test-command: command $(H)/fortcheck
 	$(B)/command/test $(abspath $(H)/bin/gfortran) $(B)/command $(abspath test/command)
 test-programs: all fortos
 	python3 test/programs.py $(B) $(FORTOS) $(FORTFRONT)/../test/programs
-test-kernel: all fortos
-	python3 test/kernel.py $(B) $(FORTOS)
+test-kernel: all fortos $(B)/test-kernel
+	@mkdir -p $(B)/test-work/kernel
+	$(B)/test-kernel $(B) $(FORTOS) $(CURDIR)/src
+$(B)/test-kernel: test/harness.f90 test/kernel.f90
+	@mkdir -p $(B)/test-work/modules
+	gfortran -std=f2018 -Wall -Werror -O1 -J $(B)/test-work/modules -o $@ test/harness.f90 test/kernel.f90
 
 .PHONY: all command fortos test test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel test-command
