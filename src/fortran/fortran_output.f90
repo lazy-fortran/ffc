@@ -948,7 +948,6 @@ contains
         call convert(t_i32, t_i64)
       else if (is_fixed_result(p)) then
         call load_parameter(0_int64)
-        call load_box_field(d_address, t_u64)
       else
         call add(o_constant, t_i64, 0, symbol(r)%elements*bytes_of(symbol(r)%type))
       end if
@@ -984,6 +983,10 @@ contains
       return
     end if
     rank = symbol(r)%rank
+    if (rank > 0 .and. .not. object(r)%is_box .and. types(symbol(r)%type)%base /= b_character) then
+      call add_plain(o_return, t_none)               ! is_fixed_result: the caller has the memory and knows the shape
+      return
+    end if
     if (object(r)%is_box) then
       call load_parameter(0_int64)
       call write_home(r)
