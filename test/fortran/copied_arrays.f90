@@ -59,9 +59,30 @@ program copied_arrays
   t = 0_int16
   t(2:3, :) = s(1:2, :)
   print '(12i4)', t
+  do n = 0, 4                                        ! all at once, also none
+    t = 0_int16
+    t(:, 3:2 + n) = s(:, 1:n)
+    t(5 - n:4, :1) = s(1:n, 12:)
+    print '(12i4)', t
+  end do
+  t = 0_int16
+  t(:, 12:1:-1) = s
+  t(:, 3:2) = s(:, 5:4)
+  print '(12i4)', t
+  t = s
+  t(:, 2:12) = t(:, 1:11)                            ! overlap
+  t(:, 1:6) = t(:, 6:1:-1)
+  print '(12i4)', t
+  t(4:1:-1, :) = s
+  print '(12i4)', t
   cube = reshape([(i, i = 1, 54)], [9, 3, 2])
   other = 0
   other(:, 2:3, :) = cube(:, 1:2, :)
+  print '(18i3)', other
+  other(:, :, 1) = cube(:, :, 2)
+  other(:, 1, :) = cube(:, 3, :)
+  print '(18i3)', other
+  other = cube
   print '(18i3)', other
   other = 0
   other(1:8, 3:1:-1, 2) = cube(2:9, :, 1)
