@@ -1493,7 +1493,7 @@ contains
       call save_changed_object(first, b)
     end if
     do while (b > 0)
-      if (node(b)%rank > 0 .and. (is_assignment .or. .not. is_designator(b)) .and. node(b)%kind /= e_named) then
+      if (node(b)%rank > 0 .and. (is_assignment .or. .not. is_designator(b) .or. has_vector(b)) .and. node(b)%kind /= e_named) then
         a = first
         do while (a > 0)
           if (a /= b .and. node(a)%rank > 0 .and. is_designator(a)) call prepare_source(a, b)
@@ -1565,6 +1565,9 @@ contains
       e = entry(e)%next
     end do
     if (a > 0) then
+      if (is_named(n, 'mvbits')) then
+        if (node(slot(4))%rank > 0 .and. node(slot(1))%rank > 0 .and. has_vector(slot(1))) call prepare_source(slot(4), slot(1))
+      end if
       do i = 1, size(slot)
         if (slot(i) > 0) call prepare(slot(i))
       end do

@@ -3436,6 +3436,26 @@ contains
     call close_block()
   end subroutine store_chosen_text
 
+  recursive subroutine save_choices(a, b)            ! of merge, which calls the functions in both of them
+    integer, intent(in) :: a, b
+    if (.not. has_call(a) .and. .not. has_call(b)) return
+    call save_value(a)
+    call save_value(b)
+  end subroutine save_choices
+
+  recursive function has_call(n) result(answer)      ! of a function that can do more than give a value
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: child
+    answer = .false.
+    if (node(n)%kind == e_call) answer = .not. symbol(interface_or(node(n)%symbol))%is_pure
+    child = node(n)%child
+    do while (child > 0 .and. .not. answer)
+      answer = has_call(child)
+      child = node(child)%next
+    end do
+  end function has_call
+
   recursive subroutine save_bounds(n)                ! of a part of a text
     integer, intent(in) :: n
     integer :: section, i
@@ -3686,6 +3706,7 @@ contains
       call call_trimmed(a)
       call add_plain(o_store, t_i32)
     case (i_merge)
+      call save_choices(a, (slot(2)))
       call write_condition(slot(3))
       call open_block(o_if)
       call store_text(a, place)
@@ -4715,6 +4736,7 @@ contains
   recursive subroutine write_passed(a, d, form, number)          ! number = 2: the length behind the address
     integer, intent(in) :: a, d, form, number
     integer(int64) :: place, address
+    logical :: is_copy
     if (number == 2) then
       if (types(node(a)%type)%base /= b_character) then        ! old programs give numbers for a text
         call add(o_constant, t_i32, 0, bytes_of(node(a)%type))
@@ -4724,7 +4746,10 @@ contains
       if (node(a)%rank == 0 .or. .not. is_prepared(a)) call write_length(a)
       return
     end if
-    if (symbol(d)%is_value .and. symbol(d)%rank /= 0 .and. node(a)%rank > 0 .and. is_designator(a)) then      ! a copy
+    is_copy = node(a)%kind == e_parentheses .and. symbol(d)%rank /= 0
+    if (is_copy) is_copy = is_designator(inside(a))  ! (x) stays as it is when the procedure changes x
+    if ((symbol(d)%is_value .and. symbol(d)%rank /= 0 .and. node(a)%rank > 0 .and. is_designator(a)) .or. &
+        (is_copy .and. node(a)%rank > 0)) then
       call reserve_local(box_bytes(node(a)%rank, .true.), 8, place)
       call store_temporary(a, place)
       if (has_allocatable(node(a)%type)) then
@@ -4805,11 +4830,25 @@ contains
         call write_raw(a, symbol(d)%intent /= intent_in)
       else if (types(node(a)%type)%base == b_character .and. .not. is_text(d)) then
         call write_text_address(a)
+      else if (node(a)%kind == e_parentheses .and. types(node(a)%type)%base == b_derived .and. &
+               .not. has_allocatable(node(a)%type)) then
+        call reserve_local(bytes_of(node(a)%type), 8, place)
+        call store_own_copy(a, node(a)%type, place)
+        call add(o_local, t_none, 0, place)
       else
         call write_reference(a)
       end if
     end select
   end subroutine write_passed
+
+  function inside(n) result(answer)                  ! of all parentheses around it
+    integer, intent(in) :: n
+    integer :: answer
+    answer = n
+    do while (node(answer)%kind == e_parentheses)
+      answer = node(answer)%child
+    end do
+  end function inside
 
   subroutine load_box_length(n)                      ! of a prepared array of texts, i32
     integer, intent(in) :: n
@@ -5635,6 +5674,7 @@ contains
       if (types(node(a)%type)%kind == 4) call add_number(o_divide, t_i32, 4_int64)
       call convert(t_i32, type)
     case (i_merge)
+      call save_choices(a, b)
       call write_condition(slot(3))
       call add_plain(o_if, type)
       call write_as(a, type)
