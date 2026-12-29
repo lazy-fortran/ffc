@@ -53,7 +53,7 @@ module fortran_values
                 o_procedure_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, &
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
-                o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release
+                o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence
   use ir_writer, only: wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
@@ -1306,6 +1306,7 @@ contains
       call write_pointed_home(s)
       return
     end if
+    if (symbol(s)%is_volatile) call add_plain(o_fence, t_none)       ! what an earlier load found can have changed
     select case (object(s)%home)
     case (h_data)
       if (symbol(s)%is_threadprivate .and. .not. writes_first_values) then

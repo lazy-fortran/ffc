@@ -26,7 +26,7 @@ module c_parser
                     wrapped, add_offset, n_local, n_parameter, n_data, n_procedure, n_load, n_bits, n_call
   use ir_writer, only: code, open_procedure, close_procedure, reserve_local, local_top, add, add_plain
   use data_image, only: open_image, put_byte_in_image, write_image
-  use c_output, only: write_value, write_effect, write_condition, write_store
+  use c_output, only: uses_volatile, write_value, write_effect, write_condition, write_store
   use c_data, only: put_in_image, put_bits_in_image, write_text
   use c_symbols, only: symbol, open_symbols, open_scope, close_scope, scope, enter_symbol, symbol_named, tag_named, &
                        output_name, own_name, declare_global, define_global, s_type, s_constant, s_object, s_function, s_tag
@@ -172,7 +172,9 @@ contains
         storage = s_extern
       case (w_typedef)
         storage = s_typedef
-      case (w_auto, w_register, w_const, w_volatile, w_inline, w_restrict)
+      case (w_volatile)
+        uses_volatile = .true.
+      case (w_auto, w_register, w_const, w_inline, w_restrict)
       case (w_signed)
         signed = .true.
       case (w_unsigned)
@@ -332,6 +334,7 @@ contains
     logical :: nested
     t = base
     do while (is_symbol(p_times) .or. is_word(w_const) .or. is_word(w_volatile) .or. is_word(w_restrict))
+      if (is_word(w_volatile)) uses_volatile = .true.
       if (is_symbol(p_times)) then
         inside = t
         call pointer_to(inside, t)
