@@ -11,7 +11,7 @@ program ffc
   use driver_system, only: own_folder, make_folder, remove_file, set_environment, start, become
   use driver_objects, only: sources_in
   use library_parts, only: choose_library
-  use whole_program, only: add_units, write_program, own_modules
+  use whole_program, only: add_units, add_unit, write_program, own_modules
   use object_writer, only: assemble
   use driver_sources, only: source_options, read_source, preprocess, is_fortran_name
   implicit none
@@ -20,7 +20,7 @@ program ffc
   type(text), allocatable :: used_folders(:)        ! where the modules of this file were found
   type(text), allocatable :: noted_folders(:)       ! where the modules of the modules were found, for commands without their -I
   type(source_options) :: options
-  character(len=:), allocatable :: home, output, module_folder, compiler, modules, linker
+  character(len=:), allocatable :: home, output, module_folder, compiler, modules, linker, system_target
   logical :: only_compile, only_preprocess, only_check, is_shared
   logical :: has_warnings = .false., are_errors = .false.
   logical :: is_silent = .false., lists_unproven = .false.
@@ -36,6 +36,7 @@ program ffc
   allocate (arguments(0), inputs(0), folders(0), library_folders(0), for_linker(0), options%defines(0), options%includes(0))
   output = ''
   module_folder = ''
+  system_target = 'linux'
   only_compile = .false.
   only_preprocess = .false.
   only_check = .false.
@@ -241,6 +242,14 @@ contains
       case ('-v', '-###')
         write (error_unit, '(a)') 'ffc version 16.1.0'
         if (size(arguments) == 1) stop
+      case ('--system')
+        i = i + 1
+        if (i > size(arguments)) call stop_with('nothing behind --system')
+        system_target = lower(arguments(i)%s)
+      case ('--system=fortos')
+        system_target = 'fortos'
+      case ('--system=linux')
+        system_target = 'linux'
       case ('-c', '-S')
         only_compile = .true.
       case ('-E')
@@ -877,6 +886,10 @@ contains
     type(text), allocatable :: command(:)
     integer :: i, status
     if (output == '') output = 'a.out'
+    if (system_target == 'fortos') then
+      call link_fortos()
+      return
+    end if
     call append(command, linker)
     call append(command, '-o')
     call append(command, output)
@@ -910,6 +923,60 @@ contains
     end do
     if (status /= 0) stop 1, quiet=.true.
   end subroutine link
+
+  ! Flat A2 binary for FortOS `run`, using FortOS system calls and start code
+  subroutine link_fortos()
+    character(len=:), allocatable :: name, source, facts, interfaces, program_source, library, start_code, a2_text
+    type(text), allocatable :: found(:), command(:)
+    logical :: is_archive, is_there
+    integer :: i, status
+    do i = 1, size(for_linker)
+      name = for_linker(i)%s
+      if (name(1:1) == '-') cycle
+      if (is_fortran_name(name)) then
+        if (.not. file_exists(name)) call stop_with(name//': no such file')
+        call read_source(name, options, source)
+        if (.not. has_statements(source)) cycle
+        call describe(source, facts, interfaces)
+        call add_unit(name, facts, source, .true.)
+      else
+        call sources_in(name, found, is_archive)
+        call add_units(found, .not. is_archive)
+      end if
+    end do
+    call write_program(options%work//'/fortos_program.f90')
+    call read_file(options%work//'/fortos_program.f90', program_source, is_there)
+    if (.not. is_there) call stop_with('no Fortran sources for --system fortos')
+    call read_file(home//'/library_fortos.x86_64', library, is_there)
+    if (.not. is_there) call stop_with(home//' has no library_fortos.x86_64')
+    call strip_links_c(program_source)
+    call write_file(options%work//'/fortos_in', program_source//library)
+    call start(tool('fortran_to_a2'), status, input=options%work//'/fortos_in', output=options%work//'/fortos.a2', &
+               messages=options%work//'/message')
+    if (status /= 0) call stop_with_mistakes(program_source)
+    call read_file(home//'/fortos_start.a2', start_code, is_there)
+    if (.not. is_there) call stop_with(home//' has no fortos_start.a2')
+    call read_file(options%work//'/fortos.a2', a2_text, is_there)
+    call write_file(options%work//'/fortos_full.a2', start_code//a2_text)
+    call append(command, home//'/starter')
+    call append(command, home//'/a2')
+    call start(command, status, input=options%work//'/fortos_full.a2', output=output, messages=options%work//'/message')
+    if (status /= 0) then
+      call read_file(options%work//'/message', a2_text, is_there)
+      if (is_there .and. len(a2_text) > 0) write (error_unit, '(a)') a2_text
+      call stop_with('a2 failed for --system fortos')
+    end if
+  end subroutine link_fortos
+
+  subroutine strip_links_c(s)
+    character(len=:), allocatable, intent(inout) :: s
+    integer :: at
+    do
+      at = index(s, ' links(c)')
+      if (at == 0) exit
+      s = s(:at - 1)//s(at + 9:)
+    end do
+  end subroutine strip_links_c
 
   ! Mistakes that show in the whole program only, such as a value that another procedure has to give first
   subroutine warn()

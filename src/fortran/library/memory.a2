@@ -63,11 +63,13 @@ return
 :free_memory                            ! address, bytes
 stack_to t0
 load64 t1 t0 8
+jump_is t1 0 free_done
 load64 t0 t0 10
 call block_size
 load64 t2 t4 0
 store64 t2 t1 0
 store64 t1 t4 0
+:free_done
 return
 
 ! There is one thread. A program linked with C has more, see program_start_c.a2
