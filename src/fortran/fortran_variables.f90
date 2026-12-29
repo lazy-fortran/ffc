@@ -2,13 +2,15 @@
 module fortran_variables
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: token, statement
-  use messages, only: reject
+  use messages, only: reject, checks_bounds
+  use run_time_checks, only: is_own
+  use fortran_values, only: check_argument_length
   use tree, only: node, e_name
   use symbols, only: symbol, types, scope, entry, s_variable, intent_out, a_assumed, a_explicit, a_assumed_size
   use array_sizes, only: part
   use rule_numbers, only: r_execution_part, r_entry_stmt, r_implicit_part, r_specification_part
   use ir, only: t_none, t_i32, t_i64, t_u64, o_constant, o_local, o_parameter, o_load, o_store, o_add, o_subtract, &
-                o_and, o_not_equal, o_less, o_call, o_call_address, o_if
+                o_and, o_or, o_not_equal, o_less, o_call, o_call_address, o_if
   use ir_writer, only: add, add_plain, add_number, reserve_local, load_local, set_local, open_block, close_block, &
                        open_counted_loop, close_counted_loop
   use c_calls, only: given
@@ -20,7 +22,7 @@ module fortran_variables
                           write_home, write_presence, free_box, free_array, table_free_array, make_constant_box, &
                           write_box_count, open_address, load_box_field, clear, fail_if, convert, store_kind_of_box, &
                           request_type, r_free, r_free_parts, add_box_end, n_element, n_allocate, n_free
-  use fortran_objects, only: store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
+  use fortran_objects, only: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
                           write_bytes_of_box, renew_components
   use ir, only: o_copy_memory, o_call_address
   use fortran_values, only: table_start, table_template
@@ -92,6 +94,54 @@ contains
     call add_plain(o_load, t_u64)
   end subroutine load_parameter
 
+  subroutine check_given_length(d, way)              ! of a text, with -fcheck=bounds
+    integer, intent(in) :: d, way
+    integer(int64) :: given, wanted, known
+    if (.not. is_text(d) .or. (way /= f_text .and. way /= f_box)) return
+    if (types(symbol(d)%type)%length < 0 .and. symbol(d)%length == 0) return
+    if (symbol(d)%argument == 0 .or. (object(d)%home /= h_parameter .and. way /= f_text)) return
+    if (.not. is_own(symbol(d)%token)) return
+    if (symbol(d)%is_optional) then
+      call write_presence(d)
+      call open_block(o_if)
+    end if
+    call open_address(given)
+    if (way == f_text) then
+      if (object(d)%home == h_parameter) then
+        call add(o_parameter, t_none, 0, object(d)%place - 1)
+        call add_plain(o_load, t_i32)
+      else                                           ! copied for internal procedures
+        call load_local(object(d)%length, t_i32)
+      end if
+      call convert(t_i32, t_i64)
+    else
+      call add(o_parameter, t_none, 0, object(d)%place)
+      call add_plain(o_load, t_u64)
+      call load_box_field(d_length, t_i64)
+    end if
+    call add_plain(o_store, t_i64)
+    known = object(d)%length
+    object(d)%length = -1                            ! that is the length given
+    call open_address(wanted)
+    call write_declared_length(d)
+    call convert(t_i32, t_i64)
+    call add_plain(o_store, t_i64)
+    object(d)%length = known
+    if (way == f_box) then                           ! null() has no length
+      call add(o_parameter, t_none, 0, object(d)%place)
+      call add_plain(o_load, t_u64)
+      call load_box_field(d_address, t_u64)
+      call add_number(o_not_equal, t_u64, 0_int64)
+      call load_local(given, t_i64)
+      call add_number(o_not_equal, t_i64, 0_int64)
+      call add_plain(o_or, t_i32)
+      call open_block(o_if)
+    end if
+    call check_argument_length(d, given, wanted)
+    if (way == f_box) call close_block()
+    if (symbol(d)%is_optional) call close_block()
+  end subroutine check_given_length
+
   subroutine check_length(s)                         ! of a text(n) that gets a shorter one, whose neighbours would be changed
     integer, intent(in) :: s
     if (types(symbol(s)%type)%length <= 0) return
@@ -130,6 +180,7 @@ contains
     call open_needed(d)
     way = passing_of(d, .not. takes_addresses(this_procedure))
     call open_statement(statement)
+    if (checks_bounds) call check_given_length(d, way)
     if (way == f_text) call check_length(d)
     if ((way == f_text .or. way == f_raw_text) .and. symbol(d)%length > 0) then
       if (types(symbol(d)%type)%length < 0) then

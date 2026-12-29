@@ -16,6 +16,7 @@ program command
   call check_errors()
   call check_kinds()
   call check_fixed_form()
+  call check_run_time_checks()
   call check_calls_from_c()
   call check_threads()
   call check_with_c('data_for_c')
@@ -73,6 +74,15 @@ contains
              '$f -w -o words '//trim(sources)//'/words_without_blanks.f && ./words > words.$(basename $f) || exit 1; done && '// &
              'cmp words.gfortran words.'//trim(ffc(index(ffc, '/', back=.true.) + 1:)))
   end subroutine check_fixed_form
+
+  subroutine check_run_time_checks()                 ! -fcheck=all finds each mistake with the same text and, if both give it, line
+    call run('run-time checks: other output than with gfortran', 'cd '//trim(work)//' && mkdir -p checks && cd checks && '// &
+             'cp '//trim(sources)//'/planted_mistakes.f90 . && gfortran -w -fcheck=all -o expected planted_mistakes.f90 && '// &
+             trim(ffc)//' -w -fcheck=all -o found planted_mistakes.f90 && for i in $(seq 0 20); do '// &
+             'for p in expected found; do ./$p $i 2>&1 | sed -n ''/^At line/p;/^Fortran runtime/p;/^ /p'' > $p.$i; done; '// &
+             'grep -q "^At" expected.$i || sed -i "/^At/d" found.$i; '// &       ! the library of gfortran gives no line
+             'test -s expected.$i && cmp expected.$i found.$i || exit 1; done')
+  end subroutine check_run_time_checks
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library
     character(len=:), allocatable :: start

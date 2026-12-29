@@ -8,7 +8,9 @@ module fortran_values
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token
   use names, only: enter_text
-  use messages, only: reject, is_linked, is_extended
+  use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes
+  use run_time_checks, only: is_own, open_report, add_report, add_designator, add_marked_number, close_report, stop_with_report, &
+                             stop_with_numbers, stop_without_numbers, add_name
   use directive_constructs, only: d_parallel
   use symbols, only: scopes
   use fortran_layout, only: storage, group, variable_bytes
@@ -32,6 +34,7 @@ module fortran_values
                         i_dot_product, i_present, i_associated, i_not, i_shiftl, i_shiftr, i_shifta, i_char, i_iachar, &
                         i_ibset, i_ibclr, i_btest, i_merge, i_logical, i_trim, i_real, i_reduce, i_sum, i_product, i_maxval, &
                         i_minval, i_count, i_any, i_all, i_new_line, i_rank, i_c_sizeof, i_storage, i_huge
+  use intrinsics, only: i_pack, i_unpack, i_cshift, i_eoshift
   use constant_values, only: is_control, find_value, next_character
   use array_sizes, only: find_bounds_of, part
   use references, only: first_binding
@@ -67,6 +70,7 @@ module fortran_values
                             has_allocatable, has_assigned_part, needs_free, has_final, final_of, has_start, needs_start_code
   implicit none
   private
+  public :: check_lengths, check_argument_length, check_extent, check_shapes
   public :: object_address, write_new_object, start_object, has_vector, is_behind_vector
   public :: write_symbol_length, write_first_copy, writes_first_values, find_regions, set_link, has_region, write_frame_place
   public :: may_be_missing, may_be_empty, write_own_box, n_lock, n_unlock, alternate_place
@@ -138,6 +142,8 @@ module fortran_values
   integer, allocatable :: prepared(:)                ! nodes in the order of their preparation
   integer :: prepared_count
   logical :: is_masked                               ! an assignment in where
+  integer(int64) :: mask_place = -1, needed_mask = -1            ! of the address of the box of its mask, and the same for the next
+                                                     ! temporary array, which gets only the elements that are needed. -1: none
   logical :: needs_same_lengths                      ! of the texts in an array constructor without a type
   integer(int64) :: index_place                      ! of the indices of the present loops, from 0
 
@@ -1521,7 +1527,7 @@ contains
   recursive subroutine add_indices(array, box, first)            ! to the address of the first element
     integer, intent(in) :: array, first
     integer(int64), intent(in) :: box
-    integer(int64) :: value, lower, extent, bytes, fixed
+    integer(int64) :: value, lower, extent, bytes, fixed, place
     integer :: i, k
     logical :: is_known
     fixed = 0
@@ -1531,20 +1537,22 @@ contains
     do while (i > 0)
       k = k + 1
       call find_value(i, value, is_known)
+      place = -1
+      if (checks_bounds) call check_index(array, box, k, i, place)
       if (box < 0) then
         call find_bounds_of(node(array)%symbol, k, lower, extent)
         if (is_known) then
           fixed = fixed + (value - lower)*bytes
         else
           fixed = fixed - lower*bytes
-          call write_as(i, t_i64)
+          call write_index(i, place)
           if (bytes /= 1) call add_number(o_multiply, t_i64, bytes)
           call convert(t_i64, t_u64)
           call add_plain(o_add, t_u64)
         end if
         bytes = bytes*extent
       else
-        call write_as(i, t_i64)
+        call write_index(i, place)
         call write_array_field(array, box, k, d_lower)
         call add_plain(o_subtract, t_i64)
         call write_array_field(array, box, k, d_stride)
@@ -1556,6 +1564,377 @@ contains
     end do
     call add_offset(fixed)
   end subroutine add_indices
+
+  recursive subroutine write_index(i, place)         ! i64. place: where it stands, -1: nowhere
+    integer, intent(in) :: i
+    integer(int64), intent(in) :: place
+    if (place >= 0) call load_local(place, t_i64)
+    if (place < 0) call write_as(i, t_i64)
+  end subroutine write_index
+
+  ! ------ Checks of the running program
+
+  ! place: where the index then stands, -1 if it needs no check
+  recursive subroutine check_index(array, box, k, i, place)
+    integer, intent(in) :: array, k, i
+    integer(int64), intent(in) :: box
+    integer(int64), intent(out) :: place
+    integer(int64) :: value, lower, extent
+    logical :: is_known
+    place = -1
+    if (.not. is_own(node(i)%token)) return
+    if (box < 0) then
+      call find_value(i, value, is_known)
+      call find_bounds_of(node(array)%symbol, k, lower, extent)
+      if (is_known .and. value >= lower .and. value < lower + extent) return
+    end if
+    call open_address(place)
+    call write_as(i, t_i64)
+    call add_plain(o_store, t_i64)
+    call check_saved_index(array, box, k, place, node(i)%token)
+  end subroutine check_index
+
+  recursive subroutine check_saved_index(array, box, k, place, t)
+    integer, intent(in) :: array, k, t
+    integer(int64), intent(in) :: box, place
+    integer :: s
+    logical :: has_end
+    s = node(array)%symbol
+    has_end = .not. (symbol(s)%shape == a_assumed_size .and. k == symbol(s)%rank)
+    call load_local(place, t_i64)
+    call write_array_field(array, box, k, d_lower)
+    if (has_end) then                                ! one comparison for both ends
+      call add_plain(o_subtract, t_i64)
+      call convert(t_i64, t_u64)
+      call write_array_field(array, box, k, d_extent)
+      call convert(t_i64, t_u64)
+      call add_plain(o_greater_equal, t_u64)
+    else
+      call add_plain(o_less, t_i64)
+    end if
+    call open_block(o_if)
+    call open_report(t)
+    call add_report('Index ''')
+    call add_marked_number(1)
+    call add_report(''' of dimension ')
+    call add_report(achar(48 + mod(k, 10)))
+    call add_report(' of array ''')
+    call add_designator(array)
+    call add_report(''' ')
+    call add_marked_number(4)
+    call close_report()
+    if (has_end) call write_last_index(array, box, k)
+    if (.not. has_end) call add(o_constant, t_i64, 0, 0_int64)
+    call write_array_field(array, box, k, d_lower)
+    call load_local(place, t_i64)
+    call stop_with_report()
+    call close_block()
+  end subroutine check_saved_index
+
+  ! first : last : step, if it is not empty. A part that is not given needs no check
+  recursive subroutine check_range(array, from, k, section, first, extent, step)
+    integer, intent(in) :: array, k, section
+    integer(int64), intent(in) :: from, first, extent, step
+    integer(int64) :: last
+    if (.not. is_own(node(array)%token)) return
+    call load_local(extent, t_i64)
+    call add_number(o_greater, t_i64, 0_int64)
+    call open_block(o_if)
+    if (node(part(section, 1))%kind /= e_empty) call check_saved_index(array, from, k, first, node(array)%token)
+    if (node(part(section, 2))%kind /= e_empty) then
+      call open_address(last)
+      call load_local(extent, t_i64)
+      call add_number(o_subtract, t_i64, 1_int64)
+      call load_local(step, t_i64)
+      call add_plain(o_multiply, t_i64)
+      call load_local(first, t_i64)
+      call add_plain(o_add, t_i64)
+      call add_plain(o_store, t_i64)
+      call check_saved_index(array, from, k, last, node(array)%token)
+    end if
+    call close_block()
+  end subroutine check_range
+
+  recursive subroutine check_substring(n)
+    integer, intent(in) :: n
+    integer(int64) :: place(3), value, last_value
+    integer :: i, bound, text
+    logical :: is_known, is_last_known
+    if (.not. is_own(node(n)%token)) return
+    text = node(n)%child
+    call find_value(part(node(text)%next, 1), value, is_known)
+    if (node(part(node(text)%next, 1))%kind == e_empty) then
+      value = 1
+      is_known = .true.
+    end if
+    call find_value(part(node(text)%next, 2), last_value, is_last_known)
+    if (node(part(node(text)%next, 2))%kind == e_empty) then
+      if (is_known .and. value >= 1) return
+    else if (is_known .and. is_last_known) then
+      if (value > last_value .or. (value >= 1 .and. last_value <= types(node(text)%type)%length)) return
+    end if
+    do i = 1, 3
+      call open_address(place(i))
+      bound = 0
+      if (i < 3) bound = part(node(text)%next, i)
+      if (bound > 0) then
+        if (node(bound)%kind == e_empty) bound = 0
+      end if
+      if (bound > 0) call write_as(bound, t_i64)
+      if (bound == 0 .and. i == 1) call add(o_constant, t_i64, 0, 1_int64)
+      if (bound == 0 .and. i > 1) call write_character_count(text)
+      if (bound == 0 .and. i > 1) call convert(t_i32, t_i64)
+      call add_plain(o_store, t_i64)
+    end do
+    call load_local(place(1), t_i64)
+    call load_local(place(2), t_i64)
+    call add_plain(o_less_equal, t_i64)
+    call open_block(o_if)
+    call load_local(place(1), t_i64)
+    call add_number(o_less, t_i64, 1_int64)
+    call open_block(o_if)
+    call open_report(node(n)%token)
+    call add_report('Substring out of bounds: lower bound (')
+    call add_marked_number(1)
+    call add_report(') of ''')
+    call add_designator(text)
+    call add_report(''' is less than one')
+    call stop_with_numbers(place(1), place(3))
+    call close_block()
+    call load_local(place(2), t_i64)
+    call load_local(place(3), t_i64)
+    call add_plain(o_greater, t_i64)
+    call open_block(o_if)
+    call open_report(node(n)%token)
+    call add_report('Substring out of bounds: upper bound (')
+    call add_marked_number(1)
+    call add_report(') of ''')
+    call add_designator(text)
+    call add_report(''' exceeds string length (')
+    call add_marked_number(2)
+    call add_report(')')
+    call stop_with_numbers(place(2), place(3))
+    call close_block()
+    call close_block()
+  end subroutine check_substring
+
+  recursive subroutine check_arguments(n, slot)      ! of an intrinsic function whose result is an array
+    integer, intent(in) :: n
+    integer, intent(in) :: slot(:)
+    integer(int64) :: dim
+    integer :: k, number
+    logical :: is_known
+    if (.not. is_own(node(n)%token)) return
+    number = intrinsic(node(n)%symbol)%rule
+    select case (number)
+    case (i_matmul)
+      call check_extent(slot(2), 1, slot(1), node(slot(1))%rank, 'argument B', n)
+    case (i_pack)
+      do k = 1, node(slot(1))%rank
+        call check_extent(slot(2), k, slot(1), k, 'MASK argument', n)
+      end do
+    case (i_unpack)
+      do k = 1, node(slot(2))%rank
+        call check_extent(slot(3), k, slot(2), k, 'FIELD', n)
+      end do
+    case (i_cshift, i_eoshift)
+      dim = 1
+      is_known = .true.
+      k = slot(3)
+      if (number == i_eoshift) k = slot(4)
+      if (k > 0) call find_value(k, dim, is_known)
+      if (.not. is_known) return
+      do k = 1, node(slot(1))%rank - 1
+        if (k < dim) call check_extent(slot(2), k, slot(1), k, 'SHIFT argument', n)
+        if (k >= dim) call check_extent(slot(2), k, slot(1), k + 1, 'SHIFT argument', n)
+        if (number /= i_eoshift .or. slot(3) == 0) cycle
+        if (k < dim) call check_extent(slot(3), k, slot(1), k, 'BOUNDARY argument', n)
+        if (k >= dim) call check_extent(slot(3), k, slot(1), k + 1, 'BOUNDARY argument', n)
+      end do
+    end select
+  end subroutine check_arguments
+
+  recursive subroutine check_extent(a, i, b, k, argument, n)     ! dimension i of a has to be as long as dimension k of b
+    integer, intent(in) :: a, i, b, k, n
+    character(len=*), intent(in) :: argument
+    integer(int64) :: found, wanted
+    integer :: c, word
+    if (a == 0) return
+    if (node(a)%rank == 0) return
+    if (may_be_missing(a)) return
+    call prepare(a)
+    call prepare(b)
+    call open_address(found)
+    call write_extent(a, i)
+    call add_plain(o_store, t_i64)
+    call open_address(wanted)
+    call write_extent(b, k)
+    call add_plain(o_store, t_i64)
+    call load_local(found, t_i64)
+    call load_local(wanted, t_i64)
+    call add_plain(o_not_equal, t_i64)
+    call open_block(o_if)
+    call open_report(node(n)%token)
+    call add_report('Incorrect extent in ')
+    call add_report(argument)
+    if (argument == 'argument B') call add_report(' in ')
+    if (argument /= 'argument B') call add_report(' of ')
+    word = token(node(node(n)%child)%token)%value
+    do c = spelling%first(word), spelling%first(word + 1) - 1
+      call add_report(achar(ichar(spelling%text%c(c)) - 32))
+    end do
+    call add_report(' intrinsic in dimension ')
+    call add_report(achar(48 + mod(i, 10)))
+    call add_report(': is ')
+    call add_marked_number(1)
+    call add_report(', should be ')
+    call add_marked_number(2)
+    call stop_with_numbers(found, wanted)
+    call close_block()
+  end subroutine check_extent
+
+  ! The length that a text argument has got: long enough, or the same if it is an array with a box or a pointer
+  recursive subroutine check_argument_length(s, given, wanted)
+    integer, intent(in) :: s
+    integer(int64), intent(in) :: given, wanted      ! places, i64
+    logical :: is_exact
+    is_exact = symbol(s)%shape == a_assumed .or. symbol(s)%is_pointer .or. symbol(s)%is_allocatable
+    call load_local(given, t_i64)
+    call load_local(wanted, t_i64)
+    if (is_exact) call add_plain(o_not_equal, t_i64)
+    if (.not. is_exact) call add_plain(o_less, t_i64)
+    call open_block(o_if)
+    call open_report(symbol(s)%token)
+    call add_report('Actual string length ')
+    if (is_exact) call add_report('does not match the declared one')
+    if (.not. is_exact) call add_report('is shorter than the declared one')
+    call add_report(' for dummy argument ''')
+    call add_name(symbol(s)%name)
+    call add_report(''' (')
+    call add_marked_number(1)
+    call add_report('/')
+    call add_marked_number(2)
+    call add_report(')')
+    call stop_with_numbers(given, wanted)
+    call close_block()
+  end subroutine check_argument_length
+
+  recursive subroutine check_item_length(a, length)  ! of a text in an array constructor
+    integer, intent(in) :: a
+    integer(int64), intent(in) :: length
+    integer(int64) :: first, this
+    if (node(a)%rank == 0) call fix_text(a)
+    call open_address(this)
+    call write_length(a)
+    call convert(t_i32, t_i64)
+    call add_plain(o_store, t_i64)
+    call open_address(first)
+    call write_known_length(length)
+    call convert(t_i32, t_i64)
+    call add_plain(o_store, t_i64)
+    call check_lengths(first, this, node(a)%token, 'Different CHARACTER lengths (', ') in array constructor')
+  end subroutine check_item_length
+
+  recursive subroutine check_choice(a, b)            ! two texts of merge
+    integer, intent(in) :: a, b
+    integer(int64) :: first, second
+    if (.not. is_own(node(a)%token)) return
+    call open_address(first)
+    call write_length(a)
+    call convert(t_i32, t_i64)
+    call add_plain(o_store, t_i64)
+    call open_address(second)
+    call write_length(b)
+    call convert(t_i32, t_i64)
+    call add_plain(o_store, t_i64)
+    call check_lengths(first, second, node(a)%token, 'Unequal character lengths (', ') in MERGE intrinsic')
+  end subroutine check_choice
+
+  subroutine check_lengths(wanted, found, t, before, behind)     ! places of two i64
+    integer(int64), intent(in) :: wanted, found
+    integer, intent(in) :: t
+    character(len=*), intent(in) :: before, behind
+    call load_local(wanted, t_i64)
+    call load_local(found, t_i64)
+    call add_plain(o_not_equal, t_i64)
+    call open_block(o_if)
+    call open_report(t)
+    call add_report(before)
+    call add_marked_number(1)
+    call add_report('/')
+    call add_marked_number(2)
+    call add_report(behind)
+    call stop_with_numbers(wanted, found)
+    call close_block()
+  end subroutine check_lengths
+
+  recursive subroutine check_actual(a)               ! a pointer or an allocatable object for an argument that needs its value
+    integer, intent(in) :: a
+    call write_argument_presence(a, 0)
+    call add_number(o_equal, t_i32, 0_int64)
+    call open_block(o_if)
+    call open_report(node(a)%token)
+    if (is_procedure_value(a)) then
+      call add_report('Proc-pointer actual argument ''')
+    else if (symbol(node(a)%symbol)%is_pointer) then
+      call add_report('Pointer actual argument ''')
+    else
+      call add_report('Allocatable actual argument ''')
+    end if
+    call add_designator(a)
+    if (symbol(node(a)%symbol)%is_allocatable) call add_report(''' is not allocated')
+    if (.not. symbol(node(a)%symbol)%is_allocatable) call add_report(''' is not associated')
+    call stop_without_numbers()
+    call close_block()
+  end subroutine check_actual
+
+  ! All arrays in the prepared value n have the shape of the loops over the elements of the variable a, 0: of n itself
+  recursive subroutine check_shapes(n, a, nest)
+    integer, intent(in) :: n, a
+    type(nest_record), intent(in) :: nest
+    integer :: child, k
+    integer(int64) :: extent
+    if (n == 0) return
+    if (node(n)%rank /= nest%rank) return
+    if (.not. is_own(node(n)%token)) return
+    if (.not. is_prepared(n)) then
+      child = node(n)%child
+      if (node(n)%kind == e_intrinsic .or. node(n)%kind == e_call) child = node(child)%next
+      do while (child > 0)
+        if (node(child)%kind == e_named) call check_shapes(node(child)%child, a, nest)
+        if (node(child)%kind /= e_named) call check_shapes(child, a, nest)
+        child = node(child)%next
+      end do
+      return
+    end if
+    if (may_be_missing(n)) then
+      call write_argument_presence(n, 0)
+      call open_block(o_if)
+    end if
+    do k = 1, nest%rank
+      call open_address(extent)
+      call write_extent(n, k)
+      call add_plain(o_store, t_i64)
+      call load_local(extent, t_i64)
+      call load_local(nest%extent + 8*(k - 1), t_i64)
+      call add_plain(o_not_equal, t_i64)
+      call open_block(o_if)
+      call open_report(node(n)%token)
+      call add_report('Array bound mismatch for dimension ')
+      call add_report(achar(48 + mod(k, 10)))
+      call add_report(' of array ''')
+      if (a > 0) call add_designator(a)
+      if (a == 0) call add_designator(n)
+      call add_report(''' (')
+      call add_marked_number(1)
+      call add_report('/')
+      call add_marked_number(2)
+      call add_report(')')
+      call stop_with_numbers(nest%extent + 8*(k - 1), extent)
+      call close_block()
+    end do
+    if (may_be_missing(n)) call close_block()
+  end subroutine check_shapes
 
   ! ------ Boxes
 
@@ -2005,7 +2384,7 @@ contains
   recursive subroutine fill_section(n, array, box)   ! a(1:n:2, i, :)
     integer, intent(in) :: n, array
     integer(int64), intent(in) :: box
-    integer(int64) :: from, first
+    integer(int64) :: from, first, index
     integer :: i, k, to
     call open_array(array, from)
     call open_field(box, d_address)
@@ -2026,6 +2405,8 @@ contains
         end if
         call reserve_local(8_int64, 8, first)
         call store_range(array, from, k, i, first, box + dimension_place(to, d_extent), box + dimension_place(to, d_stride))
+        if (checks_bounds) call check_range(array, from, k, i, first, box + dimension_place(to, d_extent), &
+                                            box + dimension_place(to, d_stride))
         call store_field(box, dimension_place(to, d_lower), 1_int64)
         call open_field(box, dimension_place(to, d_stride))  ! the step becomes a distance
         call load_local(box + dimension_place(to, d_stride), t_i64)
@@ -2033,10 +2414,12 @@ contains
         call add_plain(o_multiply, t_i64)
         call add_plain(o_store, t_i64)
       end if
+      index = -1
+      if (checks_bounds .and. node(i)%kind /= e_section) call check_index(array, from, k, i, index)
       call open_field(box, d_address)
       call load_local(box + d_address, t_u64)
       if (node(i)%kind == e_section) call load_local(first, t_i64)
-      if (node(i)%kind /= e_section) call write_as(i, t_i64)
+      if (node(i)%kind /= e_section) call write_index(i, index)
       call write_array_field(array, from, k, d_lower)
       call add_plain(o_subtract, t_i64)
       call write_array_field(array, from, k, d_stride)
@@ -2310,6 +2693,7 @@ contains
       k = k + 1
       if (node(i)%kind == e_section) then
         call store_range(array, from, k, i, place + 24*to + 8, place + 24*to, place + 24*to + 16)
+        if (checks_bounds) call check_range(array, from, k, i, place + 24*to + 8, place + 24*to, place + 24*to + 16)
         to = to + 1
       else if (node(i)%rank > 0) then
         call add(o_local, t_none, 0, place + 24*to)
@@ -2335,7 +2719,7 @@ contains
 
   recursive subroutine write_vector_element(n)       ! the address of a(v(i), first + j*step)
     integer, intent(in) :: n
-    integer(int64) :: place, from, outer
+    integer(int64) :: place, from, outer, index
     integer :: i, k, to, array
     array = node(n)%child
     place = prepared_place(n)
@@ -2357,11 +2741,15 @@ contains
       else if (node(i)%rank > 0) then
         outer = index_place
         index_place = index_place + 8*to
-        call write_as(i, t_i64)
+        index = -1
+        if (checks_bounds) call check_index(array, from, k, i, index)
+        call write_index(i, index)
         index_place = outer
         to = to + 1
       else
-        call write_as(i, t_i64)
+        index = -1
+        if (checks_bounds) call check_index(array, from, k, i, index)
+        call write_index(i, index)
       end if
       call write_array_field(array, from, k, d_lower)
       call add_plain(o_subtract, t_i64)
@@ -2450,6 +2838,9 @@ contains
       call write_extent(n, k)
       call add_plain(o_store, t_i64)
     end do
+    if (checks_bounds) then
+      if (.not. is_prepared(n)) call check_shapes(n, 0, nest)
+    end if
   end subroutine open_extents
 
   subroutine open_loops(nest)                        ! the numbers of elements are known
@@ -2505,8 +2896,10 @@ contains
     integer, intent(in) :: n
     integer(int64), intent(in) :: box
     type(nest_record) :: nest
-    integer(int64) :: cursor, length
+    integer(int64) :: cursor, length, mask
     integer :: before
+    mask = needed_mask
+    needed_mask = -1
     before = prepared_count
     call prepare(n)
     if (is_prepared(n) .and. .not. is_designator(n)) then
@@ -2529,7 +2922,13 @@ contains
       call load_local(box + d_length, t_u64)
       call add_plain(o_copy_memory, t_none)
     else
+      if (mask >= 0) then
+        call write_box_element(mask, node(n)%rank)
+        call add_plain(o_load, t_i32)
+        call open_block(o_if)
+      end if
       call store_value(cursor, node(n)%type, length, n, .true.)
+      if (mask >= 0) call close_block()
     end if
     call step_cursor(cursor, box)
     call close_nest(nest)
@@ -2737,7 +3136,9 @@ contains
           call prepare(a)
           call open_nest(a, node(a)%rank, nest)
         end if
-        if (needs_same_lengths .and. .not. is_extended .and. length < 0) then
+        if (needs_same_lengths .and. checks_bounds .and. length < 0) then
+          if (is_own(node(a)%token)) call check_item_length(a, length)
+        else if (needs_same_lengths .and. .not. is_extended .and. length < 0) then
           if (node(a)%rank == 0) call fix_text(a)
           call write_length(a)
           call write_known_length(length)
@@ -3059,6 +3460,7 @@ contains
     case (e_parentheses, e_images)
       call write_text_address(node(n)%child)
     case (e_substring)
+      if (checks_bounds) call check_substring(n)
       call write_text_address(node(n)%child)
       first = part(node(node(n)%child)%next, 1)
       if (node(first)%kind == e_empty) return
@@ -3290,6 +3692,7 @@ contains
       call add_plain(o_else, t_none)
       call store_text(slot(2), place)
       call close_block()
+      if (checks_bounds) call check_choice(a, (slot(2)))
     case (i_min, i_max)
       call store_text(a, place)
       i = node(node(node(n)%child)%next)%next
@@ -4212,6 +4615,9 @@ contains
       call add(o_constant, t_i32, 0, 0_int64)
       call add_plain(o_end, t_none)
       return
+    end if
+    if (checks_pointers .and. .not. symbol(d)%is_optional) then
+      if (is_own(node(a)%token) .and. may_be_empty(a, d)) call check_actual(a)
     end if
     if (form == f_text .and. .not. symbol(d)%is_value .and. types(node(a)%type)%base == b_character) then
       call write_text(a)
@@ -5937,6 +6343,9 @@ contains
     integer(int64), intent(out) :: box
     box = -1
     if (is_whole(a) .and. .not. is_prepared(a)) then
+      if (checks_pointers) then
+        if (is_own(node(a)%token) .and. may_be_empty(a, 0) .and. .not. may_be_missing(a)) call check_actual(a)
+      end if
       call open_array(a, box)
     else
       call prepare(a)
@@ -6182,6 +6591,7 @@ contains
     integer :: slot(12)
     integer :: s, count, first
     call fill_intrinsic_slots(n, slot)
+    if (checks_bounds) call check_arguments(n, slot)
     if (reduction_of(n) /= 0) then
       call write_reduction(n, slot, reduction_of(n), box, -1_int64)
       return
@@ -6569,6 +6979,12 @@ contains
     if (s%other > 0 .and. r == i_reduce) call save_value(s%other)
     if (s%mask > 0) call prepare(s%mask)
     if (s%back > 0) call save_value(s%back)
+    if (checks_bounds .and. is_own(node(n)%token)) then
+      do k = 1, node(array)%rank
+        if (s%mask > 0) call check_extent(s%mask, k, array, k, 'MASK argument', n)
+        if (r == i_dot_product) call check_extent(s%other, k, array, k, 'argument B', n)
+      end do
+    end if
     s%array = array
     s%r = r
     s%rank = node(array)%rank
@@ -7198,7 +7614,7 @@ contains
     s = node(a)%symbol
     if ((node(a)%kind == e_name .or. node(a)%kind == e_member) .and. s > 0) then
       if (symbol(s)%is_allocatable .and. .not. is_sized_by_object(s) .and. &
-          .not. (node(a)%rank > 0 .and. node(b)%rank == 0 .and. .not. types(symbol(s)%type)%is_class)) then
+          .not. (node(a)%rank > 0 .and. (node(b)%rank == 0 .or. keeps_shapes) .and. .not. types(symbol(s)%type)%is_class)) then
         call open_address(to)
         call write_box_address(a)
         call add_plain(o_store, t_u64)
@@ -7256,11 +7672,15 @@ contains
     end if
     before = prepared_count
     is_masked = mask >= 0
+    mask_place = mask
     call prepare_source(a, b)
     is_masked = .false.
+    mask_place = -1
     call prepare(a)
     call open_length(a, length)
-    call open_nest(a, node(a)%rank, nest)
+    call open_extents(a, node(a)%rank, nest)
+    if (checks_bounds) call check_shapes(b, a, nest)
+    call open_loops(nest)
     if (mask >= 0) then
       call write_box_element(mask, node(a)%rank)
       call add_plain(o_load, t_i32)
@@ -7340,6 +7760,7 @@ contains
       return
     end if
     call reserve_local(box_bytes(node(b)%rank, .true.), 8, box)
+    if (.not. has_allocatable(node(b)%type) .and. .not. types(node(b)%type)%is_class) needed_mask = mask_place
     call store_temporary(b, box)
     if (types(node(b)%type)%is_class) then
       call open_field(box, dimension_place(node(b)%rank + 1, 0))

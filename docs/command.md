@@ -54,8 +54,10 @@ main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
 - Errors in the types of a file are found when it is compiled, those between files when they are linked.
 - `sin`, `exp`, `x**n` and other elementary functions have the bits of gfortran, because they come from the C library, or multiply in
   the same order. Without the command, ffc rounds these functions correctly instead.
-- `-fdefault-integer-8` and `-fdefault-real-8` hold for the whole program that is linked. Options that change given kinds, such as
-  `-freal-4-real-8`, are rejected.
+- `-fdefault-integer-8`, `-fdefault-real-8`, `-freal-4-real-8` and the like hold for the whole program that is linked.
+- `-fcheck=all` and its parts `bounds`, `do`, `pointer` and `recursion` stop the program at a mistake with the messages of gfortran:
+  indices, sections, parts of texts, shapes and lengths that do not fit, loops with step 0 or a changed variable, arguments without
+  memory and recursion that is not declared. `mem`, `bits` and `array-temps` have no effect.
 - Runs on Linux x86-64 only.
 
 `make test-command` builds a program from Fortran and C in three ways, and compares its output with that of gfortran.
