@@ -1,6 +1,6 @@
 # C mode
 
-`c_to_a2` translates a whole C program to the [intermediate representation](ir.md) and from there to the language of A2. It reads one archive in the tar
+`c_to_a2` translates a whole C program to the [intermediate representation](https://github.com/lazy-fortran/fortback/blob/main/docs/ir.md) and from there to the language of A2. It reads one archive in the tar
 format and needs neither a file system nor a linker. It translates GCC 4.0.4 and binutils 2.17, which then translate themselves.
 
 ```text
@@ -17,7 +17,7 @@ The first file of the archive holds the commands, separated by blanks or lines:
 | `-I FOLDER`, `-D NAME[=VALUE]` | as usual, for the files behind it |
 | `-N` | forgets the folders and definitions |
 | `-E`, `-R` | writes the tokens after the preprocessor, or the intermediate representation |
-| `-W` | writes a [WebAssembly module](ir.md) instead. Lua 5.4 and SQLite 3.51 run in this form. For SQLite the compiler takes 1 s and 280 MB |
+| `-W` | writes a [WebAssembly module](https://github.com/lazy-fortran/fortback/blob/main/docs/ir.md) instead. Lua 5.4 and SQLite 3.51 run in this form. For SQLite the compiler takes 1 s and 280 MB |
 
 ## Language
 

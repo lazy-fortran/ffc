@@ -1,11 +1,13 @@
 # Builds the compiler from the seed and with gfortran, and tests it. F1 translates fortran_to_a2, and that one everything else.
-# FortFront and fortrt stand beside ffc, or they are given. fortseed and FortOS are downloaded at fixed commits, or FORTOS is given.
-# The archive of a release contains fortseed, FortFront and fortrt. In it make seed needs no other compiler and no network.
+# FortFront, fortrt and fortback stand beside ffc, or they are given. fortseed, FortOS and fortback are downloaded at fixed commits.
+# The archive of a release contains fortseed, FortFront, fortrt and fortback. In it make seed needs no other compiler and no network.
 FORTSEED_COMMIT := 87eb15e18eb1d1776961c16da395f44a25553b8d
 FORTSEED := $(if $(wildcard fortseed/f0.a2),fortseed,build/fortseed-$(FORTSEED_COMMIT))
 SEED = $(FORTSEED)/build/x86_64
 FORTFRONT := $(if $(wildcard fortfront/src),,../)fortfront/src
 FORTRT := $(if $(wildcard fortrt/src),,../)fortrt/src
+FORTBACK_COMMIT := 22923852fb671e0fb3c1c1c2feb726508bd42fa1
+FORTBACK := $(if $(wildcard fortback/src),fortback/src,$(if $(wildcard ../fortback/src),../fortback/src,build/fortback-$(FORTBACK_COMMIT)/src))
 FORTOS_COMMIT := e77f2dbc9761611e7d287ee84f29457f69061f36
 FORTOS := build/fortos-$(FORTOS_COMMIT)
 CHAIN := $(FORTOS)/build/x86_64
@@ -20,7 +22,7 @@ $(shell rm -f $(STRAY))
 endif
 
 SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
-IR := ir.f90 ir_text.f90 a2_output.f90
+IR := $(FORTBACK)/ir.f90 $(FORTBACK)/ir_text.f90 $(FORTBACK)/a2_output.f90
 MODULE := $(FORTOS)/chain/webassembly/module_writer.f90 module_output.f90
 WRITER := $(B)/wide_numbers.f90 ir_writer.f90 data_image.f90 real_numbers.f90 stored_library.f90 used_procedures.f90
 C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
@@ -30,13 +32,13 @@ PROGRAMS := ir_to_a2 ir_to_module c_to_a2 store_library fortran_to_a2 object_fil
 
 all: $(PROGRAMS:%=$(B)/%) $(PROGRAMS:%=$(B)/host-%) $(B)/library.x86_64
 
-$(B)/ir_to_a2.f90: $(SHARED) $(IR) ir_to_a2.f90
-$(B)/ir_to_module.f90: $(SHARED) ir.f90 ir_text.f90 $(MODULE) ir_to_module.f90
+$(B)/ir_to_a2.f90: $(SHARED) $(IR) $(FORTBACK)/ir_to_a2.f90
+$(B)/ir_to_module.f90: $(SHARED) $(FORTBACK)/ir.f90 $(FORTBACK)/ir_text.f90 $(MODULE) ir_to_module.f90
 $(B)/c_to_a2.f90: $(SHARED) $(IR) $(MODULE) $(WRITER) $(C) c/c_to_a2.f90
 $(B)/store_library.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) $(addprefix $(FORTFRONT)/,directive_lines.f90 omp_directives.f90 module_interfaces.f90) fortran/store_library.f90
 $(B)/fortran_to_a2.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) fortran/fortran_to_a2.f90
 $(B)/describe_file.f90: $(SHARED) $(FRONT) $(addprefix $(FORTFRONT)/,directive_lines.f90 omp_directives.f90 module_interfaces.f90) fortran/describe_file.f90
-$(B)/object_file.f90: $(FORTFRONT)/buffers.f90 object_file.f90
+$(B)/object_file.f90: $(FORTFRONT)/buffers.f90 $(FORTBACK)/object_file.f90
 # The compiler calculates with 128 bits as the library does
 $(B)/wide_numbers.f90: $(FORTRT)/fortrt_wide_numbers.f90
 	@mkdir -p $(B)
@@ -57,6 +59,11 @@ endef
 build/fortos-$(FORTOS_COMMIT)/Makefile:
 	$(call fetch,fortos,$(FORTOS_COMMIT))
 $(FORTOS)/chain/webassembly/module_writer.f90 $(FORTOS)/tests/host/bytes.f90: | $(FORTOS)/Makefile
+ifeq ($(wildcard $(FORTBACK)/ir.f90),)
+build/fortback-$(FORTBACK_COMMIT)/Makefile:
+	$(call fetch,fortback,$(FORTBACK_COMMIT))
+$(FORTBACK)/ir.f90 $(FORTBACK)/ir_text.f90 $(FORTBACK)/a2_output.f90 $(FORTBACK)/ir_to_a2.f90 $(FORTBACK)/object_file.f90: | build/fortback-$(FORTBACK_COMMIT)/Makefile
+endif
 
 # From the seed
 build/fortseed-$(FORTSEED_COMMIT)/f0.a2:
@@ -103,13 +110,14 @@ $(B)/run: $(FILE) $(B)/ffc FORCE
 	@cat $(FILE) $(B)/library.x86_64 | $(SEED)/starter $(B)/ffc > $@.a2
 	@cat $(START) $@.a2 | $(SEED)/starter $(SEED)/a2 > $@
 
-# One file with these sources and those of fortseed, FortFront and fortrt, texts only
+# One file with these sources and those of fortseed, FortFront, fortrt and fortback, texts only
 RELEASE := 0.1.1
 archive: $(FORTSEED)/f0.a2
 	tar --format=ustar --mode='u=rwX,go=rX' --exclude=.git --exclude=.github --exclude=.gitignore --exclude=$(FORTSEED)/build --sort=name \
 		--owner=0 --group=0 --numeric-owner --mtime='2026-12-28 00:00Z' --transform='s,^$(FORTSEED),fortseed,;s,^,ffc-$(RELEASE)/,' \
 		-cf build/ffc-$(RELEASE).tar $$(git ls-files) $(FORTSEED) -C $(abspath $(FORTFRONT)/../..) fortfront/src fortfront/LICENSE \
-		-C $(abspath $(FORTRT)/../..) fortrt/src fortrt/LICENSE
+		-C $(abspath $(FORTRT)/../..) fortrt/src fortrt/LICENSE \
+		-C $(abspath $(FORTBACK)/../..) fortback/src fortback/LICENSE
 	gzip -n9 < build/ffc-$(RELEASE).tar > build/ffc-$(RELEASE).tar.gz
 	cd build && sha256sum ffc-$(RELEASE).tar.gz | tee ffc-$(RELEASE).tar.gz.sha256
 
