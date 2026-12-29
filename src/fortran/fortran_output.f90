@@ -14,7 +14,7 @@ module fortran_output
                       rule_recursion
   use run_time_checks, only: is_checked_for, open_report, add_report, add_name, add_marked_number, stop_with_numbers, &
                              stop_without_numbers
-  use fortran_values, only: check_lengths, check_shapes
+  use fortran_values, only: check_lengths, check_shapes, mark_shared_variables
   use ir, only: type_bytes
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, &
@@ -221,6 +221,7 @@ contains
       call write_library_start(program)
     end if
     call write_requests()
+    call mark_shared_variables()
     if (is_library) return
     if (makes_objects) then
       call finish_object()

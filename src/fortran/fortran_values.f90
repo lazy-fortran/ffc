@@ -54,7 +54,8 @@ module fortran_values
                 o_procedure_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, &
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
-                o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object
+                o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
+                o_variable, o_shared
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
@@ -82,7 +83,7 @@ module fortran_values
   public :: write_symbol_length, write_first_copy, writes_first_values, find_regions, set_link, has_region, write_frame_place
   public :: may_be_missing, may_be_empty, write_own_box, n_lock, n_unlock, alternate_place
   public :: n_rank_or_star
-  public :: ends_later
+  public :: ends_later, mark_shared_variables
   public :: take_for_caller
   public :: open_bounds, write_bound, uses_temporary, n_count, n_narrow, run_ends, ends_place, r_assign_new, r_free_array, &
                r_free_own, &
@@ -144,6 +145,11 @@ module fortran_values
   integer(int64), allocatable :: unit_link(:)        ! and where the address of its local memory stands, -1: nowhere
   logical, allocatable :: has_region(:)
   integer(int64) :: object_address = 0               ! place of the address of the object whose components get their first values
+  integer, allocatable :: unit_begin(:), unit_written(:)       ! procedures as written: operations before it, its scope
+  integer :: written_units = 0
+  integer, allocatable :: shared_first(:), shared_next(:)      ! by scope: a list of places that procedures inside use
+  integer(int64), allocatable :: shared_place(:)
+  integer :: shared_places = 0
   integer(int64) :: link_place                       ! of the address of the local memory of the procedure around it
 
   ! What was calculated before the present operation: at a place in the local memory
@@ -345,6 +351,7 @@ contains
     integer, intent(in) :: place
     integer :: i
     this_unit = place
+    call note_unit(place)
     link_place = -1
     if (place > 0) then
       outer_unit(place) = 0
@@ -1334,16 +1341,98 @@ contains
       call add(o_local, t_none, 0, place)
       return
     end if
+    call share_place(unit, place)
     call load_local(link_place, t_u64)
     at = outer_unit(this_unit)
     do while (at > 0 .and. at /= unit)
       if (unit_link(at) < 0) exit
+      call share_place(at, (unit_link(at)))
       call add_offset(unit_link(at))
       call add_plain(o_load, t_u64)
       at = outer_unit(at)
     end do
     call add_offset(place)
   end subroutine write_frame_place
+
+  ! Which local variables procedures inside use. All others are only reached by their own procedure, whatever it calls
+  subroutine note_unit(unit)                         ! its operations follow
+    integer, intent(in) :: unit
+    integer, allocatable :: larger(:)
+    integer :: i
+    if (.not. allocated(unit_begin)) allocate (unit_begin(1000), unit_written(1000))
+    if (written_units == size(unit_begin)) then
+      allocate (larger(2*written_units))
+      do i = 1, written_units
+        larger(i) = unit_begin(i)
+      end do
+      call move_alloc(larger, unit_begin)
+      allocate (larger(2*written_units))
+      do i = 1, written_units
+        larger(i) = unit_written(i)
+      end do
+      call move_alloc(larger, unit_written)
+    end if
+    written_units = written_units + 1
+    unit_begin(written_units) = code%count
+    unit_written(written_units) = unit
+  end subroutine note_unit
+
+  subroutine share_place(unit, place)
+    integer, intent(in) :: unit
+    integer(int64), intent(in) :: place
+    integer, allocatable :: more_next(:)
+    integer(int64), allocatable :: more_places(:)
+    integer :: i
+    if (.not. allocated(shared_first)) then
+      allocate (shared_first(scopes + 1), shared_next(1000), shared_place(1000))
+      do i = 1, size(shared_first)
+        shared_first(i) = 0
+      end do
+    end if
+    i = shared_first(unit)
+    do while (i > 0)
+      if (shared_place(i) == place) return
+      i = shared_next(i)
+    end do
+    if (shared_places == size(shared_place)) then
+      allocate (more_next(2*shared_places), more_places(2*shared_places))
+      do i = 1, shared_places
+        more_next(i) = shared_next(i)
+        more_places(i) = shared_place(i)
+      end do
+      call move_alloc(more_next, shared_next)
+      call move_alloc(more_places, shared_place)
+    end if
+    shared_places = shared_places + 1
+    shared_place(shared_places) = place
+    shared_next(shared_places) = shared_first(unit)
+    shared_first(unit) = shared_places
+  end subroutine share_place
+
+  subroutine mark_shared_variables()                 ! when all procedures are written
+    integer :: k, i, last, s, unit
+    if (.not. allocated(shared_first)) return
+    last = code%count
+    do k = written_units, 1, -1                      ! operations that were taken back can lie behind the next beginning
+      unit = unit_written(k)
+      if (unit > 0) then
+        if (shared_first(unit) > 0) then
+          do i = unit_begin(k) + 1, last
+            if (code%op(i)%code /= o_variable) cycle
+            s = shared_first(unit)
+            do while (s > 0)
+              if (shared_place(s) >= code%op(i)%n .and. shared_place(s) < code%op(i)%n + code%op(i)%a) then
+                code%op(i)%code = o_shared
+                exit
+              end if
+              s = shared_next(s)
+            end do
+          end do
+        end if
+      end if
+      last = min(last, unit_begin(k))
+    end do
+  end subroutine mark_shared_variables
 
   subroutine find_regions()                          ! procedures with a parallel construct, which becomes a procedure within them
     integer :: i
@@ -1610,6 +1699,15 @@ contains
                          node(node(n)%child)%kind == e_part .or. node(node(n)%child)%kind == e_member
   end function is_part_address
 
+  function known_distance(s) result(bytes)           ! of the elements in the first dimension of an array without gaps, -1: not known
+    integer, intent(in) :: s
+    integer(int64) :: bytes
+    bytes = -1
+    if (.not. symbol(s)%is_allocatable .and. .not. symbol(s)%is_contiguous) return
+    if (types(symbol(s)%type)%is_class) return
+    bytes = bytes_of(symbol(s)%type)
+  end function known_distance
+
   ! ------ Arrays: bounds and distances of the elements
 
   ! A field of dimension k. box: place of the address of its box, if the array has one
@@ -1640,9 +1738,8 @@ contains
         call write_frame_place(object(s)%unit, object(s)%lower + 8*(k - 1))
         call add_plain(o_load, t_i64)
       end if
-    else if (field == d_stride .and. k == 1 .and. symbol(s)%is_allocatable .and. bytes_of(symbol(s)%type) >= 0 .and. &
-             .not. types(symbol(s)%type)%is_class) then
-      call add(o_constant, t_i64, 0, bytes_of(symbol(s)%type))
+    else if (field == d_stride .and. k == 1 .and. known_distance(s) >= 0) then
+      call add(o_constant, t_i64, 0, known_distance(s))
     else
       call write_box_place(array, box)
       call load_box_field(dimension_place(k, field), t_i64)
@@ -2977,29 +3074,46 @@ contains
 
   recursive subroutine write_present_element(n)      ! the address of the element for the present indices
     integer, intent(in) :: n
+    integer(int64) :: distance
     if (prepared_kind(n) == p_vectors) then
       call write_vector_element(n)
       return
     end if
-    call write_box_element(prepared_place(n), node(n)%rank)
+    distance = -1
+    if (node(n)%kind == e_name .or. node(n)%kind == e_member) then
+      if (node(n)%symbol > 0) then
+        if (symbol(node(n)%symbol)%rank == node(n)%rank) distance = known_distance(node(n)%symbol)
+      end if
+    end if
+    call write_elements_of_box(prepared_place(n), node(n)%rank, distance)
     if (is_designator(n)) call note_object(object_of(n), 0_int64)
   end subroutine write_present_element
 
   subroutine write_box_element(place, rank)          ! the same for a box whose address is at this place
     integer(int64), intent(in) :: place
     integer, intent(in) :: rank
+    call write_elements_of_box(place, rank, -1_int64)
+  end subroutine write_box_element
+
+  subroutine write_elements_of_box(place, rank, distance)      ! distance: in the first dimension, -1: not known
+    integer(int64), intent(in) :: place, distance
+    integer, intent(in) :: rank
     integer :: k
     call load_local(place, t_u64)
     call load_box_field(d_address, t_u64)
     do k = 1, rank
       call load_local(index_place + 8*(k - 1), t_i64)
-      call load_local(place, t_u64)
-      call load_box_field(dimension_place(k, d_stride), t_i64)
+      if (k == 1 .and. distance >= 0) then
+        call add(o_constant, t_i64, 0, distance)
+      else
+        call load_local(place, t_u64)
+        call load_box_field(dimension_place(k, d_stride), t_i64)
+      end if
       call add_plain(o_multiply, t_i64)
       call convert(t_i64, t_u64)
       call add_plain(o_add, t_u64)
     end do
-  end subroutine write_box_element
+  end subroutine write_elements_of_box
 
   recursive subroutine write_extent(n, k)            ! i64, of a prepared array
     integer, intent(in) :: n, k
@@ -3057,6 +3171,53 @@ contains
       if (.not. is_prepared(n)) call check_shapes(n, 0, nest)
     end if
   end subroutine open_extents
+
+  ! The present element of n depends only on its place among all elements, since all arrays of its operations are whole and without
+  ! gaps
+  recursive function is_flat(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: part
+    answer = node(n)%rank == 0
+    if (answer) return
+    if (is_prepared(n)) then
+      if (prepared_kind(n) == p_box) answer = is_whole_array(n)
+      return
+    end if
+    select case (node(n)%kind)
+    case (e_unary, e_binary, e_parentheses)
+      part = node(n)%child
+    case (e_intrinsic)
+      if (intrinsic(node(n)%symbol)%class /= c_elemental) return
+      part = node(node(n)%child)%next
+    case default
+      return
+    end select
+    do while (part > 0)
+      if (node(part)%kind == e_named) then
+        if (.not. is_flat(node(part)%child)) return
+      else if (.not. is_flat(part)) then
+        return
+      end if
+      part = node(part)%next
+    end do
+    answer = .true.
+  end function is_flat
+
+  subroutine join_dimensions(nest)                   ! one loop over all elements, for flat arrays
+    type(nest_record), intent(inout) :: nest
+    integer(int64) :: all
+    integer :: k
+    if (nest%rank < 2) return
+    call open_address(all)
+    call element_count(nest%extent, nest%rank)
+    call add_plain(o_store, t_i64)
+    call copy_local(nest%extent, all, t_i64)
+    do k = 2, nest%rank
+      call set_local(nest%index + 8*(k - 1), t_i64, 0_int64)
+    end do
+    nest%rank = 1
+  end subroutine join_dimensions
 
   subroutine open_loops(nest)                        ! the numbers of elements are known
     type(nest_record), intent(in) :: nest
@@ -3133,6 +3294,7 @@ contains
     call open_address(cursor)
     call load_local(box + d_address, t_u64)
     call add_plain(o_store, t_u64)
+    if (mask < 0 .and. is_flat(n)) call join_dimensions(nest)
     call open_loops(nest)
     if (types(node(n)%type)%is_class .and. types(node(n)%type)%base == b_derived) then     ! the box knows the bytes of an element
       call load_local(cursor, t_u64)
@@ -5368,9 +5530,15 @@ contains
   function is_without_gaps(n) result(answer)         ! as far as the declaration tells
     integer, intent(in) :: n
     logical :: answer
+    answer = .false.
+    if (.not. is_prepared(n)) answer = is_whole_array(n)
+  end function is_without_gaps
+
+  function is_whole_array(n) result(answer)          ! one that is declared without gaps
+    integer, intent(in) :: n
+    logical :: answer
     integer :: s
     answer = .false.
-    if (is_prepared(n)) return
     if (node(n)%kind /= e_name .and. node(n)%kind /= e_member) return
     if (is_constant(n)) return
     s = node(n)%symbol
@@ -5382,7 +5550,7 @@ contains
     if (symbol(s)%shape == a_deferred .and. .not. symbol(s)%is_allocatable .and. .not. symbol(s)%is_pointer) return  ! an associate name
     answer = symbol(s)%is_allocatable .or. .not. is_box(s) .or. symbol(s)%is_contiguous
     if (.not. symbol(s)%is_pointer .and. (symbol(s)%shape == a_explicit .or. symbol(s)%shape == a_assumed_size)) answer = .true.
-  end function is_without_gaps
+  end function is_whole_array
 
   ! A section whose elements stand behind each other for any bounds, such as a(:, 2:n, k) of an array without gaps: whole
   ! dimensions, then one with a range, then single indices. The standard calls it simply contiguous
@@ -8189,6 +8357,9 @@ contains
       call forget(before)
       return
     end if
+    if (mask < 0 .and. is_flat(a)) then
+      if (is_flat(b)) call join_dimensions(nest)
+    end if
     call open_loops(nest)
     if (mask >= 0) then
       call write_box_element(mask, node(a)%rank)
@@ -8751,6 +8922,7 @@ contains
     call load_local(to, t_u64)
     call load_box_field(d_address, t_u64)
     call add_plain(o_store, t_u64)
+    if (is_flat(b)) call join_dimensions(nest)
     call open_loops(nest)
     if (has_assigned_part(type)) then
       call write_new_object(type, cursor, 0)
