@@ -23,6 +23,9 @@ program command
   call check_threads()
   call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &
            ' --system=fortos -o native_system_call '//trim(sources)//'/native_system_call.f90')
+  call run('missing FortOS module interface is diagnosed', 'cd '//trim(work)//' && ! '//trim(ffc)// &
+           ' -w --system=fortos -o unknown_module_call '//trim(sources)//'/unknown_module_call.f90 2> missing-module.log && '// &
+           'grep -q "error: module interface is missing for this name" missing-module.log')
   call check_with_c('data_for_c')
   call check_with_c('data_of_c')
   call check_with_c('descriptors')

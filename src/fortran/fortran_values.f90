@@ -29,7 +29,7 @@ module fortran_values
   use symbols, only: l_assumed, &
                      is_unsigned, symbol, types, scope, entry, unit_scope, b_integer, b_logical, b_character, b_real, b_complex, &
                      b_derived, b_any, b_nothing, b_procedure, s_constant, s_variable, s_component, s_generic, &
-                     s_binding, s_module, s_intrinsic, s_function, a_assumed_size, a_explicit, a_deferred, a_assumed, &
+                     s_binding, s_module, s_intrinsic, s_function, s_unknown, a_assumed_size, a_explicit, a_deferred, a_assumed, &
                          intent_in, intent_out
   use intrinsics, only: intrinsic, argument, c_elemental, c_reduction, i_iand, i_ior, i_ieor, i_ishft, i_mod, i_modulo, i_min, &
                         i_max, i_abs, i_int, i_ichar, i_achar, i_index, i_len, i_len_trim, i_size, i_allocated, &
@@ -4433,6 +4433,7 @@ contains
     integer(int64) :: result, closure
     integer :: p, object, form, count, type, first_pack, table_number, name
     logical :: is_direct, is_member, is_array_element
+    if (symbol(s)%kind == s_unknown) call reject(node(n)%token, 'module interface is missing for this name')
     if (symbol(s)%is_external .and. is_system_call(symbol(s)%name)) then
       call write_system_call(symbol(s)%name, first)
       return
@@ -8617,17 +8618,15 @@ contains
       if (node(n)%kind == e_name .and. node(n)%symbol == s) return
       answer = symbol(s)%kind == s_component .or. symbol(s)%is_target
       if (.not. answer) answer = variable_of(n) == s
-      if (answer .or. node(n)%kind /= e_member) return
-      child = node(node(n)%child)%next
-    else
-      if (node(n)%kind == e_call) then
-        if (.not. symbol(interface_or(node(n)%symbol))%is_elemental) return
-      else if (node(n)%kind == e_intrinsic) then
-        if (intrinsic(node(n)%symbol)%class /= c_elemental) return
-      end if
-      child = node(n)%child
-      if (node(n)%kind == e_call .or. node(n)%kind == e_intrinsic) child = node(child)%next
+      return
     end if
+    if (node(n)%kind == e_call) then
+      if (.not. symbol(interface_or(node(n)%symbol))%is_elemental) return
+    else if (node(n)%kind == e_intrinsic) then
+      if (intrinsic(node(n)%symbol)%class /= c_elemental) return
+    end if
+    child = node(n)%child
+    if (node(n)%kind == e_call .or. node(n)%kind == e_intrinsic) child = node(child)%next
     do while (child > 0 .and. .not. answer)
       if (node(child)%kind == e_named) answer = uses_part_of(node(child)%child, s)
       if (node(child)%kind /= e_named .and. node(child)%kind /= e_section) answer = uses_part_of(child, s)
