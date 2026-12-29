@@ -7963,6 +7963,12 @@ contains
     call open_length(a, length)
     call open_extents(a, node(a)%rank, nest)
     if (checks_bounds) call check_shapes(b, a, nest)
+    if (mask < 0 .and. can_be_block(a, b)) then
+      call copy_blocks(a, b, nest)
+      moved_node = 0
+      call forget(before)
+      return
+    end if
     call open_loops(nest)
     if (mask >= 0) then
       call write_box_element(mask, node(a)%rank)
@@ -7978,6 +7984,79 @@ contains
     call close_nest(nest)
     call forget(before)
   end subroutine assign_masked
+
+  function can_be_block(a, b) result(answer)         ! values of the same form in two prepared boxes
+    integer, intent(in) :: a, b
+    logical :: answer
+    answer = .false.
+    if (node(a)%rank < 1 .or. node(a)%rank /= node(b)%rank .or. .not. is_value_type(node(a)%type)) return
+    if (types(node(a)%type)%base /= types(node(b)%type)%base) return
+    if (bytes_of(node(a)%type) /= bytes_of(node(b)%type)) return
+    if (.not. is_prepared(a) .or. .not. is_prepared(b)) return
+    answer = prepared_kind(a) == p_box .and. prepared_kind(b) == p_box
+  end function can_be_block
+
+  ! The elements of the first dimension are copied at once if there are at least 8 without gaps on both sides. Fewer are faster
+  ! one by one
+  recursive subroutine copy_blocks(a, b, nest)
+    integer, intent(in) :: a, b
+    type(nest_record), intent(in) :: nest
+    integer(int64) :: is_block, bytes
+    integer :: k
+    bytes = bytes_of(node(a)%type)
+    call reserve_local(8_int64, 8, is_block)
+    call set_local(is_block, t_i64, 0_int64)
+    call open_if_dense(prepared_place(a), bytes)
+    call open_if_dense(prepared_place(b), bytes)
+    call load_local(nest%extent, t_i64)
+    call add(o_constant, t_i64, 0, 8_int64)
+    call add_plain(o_greater_equal, t_i64)
+    call open_block(o_if)
+    call set_local(is_block, t_i64, 1_int64)
+    call close_block()
+    call close_block()
+    call close_block()
+    do k = nest%rank, 2, -1
+      call open_loop(nest%index + 8*(k - 1), nest%extent + 8*(k - 1))
+    end do
+    index_place = nest%index
+    call set_local(nest%index, t_i64, 0_int64)
+    call load_local(is_block, t_i64)
+    call add(o_constant, t_i64, 0, 0_int64)
+    call add_plain(o_not_equal, t_i64)
+    call open_block(o_if)
+    call write_box_element(prepared_place(a), nest%rank)
+    call write_box_element(prepared_place(b), nest%rank)
+    call load_local(nest%extent, t_i64)
+    call add(o_constant, t_i64, 0, bytes)
+    call add_plain(o_multiply, t_i64)
+    call convert(t_i64, t_u64)
+    call add_plain(o_copy_memory, t_none)
+    call close_block()
+    call load_local(is_block, t_i64)
+    call add(o_constant, t_i64, 0, 0_int64)
+    call add_plain(o_equal, t_i64)
+    call open_block(o_if)
+    call open_loop(nest%index, nest%extent)
+    call write_address(a)
+    call write_as(b, ir_type(node(a)%type))
+    call add_plain(o_store, ir_type(node(a)%type))
+    call close_loop(nest%index)
+    call close_block()
+    do k = 2, nest%rank
+      call close_loop(nest%index + 8*(k - 1))
+    end do
+    index_place = nest%outer_index
+  end subroutine copy_blocks
+
+  subroutine open_if_dense(box, bytes)               ! box: place of its address
+    integer(int64), intent(in) :: box, bytes
+    call load_local(box, t_u64)
+    call load_box_field(int(dimension_place(1, d_stride)), t_i64)
+    call add(o_constant, t_i64, 0, bytes)
+    call add_plain(o_equal, t_i64)
+    call open_block(o_if)
+  end subroutine open_if_dense
 
   recursive subroutine assign_ended_array(a, b)      ! all elements of a end together, so all of b is calculated before
     integer, intent(in) :: a, b
