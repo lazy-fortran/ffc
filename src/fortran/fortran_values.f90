@@ -8267,7 +8267,7 @@ contains
       if (v == 0 .or. x == 0) then
         answer = .true.
       else if (v == x) then
-        answer = .true.
+        answer = .not. are_different_members(n, a)
       else
         answer = can_point(v) .and. can_point(x)
         if (storage(v)%group > 0 .and. storage(v)%group == storage(x)%group) answer = .true.
@@ -8310,6 +8310,65 @@ contains
     answer = symbol(s)%is_pointer .or. symbol(s)%is_target
     if (symbol(s)%type > 0 .and. .not. answer) answer = has_pointer_part(symbol(s)%type)
   end function can_point
+
+  ! Two designators of the same variable cannot overlap if they diverge at distinct non-pointer components
+  function are_different_members(n, a) result(answer)
+    integer, intent(in) :: n, a
+    logical :: answer
+    integer :: np(32), ap(32), nn, na, i, m
+    logical :: ok_n, ok_a
+    answer = .false.
+    nn = 0
+    na = 0
+    ok_n = .true.
+    ok_a = .true.
+    call collect_members(n, np, nn, ok_n)
+    if (.not. ok_n) return
+    call collect_members(a, ap, na, ok_a)
+    if (.not. ok_a) return
+    m = min(nn, na)
+    do i = 1, m
+      if (np(i) /= ap(i)) then
+        answer = .true.
+        return
+      end if
+    end do
+  end function are_different_members
+
+  recursive subroutine collect_members(k, list, count, ok)
+    integer, intent(in) :: k
+    integer, intent(inout) :: list(:), count
+    logical, intent(inout) :: ok
+    integer :: s
+    if (.not. ok .or. k <= 0) return
+    select case (node(k)%kind)
+    case (e_name)
+      s = node(k)%symbol
+      if (s <= 0) then
+        ok = .false.
+      else if (object(s)%selector > 0) then
+        call collect_members(object(s)%selector, list, count, ok)
+      end if
+    case (e_member)
+      call collect_members(node(k)%child, list, count, ok)
+      if (.not. ok) return
+      s = node(k)%symbol
+      if (s <= 0 .or. count >= 32) then
+        ok = .false.
+        return
+      end if
+      if (symbol(s)%is_pointer) then
+        ok = .false.
+        return
+      end if
+      count = count + 1
+      list(count) = s
+    case (e_element, e_part, e_substring, e_images)
+      call collect_members(node(k)%child, list, count, ok)
+    case default
+      ok = .false.
+    end select
+  end subroutine collect_members
 
   recursive subroutine compare_parts(n, a, answer)
     integer, intent(in) :: n, a

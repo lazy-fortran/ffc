@@ -14,6 +14,11 @@ program copied_arrays
     integer :: first, second
   end type pair
   type(pair) :: pairs(12)
+  type :: holder
+    integer(int8), allocatable :: dst(:, :), src(:, :)
+    integer :: vals(10)
+  end type holder
+  type(holder), target :: h
 
   a = [(i, i = 1, 24)]
   do n = -1, 24, 5                                   ! also none, and fewer than 8
@@ -99,6 +104,22 @@ program copied_arrays
   print '(12i3)', a(1:12), pairs%first
   call explicit(9, b(1:9), c(1:9))
   print '(9i4)', c(1:9)
+
+  ! Disjoint components (also via associate) copy without temporary; pointer component may alias
+  allocate(h%dst(4, 6), h%src(4, 6))
+  h%dst = 0_int8
+  h%src = reshape([(int(i, int8), i = 1, 24)], [4, 6])
+  associate (tex => h%src)
+    h%dst(:, 2:5) = tex(:, 1:4)
+  end associate
+  print '(12i4)', h%dst
+  h%vals = [(i, i = 1, 10)]
+  h%vals(2:8) = h%vals(1:7)
+  print '(10i3)', h%vals
+  h%vals = [(i, i = 1, 10)]
+  p => h%vals
+  h%vals(2:8) = p(1:7)
+  print '(10i3)', h%vals
 contains
   subroutine explicit(k, from, to)
     integer, intent(in) :: k
