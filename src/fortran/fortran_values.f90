@@ -8675,7 +8675,9 @@ contains
       call reserve_local(box_bytes(15, .true.), 8, copy)
       call add(o_local, t_none, 0, copy)
       call load_local(given, t_u64)
-      call add(o_constant, t_u64, 0, box_bytes(15, .true.))
+      call add(o_constant, t_u64, 0, 8_int64)        ! the box of the caller ends with the address of the type
+      call load_local(given, t_u64)
+      call add_box_end()
       call add_plain(o_copy_memory, t_none)
       do k = 1, 15                                   ! what follows the last dimension stays
         call add(o_local, t_none, 0, copy)
