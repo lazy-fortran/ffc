@@ -100,6 +100,7 @@ module fortran_layout
     integer :: selector                              ! node that an associate name stands for, 0: none
     logical :: is_open                               ! what it needs in the present procedure is calculated
     logical :: is_alias                              ! another name for memory that also has a different one
+    integer :: same_as                               ! variable around a loop that has this memory, in shared and reduce, 0: none
   end type object_record
   type(object_record), allocatable :: object(:)      ! for each symbol
   integer(int64), parameter :: lower_is_one = -2     ! whatever the box says: in select rank
@@ -145,6 +146,7 @@ contains
       object(s)%is_open = .false.
       object(s)%selector = 0
       object(s)%is_alias = .false.
+      object(s)%same_as = 0
     end do
   end subroutine open_objects
 
@@ -412,11 +414,15 @@ contains
 
   ! Number of a variable for the operation object, 0: its memory can also be reached in another way. The language forbids a program to
   ! change a variable in one way while a procedure uses it in another one, unless it is a target
-  function object_number(s) result(number)
+  recursive function object_number(s) result(number)
     integer, intent(in) :: s
     integer :: number
     number = 0
     if (is_library .or. s <= 0) return
+    if (object(s)%same_as > 0) then
+      number = object_number((object(s)%same_as))
+      return
+    end if
     if (symbol(s)%kind /= s_variable .or. symbol(s)%is_volatile .or. symbol(s)%address > 0 .or. symbol(s)%is_procedure) return
     if (symbol(s)%corank /= 0 .or. symbol(s)%common /= 0 .or. symbol(s)%is_threadprivate .or. symbol(s)%type <= 0) return
     if (object(s)%is_alias) return
@@ -428,9 +434,13 @@ contains
     if (symbol(s)%is_target .and. symbol(s)%argument > 0 .or. symbol(s)%is_pointer) number = of_pointers
   end function object_number
 
-  function box_number(s) result(number)              ! the same for its box
+  recursive function box_number(s) result(number)              ! the same for its box
     integer, intent(in) :: s
     integer :: number
+    if (object(s)%same_as > 0) then
+      number = box_number((object(s)%same_as))
+      return
+    end if
     number = object_number(s)
     if (number == of_pointers .and. symbol(s)%argument > 0) number = 0
     if (number > 0) number = 4*s + 1
