@@ -7464,6 +7464,16 @@ contains
     integer, intent(in) :: slot(:)
     integer(int64), intent(in) :: place
     integer(int64) :: address, count, to, bytes
+    integer :: from
+    from = node(slot(1))%type
+    if (node(slot(1))%rank == 0 .and. is_value_type(from) .and. is_value_type(node(n)%type)) then
+      if (bytes_of(from) == bytes_of(node(n)%type)) then         ! the same bits, which need no memory
+        call add(o_local, t_none, 0, place)
+        call write_as(slot(1), ir_type(from))
+        call add_plain(o_store, ir_type(from))
+        return
+      end if
+    end if
     call reserve_local(8_int64, 8, address)
     call reserve_local(8_int64, 8, count)
     call reserve_local(8_int64, 8, to)
