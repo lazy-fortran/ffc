@@ -1,10 +1,11 @@
-! gfortran reads a mask without memory
+! gfortran reads a mask without memory and copies from a function result without memory, which is an array of size zero here
 program masks_that_are_absent
   integer :: a(4) = [1,5,5,2], b(2,2) = reshape([4,3,2,1],[2,2])
   logical :: m(4) = [.true.,.false.,.true.,.false.]
   logical, allocatable :: none(:), some(:)
   integer, allocatable :: k
   logical, pointer :: q(:) => null()
+  integer, allocatable :: list(:)
   allocate(some, source=m)
   call t(a)
   call t(a, m)
@@ -18,7 +19,18 @@ program masks_that_are_absent
   call w(k)
   k = 3
   call w(k)
+  list = made(2)
+  print *, list
+  list = made(0)
+  print *, size(list)
 contains
+  function made(k) result(x)
+    integer, intent(in) :: k
+    integer, allocatable :: x(:)
+    if (k == 0) return
+    allocate (x(k))
+    x = 5
+  end function made
   subroutine t(a, m, b)
     integer, intent(in) :: a(:)
     logical, optional, intent(in) :: m(:), b

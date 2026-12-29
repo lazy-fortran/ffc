@@ -48,4 +48,5 @@ program unsigned_numbers
     call random_number(few(k))
   end do
   print *, kind(few), all(few <= huge(b))
+  print *, selected_logical_kind(1), selected_logical_kind(9), selected_logical_kind(k + 30), selected_logical_kind(999)
 end program unsigned_numbers

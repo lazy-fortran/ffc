@@ -4,15 +4,17 @@ module fortran_output
   use fortran_tokens, only: spelling, token, statement, statement_of, k_integer
   use names, only: enter_text
   use expressions, only: is_symbol
-  use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion
-  use run_time_checks, only: is_own, open_report, add_report, add_name, add_marked_number, stop_with_numbers, stop_without_numbers
+  use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion, rule_bounds, rule_loops, &
+                      rule_recursion
+  use run_time_checks, only: is_checked_for, open_report, add_report, add_name, add_marked_number, stop_with_numbers, &
+                             stop_without_numbers
   use fortran_values, only: check_lengths, check_shapes
   use ir, only: type_bytes
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, &
                           e_parentheses, e_member, e_call, e_images, e_constructor, new_node, e_alternate
   use symbols, only: intent_in, is_procedure_kind, symbol, symbols_used, types, scope, entry, find_outward, b_character, b_any, &
-                     b_integer, b_nothing, b_derived, s_variable, s_constant, a_assumed_size
+                     l_deferred, b_integer, b_nothing, b_derived, s_variable, s_constant, a_assumed_size
   use intrinsics, only: i_achar, i_new_line, i_char, i_lbound, i_move_alloc, intrinsic
   use constant_values, only: find_start, is_control, find_value, next_character
   use array_sizes, only: part, count_elements
@@ -215,6 +217,7 @@ contains
   subroutine refuse_unsupported()                    ! what would otherwise give wrong results without a message
     integer :: n, s
     do n = 1, nodes
+      if (node(n)%kind == r_directive_private .or. node(n)%kind == e_empty .or. node(n)%kind == 0) cycle      ! no type there
       call refuse_kind(node(n)%type, node(n)%token)
     end do
     do s = 1, symbols_used
@@ -620,7 +623,7 @@ contains
     call open_variables(symbol(base)%inner)
     if (entry_results > 0) call share_results(base, s)
     is_checked = checks_recursion .and. program == 0
-    if (is_checked) is_checked = is_own(node(n)%token) .and. .not. symbol(base)%is_recursive
+    if (is_checked) is_checked = is_checked_for(node(n)%token, rule_recursion) .and. .not. symbol(base)%is_recursive
     if (is_checked) call begin_run(base, n)
     call open_block(o_block)
     if (entry_node > 0) call add(o_jump, t_none, entry_label, 0_int64)
@@ -711,6 +714,7 @@ contains
     integer, intent(in) :: r, form
     logical, intent(in) :: has_inner
     integer(int64) :: place
+    integer :: k
     type(statement_record) :: statement
     if (r == 0) return
     object(r)%unit = this_unit
@@ -731,6 +735,11 @@ contains
       call reserve_local(variable_bytes(r), 8, object(r)%place)
       object(r)%home = h_local
       call open_new_box(r)
+      if (symbol(r)%is_allocatable) then             ! without an ALLOCATE the caller gets an array of size zero, not a random one
+        do k = 1, symbol(r)%rank
+          call set_local(object(r)%place + dimension_place(k, d_extent), t_i64, 0_int64)
+        end do
+      end if
       return
     end if
     call open_statement(statement)                   ! memory that lives until the statement with the call ends
@@ -1763,7 +1772,7 @@ contains
     integer(int64), intent(in) :: to
     integer(int64) :: wanted, found
     if (types(node(pointer)%type)%length < 0) return
-    if (.not. is_own(node(pointer)%token)) return
+    if (.not. is_checked_for(node(pointer)%token, rule_bounds)) return
     call open_address(wanted)
     call add(o_constant, t_i64, 0, types(node(pointer)%type)%length + 0_int64)
     call add_plain(o_store, t_i64)
@@ -1921,7 +1930,7 @@ contains
     integer(int64), intent(in) :: to
     integer, intent(in) :: type, rank
     integer :: name
-    if (types(type)%base == b_character .and. types(type)%length < 0) then
+    if (types(type)%base == b_character .and. types(type)%length == l_deferred) then
       call open_box_field(to, d_length)
       call add(o_constant, t_i64, 0, 0_int64)
       call add_plain(o_store, t_i64)
@@ -2391,7 +2400,7 @@ contains
       if (part(control, 4) > 0 .and. number == t_i64) call find_value(part(control, 4), step, is_known)
       if (is_known .and. step == 0) call reject(node(part(control, 4))%token, 'the step is 0')
       checks_variable = checks_loops
-      if (checks_variable) checks_variable = is_own(node(variable)%token)
+      if (checks_variable) checks_variable = is_checked_for(node(variable)%token, rule_loops)
       if (.not. is_known) then
         call open_address(change)
         if (part(control, 4) > 0) then

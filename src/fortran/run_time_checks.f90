@@ -6,7 +6,7 @@ module run_time_checks
   use buffers, only: buffer, open_buffer, put_byte_to, put_text, put_decimal
   use names, only: enter_text
   use fortran_tokens, only: spelling, token, statement, statement_of
-  use messages, only: put_origin, last_own_place
+  use messages, only: put_origin, has_rule
   use tree, only: node, e_name, e_member, e_element, e_part, e_substring, e_parentheses, e_images
   use symbols, only: symbol
   use ir, only: t_none, t_i64, o_address, o_constant, o_call
@@ -15,7 +15,8 @@ module run_time_checks
   use data_image, only: open_image, put_byte_in_image, write_image
   implicit none
   private
-  public :: is_own, open_report, add_report, add_designator, add_marked_number, close_report, stop_with_report, stop_with_numbers, &
+  public :: is_checked_for, open_report, add_report, add_designator, add_marked_number, close_report, stop_with_report, &
+            stop_with_numbers, &
             stop_without_numbers, add_name
 
   type(buffer) :: report
@@ -23,11 +24,11 @@ module run_time_checks
 
 contains
 
-  function is_own(t) result(answer)                  ! this place belongs to the program and not to the library
-    integer, intent(in) :: t
+  function is_checked_for(t, rule) result(answer)    ! the option counts in the file of the token t
+    integer, intent(in) :: t, rule
     logical :: answer
-    answer = token(t)%place <= last_own_place
-  end function is_own
+    answer = has_rule((token(t)%place), rule)
+  end function is_checked_for
 
   subroutine open_report(t)
     integer, intent(in) :: t

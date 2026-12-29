@@ -10,7 +10,8 @@ module fortran_layout
   use references, only: find_component, n_assignment
   use array_sizes, only: find_bounds_of
   use fortran_tokens, only: spelling, token, source_text, statement_of
-  use messages, only: reject, is_linked, has_old_formats, has_escapes, last_own_place, unset_integer, unset_real, unset_logical, &
+  use messages, only: reject, is_linked, has_old_formats, has_escapes, has_rule, rule_unset, &
+                      unset_integer, unset_real, unset_logical, &
                       unset_text, fills_integers, fills_types
   use format_rules, only: check_format
   use a2_output, only: is_library
@@ -949,7 +950,7 @@ contains
     low = 0
     high = 0
     if (symbol(s)%type == 0 .or. symbol(s)%token == 0 .or. symbol(s)%argument > 0 .or. symbol(s)%start > 0) return
-    if (token(symbol(s)%token)%place > last_own_place) return
+    if (.not. has_rule((token(symbol(s)%token)%place), rule_unset)) return
     if (symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure) return
     if (symbol(s)%kind == s_variable) then
       if (storage(s)%group > 0) return

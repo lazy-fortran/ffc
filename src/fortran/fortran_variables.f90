@@ -2,8 +2,8 @@
 module fortran_variables
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: token, statement
-  use messages, only: reject, checks_bounds, fills_integers, unset_real, unset_logical, unset_text
-  use run_time_checks, only: is_own
+  use messages, only: reject, checks_bounds, rule_bounds, fills_integers, unset_real, unset_logical, unset_text
+  use run_time_checks, only: is_checked_for
   use fortran_values, only: check_argument_length, n_fill
   use tree, only: node, e_name
   use symbols, only: symbol, types, scope, entry, s_variable, intent_out, a_assumed, a_explicit, a_assumed_size
@@ -101,7 +101,7 @@ contains
     if (.not. is_text(d) .or. (way /= f_text .and. way /= f_box)) return
     if (types(symbol(d)%type)%length < 0 .and. symbol(d)%length == 0) return
     if (symbol(d)%argument == 0 .or. (object(d)%home /= h_parameter .and. way /= f_text)) return
-    if (.not. is_own(symbol(d)%token)) return
+    if (.not. is_checked_for(symbol(d)%token, rule_bounds)) return
     if (symbol(d)%is_optional) then
       call write_presence(d)
       call open_block(o_if)
