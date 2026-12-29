@@ -5285,7 +5285,9 @@ contains
     if (needs_adapter(s)) call request_adapter(s, name)
     call note_call(s, 0)
     if (is_linked) then
-      call note_twin(s, name, link)
+      ! C has an external procedure with bind(c) itself, or note_export has noted it
+      link = 0
+      if (.not. symbol(s)%is_external .or. c_name(s) == 0) call note_twin(s, name, link)
       if (link > 0) then
         call add(o_address, t_none, link, 0_int64)
         call write_link(s)
