@@ -2,9 +2,9 @@
 module fortran_variables
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: token, statement
-  use messages, only: reject, checks_bounds
+  use messages, only: reject, checks_bounds, fills_integers, unset_real, unset_logical, unset_text
   use run_time_checks, only: is_own
-  use fortran_values, only: check_argument_length
+  use fortran_values, only: check_argument_length, n_fill
   use tree, only: node, e_name
   use symbols, only: symbol, types, scope, entry, s_variable, intent_out, a_assumed, a_explicit, a_assumed_size
   use array_sizes, only: part
@@ -14,6 +14,7 @@ module fortran_variables
   use ir_writer, only: add, add_plain, add_number, reserve_local, load_local, set_local, open_block, close_block, &
                        open_counted_loop, close_counted_loop
   use c_calls, only: given
+  use fortran_layout, only: find_unset
   use fortran_layout, only: has_allocatable, has_final, takes_addresses, bytes_of, variable_bytes, passing_of, &
                           needs_free, has_start, storage, group, group_limit, box_bytes, dimension_place, is_text, &
                           closure_bytes, d_address, d_length, object, h_none, h_local, h_parameter, h_indirect, &
@@ -464,7 +465,30 @@ contains
       call reserve_local(bytes, 8, object(s)%place)
     end if
     if (has_start(symbol(s)%type)) call renew_components(s)
+    if (fills_integers .or. unset_real > 0 .or. unset_logical > 0 .or. unset_text >= 0) call fill_variable(s)
   end subroutine open_variable
+
+  subroutine fill_variable(s)                        ! with the value that the options give for one without a value
+    integer, intent(in) :: s
+    integer :: unit
+    integer(int64) :: low, high
+    call find_unset(s, unit, low, high)
+    if (unit == 0) return
+    call add(o_constant, t_i64, 0, high)             ! the last argument comes first
+    call add(o_constant, t_i64, 0, low)
+    call add(o_constant, t_i64, 0, int(unit, int64))
+    if (object(s)%is_box) then
+      call write_bytes_of_box(object(s)%place, symbol(s)%rank)
+      call load_local(object(s)%place, t_u64)
+    else if (object(s)%home == h_indirect) then
+      call write_variable_bytes(s)
+      call load_local(object(s)%place, t_u64)
+    else
+      call add(o_constant, t_i64, 0, variable_bytes(s))
+      call add(o_local, t_none, 0, object(s)%place)
+    end if
+    call add(o_call, t_none, n_fill, 5_int64)
+  end subroutine fill_variable
 
   function is_far(s) result(answer)                  ! its memory is no part of the local memory
     integer, intent(in) :: s

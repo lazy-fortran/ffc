@@ -250,6 +250,14 @@ contains
         call add_kinds('overflow(wrap)')
       case ('-fno-realloc-lhs')
         call add_kinds('shapes(kept)')
+      case ('-fno-automatic')
+        call add_kinds('locals(saved)')
+      case ('-fno-sign-zero')
+        call add_kinds('zeros(unsigned)')
+      case ('-finit-local-zero')
+        call add_kinds('unset_integers(0) unset_reals(zero) unset_logicals(false) unset_texts(0)')
+      case ('-finit-derived')
+        call add_kinds('unset_types(filled)')
       case ('-fbounds-check')
         call add_checks('bounds')
       case ('-finteger-4-integer-8')
@@ -298,6 +306,14 @@ contains
         case default
           if (index(a, '-fcheck=') == 1) then
             call add_checks(a(9:))
+          else if (index(a, '-finit-integer=') == 1) then
+            call add_kinds('unset_integers('//a(16:)//')')
+          else if (index(a, '-finit-character=') == 1) then
+            call add_kinds('unset_texts('//a(18:)//')')
+          else if (index(a, '-finit-logical=') == 1) then
+            call add_kinds('unset_logicals('//lower(a(16:))//')')
+          else if (index(a, '-finit-real=') == 1) then
+            call add_kinds('unset_reals('//lower(a(13:))//')')
           else if (index(a, '-Wl,') == 1) then
             call append(for_linker, a)
           else if (index(a, '-ffixed-line-length-') == 1) then

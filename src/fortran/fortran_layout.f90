@@ -10,7 +10,8 @@ module fortran_layout
   use references, only: find_component, n_assignment
   use array_sizes, only: find_bounds_of
   use fortran_tokens, only: spelling, token, source_text, statement_of
-  use messages, only: reject, is_linked, has_old_formats, has_escapes
+  use messages, only: reject, is_linked, has_old_formats, has_escapes, last_own_place, unset_integer, unset_real, unset_logical, &
+                      unset_text, fills_integers, fills_types
   use format_rules, only: check_format
   use a2_output, only: is_library
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
@@ -38,7 +39,7 @@ module fortran_layout
   public :: unsigned_of, signed_of
   public :: has_assigned_part, lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, &
                is_wide, is_internal, &
-            passing_of, result_form, parameter_count, has_allocatable, needs_free, has_final, final_of, has_start, &
+            find_unset, passing_of, result_form, parameter_count, has_allocatable, needs_free, has_final, final_of, has_start, &
                 needs_start_code, &
                 has_simple_start, has_given_length, write_start, &
                 write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, write_message, &
@@ -908,12 +909,84 @@ contains
       if (symbol(s)%kind == s_component) then
         if (symbol(s)%start > 0 .or. symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure) answer = .true.
         if (symbol(s)%is_fixed) answer = .true.      ! a len parameter
+        if (fills_types .and. .not. answer) answer = has_unset(s)
         if (.not. answer) answer = has_start(symbol(s)%type)
       end if
       if (answer) return
       e = entry(e)%next
     end do
   end function has_start
+
+  ! ------ Values of variables that the program does not give any, with the options -finit-... of gfortran
+
+  function has_unset(s) result(answer)               ! such a variable or component has one
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: unit
+    integer(int64) :: low, high
+    call find_unset(s, unit, low, high)
+    answer = unit > 0
+  end function has_unset
+
+  subroutine find_unset(s, unit, low, high)          ! unit: bytes that have this value again and again, 0: none
+    integer, intent(in) :: s
+    integer, intent(out) :: unit
+    integer(int64), intent(out) :: low, high
+    integer :: base, owner
+    unit = 0
+    low = 0
+    high = 0
+    if (symbol(s)%type == 0 .or. symbol(s)%token == 0 .or. symbol(s)%argument > 0 .or. symbol(s)%start > 0) return
+    if (token(symbol(s)%token)%place > last_own_place) return
+    if (symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure) return
+    if (symbol(s)%kind == s_variable) then
+      if (storage(s)%group > 0) return
+      owner = scope(symbol(s)%scope)%owner
+      if (owner > 0) then
+        if (symbol(owner)%kind == s_module) return
+      end if
+    end if
+    base = types(symbol(s)%type)%base
+    unit = types(symbol(s)%type)%kind
+    if (base == b_integer .and. fills_integers) then
+      low = unset_integer
+      high = ishft(low, -63)*(-1)
+    else if (base == b_logical .and. unset_logical > 0) then
+      low = unset_logical - 1
+    else if (base == b_character .and. unset_text >= 0) then
+      low = unset_text
+    else if ((base == b_real .or. base == b_complex) .and. unset_real > 0) then
+      if (unset_real > 1) call find_special_real(unit, unset_real, low, high)
+      if (unit == 10) unit = 16
+    else
+      unit = 0
+    end if
+  end subroutine find_unset
+
+  subroutine find_special_real(kind, which, low, high)       ! 2: inf, 3: -inf, 4: nan, 5: nan that signals
+    integer, intent(in) :: kind, which
+    integer(int64), intent(out) :: low, high
+    integer :: digits                                ! bits behind the exponent, in the word that has it
+    integer(int64) :: word
+    digits = 52
+    if (kind == 4) digits = 23
+    if (kind == 16) digits = 48
+    if (kind == 10) digits = 0
+    word = ishft(2047_int64, digits)
+    if (kind == 4) word = ishft(255_int64, digits)
+    if (kind >= 10) word = ishft(32767_int64, digits)
+    if (which == 3 .and. kind == 4) word = ior(word, ishft(1_int64, 31))
+    if (which == 3 .and. (kind == 8 .or. kind == 16)) word = ior(word, ishft(1_int64, 63))
+    if (which == 3 .and. kind == 10) word = ior(word, ishft(1_int64, 15))
+    if (which >= 4 .and. kind /= 10) word = ior(word, ishft(1_int64, digits + 3 - which))
+    low = word
+    high = 0
+    if (kind < 10) return
+    high = word
+    low = 0
+    if (kind == 10) low = ishft(1_int64, 63)
+    if (kind == 10 .and. which >= 4) low = ior(low, ishft(1_int64, 66 - which))
+  end subroutine find_special_real
 
   ! The bytes of such a value are known now. Other values are calculated when the program starts
   recursive subroutine find_simple_start(n, type, answer)          ! can the value stand in the data?
@@ -1165,8 +1238,8 @@ contains
   recursive subroutine put_variable(place, s, start, is_complete)          ! start: its value, 0: none
     integer, intent(in) :: place, s, start
     logical, intent(inout) :: is_complete
-    integer(int64) :: i, bytes
-    integer :: value
+    integer(int64) :: i, bytes, low, high
+    integer :: value, unit
     logical :: is_simple
     value = start
     if (is_kind_list(s)) then                        ! two digits for each element
@@ -1203,6 +1276,15 @@ contains
       end if
     end if
     bytes = bytes_of(symbol(s)%type)
+    if (value == 0) call find_unset(s, unit, low, high)
+    if (value == 0 .and. unit > 0 .and. (low /= 0 .or. high /= 0)) then
+      if (symbol(s)%kind == s_component .and. .not. fills_types) return
+      do i = 0, symbol(s)%elements*bytes/unit - 1
+        call put_number(place + int(i)*unit, min(unit, 8), low)
+        if (unit > 8) call put_number(place + int(i)*unit + 8, unit - 8, high)
+      end do
+      return
+    end if
     if (value == 0 .and. .not. has_start(symbol(s)%type)) return
     do i = 0, symbol(s)%elements - 1
       if (value == 0) then
