@@ -6,7 +6,7 @@ module driver_system
   use driver_files, only: text
   implicit none
   private
-  public :: own_folder, make_folder, set_environment, start, become
+  public :: own_folder, make_folder, remove_file, set_environment, start, become
 
   character(kind=c_char), allocatable, save :: passing_folder(:)
   integer(c_int), parameter :: write_only = 1, to_create = 64, to_empty = 512, readable = 420
@@ -161,7 +161,7 @@ contains
   end function make_folder
 
   subroutine remove_folder() bind(c)                 ! usually it has only these files
-    character(len=12), parameter :: usual(5) = [character(len=12) :: 'source', 'facts', 'message', 'checked_file', 'checked']
+    character(len=12), parameter :: usual(6) = [character(len=12) :: 'source', 'facts', 'message', 'checked_file', 'checked', 'cpp']
     character(len=:), allocatable :: folder
     type(text), allocatable :: words(:)
     integer(c_int) :: ignored
@@ -187,6 +187,12 @@ contains
     call remove_folder()
     call end_at_once(128 + number)
   end subroutine end_by_signal
+
+  subroutine remove_file(name)
+    character(len=*), intent(in) :: name
+    integer(c_int) :: ignored
+    ignored = unlink(for_c(name))
+  end subroutine remove_file
 
   subroutine set_environment(name, value)
     character(len=*), intent(in) :: name, value

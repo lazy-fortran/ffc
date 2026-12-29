@@ -12,7 +12,7 @@ module library_parts
   private
   public :: divide_library, choose_library
 
-  character(len=*), parameter :: end_of_line = new_line('a'), start = '!$fo language(2023)'//end_of_line
+  character(len=*), parameter :: end_of_line = new_line('a')
 
 contains
 
@@ -33,7 +33,8 @@ contains
           if (index(line, 'module ') /= 1) cycle
           begin = first
           name = line(8:)
-          head = 'w '//name(index(name, 'rt_') + 3:)//end_of_line
+          head = 'w '//name//end_of_line
+          if (index(name, 'omp_lib') > 0 .or. index(name, 'openacc') > 0) head = 'w '//name(index(name, 'rt_') + 3:)//end_of_line
           if (index(name, 'ieee') > 0) head = head//'w ieee_arithmetic'//end_of_line//'w ieee_exceptions'//end_of_line
           list = ''
         else if (line == 'end module '//name) then
@@ -78,17 +79,29 @@ contains
       end do
     end subroutine add_public
 
-    subroutine add_name(full)                        ! power_r8_i8 is power for a program, selected_real_kind_any selected_real_kind
+    subroutine add_name(full)                        ! power_r8_i8 is power for a program, call_time_any time
       character(len=*), intent(in) :: full
-      integer :: length, i
-      length = len(full)
+      integer :: begin, length, bar
+      if (full == 'public') return
       if (index(full, 'power_') == 1) call add_word('**')
-      do i = 1, 3
-        call add_word(full(:length))
-        length = index(full(:length), '_', back=.true.) - 1
-        if (length < 1) return
+      begin = 1
+      if (index(full, 'call_') == 1) begin = 6
+      length = len(full)
+      do
+        call add_word(full(begin:length))
+        bar = index(full(begin:length), '_', back=.true.)
+        if (bar < 2) return
+        if (.not. is_kind(full(begin + bar:length))) return
+        length = begin + bar - 2
       end do
     end subroutine add_name
+
+    function is_kind(part) result(answer)            ! r8, i16, t or any at the end of a name
+      character(len=*), intent(in) :: part
+      logical :: answer
+      answer = part == 'any'
+      if (len(part) > 0 .and. .not. answer) answer = scan(part(1:1), 'rciuwtl') > 0 .and. verify(part(2:), '0123456789') == 0
+    end function is_kind
 
     subroutine add_word(word)
       character(len=*), intent(in) :: word
@@ -120,10 +133,16 @@ contains
     integer, parameter :: limit = 100
     integer :: count, at, first, last, i, k, text(limit), list(limit), behind(limit), name_first(limit), name_last(limit)
     integer :: uses, use_of(limit), use_first(limit), use_last(limit), text_bytes, list_bytes
-    logical :: is_needed(limit), has_power
+    logical :: is_needed(limit), has_power, has_wide
+    character(len=*), parameter :: wide_words(*) = [character(len=13) :: '10', '16', 'real80', 'real128', 'int128', 'uint128', &
+      'c_float128', 'c_long_double', 'c_int128_t', 'ucs4', 'iso_10646']
     type(word_set) :: words
     if (.not. is_whole) call add_words(words, lower(source))
     has_power = index(source, '**') > 0
+    has_wide = .false.                               ! kinds that need the modules with wide in their name
+    do i = 1, size(wide_words)
+      if (.not. is_whole) has_wide = has_wide .or. has_word(words, trim(wide_words(i)))
+    end do
     count = 0
     uses = 0
     at = 1
@@ -144,7 +163,7 @@ contains
           use_of(uses) = count
           use_first(uses) = first + 2
           use_last(uses) = last
-        else if (.not. is_needed(count)) then
+        else if (.not. is_needed(count) .and. (has_wide .or. index(parts(name_first(count):name_last(count)), 'wide') == 0)) then
           is_needed(count) = has_word(words, parts(first + 2:last))
           if (has_power .and. .not. is_needed(count)) is_needed(count) = parts(first + 2:last) == '**'
         end if
@@ -160,7 +179,8 @@ contains
         if (parts(name_first(k):name_last(k)) == parts(use_first(i):use_last(i))) is_needed(k) = .true.
       end do
     end do
-    library = start
+    library = '!$fo language(2023)'//end_of_line
+    if (index(source(:min(len(source), 40)), 'language(gnu)') > 0) library = '!$fo language(gnu)'//end_of_line     ! one set of rules
     left_out = ''
     do i = 1, count
       if (is_needed(i)) library = library//parts(text(i):list(i) - 1)
