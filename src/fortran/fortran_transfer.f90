@@ -34,7 +34,7 @@ module fortran_transfer
   integer, parameter :: o_read = 1, o_write = 2, o_open = 3, o_close = 4, o_inquire = 5, o_backspace = 6, o_endfile = 7, &
                         o_rewind = 8, o_flush = 9, o_wait = 10, o_length = 11
   integer, parameter :: s_unit = 1, s_format = 2, s_list = 3, s_handled = 7, s_recl = 18, s_newunit = 23, s_iomsg = 25, &
-                        s_iolength = 40, specifiers = 44, s_variable_format = 45
+                        s_iolength = 40, specifiers = 44, s_variable_format = 45, s_old_widths = 46
   integer, parameter :: b_parent = 7                 ! in the description of a namelist
   integer :: word(specifiers), w_iostat, w_err, w_end, w_eor, w_nml
   integer :: this_operation
@@ -339,6 +339,7 @@ contains
     integer(int64) :: length
     child = node(n)%child
     has_format = .true.
+    if (has_old_formats .and. child /= 0) call set_constant(s_old_widths, 1)
     if (child == 0) then
       is_list = .true.
       call set_constant(s_list, 1)
@@ -364,13 +365,13 @@ contains
     if (node(child)%kind == e_literal) then
       if (token(node(child)%token)%kind == k_text) call check_literal_format(node(child)%token)
     end if
-    if (types(node(child)%type)%base == b_integer) then
-      call write_assigned_format(child)
-      return
-    end if
     if (node(child)%rank > 0) then
       call write_box(child, .false.)
       call add(o_call, t_none, n_set_format, 1_int64)
+      return
+    end if
+    if (types(node(child)%type)%base == b_integer) then
+      call write_assigned_format(child)
       return
     end if
     call write_text(child)
@@ -465,11 +466,17 @@ contains
     integer, intent(in) :: n, which
     integer :: type
     type = ir_type(node(n)%type)
+    if (which == s_newunit) then                     ! the variable keeps its value if the file cannot be opened
+      call load_local(transfer_status, t_i32)
+      call add_number(o_equal, t_i32, 0_int64)
+      call open_block(o_if)
+    end if
     call write_address(n)
     call write_number(which)
     call add(o_call, t_i64, n_get_number, 1_int64)
     call convert(t_i64, type)
     call add_plain(o_store, type)
+    if (which == s_newunit) call close_block()
   end subroutine fetch_number
 
   ! ------ Values

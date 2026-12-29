@@ -62,6 +62,10 @@ contains
     call run('changed kinds: gfortran', 'cd '//trim(work)//' && F=gfortran'//programs//'expected')
     call run('changed kinds: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
     call run('changed kinds: other output than with gfortran', 'cd '//trim(work)//' && diff changed.expected changed.output')
+    programs = ' -w -fdec -fbackslash -o widths '//trim(sources)//'/old_widths.f90 && ./widths > widths.'
+    call run('usual widths of formats: gfortran', 'cd '//trim(work)//' && gfortran'//programs//'expected')
+    call run('usual widths of formats: ffc', 'cd '//trim(work)//' && '//trim(ffc)//programs//'output')
+    call run('usual widths of formats: other output', 'cd '//trim(work)//' && diff widths.expected widths.output')
   end subroutine check_kinds
 
   subroutine check_fixed_form()                      ! the options change what a line means
