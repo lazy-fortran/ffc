@@ -8813,6 +8813,9 @@ contains
       call collect_members(node(k)%child, list, count, ok)
       if (.not. ok) return
       s = node(k)%symbol
+      if (s > 0) then
+        if (symbol(s)%parent > 0) return             ! a parent component contains what also has a name without it
+      end if
       if (s <= 0 .or. count >= 32) then
         ok = .false.
         return
