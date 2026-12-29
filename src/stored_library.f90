@@ -3,6 +3,7 @@
 ! Such a file begins with the interfaces of the modules in Fortran and a byte 0, which the front end reads as the end of the program. Then
 ! for each unit there are lines with
 !   p name bytes, u name for each name that it uses, and the text       a procedure
+!   l name 0                                                            a procedure whose module is not here
 !   d name bytes, u name ..., and lines with code, type, n and number of the used name                 data
 module stored_library
   use, intrinsic :: iso_fortran_env, only: int64
@@ -12,6 +13,7 @@ module stored_library
   use a2_output, only: a2_text, write_unit, declare_name, move_data_text
   implicit none
   private
+  public :: is_left_out
   public :: open_stored_library, read_stored_library, is_stored, mark_used_names, add_stored_data, add_stored_procedures
   public :: write_members, write_stored_units, forget_stored_unit
 
@@ -122,8 +124,17 @@ contains
     integer, intent(in) :: name
     logical :: answer
     answer = .false.
-    if (name <= size(unit_of)) answer = unit_of(name) > 0
+    if (name > size(unit_of)) return
+    if (unit_of(name) > 0) answer = unit_kind(unit_of(name)) /= ichar('l')
   end function is_stored
+
+  function is_left_out(name) result(answer)          ! a procedure of a module that the command ffc has left out
+    integer, intent(in) :: name
+    logical :: answer
+    answer = .false.
+    if (name > size(unit_of)) return
+    if (unit_of(name) > 0) answer = unit_kind(unit_of(name)) == ichar('l')
+  end function is_left_out
 
   subroutine forget_stored_unit(name)                ! because the program gets it from elsewhere
     integer, intent(in) :: name

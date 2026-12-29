@@ -1,8 +1,9 @@
 ! From a file on disk to the text that the compiler reads: preprocessed, with its include files, and with the first line that names
 ! its form. Lines that say where a text comes from (# 12 "file") keep the places for messages.
 module driver_sources
-  use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, quoted, run, stop_with, &
+  use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, stop_with, &
                           next_line, number_text, lower
+  use driver_system, only: start
   implicit none
   private
   public :: source_options, read_source, preprocess, is_fortran_name
@@ -31,6 +32,9 @@ module driver_sources
     '__SIZEOF_DOUBLE__=8', '__SIZEOF_SIZE_T__=8', '__ORDER_LITTLE_ENDIAN__=1234', '__ORDER_BIG_ENDIAN__=4321', &
     '__BYTE_ORDER__=1234', '__GFC_INT_1__=1', '__GFC_INT_2__=1', '__GFC_INT_8__=1', '__GFC_INT_16__=1', &
     '__GFC_REAL_10__=1', '__GFC_REAL_16__=1']
+
+  character(len=*), parameter :: preprocessor(*) = [character(len=16) :: 'cc', '-E', '-traditional-cpp', '-undef', '-nostdinc', &
+    '-x', 'c']
 
 contains
 
@@ -71,28 +75,34 @@ contains
     character(len=*), intent(in) :: name
     type(source_options), intent(in) :: options
     character(len=:), allocatable, intent(out) :: content
-    character(len=:), allocatable :: command, folder
+    type(text), allocatable :: command(:)
+    character(len=:), allocatable :: folder
     integer :: i, status
     logical :: is_there
-    command = 'cc -E -traditional-cpp -undef -nostdinc -x c'
-    do i = 1, size(known)
-      command = command//' -D'//quoted(trim(known(i)))
+    do i = 1, size(preprocessor)
+      call append(command, trim(preprocessor(i)))
     end do
-    if (options%has_openmp) command = command//' -D_OPENMP=202111'
+    do i = 1, size(known)
+      call append(command, '-D'//trim(known(i)))
+    end do
+    if (options%has_openmp) call append(command, '-D_OPENMP=202111')
     if (allocated(options%defines)) then
       do i = 1, size(options%defines)
-        command = command//' '//quoted(options%defines(i)%s)
+        call append(command, options%defines(i)%s)
       end do
     end if
     folder = folder_of(name)
     if (folder == '') folder = '.'
-    command = command//' -I'//quoted(folder)
+    call append(command, '-I'//folder)
     if (allocated(options%includes)) then
       do i = 1, size(options%includes)
-        command = command//' -I'//quoted(options%includes(i)%s)
+        call append(command, '-I'//options%includes(i)%s)
       end do
     end if
-    call run(command//' '//quoted(name)//' -o '//quoted(options%work//'/cpp'), status)
+    call append(command, name)
+    call append(command, '-o')
+    call append(command, options%work//'/cpp')
+    call start(command, status)
     if (status /= 0) stop 1, quiet=.true.
     call read_file(options%work//'/cpp', content, is_there)
   end subroutine preprocess

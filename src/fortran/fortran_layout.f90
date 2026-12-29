@@ -16,6 +16,7 @@ module fortran_layout
                       unset_text, fills_integers, fills_types
   use format_rules, only: check_format
   use a2_output, only: is_library
+  use stored_library, only: is_left_out
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
                   e_name, e_named, e_structure, e_element, e_substring, e_member, e_intrinsic, e_empty
   use array_sizes, only: part
@@ -839,6 +840,7 @@ contains
       end if
     end do
     s = 0
+    if (is_left_out(int(long))) call reject(1, 'the whole runtime library is needed')         ! the command ffc gives it then
   end subroutine find_procedure
 
   function is_in_library(s) result(answer)           ! in a module fortrt_...

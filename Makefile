@@ -111,10 +111,10 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 # The command ffc with all it needs in one folder, bin has it also under the name gfortran for build systems. FAST_FLAGS: for gfortran
 H := build/ffc
 FAST_FLAGS := -O2
-DRIVER := $(addprefix src/driver/,driver_files.f90 driver_words.f90 driver_objects.f90 whole_program.f90 object_writer.f90 driver_sources.f90 \
+DRIVER := $(addprefix src/driver/,driver_files.f90 driver_system.f90 driver_words.f90 library_parts.f90 driver_objects.f90 whole_program.f90 object_writer.f90 driver_sources.f90 \
   ffc.f90)
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
-command: $(addprefix $(H)/,driver fortran_to_a2 describe_file libffc.a library.names ffc)
+command: $(addprefix $(H)/,fortran_to_a2 describe_file libffc.a library.parts ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)
 FORTCHECK_COMMIT := e30c61b2a5271bc7bd617b3610b810b08527a8e6
 build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml:
@@ -123,9 +123,10 @@ $(H)/fortcheck: build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml
 	cd $(<D) && fpm install --profile release --prefix $(abspath $(<D))/installed
 	@mkdir -p $(H)
 	cp $(<D)/installed/bin/fortcheck $@
-$(H)/driver: $(DRIVER)
-	@mkdir -p $@-files
+$(H)/ffc: $(DRIVER)
+	@mkdir -p $@-files $(H)/bin
 	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
+	for name in ffc gfortran cc gcc c++ g++; do ln -sf ../ffc $(H)/bin/$$name; done
 # Its library has names of its own, because fortrt can also be a part of the program
 OWN_NAMES := sed s/fortrt_/ffc_rt_/g
 $(addprefix $(H)/,fortran_to_a2 describe_file): $(H)/%: $(B)/%.f90 src/driver/bytes.f90
@@ -138,26 +139,33 @@ $(H)/make_archive: src/driver/driver_files.f90 src/driver/object_writer.f90 src/
 	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
 $(B)/members.a2: $(B)/store_library $(LIBRARY)
 	(echo '!$$fo language(2023) output(object)'; cat $(LIBRARY)) | $(SEED)/starter $< > $@
+# What nearly every program needs is one member, because the linker spends its time on their number
+CORE := ffc_rt_stop.announce_text ffc_rt_format_rules.check_format ffc_rt_shapes.copy_box \
+  $(addprefix ffc_rt_transfer.,begin start item items set_text set_number set_internal get_number second_letter finish finish_program) \
+  $(addprefix ffc_rt_boxes.,refit gather scatter new_array copy_elements has_no_gaps)
 $(H)/libffc.a: $(H)/make_archive $(H)/fortran_to_a2 $(B)/members.a2 $(H)/library.x86_64 $(H)/descriptors.f90 $(wildcard src/object_*.a2 src/fortran/library/*.a2)
 	(echo '!$$fo language(2023) links(c) output(functions)'; cat $(H)/library.x86_64) | $(H)/fortran_to_a2 > $@.functions
 	cat src/object_start.a2 $(addprefix src/fortran/library/,system_call_x86_64.a2 float_state_x86_64.a2) > $@.start
 	$(OWN_NAMES) $(B)/members.a2 | sed '/^\.global ffc_rt_transfer\.begin$$/r src/object_finish.a2' > $@.members
 	(echo '!$$fo language(2023) links(c) output(object)'; cat $(H)/descriptors.f90 $(H)/library.x86_64) | $(H)/fortran_to_a2 > $@.descriptors
-	$(H)/make_archive $@ $@.functions $@.descriptors $@.start $@.members
-# What a file needs of the library: the interfaces and the names of the units
-$(H)/library.names: $(H)/library.x86_64
-	(sed '/\x00/,$$d' $<; printf '\0'; sed 's/^\x00//' $< | LC_ALL=C grep -aE '^[pd] [^ ]+ [0-9]+$$' | sed 's/ [0-9]*$$/ 0\n/') > $@
+	$(H)/make_archive $@.parts $@.functions $@.descriptors $@.start $@.members
+	ld -r $(CORE:%=-u %) -o $@.core.o $@.parts
+	nm --defined-only $@.core.o | sed 's/.* //' > $@.core_names
+	$(H)/make_archive $@.parts -without=$@.core_names $@.functions $@.descriptors $@.start $@.members
+	rm -f $@
+	printf 'create %s\naddmod %s\naddlib %s\nsave\nend\n' $@ $@.core.o $@.parts | ar -M
+# What files need of the library: the interfaces of its modules, of which each file gets those that it uses
+$(H)/make_library_parts: $(addprefix src/driver/,driver_files.f90 driver_words.f90 library_parts.f90 make_library_parts.f90)
+	@mkdir -p $@-files
+	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
+$(H)/library.parts: $(H)/make_library_parts $(H)/library.x86_64
+	$^ $@
 $(H)/library.x86_64: $(B)/library.x86_64
 	@mkdir -p $(H)
 	$(OWN_NAMES) $< > $@
 $(H)/descriptors.f90: $(FORTRT)/fortrt_descriptors.f90
 	@mkdir -p $(H)
 	$(OWN_NAMES) $< > $@
-$(H)/ffc: src/driver/ffc.sh
-	@mkdir -p $(H)/bin
-	cp $< $@
-	ln -sf ../ffc $(H)/bin/ffc
-	for name in gfortran cc gcc c++ g++; do ln -sf ../ffc $(H)/bin/$$name; done
 
 $(CHAIN)/a2 $(CHAIN)/starter: | fortos ;
 
