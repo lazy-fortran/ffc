@@ -2844,6 +2844,7 @@ contains
         if (node(child)%kind == 0 .and. s > 0) then
           outside = find_outward(scope(symbol(s)%scope)%outer, symbol(s)%name)
           object(s) = object(outside)
+          if (object(s)%same_as == 0) object(s)%same_as = outside
           if (token(node(locality)%token)%value == w_local .or. token(node(locality)%token)%value == w_local_init) then
             if (object(s)%is_box .and. .not. symbol(s)%is_pointer) call reject(node(child)%token, 'array not supported here')
             call reserve_local(variable_bytes(s), 8, place)
@@ -2856,6 +2857,7 @@ contains
             object(s)%home = h_local
             object(s)%unit = this_unit
             object(s)%place = place
+            object(s)%same_as = 0
             if (token(node(locality)%token)%value == w_local .and. .not. object(s)%is_box) then
               if (has_start(symbol(s)%type)) call renew_components(s)
             end if
