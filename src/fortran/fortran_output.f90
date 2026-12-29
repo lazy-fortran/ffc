@@ -74,7 +74,7 @@ module fortran_output
                           is_one_character, write_home, write_box, write_box_address, write_reference, write_call_of, &
                           write_closure, write_presence, write_element_bytes, write_table, write_dynamic_table, &
                           write_extension_test, store_text, store_value, store_start, store_pointer, free_box, &
-                          run_ends, ends_place, uses_temporary, open_bounds, write_bound, write_box_count, &
+                          run_ends, ends_place, uses_temporary, take_for_caller, open_bounds, write_bound, write_box_count, &
                           write_assignment, prepare_source, has_vector, save_changed_object, is_designator, &
                           store_temporary, temporary_is_own, end_parts_later, ends_later, free_array, r_free_parts, &
                           store_temporary, store_own_text, assign_masked, set_mask, &
@@ -860,7 +860,7 @@ contains
       call store_declared_bounds(r, object(r)%place)
       call add(o_local, t_none, 0, object(r)%place)
       call write_bytes_of_box(object(r)%place, symbol(r)%rank)
-      call take()
+      call take_for_caller()
       call add_plain(o_store, t_u64)
     else
       call open_address(place)
@@ -870,7 +870,7 @@ contains
       else
         call add(o_constant, t_i64, 0, symbol(r)%elements*bytes_of(symbol(r)%type))
       end if
-      call take()
+      call take_for_caller()
       call add_plain(o_store, t_u64)
       object(r)%home = h_indirect
       object(r)%place = place

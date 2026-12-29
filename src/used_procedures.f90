@@ -1,7 +1,8 @@
 ! Leaves out the procedures and data that the program does not need, so that a library can be large.
 module used_procedures
   use, intrinsic :: iso_fortran_env, only: int64
-  use ir, only: operation, code_list, o_procedure, o_end_procedure, o_data, o_end_data, o_address, o_procedure_address, o_call
+  use ir, only: operation, code_list, o_procedure, o_end_procedure, o_data, o_end_data, o_address, o_procedure_address, o_call, &
+                o_mark, o_release
   use stored_library, only: mark_used_names
   implicit none
   private
@@ -104,7 +105,8 @@ contains
     do i = first + 1, list%count
       code = list%op(i)%code
       if (code == o_end_procedure .or. code == o_end_data) exit
-      if (code /= o_call .and. code /= o_address .and. code /= o_procedure_address) cycle
+      if (code /= o_call .and. code /= o_address .and. code /= o_procedure_address .and. &
+          (code < o_mark .or. code > o_release)) cycle
       if (is_used(list%op(i)%a)) cycle
       is_used(list%op(i)%a) = .true.
       count = count + 1

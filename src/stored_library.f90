@@ -9,8 +9,10 @@ module stored_library
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_byte_to, put_text, put_decimal, put_buffer, put_part
   use names, only: name_table, enter_name, put_name
-  use ir, only: operation, code_list, add_operation, o_address, o_procedure_address, o_call, o_end_data, o_end_procedure
+  use ir, only: operation, code_list, add_operation, o_address, o_procedure_address, o_call, o_end_data, o_end_procedure, &
+                o_mark, o_release
   use a2_lines, only: a2_text
+  use values, only: open_inlining, close_inlining
   use a2_output, only: write_unit, declare_name, move_data_text
   implicit none
   private
@@ -201,6 +203,7 @@ contains
     end do
     call open_buffer(stored, 100000)
     first = 1
+    call open_inlining(code, table%count)
     do i = 1, code%count
       if (code%op(i)%code /= o_end_procedure) cycle
       a2_text%length = 0
@@ -209,6 +212,7 @@ contains
       call put_buffer(out, a2_text)
       first = i + 1
     end do
+    call close_inlining()
     first = 1
     do i = 1, data%count
       if (data%op(i)%code /= o_end_data) cycle
@@ -228,6 +232,7 @@ contains
     type(buffer), intent(inout) :: out
     integer :: i, first
     first = 1
+    call open_inlining(code, table%count)
     do i = 1, code%count
       if (code%op(i)%code /= o_end_procedure) cycle
       a2_text%length = 0
@@ -238,6 +243,7 @@ contains
       call put_buffer(out, a2_text)
       first = i + 1
     end do
+    call close_inlining()
     a2_text%length = 0
     first = 1
     do i = 1, data%count
@@ -256,7 +262,8 @@ contains
   function uses_name(op) result(answer)
     type(operation), intent(in) :: op
     logical :: answer
-    answer = op%code == o_address .or. op%code == o_procedure_address .or. op%code == o_call
+    answer = op%code == o_address .or. op%code == o_procedure_address .or. op%code == o_call .or. &
+             (op%code >= o_mark .and. op%code <= o_release)
   end function uses_name
 
   subroutine number_names(list, first, last, number) ! from 2 in the order of their first use. 1 is the unit itself
