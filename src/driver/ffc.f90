@@ -8,7 +8,7 @@ program ffc
   use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, base_of, ending_of, quoted, run, &
                           stop_with, next_line, number_text, lower
-  use driver_system, only: own_folder, make_folder, set_environment, start, become
+  use driver_system, only: own_folder, make_folder, remove_file, set_environment, start, become
   use driver_objects, only: sources_in
   use library_parts, only: choose_library
   use whole_program, only: add_units, write_program, own_modules
@@ -853,6 +853,9 @@ contains
     call append(command, home//'/libffc.a')
     call append(command, '-lm')
     call start(command, status)
+    do i = 1, size(command)
+      if (index(command(i)%s, options%work) == 1) call remove_file(command(i)%s)
+    end do
     if (status /= 0) stop 1, quiet=.true.
   end subroutine link
 
