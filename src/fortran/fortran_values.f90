@@ -71,7 +71,8 @@ module fortran_values
                             d_lower, d_extent, &
                             d_stride, object, h_none, h_data, h_local, h_value, h_parameter, h_indirect, f_none, &
                             f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure, closure_bytes, &
-                            has_allocatable, has_assigned_part, needs_free, has_final, final_of, has_start, needs_start_code
+                            has_allocatable, has_assigned_part, has_pointer_part, &
+                            needs_free, has_final, final_of, has_start, needs_start_code
   implicit none
   private
   public :: check_lengths, check_argument_length, check_extent, check_shapes
@@ -79,6 +80,7 @@ module fortran_values
   public :: write_symbol_length, write_first_copy, writes_first_values, find_regions, set_link, has_region, write_frame_place
   public :: may_be_missing, may_be_empty, write_own_box, n_lock, n_unlock, alternate_place
   public :: n_rank_or_star
+  public :: ends_later
   public :: open_bounds, write_bound, uses_temporary, n_count, n_narrow, run_ends, ends_place, r_assign_new, r_free_array, &
                r_free_own, &
                table_free_array, free_array, &
@@ -92,7 +94,8 @@ module fortran_values
                make_constant_box, &
             write_box_count, copy_class, copy_class_object, prepare_source, save_changed_object, write_assignment, &
             assign_masked, set_mask
-  public :: add_box_end, n_element, store_temporary, store_scalar_box, open_address, open_value, take_box, load_box_field, &
+  public :: add_box_end, n_element, store_temporary, temporary_is_own, end_parts_later, &
+            store_scalar_box, open_address, open_value, take_box, load_box_field, &
                add_offset, copy_local, &
                clear, fail_if, take, convert, &
                store_kind_of_box
@@ -151,6 +154,8 @@ module fortran_values
   logical :: is_masked                               ! an assignment in where
   integer(int64) :: mask_place = -1, needed_mask = -1            ! of the address of the box of its mask, and the same for the next
                                                      ! temporary array, which gets only the elements that are needed. -1: none
+  integer :: moved_node                              ! an array whose elements are read once: what their components have goes along
+  logical :: temporary_is_own                        ! what the components of the last temporary array have belongs to nobody else
   logical :: needs_same_lengths                      ! of the texts in an array constructor without a type
   integer(int64) :: index_place                      ! of the indices of the present loops, from 0
 
@@ -341,6 +346,7 @@ contains
     if (allocated(prepared)) return
     allocate (prepared(nodes), prepared_kind(nodes), prepared_place(nodes))
     prepared_count = 0
+    moved_node = 0
     do i = 1, nodes
       prepared_kind(i) = 0
     end do
@@ -2208,6 +2214,7 @@ contains
       call fill_box(n, box)
     else
       call store_temporary(n, box)
+      if (temporary_is_own) call end_parts_later(n, box)
     end if
     if (as_class .or. types(node(n)%type)%is_class) then
       call open_field(box, dimension_place(node(n)%rank + 1, 0))
@@ -2573,6 +2580,7 @@ contains
     select case (node(n)%kind)
     case (e_constructor)
       call write_constructor(n, box)
+      if (n /= moved_node .and. has_own_memory(n)) call end_parts_later(n, box)
     case (e_call)
       call write_call(n, box)
     case (e_intrinsic)
@@ -2613,9 +2621,20 @@ contains
     call add(o_local, t_none, 0, old)
     call add(o_call, t_none, name, 2_int64)
     call close_nest(nest)
-    if (ends_here .and. .not. ends_later(node(n)%type)) &
-      call end_result_later(node(n)%type, node(n)%rank, f_box, box, .false.)
+    if (ends_here) call end_parts_later(n, box)
   end subroutine own_elements
+
+  function has_own_memory(n) result(answer)          ! elements copied from n have components with memory of their own
+    integer, intent(in) :: n
+    logical :: answer
+    answer = has_allocatable(node(n)%type) .and. .not. types(node(n)%type)%is_class
+  end function has_own_memory
+
+  subroutine end_parts_later(n, box)                 ! what the components of the array in this box have, behind the statement
+    integer, intent(in) :: n
+    integer(int64), intent(in) :: box
+    if (.not. ends_later(node(n)%type)) call end_result_later(node(n)%type, node(n)%rank, f_box, box, .false.)
+  end subroutine end_parts_later
 
   ! The array of texts that an elemental procedure gives: only its first value tells the length
   recursive subroutine store_texts(n)
@@ -2928,7 +2947,7 @@ contains
     integer(int64), intent(in) :: box
     type(nest_record) :: nest
     integer(int64) :: cursor, length, mask
-    integer :: before
+    integer :: before, moved
     mask = needed_mask
     needed_mask = -1
     before = prepared_count
@@ -2936,9 +2955,12 @@ contains
     if (is_prepared(n) .and. .not. is_designator(n)) then
       if (prepared_kind(n) == p_box) then            ! it is one already
         call copy_box_of(n, box)
+        temporary_is_own = n == moved_node .and. node(n)%kind == e_constructor
         return
       end if
     end if
+    moved = moved_node                               ! here the elements are copied
+    moved_node = 0
     call open_extents(n, node(n)%rank, nest)
     call store_element_bytes(n, box)
     call take_box(box, nest%rank, nest%extent)
@@ -2964,6 +2986,8 @@ contains
     call step_cursor(cursor, box)
     call close_nest(nest)
     call forget(before)
+    moved_node = moved
+    temporary_is_own = has_own_memory(n)
   end subroutine store_temporary
 
   subroutine step_cursor(cursor, box)                ! to the next element
@@ -4322,6 +4346,7 @@ contains
     call write_derived(n)
     is_moved = is_temporary(n)
     if (is_prepared(n) .and. index_place > 0 .and. node(n)%rank == 0) is_moved = .false.       ! one value for many elements
+    if (is_prepared(n) .and. n == moved_node) is_moved = .true.
     if (is_moved .or. .not. has_allocatable(type)) then
       call add(o_constant, t_u64, 0, bytes_of(type))
       call add_plain(o_copy_memory, t_none)
@@ -4817,7 +4842,8 @@ contains
         (is_copy .and. node(a)%rank > 0)) then
       call reserve_local(box_bytes(node(a)%rank, .true.), 8, place)
       call store_temporary(a, place)
-      if (has_allocatable(node(a)%type)) then
+      if (temporary_is_own .and. .not. symbol(d)%is_value) call end_parts_later(a, place)      ! otherwise the procedure ends it
+      if (has_allocatable(node(a)%type) .and. .not. temporary_is_own) then
         call open_address(address)
         call add(o_local, t_none, 0, place)
         call add_plain(o_store, t_u64)
@@ -7917,6 +7943,10 @@ contains
       end if
     end if
     before = prepared_count
+    moved_node = 0
+    if (node(b)%rank > 0 .and. has_own_memory(b)) then
+      if (mask < 0 .or. node(b)%kind /= e_constructor) moved_node = b
+    end if
     call set_mask(mask)
     call prepare_source(a, b)
     call set_mask(-1_int64)
@@ -7941,6 +7971,7 @@ contains
     call write_address(a)
     call add_plain(o_store, t_u64)
     call store_value(to, node(a)%type, length, b, .false.)
+    moved_node = 0
     if (mask >= 0) call close_block()
     call close_nest(nest)
     call forget(before)
@@ -7998,7 +8029,10 @@ contains
     integer, intent(in) :: a, b
     integer(int64) :: box, place
     logical :: is_changed
-    if (is_prepared(b)) return
+    if (is_prepared(b)) then
+      if (moved_node == b) moved_node = 0
+      return
+    end if
     call find_reference(b, a, is_changed)
     if (is_changed .and. node(b)%rank == 0) then     ! a text
       call reserve_local(32_int64, 8, box)
@@ -8008,11 +8042,15 @@ contains
     end if
     if (.not. is_changed) then
       call prepare(b)
+      if (node(b)%kind /= e_constructor .and. moved_node == b) moved_node = 0
       return
     end if
     call reserve_local(box_bytes(node(b)%rank, .true.), 8, box)
-    if (.not. has_allocatable(node(b)%type) .and. .not. types(node(b)%type)%is_class) needed_mask = mask_place
+    if (.not. types(node(b)%type)%is_class .and. (moved_node == b .or. .not. has_allocatable(node(b)%type))) &
+      needed_mask = mask_place
     call store_temporary(b, box)
+    if (temporary_is_own .and. moved_node /= b) call end_parts_later(b, box)
+    if (.not. temporary_is_own .and. moved_node == b) moved_node = 0
     if (types(node(b)%type)%is_class) then
       call open_field(box, dimension_place(node(b)%rank + 1, 0))
       call write_table(b)
@@ -8118,7 +8156,7 @@ contains
     integer, intent(in) :: s
     logical :: answer
     answer = symbol(s)%is_pointer .or. symbol(s)%is_target
-    if (symbol(s)%type > 0 .and. .not. answer) answer = types(symbol(s)%type)%base == b_derived
+    if (symbol(s)%type > 0 .and. .not. answer) answer = has_pointer_part(symbol(s)%type)
   end function can_point
 
   recursive subroutine compare_parts(n, a, answer)
@@ -8245,6 +8283,8 @@ contains
       call forget(before)
       return
     end if
+    moved_node = 0
+    if (has_own_memory(b)) moved_node = b
     call reserve_local(8_int64*node(b)%rank, 8, bounds)
     call open_bounds(b, source)
     do k = 1, node(b)%rank
@@ -8286,6 +8326,7 @@ contains
       is_new = .false.
     end if
     call store_value(cursor, type, length, b, is_new)
+    moved_node = 0
     call add(o_local, t_none, 0, cursor)
     call load_local(cursor, t_u64)
     call load_local(bytes, t_u64)
@@ -8339,6 +8380,7 @@ contains
     end if
     call reserve_local(box_bytes(node(b)%rank, .true.), 8, box)
     call store_temporary(b, box)
+    if (.not. temporary_is_own) moved_node = 0
     call open_address(place)
     call add(o_local, t_none, 0, box)
     call add_plain(o_store, t_u64)

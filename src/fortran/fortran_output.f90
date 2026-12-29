@@ -66,7 +66,7 @@ module fortran_output
                           lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, &
                           parameter_count, passing_of, result_form, is_internal, has_start, write_start, put_variable, &
                           storage, group, groups, box_bytes, dimension_place, cobound_place, is_text, closure_bytes, d_address, &
-                          d_length, d_lower, d_extent, d_stride, object, h_data, h_local, h_value, h_parameter, &
+                          has_allocatable, d_length, d_lower, d_extent, d_stride, object, h_data, h_local, h_value, h_parameter, &
                           h_indirect, f_none, f_value, f_address, f_text, f_raw, f_raw_text
   use fortran_values, only: statement_record, open_statement, close_statement, close_inside, begin_unit, this_unit, &
                           link_place, write_value, write_as, write_condition, write_address, write_text, &
@@ -75,6 +75,7 @@ module fortran_output
                           write_extension_test, store_text, store_value, store_start, store_pointer, free_box, &
                           run_ends, ends_place, uses_temporary, open_bounds, write_bound, write_box_count, &
                           write_assignment, prepare_source, has_vector, save_changed_object, is_designator, &
+                          store_temporary, temporary_is_own, end_parts_later, ends_later, free_array, r_free_parts, &
                           store_temporary, store_own_text, assign_masked, set_mask, &
                           open_address, open_value, load_box_field, add_offset, &
                           copy_local, clear, fail_if, take, convert, store_kind_of_box, prepare, prepare_all, forget, &
@@ -3092,7 +3093,7 @@ contains
     integer, intent(in) :: a
     integer(int64) :: memory, cursor, bytes, box, masks
     integer(int64) :: homes, home_cursor, home, home_bytes
-    integer :: home_form, b, before, round, form, k, levels
+    integer :: home_form, b, before, round, form, k, levels, name
     logical :: keeps_home
     keeps_home = has_own_index(a)
     home_form = p_address
@@ -3184,6 +3185,14 @@ contains
         end if
         call write_assignment(a, b)
         call forget(before)
+        if (has_allocatable(node(b)%type) .and. .not. ends_later(node(b)%type)) then
+          if (form == p_box) call free_array(cursor, node(b)%type)
+          if (form == p_address) then
+            call request_type(r_free_parts, node(b)%type, name)
+            call load_local(cursor, t_u64)
+            call add(o_call, t_none, name, 1_int64)
+          end if
+        end if
       end if
       call change_local(cursor, t_u64, o_add, bytes)
       if (keeps_home) call change_local(home_cursor, t_u64, o_add, home_bytes)
@@ -3339,6 +3348,7 @@ contains
       if (node(selector)%kind == e_parentheses .and. node(selector)%rank > 0) then        ! a copy
         call reserve_local(box_bytes(node(selector)%rank, .true.), 8, box)
         call store_temporary(selector, box)
+        if (temporary_is_own) call end_parts_later(selector, box)
         call add(o_local, t_none, 0, object(s)%place)
         call add(o_local, t_none, 0, box)
       else
