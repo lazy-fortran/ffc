@@ -5,16 +5,20 @@ program test_fortran
   character(len=:), allocatable :: library, library_source, start, listing, line
   character(len=:), allocatable :: path, name, src, got, whole, expected, own_path, std, checks
   character(len=:), allocatable :: paths(:)
-  integer :: status, got_status, whole_status, expected_status, n, maxlen, i, passed
+  integer :: status, got_status, whole_status, expected_status, n, maxlen, i, passed, part, parts
 
   build = argument(1)
   fortos = argument(2)
   fortrt = argument(3)
   source = argument(4)
   filter = ""
-  if (command_argument_count() >= 5) filter = argument(5)
+  line = argument(5)
+  read (line, *) part                                ! of the programs, so that several of these run at the same time
+  line = argument(6)
+  read (line, *) parts
+  if (command_argument_count() >= 7) filter = argument(7)
   chain = fortos//"/build/x86_64"
-  work = build//"/test-work/fortran"
+  work = build//"/test-work/fortran/"//argument(5)
 
   library = read_bytes(build//"/library.x86_64")
   start = read_bytes(source//"/program_start.a2")//read_bytes(source//"/fortran/library/memory.a2")// &
@@ -43,6 +47,7 @@ program test_fortran
 
   passed = 0
   do i = 1, n
+    if (mod(i, parts) + 1 /= part) cycle
     path = trim(paths(i))
     if (len(filter) > 0) then
       if (index(path, filter) == 0) cycle
