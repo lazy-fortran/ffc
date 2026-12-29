@@ -26,3 +26,34 @@ jobs:
       - uses: actions/setup-node@v4        # exceptions of WebAssembly 3.0
         with: {node-version: 24}
       - run: make -C lazy-fortran/ffc -j4 -O test
+      - name: Package ffc for CI
+        if: github.event_name == 'push'
+        run: |
+          echo "$GITHUB_SHA" > lazy-fortran/ffc/build/ffc/commit
+          tar -czf ffc-linux-x86_64.tar.gz -C lazy-fortran/ffc/build/ffc \
+            ffc bin fortran_to_a2 describe_file libffc.a library.parts fortcheck commit
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: ffc
+          path: ffc-linux-x86_64.tar.gz
+          retention-days: 1
+  publish:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffc
+      - run: |
+          gh release view ci > /dev/null 2>&1 ||
+            gh release create ci --prerelease --latest=false --title "ffc for CI" \
+              --notes "Built from the last commit of main that passed its checks, for the workflow check.yml."
+          gh release upload ci --clobber ffc-linux-x86_64.tar.gz
