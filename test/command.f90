@@ -62,6 +62,14 @@ contains
              'test "$(grep -c warning: messages)" = 1 && grep -q "pair.f90:9:15: warning: .*wrong%second" messages')
     call run('warnings: no error with -Werror', start//'! $F -Wall -Werror -o pair pair.o pair_module.o 2> messages')
     call run('warnings: without an option', start//'$F -o pair pair.o pair_module.o 2> messages && ! test -s messages')
+    ! ffc a.f90 checks the file itself, with its directives, and builds it in spite of what it finds
+    call run('safe Fortran: not checked, or the wrong places', 'cd '//trim(work)//' && F='//trim(ffc)//'; S='//trim(sources)// &
+             '/unsafe_places.f90; $F -fopenmp -o places $S 2> messages && test -x places && '// &
+             'test "$(grep -c warning: messages)" = 2 && grep -q "places.f90:12:15: warning: .*work .leak" messages && '// &
+             'grep -q "places.f90:17:5: warning: .*total .data-race" messages && '// &
+             'grep -q "^ffc: 1 place(s) not proven" messages && $F -Wstrict -fopenmp -o places $S 2> messages && '// &
+             'grep -q "places.f90:19:33: warning: perhaps has no value: last" messages && '// &
+             '$F -w -fopenmp -o places $S 2> messages && ! grep -q . messages')
   end subroutine check_warnings
 
   subroutine check_errors()                          ! each with its line, also without fortcheck

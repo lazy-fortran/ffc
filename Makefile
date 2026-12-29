@@ -12,6 +12,12 @@ CHAIN := $(FORTOS)/build/x86_64
 B := build/compiler
 vpath %.f90 src
 .DELETE_ON_ERROR:
+# gfortran takes a module file of this folder before those of -J, also an old one
+STRAY := $(wildcard *.mod *.smod)
+ifneq ($(STRAY),)
+$(info removed module files of other builds: $(STRAY))
+$(shell rm -f $(STRAY))
+endif
 
 SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
 IR := ir.f90 ir_text.f90 a2_output.f90
@@ -116,7 +122,7 @@ DRIVER := $(addprefix src/driver/,driver_files.f90 driver_system.f90 driver_word
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
 command: $(addprefix $(H)/,fortran_to_a2 describe_file libffc.a library.parts ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)
-FORTCHECK_COMMIT := e30c61b2a5271bc7bd617b3610b810b08527a8e6
+FORTCHECK_COMMIT := dc7e3c551ac1a1073af3f10f4977278abbbe8093
 build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml:
 	$(call fetch,fortcheck,$(FORTCHECK_COMMIT))
 $(H)/fortcheck: build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml

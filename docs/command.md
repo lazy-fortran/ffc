@@ -46,6 +46,12 @@ x.f90:5:10: error: argument has the wrong type (real(4) instead of integer(4))
 
 ## Warnings
 
+`ffc a.f90` and other builds straight from source files check these files with [fortcheck](https://github.com/lazy-fortran/fortcheck) by the rules of
+[Safe Fortran](https://github.com/lazy-fortran/standard/blob/main/docs/safe-fortran.md). Warnings are printed for what is wrong each time, for memory leaks, data races and
+pointers to memory that is gone. One line says how many places are not proven to be right, and `-Wstrict` lists them. `!$fo unsafe(pointer): reason` in a file allows
+pointers there. The program is built in spite of warnings, unless `-Werror` is there, and `-w` turns the check off. The steps `-c` and link of tools such as CMake and fpm
+are not slowed down by it: `fo build` checks the changed files of a project itself.
+
 With `-Wall`, `-Wextra` or `-Wuninitialized` the link checks the whole program with [fortcheck](https://github.com/lazy-fortran/fortcheck) and prints
 its errors as warnings, with `-Werror` as errors. So it also finds what no single file shows, such as a value that another procedure has to
 give first:
