@@ -90,7 +90,8 @@ module fortran_values
   public :: store_text, store_own_text, store_value, store_start, store_allocatable, store_pointer, store_new_components, &
                free_box, &
                make_constant_box, &
-            write_box_count, copy_class, copy_class_object, prepare_source, save_changed_object, write_assignment, assign_masked
+            write_box_count, copy_class, copy_class_object, prepare_source, save_changed_object, write_assignment, &
+            assign_masked, set_mask
   public :: add_box_end, n_element, store_temporary, store_scalar_box, open_address, open_value, take_box, load_box_field, &
                add_offset, copy_local, &
                clear, fail_if, take, convert, &
@@ -7897,6 +7898,12 @@ contains
     call assign_masked(a, b, -1_int64)
   end subroutine assign_array
 
+  subroutine set_mask(mask)                          ! for the values prepared next, -1: none
+    integer(int64), intent(in) :: mask
+    is_masked = mask >= 0
+    mask_place = mask
+  end subroutine set_mask
+
   recursive subroutine assign_masked(a, b, mask)     ! mask: place of the address of the box of its values, -1: all elements
     integer, intent(in) :: a, b
     integer(int64), intent(in) :: mask
@@ -7910,11 +7917,9 @@ contains
       end if
     end if
     before = prepared_count
-    is_masked = mask >= 0
-    mask_place = mask
+    call set_mask(mask)
     call prepare_source(a, b)
-    is_masked = .false.
-    mask_place = -1
+    call set_mask(-1_int64)
     if (node(a)%kind == e_part) then                 ! i(i) = b: the indices are those from before
       index = node(node(a)%child)%next
       do while (index > 0)

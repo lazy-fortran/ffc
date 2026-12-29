@@ -15,6 +15,9 @@ program reductions_along
   end do
   best = maxval(words)
   print *, best, len(best), minval(words), maxloc(words, back=.true.), minloc(words, mask=words > 'one')
-  print *, iachar(maxval(none)), len(maxval(none)), iachar(minval(none))
+  best = maxval(none)
+  print *, iachar(best(1:1)), len(maxval(none))
+  best = minval(none)
+  print *, iachar(best(1:1))
   print *, norm2([3e30, 4e30]), norm2([3e-30, 4e-30]), norm2([(0d0, i=1, 3)])
 end program reductions_along
