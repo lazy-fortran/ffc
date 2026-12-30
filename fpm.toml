@@ -1,0 +1,17 @@
+name = "ffc"
+version = "0.2.0"
+license = "MIT"
+description = "Fortran compiler written in Fortran, with a C mode"
+
+[build]
+auto-executables = true
+auto-tests = false
+auto-examples = false
+
+[fortran]
+implicit-external = true
+
+[dependencies]
+fortfront = { path = "../fortfront" }
+fortrt = { path = "../fortrt" }
+fortback = { path = "../fortback" }

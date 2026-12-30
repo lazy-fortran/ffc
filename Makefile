@@ -6,7 +6,7 @@ FORTSEED := $(if $(wildcard fortseed/f0.a2),fortseed,build/fortseed-$(FORTSEED_C
 SEED = $(FORTSEED)/build/x86_64
 FORTFRONT := $(if $(wildcard fortfront/src),,../)fortfront/src
 FORTRT := $(if $(wildcard fortrt/src),,../)fortrt/src
-FORTBACK_COMMIT := fdc2c1e16ed6586190ff579a6dd798427ea09758
+FORTBACK_COMMIT := d4641051f6084fb6b2e831ed53ed31361def4bf6
 FORTBACK := $(if $(wildcard fortback/src),fortback/src,$(if $(wildcard ../fortback/src),../fortback/src,build/fortback-$(FORTBACK_COMMIT)/src))
 B := build/compiler
 vpath %.f90 src
@@ -21,22 +21,22 @@ endif
 SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
 IR := $(addprefix $(FORTBACK)/,ir.f90 ir_text.f90 processor.f90 real_arithmetic.f90 fixed_data.f90 values.f90 edges.f90 memory.f90 branches.f90 copies.f90 promotion.f90 simplify.f90 temporaries.f90 loops.f90 fixed_conditions.f90 places.f90 addresses.f90 strides.f90 number_ranges.f90 vector_loops.f90 vector_lanes.f90 vector_places.f90 vector_code.f90 vectors.f90 bundles.f90 register_calls.f90 counters.f90 fused.f90 registers.f90 a2_lines.f90 \
   instructions.f90 wide_code.f90 machine_code.f90 optimiser.f90 a2_output.f90)
-MODULE := $(CURDIR)/webassembly/module_writer.f90 module_output.f90
+MODULE := module_writer.f90 module_output.f90
 WRITER := $(B)/wide_numbers.f90 ir_writer.f90 data_image.f90 real_numbers.f90 stored_library.f90 used_procedures.f90
-C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
+C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_initial_values.f90 c_parser.f90)
 FRONT := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 clause_rules.f90 directive_constructs.f90 old_structures.f90 chosen_directives.f90 construct_ends.f90 front_end.f90 symbols.f90 region_rules.f90 declared_directives.f90 intrinsics.f90 gnu_procedures.f90 constant_values.f90 array_sizes.f90 references.f90) $(wildcard $(FORTFRONT)/part_checks.f90) $(FORTFRONT)/value_checks.f90 $(wildcard $(FORTFRONT)/argument_rules.f90) $(wildcard $(addprefix $(FORTFRONT)/,generic_names.f90 specification_checks.f90)) $(addprefix $(FORTFRONT)/,constraints.f90 storage_checks.f90 outer_calls.f90 expression_types.f90 argument_hints.f90 shared_names.f90 templates.f90 declarations.f90 branch_rules.f90 labels.f90) $(wildcard $(addprefix $(FORTFRONT)/,transfer_checks.f90 data_checks.f90)) $(addprefix $(FORTFRONT)/,transfers.f90 list_rules.f90 value_rules.f90 loop_rules.f90 body_rules.f90 directive_meaning.f90 statements.f90 program_units.f90)
 FORTRAN := $(FRONT) $(B)/format_rules.f90 $(addprefix fortran/,fortran_layout.f90 completed_meaning.f90 shared_storage.f90 assembly_calls.f90 c_data.f90 c_calls.f90 run_time_checks.f90 fortran_values.f90 fortran_objects.f90 fortran_variables.f90 directive_output.f90 defined_transfer.f90 assigned_parts.f90 fortran_types.f90 fortran_transfer.f90 fortran_output.f90)
 PROGRAMS := ir_to_a2 ir_to_module c_to_a2 store_library fortran_to_a2 object_file describe_file
 
 all: $(PROGRAMS:%=$(B)/%) $(PROGRAMS:%=$(B)/host-%) $(B)/library.x86_64
 
-$(B)/ir_to_a2.f90: $(SHARED) $(IR) $(FORTBACK)/ir_to_a2.f90
-$(B)/ir_to_module.f90: $(SHARED) $(FORTBACK)/ir.f90 $(FORTBACK)/ir_text.f90 $(MODULE) ir_to_module.f90
-$(B)/c_to_a2.f90: $(SHARED) $(IR) $(MODULE) $(WRITER) $(C) c/c_to_a2.f90
-$(B)/store_library.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) $(addprefix $(FORTFRONT)/,directive_lines.f90 omp_directives.f90 module_interfaces.f90) fortran/store_library.f90
-$(B)/fortran_to_a2.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) fortran/fortran_to_a2.f90
-$(B)/describe_file.f90: $(SHARED) $(FRONT) $(addprefix $(FORTFRONT)/,directive_lines.f90 omp_directives.f90 module_interfaces.f90) fortran/describe_file.f90
-$(B)/object_file.f90: $(FORTFRONT)/buffers.f90 $(FORTBACK)/object_file.f90
+$(B)/ir_to_a2.f90: $(SHARED) $(IR) $(FORTBACK)/../app/ir_to_a2.f90
+$(B)/ir_to_module.f90: $(SHARED) $(FORTBACK)/ir.f90 $(FORTBACK)/ir_text.f90 $(MODULE) app/ir_to_module.f90
+$(B)/c_to_a2.f90: $(SHARED) $(IR) $(MODULE) $(WRITER) $(C) app/c_to_a2.f90
+$(B)/store_library.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) $(addprefix $(FORTFRONT)/,directive_lines.f90 omp_directives.f90 module_interfaces.f90) app/store_library.f90
+$(B)/fortran_to_a2.f90: $(SHARED) $(IR) $(WRITER) $(FORTRAN) app/fortran_to_a2.f90
+$(B)/describe_file.f90: $(SHARED) $(FRONT) $(addprefix $(FORTFRONT)/,directive_lines.f90 omp_directives.f90 module_interfaces.f90) app/describe_file.f90
+$(B)/object_file.f90: $(FORTFRONT)/buffers.f90 $(FORTBACK)/../app/object_file.f90
 # The compiler calculates with 128 bits as the library does
 $(B)/wide_numbers.f90: $(FORTRT)/fortrt_wide_numbers.f90
 	@mkdir -p $(B)
@@ -55,9 +55,9 @@ define fetch
 	git -C $(@D) -c advice.detachedHead=false checkout -q FETCH_HEAD
 endef
 ifeq ($(wildcard $(FORTBACK)/ir.f90),)
-build/fortback-$(FORTBACK_COMMIT)/Makefile:
+build/fortback-$(FORTBACK_COMMIT)/fpm.toml:
 	$(call fetch,fortback,$(FORTBACK_COMMIT))
-$(IR) $(FORTBACK)/ir_to_a2.f90 $(FORTBACK)/object_file.f90: | build/fortback-$(FORTBACK_COMMIT)/Makefile
+$(IR) $(FORTBACK)/../app/ir_to_a2.f90 $(FORTBACK)/../app/object_file.f90: | build/fortback-$(FORTBACK_COMMIT)/fpm.toml
 endif
 
 # From the seed
@@ -126,7 +126,7 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTSEED)/tests/bytes.f90
 H := build/ffc
 FAST_FLAGS := -O2
 DRIVER := $(addprefix src/driver/,driver_files.f90 driver_system.f90 driver_words.f90 library_parts.f90 driver_objects.f90 whole_program.f90 object_writer.f90 driver_sources.f90 \
-  mistake_list.f90 ffc.f90)
+  mistake_list.f90) app/ffc.f90
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
 command: $(addprefix $(H)/,fortran_to_a2 describe_file libffc.a library.parts library_fortos.x86_64 fortos_start.a2 a2 starter ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)
@@ -143,12 +143,12 @@ $(H)/ffc: $(DRIVER)
 	for name in ffc gfortran cc gcc c++ g++; do ln -sf ../ffc $(H)/bin/$$name; done
 # Its library has names of its own, because fortrt can also be a part of the program
 OWN_NAMES := sed '/w_public_system_call/!s/fortrt_/ffc_rt_/g'
-$(addprefix $(H)/,fortran_to_a2 describe_file): $(H)/%: $(B)/%.f90 src/driver/bytes.f90
+$(addprefix $(H)/,fortran_to_a2 describe_file): $(H)/%: $(B)/%.f90 $(FORTBACK)/bytes.f90
 	@mkdir -p $@-files
 	$(OWN_NAMES) $< > $@-files/$*.f90
-	gfortran -std=f2018 $(FAST_FLAGS) -J $@-files -o $@ $@-files/$*.f90 src/driver/bytes.f90
+	gfortran -std=f2018 $(FAST_FLAGS) -J $@-files -o $@ $@-files/$*.f90 $(FORTBACK)/bytes.f90
 # The library as an archive for object files of their own
-$(H)/make_archive: src/driver/driver_files.f90 src/driver/object_writer.f90 src/driver/make_archive.f90
+$(H)/make_archive: src/driver/driver_files.f90 src/driver/object_writer.f90 app/make_archive.f90
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
 $(B)/members.a2: $(B)/store_library $(LIBRARY)
@@ -169,7 +169,7 @@ $(H)/libffc.a: $(H)/make_archive $(H)/fortran_to_a2 $(B)/members.a2 $(H)/library
 	rm -f $@
 	printf 'create %s\naddmod %s\naddlib %s\nsave\nend\n' $@ $@.core.o $@.parts | ar -M
 # What files need of the library: the interfaces of its modules, of which each file gets those that it uses
-$(H)/make_library_parts: $(addprefix src/driver/,driver_files.f90 driver_words.f90 library_parts.f90 make_library_parts.f90)
+$(H)/make_library_parts: $(addprefix src/driver/,driver_files.f90 driver_words.f90 library_parts.f90) app/make_library_parts.f90
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror $(FAST_FLAGS) -J $@-files -o $@ $^
 $(H)/library.parts: $(H)/make_library_parts $(H)/library.x86_64
