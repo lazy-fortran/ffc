@@ -110,12 +110,13 @@ module fortran_output
                           this_procedure, entry_results
   use directive_constructs, only: clause_of, d_parallel, d_do, d_sections, d_section, d_single, d_master, d_critical, &
                           d_atomic, d_ordered, d_workshare, d_loop, d_scope, d_barrier, k_threads, k_if, k_ordered, &
-                          k_nowait, k_filter, k_depend, k_linear, d_error, d_task, d_taskloop, d_target, d_teams, d_distribute, &
-                                                  k_final, k_limit, k_detach
+                          k_nowait, k_filter, k_depend, k_linear, k_grain, k_tasks, k_at, k_severity, k_message, &
+                          d_error, d_task, d_taskloop, d_target, d_teams, d_distribute, k_final, k_limit, k_detach
   use directive_meaning, only: f_copyin, f_copyprivate, f_first, f_last, f_reduction, f_linear
   use directive_output, only: open_threads, open_own, open_alias, call_threads, write_region_closure, loop_nest, find_loop, &
                           open_shares, close_shares, set_loop_variables, set_last_variables, write_first_of_all, is_within, &
-                          n_set_team, n_is_first_team, n_enter_task, n_leave_task, begin_teams, last_part, &
+                          n_set_team, n_is_first_team, n_enter_task, n_leave_task, n_report_error, n_share_task, &
+                          begin_teams, last_part, &
                           has_both, write_iteration_of, begin_shares, schedule_kind, linear_limit, &
                           is_loop_variable, n_barrier, n_end_loop, &
                           n_begin_iteration, n_end_iteration, n_begin_ordered, n_end_ordered, n_post, n_wait_for, &
@@ -3783,6 +3784,7 @@ contains
     type(statement_record) :: around
     integer :: c
     if (node(n)%type == d_barrier) call call_threads(n_barrier)
+    if (node(n)%type == d_error) call write_error_directive(n)
     if (node(n)%type >= d_barrier) return
     call open_statement(around)
     if (node(n)%type == d_parallel) then
@@ -3809,8 +3811,10 @@ contains
         call write_shared_loop(n)
       case (d_sections)
         call write_sections(n)
-      case (d_task, d_taskloop, d_target)
+      case (d_task, d_target)
         call write_task(n)
+      case (d_taskloop)
+        call write_task_loop(n)
       case (d_teams)
         call write_teams(n)
       case (d_distribute)
@@ -3877,6 +3881,17 @@ contains
       call add_plain(o_store, t_i64)
     end if
     call open_privates(n)
+    call begin_task(n, before)
+    call write_body(n)
+    call load_local(before, t_i64)
+    call add(o_call, t_none, n_leave_task, 1_int64)
+    call close_privates(n, -1_int64)
+  end subroutine write_task
+
+  subroutine begin_task(n, before)
+    integer, intent(in) :: n
+    integer(int64), intent(out) :: before
+    integer :: c
     call open_address(before)
     c = clause_of(n, k_limit)
     if (c > 0) call write_as(node(c)%child, t_i64)
@@ -3888,11 +3903,120 @@ contains
     if (c == 0) call add(o_constant, t_i32, 0, 0_int64)
     call add(o_call, t_i64, n_enter_task, 3_int64)
     call add_plain(o_store, t_i64)
-    call write_body(n)
+  end subroutine begin_task
+
+  ! taskloop: one task, or as many as grainsize or num_tasks say. Each has variables and first values of its own
+  recursive subroutine write_task_loop(n)
+    integer, intent(in) :: n
+    integer :: chain(10), links, loop, c, i
+    type(loop_nest) :: nest
+    integer(int64) :: task, count, before, way
+    c = clause_of(n, k_tasks)
+    if (c == 0) c = clause_of(n, k_grain)
+    loop = 0
+    if (c > 0) call find_loop(n, chain, links, loop)
+    if (loop == 0) then
+      call write_task(n)
+      return
+    end if
+    call reserve_local(8_int64, 8, task)
+    call set_local(task, t_i64, 0_int64)
+    call open_address(count)
+    call write_as(node(c)%child, t_i64)
+    call add_plain(o_store, t_i64)
+    call open_block(o_loop)
+    call open_privates(n)
+    do i = 1, links
+      call open_privates_of_part(chain(i))
+    end do
+    call begin_shares(n, loop, nest)
+    call find_linear_steps(n, nest)
+    call begin_task(n, before)
+    call reserve_local(8_int64, 8, nest%share_first)
+    call reserve_local(8_int64, 8, nest%share_last)
+    call add(o_local, t_none, 0, nest%share_last)
+    call add(o_local, t_none, 0, nest%share_first)
+    call add(o_constant, t_i32, 0, int(node(c)%rank, int64))
+    way = 0
+    if (node(c)%type == k_grain) way = 1
+    call add(o_constant, t_i32, 0, way)
+    call load_local(count, t_i64)
+    call load_local(nest%total, t_i64)
+    call load_local(task, t_i64)
+    call add(o_call, t_none, n_share_task, 7_int64)
+    call open_address(nest%at)
+    call load_local(nest%share_first, t_i64)
+    call add_plain(o_store, t_i64)
+    call open_address(nest%is_last)
+    call add(o_constant, t_i32, 0, 0_int64)
+    call add_plain(o_store, t_i32)
+    call open_block(o_block)
+    call load_local(nest%at, t_i64)
+    call load_local(nest%share_last, t_i64)
+    call add_plain(o_greater, t_i64)
+    call branch(depth, .true.)
+    call open_block(o_loop)
+    call set_loop_variables(nest)
+    call set_linear_variables(n, nest)
+    call write_loop_body(node(nest%loop(nest%count))%child, depth - 1)
+    call change_local(nest%at, t_i64, o_add, 1_int64)
+    call load_local(nest%at, t_i64)
+    call load_local(nest%share_last, t_i64)
+    call add_plain(o_less_equal, t_i64)
+    call branch(depth, .true.)
+    call close_block()
+    call load_local(nest%at, t_i64)
+    call load_local(nest%total, t_i64)
+    call add_plain(o_less, t_i64)
+    call branch(depth, .true.)
+    call set_local(nest%is_last, t_i32, 1_int64)
+    call close_block()
+    call load_local(nest%is_last, t_i32)
+    call open_block(o_if)
+    call set_last_variables(nest)
+    call set_linear_variables(n, nest)
+    call close_block()
     call load_local(before, t_i64)
     call add(o_call, t_none, n_leave_task, 1_int64)
-    call close_privates(n, -1_int64)
-  end subroutine write_task
+    do i = links, 1, -1
+      call close_privates(chain(i), nest%is_last)
+    end do
+    call close_privates(n, nest%is_last)
+    call change_local(task, t_i64, o_add, 1_int64)
+    call load_local(nest%share_last, t_i64)
+    call add_number(o_add, t_i64, 1_int64)
+    call load_local(nest%total, t_i64)
+    call add_plain(o_less, t_i64)
+    call branch(depth, .true.)
+    call close_block()
+  end subroutine write_task_loop
+
+  recursive subroutine write_error_directive(n)      ! at (compilation) has said everything
+    integer, intent(in) :: n
+    integer :: c, fatal, word
+    type(statement_record) :: around
+    c = clause_of(n, k_at)
+    if (c == 0) return
+    call enter_text(spelling, 'execution', word)
+    if (token(node(c)%rank)%value /= word) return
+    fatal = 1
+    c = clause_of(n, k_severity)
+    if (c > 0) then
+      call enter_text(spelling, 'warning', word)
+      if (token(node(c)%rank)%value == word) fatal = 0
+    end if
+    call open_statement(around)
+    c = clause_of(n, k_message)
+    if (c > 0) then
+      call write_text(node(c)%child)
+    else
+      call add(o_constant, t_i64, 0, 0_int64)        ! an empty text
+      call add(o_constant, t_i32, 0, 0_int64)
+    end if
+    call add(o_constant, t_i32, 0, int(fatal, int64))
+    call add(o_call, t_none, n_report_error, 3_int64)
+    call close_statement(around)
+  end subroutine write_error_directive
 
   recursive subroutine write_teams(n)                ! one after the other
     integer, intent(in) :: n

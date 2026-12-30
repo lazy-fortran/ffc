@@ -332,6 +332,8 @@ contains
       case ('-fopenmp')
         options%has_openmp = .true.                  ! directives become threads
         call append(for_linker, a)                   ! for C
+      case ('-fno-openmp')
+        options%has_openmp = .false.
       case ('-fdefault-integer-8')
         call add_kinds('integers(8)')
       case ('-fdefault-real-8')

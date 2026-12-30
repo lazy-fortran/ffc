@@ -36,13 +36,13 @@ module directive_output
             write_iteration_of, begin_shares, schedule_kind, linear_limit, is_loop_variable
   public :: n_barrier, n_begin_loop, n_end_loop, n_begin_iteration, n_end_iteration, n_begin_ordered, n_end_ordered, n_post, &
             n_wait_for, n_begin_single, n_offer, n_offered, n_begin_critical, n_end_critical, n_begin_exclusive, &
-            n_end_exclusive, n_run_team, n_thread_number, n_set_team, n_is_first_team, n_enter_task, n_leave_task, begin_teams, &
-                                    last_part
+            n_end_exclusive, n_run_team, n_thread_number, n_set_team, n_is_first_team, n_enter_task, n_leave_task, &
+            n_report_error, n_share_task, begin_teams, last_part
 
   integer :: n_barrier, n_begin_loop, n_next_part, n_end_loop, n_begin_iteration, n_end_iteration, n_begin_ordered, &
              n_end_ordered, n_post, n_wait_for, n_begin_single, n_offer, n_offered, n_begin_critical, n_end_critical, &
              n_begin_exclusive, n_end_exclusive, n_run_team, n_thread_number, n_begin_distribute, n_set_team, n_is_first_team, &
-                                     n_enter_task, n_leave_task
+                                     n_enter_task, n_leave_task, n_report_error, n_share_task
   integer :: w_static, w_dynamic, w_guided, w_auto, w_runtime
 
   ! Loops whose iterations are divided. The number of an iteration counts through all of them, the innermost one first
@@ -87,6 +87,8 @@ contains
     call enter_text(spelling, 'fortrt_threads.is_first_team', n_is_first_team)
     call enter_text(spelling, 'fortrt_threads.enter_task', n_enter_task)
     call enter_text(spelling, 'fortrt_threads.leave_task', n_leave_task)
+    call enter_text(spelling, 'fortrt_threads.report_error', n_report_error)
+    call enter_text(spelling, 'fortrt_threads.share_task', n_share_task)
     call enter_text(spelling, 'static', w_static)
     call enter_text(spelling, 'dynamic', w_dynamic)
     call enter_text(spelling, 'guided', w_guided)

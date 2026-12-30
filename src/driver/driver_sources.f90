@@ -106,6 +106,10 @@ contains
         call append(command, '-I'//options%includes(i)%s)
       end do
     end if
+    if (options%has_openmp) then                     ! #include "omp_lib.h"
+      call write_file(options%work//'/omp_lib.h', "      include 'omp_lib.h'"//new_line('a'))
+      call append(command, '-I'//options%work)
+    end if
     call append(command, name)
     call append(command, '-o')
     call append(command, options%work//'/cpp')
@@ -262,7 +266,9 @@ contains
     if (is_fixed) then
       if (len(line) < 3) return
       if (index('!cC*', line(1:1)) == 0 .or. line(2:2) /= '$') return
-      if (verify(line(3:min(5, len(line))), ' 0123456789'//achar(9)) > 0) return
+      i = index(line(3:min(5, len(line))), achar(9))                 ! a tab ends the label
+      if (i == 0) i = 3
+      if (verify(line(3:min(2 + i, len(line))), ' 0123456789'//achar(9)) > 0) return
       if (len(line) > 5 .and. index(line, achar(9)) == 0) then
         if (line(6:6) /= ' ' .and. line(6:6) /= '0' .and. line(3:5) /= ' ') return             ! a label on a continuation line
       end if
@@ -276,6 +282,7 @@ contains
       end if
       if (.not. is_continued .and. index(' &'//achar(9), line(i + 2:i + 2)) == 0) return
       line(i:i + 1) = '  '
+      if (index(' &'//achar(9), line(i + 2:i + 2)) == 0) line(i + 1:i + 1) = '&'       ! !$2 goes on in the middle of 42
       comment = index(line, '!')
       if (comment == 0) comment = len(line) + 1
       is_continued = line(len_trim(line):) == '&' .or. line(max(len_trim(line(:comment - 1)), 1):comment - 1) == '&'

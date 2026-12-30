@@ -161,7 +161,8 @@ contains
   end function make_folder
 
   subroutine remove_folder() bind(c)                 ! usually it has only these files
-    character(len=12), parameter :: usual(6) = [character(len=12) :: 'source', 'facts', 'message', 'checked_file', 'checked', 'cpp']
+    character(len=12), parameter :: usual(7) = [character(len=12) :: 'omp_lib.h', 'source', &
+      'facts', 'message', 'checked_file', 'checked', 'cpp']
     character(len=:), allocatable :: folder
     type(text), allocatable :: words(:)
     integer(c_int) :: ignored
