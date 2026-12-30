@@ -3560,7 +3560,7 @@ contains
     call add_plain(o_store, t_u64)
     if (mask < 0 .and. is_flat(n)) call join_dimensions(nest)
     call open_loops(nest)
-    if (types(node(n)%type)%is_class .and. types(node(n)%type)%base == b_derived) then     ! the box knows the bytes of an element
+    if (types(node(n)%type)%is_class .or. types(node(n)%type)%base == b_any) then          ! the box knows the bytes of an element
       call load_local(cursor, t_u64)
       call write_reference(n)
       call load_local(box + d_length, t_u64)
