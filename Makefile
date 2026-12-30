@@ -222,7 +222,7 @@ $(B)/f1-tests/%.passed: $(B)/f1-tests/%.program test/f1/%.expected test/f1/%.inp
 	$(SEED)/starter $< < test/f1/$*.input | cmp - test/f1/$*.expected
 	@touch $@
 
-test: test-f1 test-random test-compilers test-ir test-c test-fortran test-programs test-command
+test: test-f1 test-random test-compilers test-ir test-c test-fortran test-rejected test-programs test-command
 # Random programs with F1 and with gfortran, which have to print the same. The first number is shown
 $(B)/random_programs: $(FORTSEED)/tests/tools.f90 test/random/random_programs.f90
 	@mkdir -p $@-files
@@ -238,6 +238,14 @@ test-c: all
 	python3 test/c.py $(B) $(SEED) $(FORTRT)
 test-fortran: all $(B)/random_programs
 	python3 test/fortran.py $(B) $(FORTSEED) $(FORTRT)
+# Programs that ffc cannot translate end with status 1 and the message in .expected
+test-rejected: $(B)/host-fortran_to_a2 $(B)/library.x86_64
+	@mkdir -p $(B)/rejected
+	@for file in test/rejected/*.f90; do name=$$(basename $$file .f90); \
+	  cat $$file $(B)/library.x86_64 | $(B)/host-fortran_to_a2 > /dev/null 2> $(B)/rejected/$$name; status=$$?; \
+	  test $$status = 1 && grep -qF "$$(cat test/rejected/$$name.expected)" $(B)/rejected/$$name || \
+	    { echo "$$name: status $$status"; cat $(B)/rejected/$$name; exit 1; }; done
+	@echo "rejected programs get their message"
 test-fortran-core: all $(B)/test-fortran
 	@parts=; for part in 1 2 3 4 5 6 7 8; do mkdir -p $(B)/test-work/fortran/$$part; \
 	  $(B)/test-fortran $(B) $(FORTSEED) $(FORTRT) $(CURDIR)/src $$part 8 $(FILTER) & parts="$$parts $$!"; done; \
@@ -253,4 +261,4 @@ test-command: command $(H)/fortcheck
 test-programs: all
 	python3 test/programs.py $(B) $(SEED) $(FORTFRONT)/../test/programs
 
-.PHONY: all command test test-f1 test-random test-compilers test-ir test-c test-fortran test-programs test-command
+.PHONY: all command test test-f1 test-random test-compilers test-ir test-c test-fortran test-rejected test-programs test-command
