@@ -175,6 +175,14 @@ contains
     call run('older standards: other output than with gfortran', 'cd '//trim(work)//' && S='//trim(sources)// &
              '/older_standard.f90 && for o in f2008 f2018; do gfortran -w -std=$o -o older $S && ./older > older.expected && '// &
              trim(ffc)//' -w -std=$o -o older $S && ./older > older.output && diff older.expected older.output || exit 1; done')
+    call run('older standards: names of later procedures', 'cd '//trim(work)//' && S='//trim(sources)//'/older_names.f90 && '// &
+             'gfortran -w -std=f95 -o older $S && { ./older 2> stop; echo $?; cat stop; } > older.expected && '// &
+             trim(ffc)//' -w -std=f95 -o older $S && { ./older 2> stop; echo $?; cat stop; } > older.output; '// &
+             'diff older.expected older.output && ! '//trim(ffc)//' -w -std=f2008 -c $S 2> /dev/null')
+    call run('constants without type', 'cd '//trim(work)//' && S='//trim(sources)//'/loose_constants.f90 && '// &
+             'gfortran -w -fallow-invalid-boz -o loose $S && ./loose > loose.expected && '//trim(ffc)// &
+             ' -w -fallow-invalid-boz -o loose $S && ./loose > loose.output && diff loose.expected loose.output && ! '// &
+             trim(ffc)//' -w -c $S 2> /dev/null')
   end subroutine check_older_standards
 
   subroutine check_fused()                           ! x*y + z with operands from memory

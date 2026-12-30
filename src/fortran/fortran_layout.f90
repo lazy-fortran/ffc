@@ -9,7 +9,7 @@ module fortran_layout
   use expression_types, only: is_pattern
   use references, only: find_component, n_assignment
   use array_sizes, only: find_bounds_of
-  use fortran_tokens, only: spelling, token, source_text, statement_of
+  use fortran_tokens, only: spelling, token, source_text, statement_of, skip_continuation
   use messages, only: makes_objects, rule_elsewhere
   use messages, only: reject, is_linked, has_old_formats, has_escapes, has_rule, rule_unset, &
                       unset_integer, unset_real, unset_logical, &
@@ -2157,12 +2157,18 @@ contains
     integer, intent(out) :: name
     integer(int64), intent(out) :: length
     integer :: i, k, last, count, byte
+    character(len=1) :: quote                        ! of the text at i, blank: none
     call new_name(name)
     call open_image()
     count = 0
+    quote = ' '
     i = token(t)%place
     last = i + token(t)%length - 1
     do while (i <= last)
+      if (quote == ' ' .and. source_text%c(i) == '&') then
+        call skip_continuation(source_text, i)
+        cycle
+      end if
       if (source_text%c(i) == '&') then              ! perhaps the end of the line
         k = i + 1
         do while (source_text%c(k) == ' ' .or. source_text%c(k) == achar(13))
@@ -2175,6 +2181,11 @@ contains
           i = k
           if (source_text%c(i) == '&') i = i + 1
         end if
+      end if
+      if (quote == ' ') then
+        if (source_text%c(i) == '''' .or. source_text%c(i) == '"') quote = source_text%c(i)
+      else if (source_text%c(i) == quote) then
+        quote = ' '
       end if
       byte = ichar(source_text%c(i))
       if (has_escapes .and. byte == 92) call read_escape(i, byte)

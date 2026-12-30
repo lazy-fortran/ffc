@@ -1770,7 +1770,7 @@ contains
     end if
     is_text = .false.
     if (value > 0) is_text = types(node(value)%type)%base == b_character
-    if (is_extended .and. (value > 0 .or. is_error)) then      ! STOP 3, ERROR STOP text as gfortran writes them
+    if ((is_extended .or. is_linked) .and. (value > 0 .or. is_error)) then      ! STOP 3, ERROR STOP text as gfortran writes them
       if (value > 0 .and. .not. is_text) then        ! the last argument first
         call write_quiet(quiet)
         call add(o_constant, t_i32, 0, int(usual, int64))

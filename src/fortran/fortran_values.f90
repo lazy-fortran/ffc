@@ -86,6 +86,7 @@ module fortran_values
   public :: object_address, write_new_object, start_object, has_vector, is_behind_vector
   public :: write_symbol_length, write_first_copy, writes_first_values, find_regions, set_link, has_region, write_frame_place
   public :: find_modes, open_modes, close_modes, open_kept, keeps_order
+  public :: write_table_place
   public :: may_be_missing, may_be_empty, write_own_box, n_lock, n_unlock, alternate_place
   public :: n_rank_or_star
   public :: ends_later, mark_shared_variables
@@ -239,7 +240,7 @@ module fortran_values
   integer :: requests
 
   ! The names for one type each, in front of that for all types
-  integer, parameter :: old_count = 92
+  integer, parameter :: old_count = 102
   integer :: old_name(old_count), generic_name(old_count), last_name, last_generic
 
 contains
@@ -6483,7 +6484,8 @@ contains
     call enter_pairs('dbesj0 bessel_j0,besj1 bessel_j1,dbesj1 bessel_j1,besy0 bessel_y0,dbesy0 bessel_y0,', count)
     call enter_pairs('besy1 bessel_y1,dbesy1 bessel_y1,besjn bessel_jn,dbesjn bessel_jn,besyn bessel_yn,', count)
     call enter_pairs('dbesyn bessel_yn,zabs abs,zexp exp,zlog log,zsqrt sqrt,zsin sin,zcos cos,lshift shiftl,', count)
-    call enter_pairs('rshift shifta,lgamma log_gamma,', count)
+    call enter_pairs('rshift shifta,lgamma log_gamma,dacosd acosd,dasind asind,datand atand,datan2d atan2d,', count)
+    call enter_pairs('dcosd cosd,dsind sind,dtand tand,dcotan cotan,dcotand cotand,lnblnk len_trim,', count)
   end subroutine enter_old_names
 
   subroutine enter_pairs(text, count)                ! an old name, a blank, the new name, a comma
