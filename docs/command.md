@@ -101,7 +101,7 @@ With fpm in place of fo: `fpm build --profile release && fpm run --profile relea
 - `-fcheck=all` and its parts `bounds`, `do`, `pointer` and `recursion` stop the program at a mistake with the messages of gfortran:
   indices, sections, parts of texts, shapes and lengths that do not fit, loops with step 0 or a changed variable, arguments without
   memory and recursion that is not declared. `mem`, `bits` and `array-temps` have no effect.
-- Runs on Linux x86-64 and macOS ARM64. On macOS `-shared` and `-O3` without order of sums are not tested yet.
+- Runs on Linux x86-64 and macOS ARM64.
 - `real(10)` has its 80 bits on every processor, also where gfortran has no such kind. On ARM64 no C type is the same.
 
 `fo test command` builds a program from Fortran and C in three ways, and compares its output with that of gfortran.
