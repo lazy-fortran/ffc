@@ -37,10 +37,10 @@ program same_details
   end do
   print *, a/zero, one/zero, b/none, a/one
   print *, is_contiguous(v(two:1:four)), is_contiguous(v(two:1)), is_contiguous(m(four:2, :)), is_contiguous(v(::two))
-  p => x
-  print *, associated(p, x), associated(p, y)
+  p => x                                             ! x and y have size 0 and may or may not stand at the same place
+  print *, associated(p, x)
   p => y
-  print *, associated(p, x), associated(p, y)
+  print *, associated(p, y)
   nullify (p)
   print *, associated(p, y)
   u => list
