@@ -311,6 +311,8 @@ contains
       case ('-mfma', '-mno-fma')
         options%has_fma = a == '-mfma'
         if (options%has_fma) options%has_avx2 = .true.
+      case ('-fno-associative-math')
+        options%keeps_sums = .true.
       case ('-ffp-contract=off')
         keeps_products = .true.
       case ('-ffp-contract=fast', '-ffp-contract=on')

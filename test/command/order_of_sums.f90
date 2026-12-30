@@ -1,0 +1,15 @@
+! 1e16 + 1 is 1e16, so the ones between 1e16 and -1e16 are lost. From the first element to the last, 15 remain. Four sums at once
+! keep more of them
+program order_of_sums
+  implicit none
+  integer, parameter :: dp = kind(1d0)
+  real(dp), allocatable :: x(:), y(:, :)
+  integer :: n
+  n = 32 + command_argument_count()
+  allocate (x(n), y(n, 1))
+  x = 1
+  x(1::8) = 1e16_dp
+  x(5::8) = -1e16_dp
+  y(:, 1) = x
+  print '(4(1x, i0))', nint(sum(x)), nint(dot_product(x, 0*x + 1)), nint(sum(y)), nint(matmul(0*x + 1, y))
+end program order_of_sums

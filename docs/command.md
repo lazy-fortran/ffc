@@ -44,6 +44,9 @@ Libraries whose `.mod` files come from another compiler need a second set compil
 `x86-64-v4` gives the code for v3. With FMA, `x*y + z` is rounded once, as with gfortran. `-ffp-contract=off` rounds twice. C files that
 `ffc` translates itself get the code of the base.
 
+The standard leaves the order open in which `sum`, `dot_product`, `matmul` and `norm2` add. `ffc` adds several elements at once, so the last
+digits can differ from those of a loop. `-fno-associative-math` adds from the first element to the last. A loop always keeps its order.
+
 ## Errors
 
 fortcheck shows all mistakes of a file that ffc rejects, each with its line. Without fortcheck only the first one is shown.

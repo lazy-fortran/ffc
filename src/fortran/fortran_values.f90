@@ -56,6 +56,7 @@ module fortran_values
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
+                o_any_order, &
                 o_variable, o_shared
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        change_local, &
@@ -7753,6 +7754,11 @@ contains
     call reserve_local(32_int64, 8, y)
     call reserve_local(32_int64, 8, product)
     outer = index_place
+    if (node(a)%rank == 2 .and. .not. is_complex .and. .not. is_logical .and. type_bytes(type) <= 8) then
+      call write_columns(a, b, type, index, extent, cursor, x, y)
+      index_place = outer
+      return
+    end if
     call open_loop(index + 16, extent + 16)
     call open_loop(index, extent)
     call set_local(acc, type, 0_int64)
@@ -7776,6 +7782,48 @@ contains
     call close_loop(index + 16)
     index_place = outer
   end subroutine write_matmul
+
+  ! Each column of the result is a sum of columns of a, times the numbers in the column of b: all loops go along the memory
+  recursive subroutine write_columns(a, b, type, index, extent, column, x, y)
+    integer, intent(in) :: a, b, type
+    integer(int64), intent(in) :: index, extent, column, x, y
+    call open_loop(index + 16, extent + 16)
+    call open_loop(index, extent)
+    call write_place_in(column, index, type)
+    call add(o_constant, type, 0, 0_int64)
+    call add_plain(o_store, type)
+    call close_loop(index)
+    call open_loop(index + 8, extent + 8)
+    index_place = index + 8
+    call store_as(b, type, y)
+    call open_loop(index, extent)
+    index_place = index
+    call store_as(a, type, x)
+    call write_place_in(column, index, type)
+    call write_place_in(column, index, type)
+    call add_plain(o_load, type)
+    call load_local(x, type)
+    call load_local(y, type)
+    call add_plain(o_multiply, type)
+    call add_plain(o_add, type)
+    call add_plain(o_store, type)
+    call close_loop(index)
+    call close_loop(index + 8)
+    call add(o_local, t_none, 0, column)
+    call write_place_in(column, extent, type)
+    call add_plain(o_store, t_u64)
+    call close_loop(index + 16)
+  end subroutine write_columns
+
+  subroutine write_place_in(column, count, type)     ! its address + count elements
+    integer(int64), intent(in) :: column, count
+    integer, intent(in) :: type
+    call load_local(column, t_u64)
+    call load_local(count, t_i64)
+    call add(o_constant, t_i64, 0, int(type_bytes(type), int64))
+    call add_plain(o_multiply, t_i64)
+    call add_plain(o_add, t_u64)
+  end subroutine write_place_in
 
   recursive subroutine store_as(n, type, place)
     integer, intent(in) :: n, type
@@ -7805,7 +7853,7 @@ contains
     if (is_logical) call add_plain(o_and, type)
     if (is_logical) call add_plain(o_or, type)
     if (.not. is_logical) call add_plain(o_multiply, type)
-    if (.not. is_logical) call add_plain(o_add, type)
+    if (.not. is_logical) call add_to_sum(type)
     call add_plain(o_store, type)
   end subroutine add_product
 
@@ -7815,9 +7863,15 @@ contains
     call add(o_local, t_none, 0, to)
     call load_local(to, type)
     call load_local(from, type)
-    call add_plain(o_add, type)
+    call add_to_sum(type)
     call add_plain(o_store, type)
   end subroutine add_to_local
+
+  subroutine add_to_sum(type)                        ! the standard leaves the order of the elements open
+    integer, intent(in) :: type
+    if (type == t_f32 .or. type == t_f64) call add_plain(o_any_order, t_none)
+    call add_plain(o_add, type)
+  end subroutine add_to_sum
 
   ! ------ transfer: the bytes of a value as another type
 
@@ -8576,7 +8630,8 @@ contains
       call add(o_local, t_none, 0, s%acc)
       call load_local(s%acc, s%type)
       call write_as(s%array, s%type)
-      call add_plain(operation, s%type)
+      if (operation == o_add) call add_to_sum(s%type)
+      if (operation /= o_add) call add_plain(operation, s%type)
       call add_plain(o_store, s%type)
     end select
   end subroutine add_element
