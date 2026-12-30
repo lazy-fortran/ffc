@@ -6,7 +6,7 @@ module fortran_variables
   use run_time_checks, only: is_checked_for
   use fortran_values, only: check_argument_length, n_fill
   use tree, only: node, e_name
-  use symbols, only: symbol, types, scope, entry, s_variable, intent_out, a_assumed, a_explicit, a_assumed_size
+  use symbols, only: symbol, types, scope, entry, s_program, s_variable, intent_out, a_assumed, a_explicit, a_assumed_size
   use array_sizes, only: part
   use rule_numbers, only: r_execution_part, r_entry_stmt, r_implicit_part, r_specification_part
   use ir, only: t_none, t_i32, t_i64, t_u64, o_constant, o_local, o_parameter, o_load, o_store, o_add, o_subtract, &
@@ -15,7 +15,8 @@ module fortran_variables
                        open_counted_loop, close_counted_loop
   use c_calls, only: given
   use fortran_layout, only: find_unset
-  use fortran_layout, only: has_allocatable, has_final, takes_addresses, bytes_of, variable_bytes, passing_of, &
+  use fortran_layout, only: is_value_type, is_wide, ir_type, &
+                          has_allocatable, has_final, takes_addresses, bytes_of, variable_bytes, passing_of, &
                           needs_free, has_start, has_given_start, &
                           storage, group, group_limit, box_bytes, dimension_place, is_text, &
                           closure_bytes, d_address, d_length, object, h_none, h_local, h_parameter, h_indirect, &
@@ -464,10 +465,30 @@ contains
     else
       bytes = variable_bytes(s)
       call reserve_local(bytes, 8, object(s)%place)
+      if (is_of_program(s)) call set_to_zero(s, bytes)               ! many programs expect it, as in the data
     end if
     if (has_start(symbol(s)%type)) call renew_components(s)
     if (fills_integers .or. unset_real > 0 .or. unset_logical > 0 .or. unset_text >= 0) call fill_variable(s)
   end subroutine open_variable
+
+  subroutine set_to_zero(s, bytes)
+    integer, intent(in) :: s
+    integer(int64), intent(in) :: bytes
+    if (symbol(s)%rank == 0 .and. is_value_type(symbol(s)%type) .and. .not. is_wide(symbol(s)%type)) then
+      call set_local(object(s)%place, ir_type(symbol(s)%type), 0_int64)        ! keeps it in a register
+    else
+      call clear(object(s)%place, bytes)
+    end if
+  end subroutine set_to_zero
+
+  function is_of_program(s) result(answer)
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: owner
+    answer = .false.
+    owner = scope(symbol(s)%scope)%owner
+    if (owner > 0) answer = symbol(owner)%kind == s_program
+  end function is_of_program
 
   subroutine fill_variable(s)                        ! with the value that the options give for one without a value
     integer, intent(in) :: s
