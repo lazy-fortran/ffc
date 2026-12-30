@@ -17,8 +17,7 @@ program test_ir
   character(len=:), allocatable :: names, name
   integer :: seed, code, data, checks, tables
   call begin('ir')
-  call build_host('ir_to_a2')
-  call build_host('ir_to_module')
+  call build_hosts('ir_to_a2 ir_to_module')
   call choose_seed()
   call write_operations()
   call check_values('operations')

@@ -15,8 +15,7 @@ program test_fortran
   call begin('fortran')
   shared = 'build/compiler/tests/fortran/0'
   if (part == 0) then
-    call build_host('fortran_to_a2')
-    call build_host('store_library')
+    call build_hosts('fortran_to_a2 store_library')
     call random_number(chance)
     first = int(chance*1e6)
     call save_text(work//'/first', number_text(first))

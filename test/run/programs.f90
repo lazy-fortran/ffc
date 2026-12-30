@@ -22,7 +22,7 @@ program test_programs
   integer :: number, place, verdicts
   call begin('programs')
   if (part == 0) then
-    call build_host('fortran_to_a2')
+    call build_hosts('fortran_to_a2')
     call step('list of the collection', 'ls $fortfront/test/programs/*.txt > $work/names; mkdir -p build/gfortran')
     call begin_parts()
     call show_verdicts()
