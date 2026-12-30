@@ -84,7 +84,29 @@ program old_structures
   point.x = 4
   print *, point.near.line.from, sizeof(line)
   call use_types()
+  call dotted()
 contains
+  subroutine dotted()                                ! members with the names of operators
+    structure /inner/
+      integer(4) b
+      logical(4) l
+    end structure
+    structure /outer/
+      record /inner/ and
+      record /inner/ eq
+      integer(4) or
+    end structure
+    record /outer/ o
+    integer(4) :: b
+    logical(4) :: l
+    b = 1
+    l = .false.
+    o%and%b = 4
+    o%and%l = .true.
+    o%eq%b = 5
+    o%eq%l = .false.
+    print *, o .and. b, o .eq. b, o .and. l .and. l, o .eq. l .or. .true.
+  end subroutine dotted
   subroutine use_types()                             ! the library for exp has a type of this name
     structure /pair/
       real first

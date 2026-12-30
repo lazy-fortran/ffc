@@ -195,6 +195,9 @@ contains
     call run('Hollerith constants: other output than with gfortran', 'cd '//trim(work)//' && S='//trim(sources)// &
              '/hollerith_texts.f90 && gfortran -w -o texts $S && ./texts > texts.expected && '//trim(ffc)// &
              ' -w -o texts $S && ./texts > texts.output && diff texts.expected texts.output')
+    call run('output without memory', 'cd '//trim(work)//' && S='//trim(sources)//'/memory_limit.f90 && '// &
+             'gfortran -w -o limit $S && ./limit > limit.expected && '//trim(ffc)//' -w -o limit $S && '// &
+             './limit > limit.output && diff limit.expected limit.output')
     ! It checks itself: gfortran 16 does not give the changed copies back
     call run('sections with elements of several objects', 'cd '//trim(work)//' && '//trim(ffc)//' -w -o parts '//trim(sources)// &
              '/parts_of_objects.f90 && test "$(./parts)" = right')

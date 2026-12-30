@@ -28,7 +28,7 @@ module fortran_values
                   e_section, e_named, e_structure, e_images, e_alternate, e_passed_value, new_node
   use expressions, only: op_power, op_multiply, op_divide, op_add, op_subtract, op_equal, op_less, op_less_equal, &
                          op_greater, op_greater_equal, op_and, op_or, op_equivalent, op_not_equal
-  use symbols, only: l_assumed, &
+  use symbols, only: l_assumed, get_type, &
                      is_unsigned, symbol, types, scope, entry, unit_scope, b_integer, b_logical, b_character, b_real, b_complex, &
                      b_derived, b_any, b_nothing, b_procedure, s_constant, s_variable, s_component, s_generic, &
                      s_binding, s_module, s_intrinsic, s_function, s_unknown, a_assumed_size, a_explicit, a_deferred, a_assumed, &
@@ -2741,7 +2741,9 @@ contains
     integer, intent(in) :: n
     integer :: name, rank, a
     if (.not. types(node(n)%type)%is_class) then
-      call request_type(r_table, node(n)%type, name)
+      a = node(n)%type
+      if (is_hollerith(n)) call get_type(b_logical, 16, 0, 0, a)     ! 3habc is no text for select type, and has no other type
+      call request_type(r_table, a, name)
       call add(o_address, t_none, name, 0_int64)
       return
     end if

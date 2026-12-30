@@ -73,6 +73,12 @@ drop 8
 set t1 100000000
 add t0 t1
 stack_from t0
+set t0 1000                             ! the C library has memory for output from now on, also when a program uses up the rest
+push t0
+call allocate_memory
+push t0                                 ! in front of the number of bytes
+call free_memory
+drop 10
 call start
 set t0 0
 push t0

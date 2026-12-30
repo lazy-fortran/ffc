@@ -15,4 +15,16 @@ program hollerith_texts
   print *, line
   write (line, r(2)) 5
   print *, line
+  call tell('abc')
+  call tell(3Habc)
+contains
+  subroutine tell(x)                                 ! a Hollerith constant has no type for select type
+    class(*), intent(in) :: x
+    select type (x)
+    type is (character(*))
+      print *, 'text ', x
+    class default
+      print *, 'something else'
+    end select
+  end subroutine tell
 end program hollerith_texts
