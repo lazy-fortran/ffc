@@ -57,7 +57,7 @@ endef
 ifeq ($(wildcard $(FORTBACK)/ir.f90),)
 build/fortback-$(FORTBACK_COMMIT)/fpm.toml:
 	$(call fetch,fortback,$(FORTBACK_COMMIT))
-$(IR) $(FORTBACK)/../app/ir_to_a2.f90 $(FORTBACK)/../app/object_file.f90: | build/fortback-$(FORTBACK_COMMIT)/fpm.toml
+$(IR) $(FORTBACK)/bytes.f90 $(FORTBACK)/../app/ir_to_a2.f90 $(FORTBACK)/../app/object_file.f90: | build/fortback-$(FORTBACK_COMMIT)/fpm.toml
 endif
 
 # From the seed
