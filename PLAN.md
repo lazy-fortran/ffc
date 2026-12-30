@@ -66,6 +66,25 @@ Done when all tests of step 1 agree on both paths.
 - [ ] C parser and directives generated from the draft of the standard. The hand-written parser goes if output is equal for binutils, GCC, musl and BusyBox, and time is not longer:
       at present 124,000 lines with headers in 44 ms.
 
+### Generics and inferred types
+
+All of them end in FortFront: the program table contains only types that are known and versions that are complete. So fortback, the facts and the
+[versions](DESIGN.md#specialised-versions) need no change for a new form.
+
+| Language feature | Code | State |
+|---|---|---|
+| templates and requirements of the Fortran 2028 draft | one version for each `instantiate`, equal ones once | in use, follows each new draft |
+| [traits](https://github.com/lazy-fortran/standard/blob/main/docs/traits-proposal.md), `type(T)` | the same versions, with the methods found by `implements` | after the syntax is settled in [Traits-for-Fortran](https://github.com/difference-scheme/Traits-for-Fortran) |
+| traits, `class(ITrait)` | the rules for [polymorphism](DESIGN.md#polymorphism). `sealed` says that no further type exists | with the above |
+| `f{T}(...)` | version for the types at the call | with traits |
+| [inferred types](https://github.com/lazy-fortran/standard/blob/main/docs/lfortran-infer.md): `x := 5`, first assignment, statements without `program` | the declaration is written into the table before the types are checked | next, with the text of the standard repository as the test |
+
+- [ ] **T1 Inferred types** complete: numbers, strings, arrays, objects, results of functions, shadowing in inner scopes, the error for a second `:=`. `--infer` as in LFortran.
+      The interactive mode uses them.
+- [ ] **T2 Drafts of Fortran 2028:** each constraint of the clause on templates has an accepted and a rejected program.
+- [ ] **T3 Traits:** `implements`, `sealed`, sets of types, then `class(ITrait)`.
+- [ ] **T4 Templates in the runtime library and in fortnum**, so that one text serves all kinds. The size of the versions is measured.
+
 ### Library
 
 The [design](DESIGN.md#one-library-three-ways-in) replaces the chain of processes. Each step is merged alone and keeps all suites and the bytes of the programs.
