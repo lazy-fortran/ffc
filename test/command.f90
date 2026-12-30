@@ -20,6 +20,7 @@ program command
   call check_fixed_form()
   call check_run_time_checks()
   call check_processors()
+  call check_equal_operations()
   call check_sums()
   call check_older_standards()
   call check_functions()
@@ -163,6 +164,14 @@ contains
     call run('processors: an unknown name is taken', '! '//trim(ffc)//' -march=unknown -c -o '//trim(work)//'/none.o '// &
              trim(sources)//'/processors.f90 2> '//trim(work)//'/unknown.txt && grep -q unknown '//trim(work)//'/unknown.txt')
   end subroutine check_processors
+
+  subroutine check_equal_operations()                ! two at a time with AVX2, with the results of single ones
+    call run('equal operations', 'cd '//trim(work)//' && mkdir -p equal && cd equal && S='//trim(sources)// &
+             '/equal_operations.f90 && gfortran -O0 -ffp-contract=off -o p $S && ./p > expected && '// &
+             'for o in "" -march=x86-64-v3; do '//trim(ffc)//' -w -O2 -ffp-contract=off $o -o p $S || exit 1; '// &
+             'if test -z "$o" || grep -q "^flags.* avx2 " /proc/cpuinfo; then ./p > output && '// &
+             'diff expected output || exit 1; fi; done')
+  end subroutine check_equal_operations
 
   subroutine check_sums()                            ! from the first element to the last up to -O2 or if an option says so
     call run('sums: the order of the elements', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
