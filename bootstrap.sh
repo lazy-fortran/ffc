@@ -3,9 +3,10 @@
 # the sources of the dependencies are here.
 #   sh bootstrap.sh              builds what has changed
 #   sh bootstrap.sh hello.f90    then translates a program and runs it
+#   sh bootstrap.sh f1           builds only F1, build/compiler/f1, for the repositories whose programs it translates
 set -eu
 program=
-[ $# -eq 0 ] || program=$(realpath "$1")
+[ "${1:-f1}" = f1 ] || program=$(realpath "$1")
 cd "$(dirname "$0")"
 b=build/compiler
 mkdir -p $b
@@ -27,7 +28,7 @@ place_of() {
   fi
   echo "$folder"
 }
-fortseed=$(place_of fortseed) fortfront=$(place_of fortfront) fortrt=$(place_of fortrt) fortback=$(place_of fortback)
+fortseed=$(place_of fortseed)
 sh "$fortseed/bootstrap.sh" x86_64
 seed=$fortseed/build/x86_64
 run=$(cat "$seed/run")
@@ -70,6 +71,13 @@ library() { $run $b/store_library < "$2" > "$1"; }
 # ffc, which F1 has built, builds itself. The result does so again and writes the same
 by_itself() { by_ffc "$@"; cat "$2" "$3" | $run "$1" | cmp - "${1%.new}.a2"; }
 
+build f1 by_f0 "$fortseed/first_stage.f90" chain/f1.f90 "$seed/f0" "$seed/a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2"
+if [ "${1:-}" = f1 ]; then
+  [ -e $b/places ] || echo "export fortseed='$(realpath "$fortseed")' chain='$(realpath "$seed")'" > $b/places
+  exit 0
+fi
+
+fortfront=$(place_of fortfront) fortrt=$(place_of fortrt) fortback=$(place_of fortback)
 # Writes a file only if its content is new, since another test may be reading it
 keep() { cat > "$1.new"; if cmp -s "$1.new" "$1"; then rm "$1.new"; else mv "$1.new" "$1"; fi; }
 sed 's/fortrt_wide_numbers/wide_numbers/' "$fortrt/src/fortrt_wide_numbers.f90" | keep $b/wide_numbers.f90
@@ -81,7 +89,6 @@ own_names $(for part in $parts; do echo "$fortrt/src/$part"; done) | keep $b/lib
 own_names $(for part in $parts; do [ "$part" = fortrt_system.f90 ] && echo "$fortrt/fortos/$part" || echo "$fortrt/src/$part"; done) | keep $b/library_fortos.f90
 cat src/program_start.a2 src/fortran/library/memory.a2 src/fortran/library/system_call_x86_64.a2 src/fortran/library/float_state_x86_64.a2 | keep $b/start.a2
 
-build f1 by_f0 "$fortseed/first_stage.f90" chain/f1.f90 "$seed/f0" "$seed/a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2"
 build fortran_to_a2 by_f1 $b/fortran_to_a2.f90 $b/f1 chain/f1_runtime.a2
 build store_library by_ffc $b/store_library.f90 $b/library_source.f90 $b/fortran_to_a2 $b/start.a2
 jobs=

@@ -9,7 +9,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
+  test:                                  # each machine has four processors only, so the tests are divided
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [fortran, programs c, ir compilers, f1 rejected command]
     runs-on: ubuntu-24.04
     container: gcc:16                    # results are compared with this gfortran. Version 14 prints undefined values in some
     timeout-minutes: 20
@@ -21,15 +25,16 @@ jobs:
         with: {node-version: 24}
       - run: git config --global --add safe.directory '*'
       - run: fpm build --profile release && fpm run --profile release make_command
-      - run: fpm test
+        if: contains(matrix.tests, 'command')
+      - run: fpm test ${{ matrix.tests }}
       - name: Package ffc for CI
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && contains(matrix.tests, 'command')
         run: |
           echo "$GITHUB_SHA" > build/ffc/commit
           tar -czf ffc-linux-x86_64.tar.gz -C build/ffc \
             ffc bin fortran_to_a2 describe_file libffc.a library.parts library_fortos.x86_64 fortos_start.a2 a2 starter fortcheck commit
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && contains(matrix.tests, 'command')
         with:
           name: ffc
           path: ffc-linux-x86_64.tar.gz
