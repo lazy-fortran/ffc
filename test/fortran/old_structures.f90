@@ -83,4 +83,14 @@ program old_structures
   end do
   point.x = 4
   print *, point.near.line.from, sizeof(line)
+  call use_types()
+contains
+  subroutine use_types()                             ! the library for exp has a type of this name
+    structure /pair/
+      real first
+    end structure
+    record /pair/ a
+    a.first = 0.0
+    print *, exp(a.first)
+  end subroutine use_types
 end program old_structures

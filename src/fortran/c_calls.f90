@@ -881,6 +881,16 @@ contains
     end if
   end subroutine give_argument
 
+  subroutine load_length(out, place)                 ! of a text. The address is behind it, and an absent one has the length 0
+    type(buffer), intent(inout) :: out
+    integer(int64), intent(in) :: place
+    call with_number(out, 'load64 t0 t7', place + 8)
+    jumps = jumps + 1
+    call jump_if_missing(out)
+    call with_number(out, 'load32 t0 t7', place)
+    call end_of_jump(out)
+  end subroutine load_length
+
   subroutine give_length(out, d, place)
     type(buffer), intent(inout) :: out
     integer, intent(in) :: d
@@ -889,7 +899,7 @@ contains
     form = passing_of(d, .false.)
     if (form == f_none) return
     if (form == f_text .or. form == f_raw_text) then
-      call with_number(out, 'load32 t0 t7', place)
+      call load_length(out, place)
       call give_word(out, c_integer)
       place = place + 8
     end if
@@ -1002,7 +1012,7 @@ contains
     i = first
     do while (shape_text%c(i) /= ' ')
       if (shape_text%c(i) == 't') then
-        call with_number(out, 'load32 t0 t7', at)
+        call load_length(out, at)
         call give_word(out, c_integer)
         at = at + 8
       else if (shape_text%c(i) == 'v') then

@@ -27,7 +27,7 @@ IR := $(addprefix $(FORTBACK)/,ir.f90 ir_text.f90 processor.f90 real_arithmetic.
 MODULE := $(FORTOS)/chain/webassembly/module_writer.f90 module_output.f90
 WRITER := $(B)/wide_numbers.f90 ir_writer.f90 data_image.f90 real_numbers.f90 stored_library.f90 used_procedures.f90
 C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
-FRONT := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 clause_rules.f90 directive_constructs.f90 old_structures.f90 chosen_directives.f90 front_end.f90 symbols.f90 intrinsics.f90 gnu_procedures.f90 constant_values.f90 array_sizes.f90 value_checks.f90 references.f90 constraints.f90 storage_checks.f90 outer_calls.f90 expression_types.f90 argument_hints.f90 shared_names.f90 templates.f90 declarations.f90 labels.f90 transfers.f90 list_rules.f90 directive_meaning.f90 statements.f90 program_units.f90)
+FRONT := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 clause_rules.f90 directive_constructs.f90 old_structures.f90 chosen_directives.f90 construct_ends.f90 front_end.f90 symbols.f90 intrinsics.f90 gnu_procedures.f90 constant_values.f90 array_sizes.f90 value_checks.f90 references.f90 constraints.f90 storage_checks.f90 outer_calls.f90 expression_types.f90 argument_hints.f90 shared_names.f90 templates.f90 declarations.f90 labels.f90 transfers.f90 list_rules.f90 directive_meaning.f90 statements.f90 program_units.f90)
 FORTRAN := $(FRONT) $(B)/format_rules.f90 $(addprefix fortran/,fortran_layout.f90 completed_meaning.f90 shared_storage.f90 assembly_calls.f90 c_data.f90 c_calls.f90 run_time_checks.f90 fortran_values.f90 fortran_objects.f90 fortran_variables.f90 directive_output.f90 defined_transfer.f90 assigned_parts.f90 fortran_types.f90 fortran_transfer.f90 fortran_output.f90)
 PROGRAMS := ir_to_a2 ir_to_module c_to_a2 store_library fortran_to_a2 object_file describe_file
 
@@ -132,7 +132,7 @@ $(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f9
 H := build/ffc
 FAST_FLAGS := -O2
 DRIVER := $(addprefix src/driver/,driver_files.f90 driver_system.f90 driver_words.f90 library_parts.f90 driver_objects.f90 whole_program.f90 object_writer.f90 driver_sources.f90 \
-  ffc.f90)
+  mistake_list.f90 ffc.f90)
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
 command: $(addprefix $(H)/,fortran_to_a2 describe_file libffc.a library.parts library_fortos.x86_64 fortos_start.a2 a2 starter ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)

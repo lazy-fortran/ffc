@@ -88,13 +88,16 @@ contains
              '$F -w -fopenmp -o places $S 2> messages && ! grep -q . messages')
   end subroutine check_warnings
 
-  subroutine check_errors()                          ! each with its line, also without fortcheck
+  subroutine check_errors()                          ! each with its line, in the order in which the front end finds them
     character(len=:), allocatable :: start
     start = 'cd '//trim(work)//' && mkdir -p errors && cd errors && F='//trim(ffc)//'; '// &
             '$F -c '//trim(sources)//'/pair_module.f90 && ! $F -c '//trim(sources)//'/mistakes.f90 2> messages && '
     call run('errors: not both, or other text', start//'test "$(grep -c ": error: " messages)" = 2 && '// &
              'grep -q "mistakes.f90:5:5: error: " messages && grep -q "mistakes.f90:6:18: error: " messages && '// &
              'grep -q "^  6 |   call set_first(1.0)" messages && ! grep -q STOP messages')
+    call run('errors: without the option, or not all', 'cd '//trim(work)//'/errors && ! '//trim(ffc)// &
+             ' -c -fdec-structure '//trim(sources)//'/mistakes_with_option.f90 2> all && '// &
+             'test "$(sed -n "s/.*option.f90:\([0-9]*\):.*error: .*/\1/p" all | tr "\n" " ")" = "11 10 14 "')
   end subroutine check_errors
 
   subroutine check_kinds()

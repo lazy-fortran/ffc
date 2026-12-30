@@ -1,4 +1,4 @@
-!$fo language(gnu)
+!$fo language(gnu) texts(numbers)
 integer i, k, a/5/, b(3)/1,2*7/
 integer(8) j8
 real r
