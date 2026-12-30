@@ -36,6 +36,7 @@ program command
   call check_with_c('descriptors')
   call check_with_c('callbacks')
   call check_with_c('any_arguments')
+  call check_with_c('long_numbers')
   print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, types, procedures and data are the same '// &
     'in all object files, -Wall warns about a missing value, '// &
     'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &

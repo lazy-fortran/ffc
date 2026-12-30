@@ -4740,7 +4740,8 @@ contains
         call write_reduction(n, slot, i_reduce, -1_int64, place)
       else if (is_named(n, 'c_loc')) then
         call add(o_local, t_none, 0, place)
-        if (node(slot(1))%kind == e_part .and. node(slot(1))%rank > 0) then
+        if (node(slot(1))%rank > 0 .and. (node(slot(1))%kind == e_part .or. node(slot(1))%kind == e_element .or. &
+                                          node(slot(1))%kind == e_member)) then
           call write_box(slot(1), .false.)
           call load_box_field(d_address, t_u64)
         else
