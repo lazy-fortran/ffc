@@ -98,7 +98,7 @@ all_right $jobs
   echo "export build='$PWD/$b' chain='$(realpath "$seed")'"
 } > $b/places
 [ -n "$program" ] || exit 0
-cat "$program" $b/library.x86_64 | $run $b/ffc > $b/run.a2
-cat $b/start.a2 $b/run.a2 | $run "$seed/a2" > $b/run
+cat "$program" $b/library.x86_64 | $run $b/ffc > $b/program.a2
+cat $b/start.a2 $b/program.a2 | $run "$seed/a2" > $b/program
 exec 9>&-
-exec $run $b/run
+exec $run $b/program
