@@ -30,7 +30,7 @@ module c_calls
   private
   public :: find_shape, find_twin, note_root, root, roots, write_object_calls, write_functions
   public :: open_c_calls, take_functions_of_c, note_shape, add_shape, name_shape, note_pointer, note_twin, note_export, exported, &
-               exports, find_wide_form, is_called_by_c, write_c_calls, wanted_name, wanted, given_name, given
+               exports, find_wide_form, find_pair, is_called_by_c, write_c_calls, wanted_name, wanted, given_name, given
 
   integer, parameter :: limit = 5000
   integer :: bridge_of(limit), bridge_name(limit), bridges       ! to the C address of a pointer: interface, name
@@ -82,6 +82,18 @@ module c_calls
     'fortrt.atanh.single ', 'fortrt.log10.single ', 'fortrt.hypot.single ', 'fortrt.tgamma.single', 'fortrt.lgamma.single', &
     'fortrt.erf.single   ', 'fortrt.erfc.single  ']
   integer :: function_name(functions)
+  integer, parameter :: complex_functions = 16       ! the last one has two arguments
+  character(len=27), parameter :: complex_label(complex_functions) = [ &
+    'fortrt_complex.exp_c8      ', 'fortrt_complex.log_c8      ', 'fortrt_complex.sqrt_c8     ', 'fortrt_complex.sin_c8      ', &
+    'fortrt_complex.cos_c8      ', 'fortrt_complex.tan_c8      ', 'fortrt_complex.sinh_c8     ', 'fortrt_complex.cosh_c8     ', &
+    'fortrt_complex.tanh_c8     ', 'fortrt_complex.asin_c8     ', 'fortrt_complex.acos_c8     ', 'fortrt_complex.atan_c8     ', &
+    'fortrt_complex.asinh_c8    ', 'fortrt_complex.acosh_c8    ', 'fortrt_complex.atanh_c8    ', 'fortrt_complex.power_c8_c8 ']
+  character(len=6), parameter :: complex_in_c(complex_functions) = ['cexp  ', 'clog  ', 'csqrt ', 'csin  ', 'ccos  ', 'ctan  ', &
+    'csinh ', 'ccosh ', 'ctanh ', 'casin ', 'cacos ', 'catan ', 'casinh', 'cacosh', 'catanh', 'cpow  ']
+  integer :: complex_name(complex_functions)
+  character(len=19), parameter :: pair_label(2) = ['fortrt.sincosf.pair', 'fortrt.sincos.pair ']
+  integer :: pair_name(2)                            ! sine and cosine at once, for reals of 4 and 8 bytes
+  logical :: pair_is_used(2)
   integer, parameter :: wide_functions = 10          ! the first ones have a form for 32 bytes of numbers in libmvec
   character(len=32), parameter :: wide_label(wide_functions) = [ &
     'fortrt_elementary.exp_r4.wide   ', 'fortrt_elementary.log_r4.wide   ', 'fortrt_elementary.sin_r4.wide   ', &
@@ -103,6 +115,10 @@ contains
     do i = 1, functions
       call enter_text(spelling, library_function(i)(1:len_trim(library_function(i))), function_name(i))
       call forget_stored_unit(function_name(i))
+    end do
+    do i = 1, complex_functions
+      call enter_text(spelling, complex_label(i)(1:len_trim(complex_label(i))), complex_name(i))
+      call forget_stored_unit(complex_name(i))
     end do
     call enter_text(spelling, 'fortrt_elementary.power_r4_i8', power_name(1))
     call enter_text(spelling, 'fortrt_elementary.power_r8_i8', power_name(2))
@@ -129,6 +145,10 @@ contains
         call enter_text(spelling, wide_label(i)(1:len_trim(wide_label(i))), wide_name(i))
         wide_is_used(i) = .false.
       end do
+      do i = 1, 2
+        call enter_text(spelling, pair_label(i)(1:len_trim(pair_label(i))), pair_name(i))
+        pair_is_used(i) = .false.
+      end do
     end if
     do i = 1, functions
       if (function_name(i) /= called) cycle
@@ -143,10 +163,54 @@ contains
     end do
   end subroutine find_wide_form
 
+  subroutine find_pair(called, name, part)           ! name: sine and cosine at once, part: -1 for the sine, -2 for the cosine
+    integer, intent(in) :: called
+    integer, intent(out) :: name, part
+    integer :: i
+    name = 0
+    part = 0
+    do i = 1, 2
+      if (called == function_name(5*i - 2)) part = -1
+      if (called == function_name(5*i - 1)) part = -2
+      if (part == 0) cycle
+      name = pair_name(i)
+      pair_is_used(i) = .true.
+      return
+    end do
+  end subroutine find_pair
+
+  subroutine write_pairs(out)                        ! C stores both numbers in memory
+    type(buffer), intent(inout) :: out
+    integer :: i, name
+    do i = 1, 2
+      if (.not. pair_is_used(i)) cycle
+      call write_name(out, ':', pair_name(i), '')
+      call line(out, 'push t7')
+      call line(out, 'stack_to t7')
+      call line(out, '48 83 ec 10')                  ! sub rsp, 16
+      call line(out, '48 83 e4 f0')                  ! and rsp, -16
+      call line(out, '48 89 e7')                     ! rdi: place of the sine
+      call line(out, '48 8d 74 24 08')               ! rsi: place of the cosine
+      call line(out, 'ff 15')
+      call write_name(out, ':', pair_name(i), '.place')
+      call line(out, '00 00 00 00')
+      if (i == 1) call line(out, 'f3 0f 10 04 24 f3 0f 10 4c 24 08')
+      if (i == 2) call line(out, 'f2 0f 10 04 24 f2 0f 10 4c 24 08')
+      call line(out, 'stack_from t7')
+      call line(out, 'pop t7')
+      call line(out, 'return')
+      if (i == 1) call enter_text(spelling, 'sincosf', name)
+      if (i == 2) call enter_text(spelling, 'sincos', name)
+      call write_name(rows, '01 >', pair_name(i), '.place')
+      call write_row_name(name, '')
+    end do
+  end subroutine write_pairs
+
   subroutine write_wide_functions(out)               ! ymm0, ymm1 and the result as in C. The stack gets its alignment
     type(buffer), intent(inout) :: out
     integer :: i, name
     if (.not. has_names) return
+    call write_pairs(out)
     do i = 1, functions
       if (.not. single_is_used(i)) cycle
       call write_name(out, ':', single_name(i), '')
@@ -215,6 +279,7 @@ contains
       call enter_text(spelling, c_function(i)(1:len_trim(c_function(i))), name)
       call write_row_name(name, '')
     end do
+    call write_complex_functions(out)
     do i = 1, 2
       if (.not. has_all_functions) then
         if (.not. is_reachable(power_name(i))) cycle
@@ -222,6 +287,32 @@ contains
       call write_power(out, power_name(i), i == 1)
     end do
   end subroutine write_functions_of_c
+
+  subroutine write_complex_functions(out)            ! on the stack: the address of the result, then those of the arguments
+    type(buffer), intent(inout) :: out
+    integer :: i, name
+    do i = 1, complex_functions
+      if (.not. has_all_functions) then
+        if (.not. is_reachable(complex_name(i))) cycle
+      end if
+      call write_name(out, ':', complex_name(i), '')
+      call line(out, 'push t7')
+      call line(out, 'stack_to t7')
+      call line(out, '48 83 e4 f0')                  ! and rsp, -16
+      call line(out, '49 8b 47 18 f2 0f 10 00 f2 0f 10 48 08')           ! xmm0 and xmm1: the first number
+      if (i == complex_functions) call line(out, '49 8b 47 20 f2 0f 10 10 f2 0f 10 58 08')         ! xmm2 and xmm3
+      call line(out, 'ff 15')
+      call write_name(out, ':', complex_name(i), '.place')
+      call line(out, '00 00 00 00')
+      call line(out, '49 8b 47 10 f2 0f 11 00 f2 0f 11 48 08')           ! the result
+      call line(out, 'stack_from t7')
+      call line(out, 'pop t7')
+      call line(out, 'return')
+      call write_import(complex_name(i))
+      call enter_text(spelling, complex_in_c(i)(1:len_trim(complex_in_c(i))), name)
+      call write_row_name(name, '')
+    end do
+  end subroutine write_complex_functions
 
   ! x**n by squares, with the rounding of libgcc, which gfortran calls for it. The library rounds correctly, but takes 50 times as long
   subroutine write_power(out, name, is_short)
@@ -271,6 +362,9 @@ contains
     call write_functions_of_c(out)
     do i = 1, functions
       call declare_name('.global ', spelling, function_name(i))
+    end do
+    do i = 1, complex_functions
+      call declare_name('.global ', spelling, complex_name(i))
     end do
     call declare_name('.global ', spelling, power_name(1))
     call declare_name('.global ', spelling, power_name(2))

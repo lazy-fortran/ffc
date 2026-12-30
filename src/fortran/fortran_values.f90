@@ -62,7 +62,7 @@ module fortran_values
                        change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
-  use c_calls, only: note_pointer, find_wide_form
+  use c_calls, only: note_pointer, find_wide_form, find_pair
   use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin, find_twin
   use fortran_layout, only: c_name, lower_is_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
@@ -6292,6 +6292,10 @@ contains
       call find_wide_form(int(symbol(s)%place), single, name, lanes)
       if (single > 0) call add(o_pure, t_none, single, 1_int64)
       if (name > 0) call add(o_pure, t_none, name, int(lanes, int64))
+      if (single > 0) then
+        call find_pair(int(symbol(s)%place), name, lanes)
+        if (name > 0) call add(o_pure, t_none, name, int(lanes, int64))
+      end if
       call add(o_call, type, int(symbol(s)%place), int(parameters, int64))
     end if
     do while (backs > 0)
