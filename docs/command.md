@@ -53,7 +53,7 @@ choose this without regard to the level. A loop always keeps its order.
 
 ## Errors
 
-fortcheck shows all mistakes of a file that ffc rejects, each with its line. Without fortcheck only the first one is shown.
+ffc shows up to 25 mistakes of a file, each with its line. Mistakes of the syntax come first.
 
 ```
 x.f90:5:10: error: argument has the wrong type (real(4) instead of integer(4))

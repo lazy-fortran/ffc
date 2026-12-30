@@ -14,6 +14,7 @@ program ffc
   use whole_program, only: add_units, add_unit, write_program, own_modules
   use object_writer, only: assemble
   use driver_sources, only: source_options, read_source, preprocess, is_fortran_name, directives_of
+  use mistake_list, only: list_mistakes
   implicit none
   character(len=*), parameter :: end_of_line = new_line('a')
   type(text), allocatable :: arguments(:), inputs(:), folders(:), library_folders(:), for_linker(:)
@@ -307,6 +308,9 @@ contains
         if (a == '-fdec' .and. options%debug_lines == 0) options%debug_lines = 1
         if (a == '-fdec') options%has_structures = .true.
         if (a == '-fdec') options%has_long_includes = .true.
+        if (a == '-fdec') call add_kinds('texts(numbers)')
+      case ('-fdec-char-conversions')
+        call add_kinds('texts(numbers)')
       case ('-fdec-include')
         options%has_long_includes = .true.
       case ('-fconvert=big-endian', '-fconvert=swap')
@@ -547,6 +551,15 @@ contains
     command(1)%s = home//'/'//compiler//name
   end function tool
 
+  function own_library(source) result(parts)         ! the interfaces of the library that a file seems to need
+    character(len=*), intent(in) :: source
+    character(len=:), allocatable :: parts, library
+    logical :: is_there
+    parts = ''
+    call read_file(home//'/library.parts', library, is_there)
+    if (is_there) parts = choose_library(library, source, .false.)
+  end function own_library
+
   subroutine describe(source, facts, interfaces)     ! facts: a line for each unit and use statement
     character(len=*), intent(in) :: source
     character(len=:), allocatable, intent(out) :: facts, interfaces
@@ -556,7 +569,10 @@ contains
     call write_file(options%work//'/source', source)
     call start(tool('describe_file'), status, input=options%work//'/source', output=options%work//'/facts', &
                messages=options%work//'/message')
-    if (status /= 0) call stop_with_mistakes(source)
+    if (status /= 0) then
+      call write_file(options%work//'/source', source//own_library(source))
+      call stop_with_mistakes(options%work//'/source')
+    end if
     call read_file(options%work//'/facts', content, is_there)
     at = index(end_of_line//content, end_of_line//'interface ')
     if (at == 0) at = len(content) + 1
@@ -675,34 +691,29 @@ contains
                  messages=options%work//'/message')
       if (status == 0) return
     end do
-    call stop_with_mistakes(source)
+    call stop_with_mistakes(options%work//'/checked_file')
   end subroutine translate_text
 
-  ! The compiler ends at the first mistake and says little about it. fortcheck shows all of them, so it takes over where it is there
-  ! and agrees that something is wrong. content: all that the compiler has read, or empty
-  subroutine stop_with_mistakes(content)
-    character(len=*), intent(in) :: content
-    character(len=:), allocatable :: found, message, name, own
-    integer :: ignored_status                        ! mistakes were found
-    integer :: line
+  ! input: what fortran_to_a2 could read, or empty
+  subroutine stop_with_mistakes(input)
+    character(len=*), intent(in) :: input
+    character(len=:), allocatable :: found, message, first
+    integer :: ignored_status
     logical :: is_there
-    found = ''
     message = options%work//'/message'
-    if (content /= '') then
-      name = options%work//'/mistakes'
-      call write_file(name//'.f90', content)
-      call run(checker(name//'.f90')//" 2> /dev/null | sed -n '/: error: /{N;N;p;}' > "//quoted(name), ignored_status)
-      call read_file(name, found, is_there)
+    call run("sed '/^STOP 1$/d' "//quoted(message)//' > '//quoted(message//'s'), ignored_status)
+    call read_file(message//'s', first, is_there)
+    if (.not. is_there) first = ''
+    first = first(:index(first//end_of_line, end_of_line) - 1)
+    found = ''
+    if (input /= '') call list_mistakes(tool('fortran_to_a2'), input, options%work, first, found)
+    if (found == '') then                            ! in the same form
+      call run("sed -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "// &
+               "-e 's/^x_[a-z_0-9]*$/ffc: error: the runtime library has no &/' "//quoted(message//'s')//' > '// &
+               quoted(message), ignored_status)
+      call read_file(message, found, is_there)
       if (.not. is_there) found = ''
     end if
-    call run("sed -e '/^STOP 1$/d' -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "// &
-             "-e 's/^x_[a-z_0-9]*$/ffc: error: the runtime library has no &/' "//quoted(message)//' > '//quoted(message//'s'), &
-             ignored_status)                         ! in the same form, without the line of stop
-    call read_file(message//'s', own, is_there)
-    if (.not. is_there) own = ''
-    line = index(own, ':')
-    line = line + index(own(line + 1:), ':')         ! file and line
-    if (index(found, own(:line)) == 0) found = own//found      ! fortcheck did not see it, so it can be all that is wrong
     write (error_unit, '(a)', advance='no') found
     stop 1, quiet=.true.
   end subroutine stop_with_mistakes
@@ -1069,7 +1080,7 @@ contains
     call write_file(options%work//'/fortos_in', program_source//library)
     call start(tool('fortran_to_a2'), status, input=options%work//'/fortos_in', output=options%work//'/fortos.a2', &
                messages=options%work//'/message')
-    if (status /= 0) call stop_with_mistakes(program_source)
+    if (status /= 0) call stop_with_mistakes(options%work//'/fortos_in')
     call read_file(home//'/fortos_start.a2', start_code, is_there)
     if (.not. is_there) call stop_with(home//' has no fortos_start.a2')
     call read_file(options%work//'/fortos.a2', a2_text, is_there)
@@ -1115,7 +1126,8 @@ contains
     end do
     name = options%work//'/program.f90'
     call write_program(name)
-    call run(checker(name)//" 2> /dev/null | sed -n '/: error: /{s//: warning: /;N;N;p;}' > "// &
+    ! ffc has read the program, so what fortcheck cannot read needs an option that it does not know
+    call run(checker(name)//" 2> /dev/null | sed -n '/: error: unexpected (/d; /: error: /{s//: warning: /;N;N;p;}' > "// &
              quoted(options%work//'/warnings'), ignored_status)
     call read_file(options%work//'/warnings', found, is_there)
     if (.not. is_there) return
