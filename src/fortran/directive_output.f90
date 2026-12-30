@@ -1,5 +1,5 @@
 ! Directives of OpenMP, apart from the statements in them: the variables that a construct has for itself, the shares of a loop
-! and the calls of fortrt_threads.
+! and the calls of ffc_rt_threads.
 module directive_output
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token
@@ -65,32 +65,32 @@ module directive_output
 contains
 
   subroutine open_threads()                          ! before the tokens are read
-    call enter_text(spelling, 'fortrt_threads.run_team', n_run_team)
-    call enter_text(spelling, 'fortrt_threads.barrier', n_barrier)
-    call enter_text(spelling, 'fortrt_threads.thread_number', n_thread_number)
-    call enter_text(spelling, 'fortrt_threads.begin_loop', n_begin_loop)
-    call enter_text(spelling, 'fortrt_threads.next_part', n_next_part)
-    call enter_text(spelling, 'fortrt_threads.end_loop', n_end_loop)
-    call enter_text(spelling, 'fortrt_threads.begin_iteration', n_begin_iteration)
-    call enter_text(spelling, 'fortrt_threads.end_iteration', n_end_iteration)
-    call enter_text(spelling, 'fortrt_threads.begin_ordered', n_begin_ordered)
-    call enter_text(spelling, 'fortrt_threads.end_ordered', n_end_ordered)
-    call enter_text(spelling, 'fortrt_threads.post', n_post)
-    call enter_text(spelling, 'fortrt_threads.wait_for', n_wait_for)
-    call enter_text(spelling, 'fortrt_threads.begin_single', n_begin_single)
-    call enter_text(spelling, 'fortrt_threads.offer', n_offer)
-    call enter_text(spelling, 'fortrt_threads.offered', n_offered)
-    call enter_text(spelling, 'fortrt_threads.begin_critical', n_begin_critical)
-    call enter_text(spelling, 'fortrt_threads.end_critical', n_end_critical)
-    call enter_text(spelling, 'fortrt_threads.begin_exclusive', n_begin_exclusive)
-    call enter_text(spelling, 'fortrt_threads.end_exclusive', n_end_exclusive)
-    call enter_text(spelling, 'fortrt_threads.begin_distribute', n_begin_distribute)
-    call enter_text(spelling, 'fortrt_threads.set_team', n_set_team)
-    call enter_text(spelling, 'fortrt_threads.is_first_team', n_is_first_team)
-    call enter_text(spelling, 'fortrt_threads.enter_task', n_enter_task)
-    call enter_text(spelling, 'fortrt_threads.leave_task', n_leave_task)
-    call enter_text(spelling, 'fortrt_threads.report_error', n_report_error)
-    call enter_text(spelling, 'fortrt_threads.share_task', n_share_task)
+    call enter_text(spelling, 'ffc_rt_threads.run_team', n_run_team)
+    call enter_text(spelling, 'ffc_rt_threads.barrier', n_barrier)
+    call enter_text(spelling, 'ffc_rt_threads.thread_number', n_thread_number)
+    call enter_text(spelling, 'ffc_rt_threads.begin_loop', n_begin_loop)
+    call enter_text(spelling, 'ffc_rt_threads.next_part', n_next_part)
+    call enter_text(spelling, 'ffc_rt_threads.end_loop', n_end_loop)
+    call enter_text(spelling, 'ffc_rt_threads.begin_iteration', n_begin_iteration)
+    call enter_text(spelling, 'ffc_rt_threads.end_iteration', n_end_iteration)
+    call enter_text(spelling, 'ffc_rt_threads.begin_ordered', n_begin_ordered)
+    call enter_text(spelling, 'ffc_rt_threads.end_ordered', n_end_ordered)
+    call enter_text(spelling, 'ffc_rt_threads.post', n_post)
+    call enter_text(spelling, 'ffc_rt_threads.wait_for', n_wait_for)
+    call enter_text(spelling, 'ffc_rt_threads.begin_single', n_begin_single)
+    call enter_text(spelling, 'ffc_rt_threads.offer', n_offer)
+    call enter_text(spelling, 'ffc_rt_threads.offered', n_offered)
+    call enter_text(spelling, 'ffc_rt_threads.begin_critical', n_begin_critical)
+    call enter_text(spelling, 'ffc_rt_threads.end_critical', n_end_critical)
+    call enter_text(spelling, 'ffc_rt_threads.begin_exclusive', n_begin_exclusive)
+    call enter_text(spelling, 'ffc_rt_threads.end_exclusive', n_end_exclusive)
+    call enter_text(spelling, 'ffc_rt_threads.begin_distribute', n_begin_distribute)
+    call enter_text(spelling, 'ffc_rt_threads.set_team', n_set_team)
+    call enter_text(spelling, 'ffc_rt_threads.is_first_team', n_is_first_team)
+    call enter_text(spelling, 'ffc_rt_threads.enter_task', n_enter_task)
+    call enter_text(spelling, 'ffc_rt_threads.leave_task', n_leave_task)
+    call enter_text(spelling, 'ffc_rt_threads.report_error', n_report_error)
+    call enter_text(spelling, 'ffc_rt_threads.share_task', n_share_task)
     call enter_text(spelling, 'static', w_static)
     call enter_text(spelling, 'dynamic', w_dynamic)
     call enter_text(spelling, 'guided', w_guided)
@@ -492,7 +492,7 @@ contains
     end do
   end function has_conditional
 
-  function schedule_kind(n) result(kind)             ! as in fortrt_threads
+  function schedule_kind(n) result(kind)             ! as in ffc_rt_threads
     integer, intent(in) :: n
     integer :: kind, c, name
     kind = 1

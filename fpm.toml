@@ -12,11 +12,17 @@ auto-examples = false
 implicit-external = true
 
 [dependencies]
-fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "fdfefa3d9c4b7ff37c420cbc2b5d1a9209b3769d" }
+fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "39a721655118febaf9327f261be1ed7fe3c46e0b" }
 fortrt = { git = "https://github.com/lazy-fortran/fortrt", rev = "9b6de9b3e7b360a695cd523cc8ee134cb2085930" }
 fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "d4641051f6084fb6b2e831ed53ed31361def4bf6" }
+fortseed = { git = "https://github.com/lazy-fortran/fortseed", rev = "2ca309ebeeba155009046c670e1250a2ba8a67a1" }
 
-# They compare what make has built from the seed, on Linux x86-64
+# They build the chain from the seed with bootstrap.sh and compare it with gfortran and gcc, on Linux x86-64
+[[test]]
+name = "f1"
+source-dir = "test/run"
+main = "f1.f90"
+
 [[test]]
 name = "fortran"
 source-dir = "test/run"
@@ -43,6 +49,11 @@ source-dir = "test/run"
 main = "rejected.f90"
 
 [[test]]
+name = "compilers"
+source-dir = "test/run"
+main = "compilers.f90"
+
+[[test]]
 name = "command"
 source-dir = "test/run"
 main = "command.f90"
@@ -51,18 +62,18 @@ main = "command.f90"
 test-timeout = 120
 test-wall-timeout = 900      # the Fortran test takes three minutes with 32 processors
 
+# A program beside ffc, not a part of it: make_command builds it
+[extra.ffc]
+fortcheck = { git = "https://github.com/lazy-fortran/fortcheck", rev = "353e956d0a8122a88040a8b467f32f17cdbd3189" }
+
 # What the tests read: fo reuses a passed test only while it stays the same
 [[extra.fo.inputs]]
-path = "build/compiler/places"
+path = "bootstrap.sh"
 kind = "file"
 role = "test-fixture"
 [[extra.fo.inputs]]
-path = "build/compiler/fortran_to_a2"
-kind = "file"
-role = "test-fixture"
-[[extra.fo.inputs]]
-path = "build/compiler/library.x86_64"
-kind = "file"
+path = "chain"
+kind = "directory"
 role = "test-fixture"
 [[extra.fo.inputs]]
 path = "webassembly"
@@ -70,5 +81,9 @@ kind = "directory"
 role = "test-fixture"
 [[extra.fo.inputs]]
 path = "test"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "src"
 kind = "directory"
 role = "test-fixture"

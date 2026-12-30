@@ -4,12 +4,12 @@
 program test_c
   use test_tools
   implicit none
-  character(len=*), parameter :: newline = new_line('a')
   character(len=*), parameter :: library = ' library/start.c library/files.c library/memory.c library/sort.c library/text.c'// &
     ' library/numbers.c library/math.c library/time.c'
   character(len=:), allocatable :: names
   integer :: count
   call begin('c')
+  call build_host('c_to_a2')
   call step('list of the programs', 'ls test/c > $work/names; mkdir $work/files; ln -s $fortrt/c $work/files/library')
   call step('names of the library', '(cd $work/files && find -L library -type f) > $work/library.names')
   names = content(work//'/names')

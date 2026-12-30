@@ -62,15 +62,15 @@ module c_calls
   ! module, the function, its name in C, and the number of its arguments
   integer, parameter :: functions = 27
   character(len=31), parameter :: library_function(functions) = [ &
-    'fortrt_elementary.exp_r4       ', 'fortrt_elementary.log_r4       ', 'fortrt_elementary.sin_r4       ', &
-    'fortrt_elementary.cos_r4       ', 'fortrt_elementary.power_r4_r4  ', 'fortrt_elementary.exp_r8       ', &
-    'fortrt_elementary.log_r8       ', 'fortrt_elementary.sin_r8       ', 'fortrt_elementary.cos_r8       ', &
-    'fortrt_elementary.power_r8_r8  ', 'fortrt_mathematics.tan_r8      ', 'fortrt_mathematics.asin_r8     ', &
-    'fortrt_mathematics.acos_r8     ', 'fortrt_mathematics.atan_r8     ', 'fortrt_mathematics.atan2_r8    ', &
-    'fortrt_mathematics.sinh_r8     ', 'fortrt_mathematics.cosh_r8     ', 'fortrt_mathematics.tanh_r8     ', &
-    'fortrt_mathematics.asinh_r8    ', 'fortrt_mathematics.acosh_r8    ', 'fortrt_mathematics.atanh_r8    ', &
-    'fortrt_mathematics.log10_r8    ', 'fortrt_mathematics.hypot_r8    ', 'fortrt_mathematics.gamma_r8    ', &
-    'fortrt_mathematics.log_gamma_r8', 'fortrt_mathematics.erf_r8      ', 'fortrt_mathematics.erfc_r8     ']
+    'ffc_rt_elementary.exp_r4       ', 'ffc_rt_elementary.log_r4       ', 'ffc_rt_elementary.sin_r4       ', &
+    'ffc_rt_elementary.cos_r4       ', 'ffc_rt_elementary.power_r4_r4  ', 'ffc_rt_elementary.exp_r8       ', &
+    'ffc_rt_elementary.log_r8       ', 'ffc_rt_elementary.sin_r8       ', 'ffc_rt_elementary.cos_r8       ', &
+    'ffc_rt_elementary.power_r8_r8  ', 'ffc_rt_mathematics.tan_r8      ', 'ffc_rt_mathematics.asin_r8     ', &
+    'ffc_rt_mathematics.acos_r8     ', 'ffc_rt_mathematics.atan_r8     ', 'ffc_rt_mathematics.atan2_r8    ', &
+    'ffc_rt_mathematics.sinh_r8     ', 'ffc_rt_mathematics.cosh_r8     ', 'ffc_rt_mathematics.tanh_r8     ', &
+    'ffc_rt_mathematics.asinh_r8    ', 'ffc_rt_mathematics.acosh_r8    ', 'ffc_rt_mathematics.atanh_r8    ', &
+    'ffc_rt_mathematics.log10_r8    ', 'ffc_rt_mathematics.hypot_r8    ', 'ffc_rt_mathematics.gamma_r8    ', &
+    'ffc_rt_mathematics.log_gamma_r8', 'ffc_rt_mathematics.erf_r8      ', 'ffc_rt_mathematics.erfc_r8     ']
   character(len=6), parameter :: c_function(functions) = ['expf  ', 'logf  ', 'sinf  ', 'cosf  ', 'powf  ', 'exp   ', 'log   ', &
     'sin   ', 'cos   ', 'pow   ', 'tan   ', 'asin  ', 'acos  ', 'atan  ', 'atan2 ', 'sinh  ', 'cosh  ', 'tanh  ', 'asinh ', &
     'acosh ', 'atanh ', 'log10 ', 'hypot ', 'tgamma', 'lgamma', 'erf   ', 'erfc  ']
@@ -84,10 +84,10 @@ module c_calls
   integer :: function_name(functions)
   integer, parameter :: complex_functions = 16       ! the last one has two arguments
   character(len=27), parameter :: complex_label(complex_functions) = [ &
-    'fortrt_complex.exp_c8      ', 'fortrt_complex.log_c8      ', 'fortrt_complex.sqrt_c8     ', 'fortrt_complex.sin_c8      ', &
-    'fortrt_complex.cos_c8      ', 'fortrt_complex.tan_c8      ', 'fortrt_complex.sinh_c8     ', 'fortrt_complex.cosh_c8     ', &
-    'fortrt_complex.tanh_c8     ', 'fortrt_complex.asin_c8     ', 'fortrt_complex.acos_c8     ', 'fortrt_complex.atan_c8     ', &
-    'fortrt_complex.asinh_c8    ', 'fortrt_complex.acosh_c8    ', 'fortrt_complex.atanh_c8    ', 'fortrt_complex.power_c8_c8 ']
+    'ffc_rt_complex.exp_c8      ', 'ffc_rt_complex.log_c8      ', 'ffc_rt_complex.sqrt_c8     ', 'ffc_rt_complex.sin_c8      ', &
+    'ffc_rt_complex.cos_c8      ', 'ffc_rt_complex.tan_c8      ', 'ffc_rt_complex.sinh_c8     ', 'ffc_rt_complex.cosh_c8     ', &
+    'ffc_rt_complex.tanh_c8     ', 'ffc_rt_complex.asin_c8     ', 'ffc_rt_complex.acos_c8     ', 'ffc_rt_complex.atan_c8     ', &
+    'ffc_rt_complex.asinh_c8    ', 'ffc_rt_complex.acosh_c8    ', 'ffc_rt_complex.atanh_c8    ', 'ffc_rt_complex.power_c8_c8 ']
   character(len=6), parameter :: complex_in_c(complex_functions) = ['cexp  ', 'clog  ', 'csqrt ', 'csin  ', 'ccos  ', 'ctan  ', &
     'csinh ', 'ccosh ', 'ctanh ', 'casin ', 'cacos ', 'catan ', 'casinh', 'cacosh', 'catanh', 'cpow  ']
   integer :: complex_name(complex_functions)
@@ -96,10 +96,10 @@ module c_calls
   logical :: pair_is_used(2)
   integer, parameter :: wide_functions = 10          ! the first ones have a form for 32 bytes of numbers in libmvec
   character(len=32), parameter :: wide_label(wide_functions) = [ &
-    'fortrt_elementary.exp_r4.wide   ', 'fortrt_elementary.log_r4.wide   ', 'fortrt_elementary.sin_r4.wide   ', &
-    'fortrt_elementary.cos_r4.wide   ', 'fortrt_elementary.power_r4.wide ', 'fortrt_elementary.exp_r8.wide   ', &
-    'fortrt_elementary.log_r8.wide   ', 'fortrt_elementary.sin_r8.wide   ', 'fortrt_elementary.cos_r8.wide   ', &
-    'fortrt_elementary.power_r8.wide ']
+    'ffc_rt_elementary.exp_r4.wide   ', 'ffc_rt_elementary.log_r4.wide   ', 'ffc_rt_elementary.sin_r4.wide   ', &
+    'ffc_rt_elementary.cos_r4.wide   ', 'ffc_rt_elementary.power_r4.wide ', 'ffc_rt_elementary.exp_r8.wide   ', &
+    'ffc_rt_elementary.log_r8.wide   ', 'ffc_rt_elementary.sin_r8.wide   ', 'ffc_rt_elementary.cos_r8.wide   ', &
+    'ffc_rt_elementary.power_r8.wide ']
   character(len=14), parameter :: wide_in_c(wide_functions) = ['_ZGVdN8v_expf ', '_ZGVdN8v_logf ', '_ZGVdN8v_sinf ', &
     '_ZGVdN8v_cosf ', '_ZGVdN8vv_powf', '_ZGVdN4v_exp  ', '_ZGVdN4v_log  ', '_ZGVdN4v_sin  ', '_ZGVdN4v_cos  ', '_ZGVdN4vv_pow ']
   integer :: wide_name(wide_functions), single_name(functions)
@@ -120,8 +120,8 @@ contains
       call enter_text(spelling, complex_label(i)(1:len_trim(complex_label(i))), complex_name(i))
       call forget_stored_unit(complex_name(i))
     end do
-    call enter_text(spelling, 'fortrt_elementary.power_r4_i8', power_name(1))
-    call enter_text(spelling, 'fortrt_elementary.power_r8_i8', power_name(2))
+    call enter_text(spelling, 'ffc_rt_elementary.power_r4_i8', power_name(1))
+    call enter_text(spelling, 'ffc_rt_elementary.power_r8_i8', power_name(2))
     call forget_stored_unit(power_name(1))
     call forget_stored_unit(power_name(2))
   end subroutine take_functions_of_c

@@ -1,13 +1,13 @@
 !> The Fortran mode. Each program in test/fortran prints the same and ends with the same status as when gfortran translates it, or prints
 !> its .expected, which is for what gfortran cannot translate. The compiler built with F1 and the one built with gfortran write the same
-!> text. The programs of ffc, translated by ffc, do so too, which includes the Fortran mode itself. The random programs come from the
-!> generator for F1, the first number is shown.
+!> text. The programs of ffc, translated by ffc, do so too, which includes the Fortran mode itself. The first number of the random
+!> programs is shown.
 program test_fortran
   use test_tools
+  use random_text, only: random_program
   implicit none
-  character(len=*), parameter :: newline = new_line('a')
   character(len=*), parameter :: own(4) = [character(len=13) :: 'fortran_to_a2', 'store_library', 'c_to_a2', 'ir_to_a2']
-  integer, parameter :: random_parts = 8, together = 3
+  integer, parameter :: random_programs = 24
   character(len=:), allocatable :: shared, names, path
   character(len=20) :: text
   integer :: first, i, count
@@ -15,6 +15,8 @@ program test_fortran
   call begin('fortran')
   shared = 'build/compiler/tests/fortran/0'
   if (part == 0) then
+    call build_host('fortran_to_a2')
+    call build_host('store_library')
     call random_number(chance)
     first = int(chance*1e6)
     call save_text(work//'/first', number_text(first))
@@ -38,11 +40,11 @@ program test_fortran
   end do
   text = content(shared//'/first')
   read (text, *) first
-  do i = 1, random_parts
-    if (is_mine(size(own) + i)) call test_random_programs(first + (i - 1)*together)
+  do i = 1, random_programs
+    if (is_mine(size(own) + i)) call test_random_program(first + i - 1)
   end do
   names = content(shared//'/names')
-  i = size(own) + random_parts
+  i = size(own) + random_programs
   do while (len(names) > 0)
     path = first_line(names)
     i = i + 1
@@ -92,27 +94,27 @@ contains
       end if
       if (index(name, '_too_short.f90') > 0) options = options//' -fcheck=all'
       call step(name//' by gfortran', 'rm -rf $work/modules && mkdir $work/modules && gfortran -w -fcoarray=single'//options// &
-                ' -J $work/modules -o $work/host '//path//' $seed/tests/bytes.f90')
+                ' -J $work/modules -o $work/host '//path//' $fortseed/tests/bytes.f90')
       wanted_status = status_of('timeout 300 $work/host < /dev/null > $work/wanted 2> $work/wanted.messages')
     end if
     if (first_difference(work//'/got', wanted) /= '') call fail(name//': '//first_difference(work//'/got', wanted))
     if (status /= wanted_status) call fail(name//': status '//number_text(status)//' instead of '//number_text(wanted_status))
   end subroutine compare
 
-  !> The generator translates with FOLDER/f1 and FOLDER/a2, here with ffc behind these names. It adds the library of F1 to the text, which
-  !> the line END separates
-  subroutine test_random_programs(first)
-    integer, intent(in) :: first
-    character(len=*), parameter :: head = '#!/bin/sh'//newline
-    call step('folder for random programs', 'mkdir -p $work/random')
-    call save_text(work//'/random/f1', head//'cat - $build/library.x86_64 | '// &
-                   '$chain/starter $build/fortran_to_a2 && echo "; END"'//newline)
-    call save_text(work//'/random/a2', head//'sed ''/^; END$/,$d'' | cat $start - | $chain/starter $chain/a2'//newline)
-    call save_text(work//'/random/run', head//'case $1 in */random/f1 | */random/a2) exec "$1";; '// &
-                   '*) exec $chain/starter "$1";; esac'//newline)
-    call step('random programs from '//number_text(first), 'cd $work/random && chmod +x f1 a2 run && cd - > /dev/null && '// &
-              'RUN=$work/random/run RUNTIME=/dev/null FORTSEED=$seed timeout 600 $build/random_programs $work/random '// &
-              number_text(first)//' '//number_text(together)//' > $work/random.log 2>&1 || { cat $work/random.log >&2; exit 1; }')
-  end subroutine test_random_programs
+  subroutine test_random_program(seed)
+    integer, intent(in) :: seed
+    character(len=:), allocatable :: name
+    integer :: status
+    name = 'random program '//number_text(seed)
+    call save_text(work//'/random.f90', random_program(seed))
+    call step(name//' by gfortran', 'cd $work && gfortran -O0 -w -fsanitize=undefined -fno-sanitize-recover '// &
+              '-fcheck=all -o host random.f90 "$fortseed/tests/bytes.f90"')
+    if (status_of('$work/host < /dev/null > $work/wanted 2> /dev/null') /= 0) return  ! a result outside of 32 bits: not valid
+    call translate(name, '$work/random.f90', '$build/library.x86_64', '$work/program')
+    status = status_of('timeout 60 $chain/starter $work/program < /dev/null > $work/got 2> $work/got.messages')
+    if (first_difference(work//'/got', work//'/wanted') /= '') &
+      call fail(name//': '//first_difference(work//'/got', work//'/wanted'))
+    if (status /= 0) call fail(name//': status '//number_text(status))
+  end subroutine test_random_program
 
 end program test_fortran

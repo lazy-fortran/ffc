@@ -1,0 +1,104 @@
+#!/bin/sh
+# ffc from the seed, without another compiler, on Linux x86-64, into build/compiler. It needs a shell with the usual tools, and git unless
+# the sources of the dependencies are here.
+#   sh bootstrap.sh              builds what has changed
+#   sh bootstrap.sh hello.f90    then translates a program and runs it
+set -eu
+program=
+[ $# -eq 0 ] || program=$(realpath "$1")
+cd "$(dirname "$0")"
+b=build/compiler
+mkdir -p $b
+exec 9> $b/lock                                      # tests that start together build once
+command -v flock > /dev/null && flock 9
+
+# A dependency stands in a folder here, as in the archive of a release, where a variable such as FORTRT says, or where fo and fpm keep it
+place_of() {
+  given=$(eval echo "\${$(echo "$1" | tr a-z A-Z):-}")
+  if [ -n "$given" ]; then echo "$given"; return; fi
+  if [ -d "$1" ]; then echo "$1"; return; fi
+  revision=$(sed -n "s/^$1 = .*rev = \"\([0-9a-f]*\)\".*/\1/p" fpm.toml)
+  folder=build/dependencies/$1
+  if [ "$(git -C "$folder" rev-parse HEAD 2> /dev/null)" != "$revision" ]; then
+    mkdir -p "$folder"
+    git -C "$folder" init -q
+    git -C "$folder" fetch -q --depth 1 "https://github.com/lazy-fortran/$1" "$revision" >&2
+    git -C "$folder" -c advice.detachedHead=false checkout -qf FETCH_HEAD >&2
+  fi
+  echo "$folder"
+}
+fortseed=$(place_of fortseed) fortfront=$(place_of fortfront) fortrt=$(place_of fortrt) fortback=$(place_of fortback)
+sh "$fortseed/bootstrap.sh" x86_64
+seed=$fortseed/build/x86_64
+run=$(cat "$seed/run")
+
+# In the text of a program its library has other names than fortrt, which can also be a part of the program
+own_names() { sed 's/fortrt_/ffc_rt_/g' "$@"; }
+# The text of a program: its file and behind each other the modules that it uses, each in front of those that use it
+joined() {
+  awk '
+    function visit(file,   list, i, n) {
+      if (file in done) return
+      done[file] = 1
+      n = split(uses[file], list, " ")
+      for (i = 1; i <= n; i++) if (list[i] in home) visit(home[list[i]])
+      print file
+    }
+    NR == 1 { first = FILENAME }
+    /^ *module +[a-z]/ && $2 != "procedure" && $2 != "subroutine" && $2 != "function" { home[$2] = FILENAME }
+    /^ *use +[a-z]/ { name = $2; sub(/,.*/, "", name); uses[FILENAME] = uses[FILENAME] " " name }
+    END { visit(first) }' "$1" $b/wide_numbers.f90 $b/format_rules.f90 \
+    $(find src "$fortfront/src" "$fortback/src" -name '*.f90' ! -path 'src/host/*') | xargs cat
+}
+# Makes $b/RESULT with a function, unless the files behind it are as they were. The function writes to the name it gets
+make() {                                             # RESULT FUNCTION FILES
+  result=$1 function=$2
+  shift 2
+  state=$(cat bootstrap.sh "$@" | cksum)
+  [ -e "$b/$result" ] && [ "$(cat "$b/$result.state" 2> /dev/null)" = "$state" ] && return
+  rm -f "$b/$result"
+  $function "$b/$result.new" "$@"
+  mv "$b/$result.new" "$b/$result"
+  echo "$state" > "$b/$result.state"
+}
+all_right() { for job in "$@"; do wait "$job" || exit 1; done; }
+
+by_f0() { cat "$2" "$3" | $run "$seed/f0" > "$1.a2"; cat "$1.a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2" | $run "$seed/a2" > "$1"; }
+by_f1() { $run $b/f1 < "$2" > "$1.a2"; cp "$1.a2" "${1%.new}.a2"; cat "$1.a2" chain/f1_runtime.a2 "$fortseed/runtime.a2" | $run "$seed/a2" > "$1"; }
+by_ffc() { cat "$2" "$3" | $run $b/fortran_to_a2 > "$1.a2"; cat $b/start.a2 "$1.a2" | $run "$seed/a2" > "$1"; mv "$1.a2" "${1%.new}.a2"; }
+library() { $run $b/store_library < "$2" > "$1"; }
+# ffc, which F1 has built, builds itself. The result does so again and writes the same
+by_itself() { by_ffc "$@"; cat "$2" "$3" | $run "$1" | cmp - "${1%.new}.a2"; }
+
+sed 's/fortrt_wide_numbers/wide_numbers/' "$fortrt/src/fortrt_wide_numbers.f90" > $b/wide_numbers.f90
+sed 's/fortrt_format_rules/format_rules/' "$fortrt/src/fortrt_format_rules.f90" > $b/format_rules.f90
+for name in store_library fortran_to_a2 describe_file c_to_a2 ir_to_module; do joined app/$name.f90 > $b/$name.f90; done
+for name in ir_to_a2 object_file; do joined "$fortback/app/$name.f90" > $b/$name.f90; done
+parts=$(cat src/fortran/library/files.txt)
+own_names $(for part in $parts; do echo "$fortrt/src/$part"; done) > $b/library_source.f90
+own_names $(for part in $parts; do [ "$part" = fortrt_system.f90 ] && echo "$fortrt/fortos/$part" || echo "$fortrt/src/$part"; done) > $b/library_fortos.f90
+cat src/program_start.a2 src/fortran/library/memory.a2 src/fortran/library/system_call_x86_64.a2 src/fortran/library/float_state_x86_64.a2 > $b/start.a2
+
+make f1 by_f0 "$fortseed/first_stage.f90" chain/f1.f90 "$seed/f0" "$seed/a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2"
+make fortran_to_a2 by_f1 $b/fortran_to_a2.f90 $b/f1 chain/f1_runtime.a2
+make store_library by_ffc $b/store_library.f90 $b/library_source.f90 $b/fortran_to_a2 $b/start.a2
+jobs=
+make library.x86_64 library $b/library_source.f90 $b/store_library & jobs="$jobs $!"
+make library_fortos.x86_64 library $b/library_fortos.f90 $b/store_library & jobs="$jobs $!"
+all_right $jobs
+jobs=
+for name in describe_file c_to_a2 ir_to_module ir_to_a2 object_file; do
+  make $name by_ffc $b/$name.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
+done
+make ffc by_itself $b/fortran_to_a2.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
+all_right $jobs
+
+{
+  for name in fortseed fortfront fortrt fortback; do eval "echo \"export $name='\$(realpath \"\$$name\")'\""; done
+  echo "export build='$PWD/$b' chain='$(realpath "$seed")'"
+} > $b/places
+[ -n "$program" ] || exit 0
+cat "$program" $b/library.x86_64 | $run $b/ffc > $b/run.a2
+cat $b/start.a2 $b/run.a2 | $run "$seed/a2" > $b/run
+exec 9>&-
+exec $run $b/run

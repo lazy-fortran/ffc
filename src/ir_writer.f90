@@ -13,7 +13,7 @@ module ir_writer
   public :: reserve_local, load_local
   public :: depth, open_block, close_block, branch, set_local, change_local, open_counted_loop, close_counted_loop, make_room
 
-  ! Names of the procedures for numbers with 16 bytes, see fortrt_wide
+  ! Names of the procedures for numbers with 16 bytes, see ffc_rt_wide
   integer, parameter :: wide_names = 18
   integer, parameter :: w_operate = 1, w_compare = 2, w_negate = 3, w_root = 4, w_from_real = 5, w_to_real = 6, &
                         w_from_integer = 7, w_to_integer = 8, w_change_kind = 9, w_operate_long = 10, w_negate_long = 11, &

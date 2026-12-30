@@ -1,13 +1,14 @@
 !> The command ffc and gfortran build the same program in the ways of the usual build tools. The programs
 !> have to print the same and end with the same status.
 program command
-  use test_tools, only: begin, folder => work
+  use test_tools, only: begin, program_of, step, folder => work
   implicit none
   character(len=*), parameter :: objects = 'numbers.o spline_module.o spline_procedure.o field.o main.o'
   character(len=400) :: ffc, work, sources
   call begin('command')
   call get_environment_variable('PWD', sources)
-  ffc = trim(sources)//'/build/ffc/bin/gfortran'
+  call step('make_command', program_of('make_command')//' $work/ffc')
+  ffc = trim(sources)//'/'//folder//'/ffc/bin/gfortran'
   work = trim(sources)//'/'//folder
   sources = trim(sources)//'/test/command'
   call compare('objects', '$F -o main '//objects//' by_c.o')

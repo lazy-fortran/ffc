@@ -1,31 +1,62 @@
-!> What the tests of ffc share: the places of the compilers, shell commands in a folder of their own, and work divided among processes.
-!> `make` builds the compilers from the seed and writes their places to build/compiler/places
+!> What the tests of ffc share: the compilers from the seed, shell commands in a folder of their own, and work divided among processes.
 module test_tools
   use, intrinsic :: iso_fortran_env, only: error_unit
   implicit none
   private
-  public :: begin, begin_parts, step, status_of, content, save_text, first_line, first_difference, is_there, is_mine, &
-    fail, number_text
+  public :: begin, begin_parts, build_host, program_of, step, status_of, content, save_text, first_line, first_difference, &
+    is_there, is_mine, fail, number_text
   character(len=:), allocatable, public, protected :: work     ! of this process, empty at the start
   integer, public, protected :: part = 0                       ! 0 in the process that starts the others
   integer :: parts = 1
-  character(len=*), parameter :: places = 'build/compiler/places', newline = new_line('a')
+  character(len=*), parameter, public :: newline = new_line('a')
 
 contains
 
-  !> A folder for the test, empty. In all commands $build, $chain, $seed, $fortrt, $collection, $top and $work are the places
+  !> Builds the chain from the seed if it has changed, and an empty folder for the test. In all commands $build and $chain are the folders
+  !> with the programs of ffc and of fortseed, $library_source and $start texts, $fortseed, $fortfront, $fortrt and $fortback the
+  !> dependencies, and $work the folder. Other computers than Linux on x86-64 cannot run the programs
   subroutine begin(test)
     character(len=*), intent(in) :: test
     character(len=20) :: argument
-    if (.not. is_there(places)) call fail(test//': first build the compilers with make, on Linux x86-64')
+    integer :: status
+    call execute_command_line('test "$(uname -s -m)" = "Linux x86_64"', exitstat=status)
+    if (status /= 0) then
+      print '(a)', test//': NOT run, needs Linux on x86-64'
+      stop
+    end if
     call get_command_argument(1, argument)
     if (argument /= '') read (argument, *) part
     call get_command_argument(2, argument)
     if (argument /= '') read (argument, *) parts
     work = 'build/compiler/tests/'//test//'/'//number_text(part)
-    if (part == 0) call shell('rm -rf build/compiler/tests/'//test)
+    if (part == 0) then
+      call shell('sh bootstrap.sh')
+      call shell('rm -rf build/compiler/tests/'//test)
+    end if
     call shell('mkdir -p '//work)
   end subroutine begin
+
+  !> The compiler $build/host-NAME, by gfortran and with all checks. Tests that start together build it once
+  subroutine build_host(name)
+    character(len=*), intent(in) :: name
+    call step(name//' by gfortran', 'exec 9> $build/host.lock; flock 9; state=$(cat $build/'//name//'.f90 | cksum); '// &
+              'test -x $build/host-'//name//' && test "$(cat $build/host-'//name//'.state)" = "$state" || { '// &
+              'mkdir -p $build/host-files && gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined '// &
+              '-fno-sanitize-recover -J $build/host-files -o $build/host-'//name//' $build/'//name//'.f90 '// &
+              '$fortseed/tests/bytes.f90 && echo "$state" > $build/host-'//name//'.state; }')
+  end subroutine build_host
+
+  !> A program of app/, which fo builds beside the tests, fpm in the folder app
+  function program_of(name) result(path)
+    character(len=*), intent(in) :: name
+    character(len=:), allocatable :: path
+    character(len=1000) :: own
+    call get_command_argument(0, own)
+    path = own(:index(own, '/', back=.true.))
+    if (.not. is_there(path//name)) path = path//'../app/'
+    path = path//name
+    if (.not. is_there(path)) call fail('no program '//name//', first build all with fo or fpm')
+  end function program_of
 
   !> The same program once for each processor, each with its part of the work. It fails if one of them does
   subroutine begin_parts()
@@ -44,7 +75,8 @@ contains
   function status_of(command) result(status)
     character(len=*), intent(in) :: command
     integer :: status, problem
-    call execute_command_line('. ./'//places//'; work='//work//'; '//command, exitstat=status, cmdstat=problem)
+    call execute_command_line('. ./build/compiler/places; library_source=$build/library_source.f90; '// &
+                              'start=$build/start.a2; work='//work//'; '//command, exitstat=status, cmdstat=problem)
     if (problem < 0) call fail('no shell: '//command)  ! above 0: status 126 or 127, which a program may have too
   end function status_of
 

@@ -4,7 +4,7 @@
 program test_programs
   use test_tools
   implicit none
-  character(len=*), parameter :: newline = new_line('a'), tab = achar(9), start = '--- program: '
+  character(len=*), parameter :: tab = achar(9), start = '--- program: '
   character(len=*), parameter :: undefined(9) = [character(len=48) :: &  ! the standard leaves the result open
     'real_numbers: if inside do loop', &             ! prints a random number
     'real_numbers: intrinsics timing', &             ! prints times
@@ -22,7 +22,8 @@ program test_programs
   integer :: number, place, verdicts
   call begin('programs')
   if (part == 0) then
-    call step('list of the collection', 'ls $collection/*.txt > $work/names; mkdir -p build/gfortran')
+    call build_host('fortran_to_a2')
+    call step('list of the collection', 'ls $fortfront/test/programs/*.txt > $work/names; mkdir -p build/gfortran')
     call begin_parts()
     call show_verdicts()
     stop

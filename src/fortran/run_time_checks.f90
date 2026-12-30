@@ -87,7 +87,7 @@ contains
   end subroutine close_report
 
   subroutine stop_with_report()
-    if (n_fail_check == 0) call enter_text(spelling, 'fortrt_stop.fail_check', n_fail_check)
+    if (n_fail_check == 0) call enter_text(spelling, 'ffc_rt_stop.fail_check', n_fail_check)
     call add(o_call, t_none, n_fail_check, 5_int64)
   end subroutine stop_with_report
 
