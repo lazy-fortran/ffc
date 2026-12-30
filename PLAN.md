@@ -56,7 +56,6 @@ Done when all tests of step 1 agree on both paths.
 - [ ] Machine code directly from the IR instead of A2 text. A2 remains for the chain and as a second judge.
       Now in the [plan of fortback](https://github.com/lazy-fortran/fortback/blob/main/PLAN.md).
 - [x] Runtime library translated once, not read with each program. It is still text for A2, not yet machine code.
-- [ ] Results kept per procedure and exchanged in the finished program. Then no link step.
 - [ ] Optimisation in ffc as listed in the [design](DESIGN.md#two-speeds), each pass with its measured gain.
       Now in [fortback](https://github.com/lazy-fortran/fortback).
 
@@ -66,6 +65,21 @@ Done when all tests of step 1 agree on both paths.
 - [ ] Fortran interfaces from C headers, sizes and offsets compared with the compiler of the system.
 - [ ] C parser and directives generated from the draft of the standard. The hand-written parser goes if output is equal for binutils, GCC, musl and BusyBox, and time is not longer:
       at present 124,000 lines with headers in 44 ms.
+
+### Library
+
+The [design](DESIGN.md#one-library-three-ways-in) replaces the chain of processes. Each step is merged alone and keeps all suites and the bytes of the programs.
+
+- [ ] **L1 Second call.** Every module sets up its state in one procedure. A test translates all programs of the collection in one process, in two
+      orders, and compares the bytes with those of single processes.
+- [ ] **L2 Mistakes as data** in FortFront, module by module, then in ffc. The invalid programs of fortsuite are the test. The repeated starts and the gaps go.
+- [ ] **L3 Interface** `compile(source, options, result, messages)`. The command becomes a small program that calls it. Options are a record and
+      no longer a first line of the source.
+- [ ] **L4 Runtime library once:** its program table and machine code are read as they are and not parsed.
+- [ ] **L5 Executable files** written by ffc, with the runtime library linked in advance.
+- [ ] **L6 fo** moves from the FortFront of before December 2026 to the present one, then hands its tables over.
+- [ ] **L7 Procedures by hash:** only changed ones are translated and exchanged in the finished program.
+- [ ] **L8 Several procedures at once** in threads, each with work arrays of its own. Before it starts, a measurement shows how large a file has to be for a gain.
 
 ### 4. Language by area
 
@@ -89,7 +103,7 @@ design of the largest area is revised first.
 ### 5. Users
 
 - [ ] Checks while the program runs, left out at the places that [fortcheck](https://github.com/lazy-fortran/fortcheck) has proven.
-- [ ] fo and fortad use the new FortFront.
+- [ ] fortad uses the new FortFront. For fo see step L6.
 
 ### 6. WebAssembly
 
