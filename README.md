@@ -23,7 +23,7 @@ The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfro
 With gfortran and [fo](https://github.com/lazy-fortran/fo), on Linux x86-64:
 
 ```sh
-fo build --release && fo exec --release make_command     # the command ffc in build/ffc/bin, in the place of gfortran
+fo build --release && fo run --release make_command     # the command ffc in build/ffc/bin, in the place of gfortran
 fo test                                                  # compares with gfortran and gcc, needs Node too
 ```
 
