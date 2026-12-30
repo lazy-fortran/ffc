@@ -52,8 +52,55 @@ LIRIC stays a project of its own with LFortran as second user. ffc must be compl
 The back end lives in [fortback](https://github.com/lazy-fortran/fortback) since 2026-12-29, pinned at a fixed commit,
 with its history and its own test. ffc produces the IR and consumes the outputs.
 
-**Unit of work.** A procedure is translated alone once the module interfaces it uses are known. ffc keeps the result under the hash of its tree, these interfaces and the options, in a
-folder that the caller names. Without a folder it translates everything. Files are the task of fo, procedures that of ffc.
+**Unit of work.** A procedure is translated alone once the module interfaces it uses are known. ffc keeps the result under the hash of its tree, these interfaces and the options.
+Files are the task of fo, procedures that of ffc.
+
+## One library, three ways in
+
+ffc is a library. The command `ffc`, fo and fortgen call the same procedures in their own process. No earlier interface is kept for its own sake.
+
+```text
+Fortran text ---- FortFront --+
+tree that fo has read --------+-- ffc --+
+formulas of fortgen --- building calls -+-- fortback -- x86-64, ARM, PTX, Metal
+```
+
+| Caller | Hands over | Saves |
+|---|---|---|
+| `ffc`, other programs | text in memory or a file | |
+| fo | the tables of FortFront | reading and parsing a second time, a process for each file |
+| fortgen, fortsym | calls such as `add`, `multiply`, `call_function`, `end_kernel` | text of long formulas. Constants stay exact, and which values are independent or need only 32 bits is said and not guessed |
+
+Fortran text stays the reference: fortgen writes it for Git and for other compilers, and a test compares the results of both ways.
+The building calls are the interface and not the form of the IR, so the IR can change without its callers.
+
+**Data.** Every stage reads tables and writes tables. Nothing else passes between them.
+
+| Table | Written by | Read by |
+|---|---|---|
+| source: bytes, tokens, statements | FortFront | messages, places for the debugger |
+| program: nodes, symbols, types | FortFront | ffc |
+| code: operations, constants | ffc, building calls | fortback |
+| result: bytes, places to fill in, names | fortback | linker, memory of a running program |
+
+- A table is a set of columns, one array for each property. A pass touches only the columns it needs. References are numbers of 32 bits and never addresses.
+- So a table can be written to a file, read again and handed to another caller as it is.
+- The work arrays of a stage belong to that stage, keep their memory from one procedure to the next, and start with length 0. A second call
+  in the same process gives the same bytes as a first one in a new process.
+- The runtime library is a program table and a finished machine code that are read once for each process.
+
+**Mistakes are data.** A mistake becomes a row in the table of messages: place, kind, text. The procedure that finds it returns, and its callers
+stop at the next statement. Only the command turns rows into text and a status. One run then finds all mistakes. Today each one ends the program,
+and the command starts it again for the next.
+
+**Finished programs.** ffc joins its machine code with the runtime library, which is linked in advance, and writes the executable file itself. The linker of the
+system is called for foreign object files and libraries. Code for the running process and for graphics processors goes to memory.
+
+| December 2026, program of 68 lines, `-O3` | Now | Target |
+|---|---|---|
+| source to object file | 13 ms | 5 ms |
+| of an empty program | 7 ms | 1 ms |
+| linking | 21 ms | 1 ms |
 
 ## Intermediate representation
 
