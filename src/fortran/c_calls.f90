@@ -74,6 +74,13 @@ module c_calls
   character(len=6), parameter :: c_function(functions) = ['expf  ', 'logf  ', 'sinf  ', 'cosf  ', 'powf  ', 'exp   ', 'log   ', &
     'sin   ', 'cos   ', 'pow   ', 'tan   ', 'asin  ', 'acos  ', 'atan  ', 'atan2 ', 'sinh  ', 'cosh  ', 'tanh  ', 'asinh ', &
     'acosh ', 'atanh ', 'log10 ', 'hypot ', 'tgamma', 'lgamma', 'erf   ', 'erfc  ']
+  character(len=20), parameter :: single_label(functions) = [ &
+    'fortrt.expf.single  ', 'fortrt.logf.single  ', 'fortrt.sinf.single  ', 'fortrt.cosf.single  ', 'fortrt.powf.single  ', &
+    'fortrt.exp.single   ', 'fortrt.log.single   ', 'fortrt.sin.single   ', 'fortrt.cos.single   ', 'fortrt.pow.single   ', &
+    'fortrt.tan.single   ', 'fortrt.asin.single  ', 'fortrt.acos.single  ', 'fortrt.atan.single  ', 'fortrt.atan2.single ', &
+    'fortrt.sinh.single  ', 'fortrt.cosh.single  ', 'fortrt.tanh.single  ', 'fortrt.asinh.single ', 'fortrt.acosh.single ', &
+    'fortrt.atanh.single ', 'fortrt.log10.single ', 'fortrt.hypot.single ', 'fortrt.tgamma.single', 'fortrt.lgamma.single', &
+    'fortrt.erf.single   ', 'fortrt.erfc.single  ']
   integer :: function_name(functions)
   integer, parameter :: wide_functions = 10          ! the first ones have a form for 32 bytes of numbers in libmvec
   character(len=32), parameter :: wide_label(wide_functions) = [ &
@@ -83,7 +90,8 @@ module c_calls
     'fortrt_elementary.power_r8.wide ']
   character(len=14), parameter :: wide_in_c(wide_functions) = ['_ZGVdN8v_expf ', '_ZGVdN8v_logf ', '_ZGVdN8v_sinf ', &
     '_ZGVdN8v_cosf ', '_ZGVdN8vv_powf', '_ZGVdN4v_exp  ', '_ZGVdN4v_log  ', '_ZGVdN4v_sin  ', '_ZGVdN4v_cos  ', '_ZGVdN4vv_pow ']
-  integer :: wide_name(wide_functions)
+  integer :: wide_name(wide_functions), single_name(functions)
+  logical :: single_is_used(functions)
   logical :: wide_is_used(wide_functions)
   logical :: has_names = .false.
   integer :: power_name(2)                           ! x**n for reals of 4 and 8 bytes
@@ -102,11 +110,12 @@ contains
     call forget_stored_unit(power_name(2))
   end subroutine take_functions_of_c
 
-  ! name: of the function for so many lanes, or the same function and 0. No elementary function: 0
-  subroutine find_wide_form(called, name, lanes)
+  ! single: the function with its numbers in registers. No elementary function: 0. name: the form for so many lanes, 0: none
+  subroutine find_wide_form(called, single, name, lanes)
     integer, intent(in) :: called
-    integer, intent(out) :: name, lanes
+    integer, intent(out) :: single, name, lanes
     integer :: i
+    single = 0
     name = 0
     lanes = 0
     if (.not. is_linked) return
@@ -114,6 +123,8 @@ contains
       has_names = .true.
       do i = 1, functions
         call enter_text(spelling, library_function(i)(1:len_trim(library_function(i))), function_name(i))
+        call enter_text(spelling, single_label(i)(1:len_trim(single_label(i))), single_name(i))
+        single_is_used(i) = .false.
         if (i > wide_functions) cycle
         call enter_text(spelling, wide_label(i)(1:len_trim(wide_label(i))), wide_name(i))
         wide_is_used(i) = .false.
@@ -121,7 +132,8 @@ contains
     end if
     do i = 1, functions
       if (function_name(i) /= called) cycle
-      name = called
+      single = single_name(i)
+      single_is_used(i) = .true.
       if (i > wide_functions .or. .not. has_wide_functions) return
       name = wide_name(i)
       lanes = 4
@@ -135,6 +147,22 @@ contains
     type(buffer), intent(inout) :: out
     integer :: i, name
     if (.not. has_names) return
+    do i = 1, functions
+      if (.not. single_is_used(i)) cycle
+      call write_name(out, ':', single_name(i), '')
+      call line(out, 'push t7')
+      call line(out, 'stack_to t7')
+      call line(out, '48 83 e4 f0')                  ! and rsp, -16
+      call line(out, 'ff 15')
+      call write_name(out, ':', single_name(i), '.place')
+      call line(out, '00 00 00 00')
+      call line(out, 'stack_from t7')
+      call line(out, 'pop t7')
+      call line(out, 'return')
+      call enter_text(spelling, c_function(i)(1:len_trim(c_function(i))), name)
+      call write_name(rows, '01 >', single_name(i), '.place')
+      call write_row_name(name, '')
+    end do
     do i = 1, wide_functions
       if (.not. wide_is_used(i)) cycle
       call write_name(out, ':', wide_name(i), '')
