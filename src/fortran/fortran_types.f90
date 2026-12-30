@@ -4,7 +4,7 @@ module fortran_types
   use, intrinsic :: iso_fortran_env, only: int64
   use messages, only: reject
   use symbols, only: symbol, types, scope, entry, b_derived, b_any, s_component
-  use references, only: find_replacement, interface_of
+  use references, only: interface_of
   use ir, only: t_i8
   use ir, only: t_none, t_i64, t_u64, o_data, o_end_data, o_constant, o_address, o_procedure_address, o_parameter, &
                 o_load, o_store, o_add, o_multiply, o_not_equal, o_call, o_return, o_if, o_copy_memory, add_operation, t_i32, &
@@ -22,7 +22,7 @@ module fortran_types
                    n_element, n_narrow, &
                make_constant_box, add_request, request_type, &
                count_bindings, &
-                            is_new_binding, binding_number, open_address, load_box_field, add_offset, free_box, &
+                            find_binding, open_address, load_box_field, add_offset, free_box, &
                             copy_class, begin_unit, n_allocate, n_start, n_finish, write_box_count
   use fortran_objects, only: write_start_code
   use assigned_parts, only: write_assign
@@ -113,34 +113,6 @@ contains
     if (name == 0) call add_operation(constants, o_constant, t_i64, 0, 0_int64)
     if (name > 0) call add_operation(constants, operation, t_none, name, 0_int64)
   end subroutine put_address
-
-  subroutine find_binding(type, number, name)        ! of the procedure in the output, 0: deferred
-    integer, intent(in) :: type, number
-    integer, intent(out) :: name
-    integer :: t, e, s
-    name = 0
-    t = type
-    do while (t > 0)
-      e = scope(symbol(t)%inner)%first
-      do while (e > 0)
-        s = entry(e)%symbol
-        if (is_new_binding(t, s)) then
-          if (binding_number(s) == number) then
-            s = find_replacement(type, s)
-            if (symbol(s)%is_deferred) return
-            s = interface_of(s)
-            if (s == 0) return
-            name = int(symbol(s)%place)
-            call note_call(s, 0)
-            if (takes_addresses(s)) call request_entry(s, name)
-            return
-          end if
-        end if
-        e = entry(e)%next
-      end do
-      t = symbol(t)%parent
-    end do
-  end subroutine find_binding
 
   subroutine write_template(type, name)              ! a value with the initial values of all components
     integer, intent(in) :: type, name
@@ -491,21 +463,6 @@ contains
     call add_plain(o_return, type)
     call close_procedure()
   end subroutine write_adapter
-
-  subroutine request_entry(s, name)                  ! those who call it through the table pass values
-    integer, intent(in) :: s
-    integer, intent(inout) :: name
-    integer :: e, i
-    e = scope(symbol(s)%inner)%first
-    do i = 1, symbol(s)%arguments
-      if (passing_of(entry(e)%symbol, .true.) /= passing_of(entry(e)%symbol, .false.)) then
-        call name_of_text('.entry.', symbol(s)%name, s, name)
-        call add_request(r_entry, s, name)
-        return
-      end if
-      e = entry(e)%next
-    end do
-  end subroutine request_entry
 
   function count_parameters(s) result(count)
     integer, intent(in) :: s
