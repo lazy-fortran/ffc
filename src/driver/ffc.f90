@@ -295,6 +295,9 @@ contains
       case ('-fdec', '-fdec-format-defaults', '-fdec-blank-format-item')
         options%has_old_formats = .true.
         if (a == '-fdec' .and. options%debug_lines == 0) options%debug_lines = 1
+        if (a == '-fdec') options%has_structures = .true.
+      case ('-fdec-structure')
+        options%has_structures = .true.
       case ('-fopenmp')
         options%has_openmp = .true.                  ! directives become threads
         call append(for_linker, a)                   ! for C

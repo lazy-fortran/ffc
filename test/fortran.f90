@@ -71,6 +71,7 @@ program test_fortran
       if (len(src) >= 18) then
         if (src(1:18) == "!$fo language(gnu)") std = "gnu"
       end if
+      if (index(src(1:min(len(src), 40)), "structures(dec)") > 0) std = "gnu -fdec-structure"
       checks = ""
       if (len(name) >= 14) then
         if (name(len(name) - 13:len(name)) == "_too_short.f90") checks = "-fcheck=all "
