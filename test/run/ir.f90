@@ -24,7 +24,7 @@ program test_ir
   if (has_arm64) then
     call step('chain for ARM64', 'sh $fortseed/bootstrap.sh aarch64')
   else
-    print '(a)', 'ARM64: only translated, NOT run, needs qemu-aarch64'
+    if (status_of('test $processor = aarch64') /= 0) print '(a)', 'ARM64: only translated, NOT run, needs qemu-aarch64'
   end if
   call write_operations()
   call check_values('operations')
@@ -61,10 +61,11 @@ contains
   function execute(path) result(status)
     character(len=*), intent(in) :: path
     integer :: status, status_of_module
-    call translate(path, 'ir_to_a2', '$work/ours.a2')
-    call step(path//' in a2', 'cat src/program_start.a2 $work/ours.a2 | $chain/starter $chain/a2 > $work/program')
+    call step(path, '{ test $processor = x86_64 || echo target $processor; cat '//path//'; } > $work/in.ir')
+    call translate(work//'/in.ir', 'ir_to_a2', '$work/ours.a2')
+    call step(path//' in a2', 'cat src/program_start.a2 $work/ours.a2 | $run $chain/a2 > $work/program')
     call translate(path, 'ir_to_module', '$work/program.wasm')
-    status = status_of('timeout 20 $chain/starter $work/program < /dev/null > $work/got 2> $work/got.messages')
+    status = status_of('timeout 20 $run $work/program < /dev/null > $work/got 2> $work/got.messages')
     status_of_module = status_of('timeout 60 node webassembly/run.js $work/program.wasm < /dev/null '// &
                                  '> $work/got.module 2> $work/module.messages')
     if (first_difference(work//'/got.module', work//'/got') /= '') &
@@ -95,7 +96,7 @@ contains
 
   subroutine translate(path, translator, output)
     character(len=*), intent(in) :: path, translator, output
-    call step(path, '$chain/starter $build/'//translator//' < '//path//' > '//output)
+    call step(path, '$run $build/'//translator//' < '//path//' > '//output)
     call step(path//' by the compiler of gfortran', '$build/host-'//translator//' < '//path//' > $work/host')
     call step(path//': '//translator//' of the chain and of gfortran write different texts', 'cmp '//output//' $work/host')
   end subroutine translate

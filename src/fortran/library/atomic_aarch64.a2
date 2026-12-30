@@ -1,0 +1,23 @@
+! What several threads can do with one place in memory. The values stand on the stack from +8, the result is what stood there before
+:exchange_if                            ! address, old, new: 4 bytes become new if they are old
+stack_to t0
+load64 t1 t0 8
+load32 t2 t0 10
+load32 t3 t0 18
+89 fe 5f 88                             ! ldaxr w9, [x20]
+3f 01 15 6b                             ! cmp w9, w21
+61 00 00 54                             ! b.ne #12
+96 fe 10 88                             ! stlxr w16, w22, [x20]
+90 ff ff 35                             ! cbnz w16, #-16
+33 7d 40 93                             ! sxtw x19, w9
+return
+:add_to                                 ! address, amount: 8 bytes
+stack_to t0
+load64 t1 t0 8
+load64 t0 t0 10
+89 fe 5f c8                             ! ldaxr x9, [x20]
+30 01 13 8b                             ! add x16, x9, x19
+90 fe 11 c8                             ! stlxr w17, x16, [x20]
+b1 ff ff 35                             ! cbnz w17, #-12
+f3 03 09 aa                             ! mov x19, x9
+return

@@ -1,0 +1,13 @@
+! A call of the system on macOS, with a number of Linux on x86-64 and six arguments from +8, result in t0. The table of operations has at
+! 28 the address of the function of C that does it, fortrt_linux_call of fortrt. t0 is x19, t1 x20. C keeps x19 to x29 and has a stack of its own.
+:linux
+call operation_table
+load64 t1 t1 28
+stack_to t0
+60 86 40 a9                             ! ldp x0, x1, [x19, #8]
+62 8e 41 a9                             ! ldp x2, x3, [x19, #24]
+64 96 42 a9                             ! ldp x4, x5, [x19, #40]
+66 1e 40 f9                             ! ldr x6, [x19, #56]
+80 02 3f d6                             ! blr x20
+f3 03 00 aa                             ! mov x19, x0
+return

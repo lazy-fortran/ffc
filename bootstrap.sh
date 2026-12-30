@@ -1,6 +1,7 @@
 #!/bin/sh
-# ffc from the seed, without another compiler, on Linux, into build/compiler. It needs a shell with the usual tools, and git unless the
-# sources of the dependencies are here. PROCESSOR=aarch64 is for the other processor, in qemu-aarch64 and into build/compiler-aarch64.
+# ffc from the seed, without another compiler, into build/compiler. It needs a shell with the usual tools, and git unless the sources of the
+# dependencies are here. On Linux PROCESSOR=aarch64 is for the other processor, in qemu-aarch64 and into build/compiler-aarch64. On macOS with
+# ARM64 gfortran makes the starter, the program that starts all others.
 #   sh bootstrap.sh              builds what has changed
 #   sh bootstrap.sh hello.f90    then translates a program and runs it
 #   sh bootstrap.sh f1           builds only F1, build/compiler/f1, for the repositories whose programs it translates
@@ -10,10 +11,13 @@ set -eu
 program=
 case ${1:-} in '' | f1 | places | quick) ;; *) program=$(realpath "$1") ;; esac
 cd "$(dirname "$0")"
-processor=${PROCESSOR:-$(uname -m)}
+machine=$(uname -m)
+[ "$machine" != arm64 ] || machine=aarch64
+processor=${PROCESSOR:-$machine}
+system=$(uname -s)
 case $processor in x86_64 | aarch64) ;; *) echo "no code for the processor $processor" >&2; exit 1 ;; esac
 b=build/compiler
-[ "$processor" = "$(uname -m)" ] || b=$b-$processor
+[ "$processor" = "$machine" ] || b=$b-$processor
 mkdir -p $b
 exec 9> $b/lock                                      # tests that start together build once
 command -v flock > /dev/null && flock 9
@@ -33,7 +37,23 @@ place_of() {
   fi
   echo "$folder"
 }
+# Builds $b/RESULT with a function, unless the files behind it are as they were. The function writes to the name it gets
+build() {                                             # RESULT FUNCTION FILES
+  result=$1 function=$2
+  shift 2
+  state=$({ grep "^$function() " bootstrap.sh; cat "$@"; } | cksum)
+  [ -e "$b/$result" ] && [ "$(cat "$b/$result.state" 2> /dev/null)" = "$state" ] && return
+  rm -f "$b/$result"
+  $function "$b/$result.new" "$@"
+  mv "$b/$result.new" "$b/$result"
+  echo "$state" > "$b/$result.state"
+}
 fortseed=$(place_of fortseed)
+make_starter() { mkdir -p $b/starter-files; gfortran -O2 -J $b/starter-files -o "$@"; }
+if [ "$system" = Darwin ]; then
+  build starter make_starter "$(place_of fortrt)/macos/fortrt_linux_calls.f90" macos/starter.f90
+  export RUN="$PWD/$b/starter"
+fi
 sh "$fortseed/bootstrap.sh" $processor
 seed=$fortseed/build/$processor
 run=$(cat "$seed/run")
@@ -56,23 +76,9 @@ joined() {
     END { visit(first) }' "$1" $b/wide_numbers.f90 $b/format_rules.f90 \
     $(find src "$fortfront/src" "$fortback/src" -name '*.f90' ! -path 'src/host/*') | xargs cat
 }
-# Builds $b/RESULT with a function, unless the files behind it are as they were. The function writes to the name it gets
-build() {                                             # RESULT FUNCTION FILES
-  result=$1 function=$2
-  shift 2
-  state=$({ grep "^$function() " bootstrap.sh; cat "$@"; } | cksum)
-  [ -e "$b/$result" ] && [ "$(cat "$b/$result.state" 2> /dev/null)" = "$state" ] && return
-  rm -f "$b/$result"
-  $function "$b/$result.new" "$@"
-  mv "$b/$result.new" "$b/$result"
-  echo "$state" > "$b/$result.state"
-}
 all_right() { for job in "$@"; do wait "$job" || exit 1; done; }
 
 by_f0() { cat "$2" "$3" | $run "$seed/f0" > "$1.a2"; cat "$1.a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2" | $run "$seed/a2" > "$1"; }
-# What is not for x86-64 says so in its first line
-[ "$processor" = x86_64 ] && header= || header="!\$fo language(2023) processor($processor)"
-text() { [ -z "$header" ] || echo "$header"; cat "$@"; }
 by_f1() { $run $b/f1 < "$2" > "$1.a2"; cp "$1.a2" "${1%.new}.a2"; cat "$1.a2" chain/f1_runtime.a2 "$fortseed/runtime.a2" | $run "$seed/a2" > "$1"; }
 by_ffc() { text "$2" "$3" | $run $b/fortran_to_a2 > "$1.a2"; cat $b/start.a2 "$1.a2" | $run "$seed/a2" > "$1"; mv "$1.a2" "${1%.new}.a2"; }
 library() { text "$2" | $run $b/store_library > "$1"; }
@@ -85,12 +91,24 @@ if [ "${1:-}" = f1 ]; then
   exit 0
 fi
 
+# What is not for x86-64 says so in its first line
+[ "$processor" = x86_64 ] && header= || header="!\$fo language(2023) processor($processor)"
+text() {                                              # a program for the translator. Its own first line can be about its language
+  if [ -z "$header" ]; then cat "$@"; return; fi
+  case $(head -n 1 "$1") in
+    '!$fo'*) echo "$(head -n 1 "$1") processor($processor)"; sed 1d "$1"; shift ;;
+    *) echo "$header" ;;
+  esac
+  cat "$@"
+}
 fortfront=$(place_of fortfront) fortrt=$(place_of fortrt) fortback=$(place_of fortback)
 # Writes a file only if its content is new, since another test may be reading it
 keep() { cat > "$1.new"; if cmp -s "$1.new" "$1"; then rm "$1.new"; else mv "$1.new" "$1"; fi; }
 {
   for name in fortseed fortfront fortrt fortback; do eval "echo \"export $name='\$(realpath \"\$$name\")'\""; done
-  echo "export build='$PWD/$b' chain='$(realpath "$seed")'"
+  echo "export build='$PWD/$b' chain='$(realpath "$seed")' run='$run' processor=$processor stored_library='$PWD/$b/library.$processor'"
+  echo "header='$header'"
+  sed -n '/^text() /,/^}/p' bootstrap.sh
 } | keep $b/places
 [ "${1:-}" != places ] || exit 0
 sed 's/fortrt_wide_numbers/wide_numbers/' "$fortrt/src/fortrt_wide_numbers.f90" | keep $b/wide_numbers.f90
@@ -103,8 +121,13 @@ own_names $(for part in $parts; do [ "$part" = fortrt_system.f90 ] && echo "$for
 parts=src/fortran/library
 vectors=
 [ $processor = aarch64 ] || vectors=$parts/vector_state_$processor.a2
+case $system-$processor in
+  Darwin-*) calls="$parts/system_call_macos.a2 $parts/atomic_aarch64.a2" ;;
+  *-aarch64) calls="$parts/system_call_aarch64.a2 $parts/atomic_aarch64.a2" ;;
+  *) calls=$parts/system_call_$processor.a2 ;;
+esac
 # shellcheck disable=SC2086
-cat src/program_start.a2 $parts/memory.a2 $parts/system_call_$processor.a2 $parts/float_state_$processor.a2 $vectors | keep $b/start.a2
+cat src/program_start.a2 $parts/memory.a2 $calls $parts/float_state_$processor.a2 $vectors | keep $b/start.a2
 
 build fortran_to_a2 by_f1 $b/fortran_to_a2.f90 $b/f1 chain/f1_runtime.a2
 build store_library by_ffc $b/store_library.f90 $b/library_source.f90 $b/fortran_to_a2 $b/start.a2

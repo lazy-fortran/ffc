@@ -149,8 +149,9 @@ Runs in parallel with the other steps, because FortOS compiles and runs C and Fo
 ### 8. ARM64
 
 - [x] Programs for Linux from the seed on, without C. ffc translates itself there.
+- [x] The same on macOS, where a starter loads the programs. ffc translates itself there.
 - [ ] Object files, the calls of the C convention and the command `ffc` on Linux.
-- [ ] macOS: Mach-O, calls of its C library, the command `ffc`, fortsuite on a Mac.
+- [ ] macOS: Mach-O, the command `ffc`, fortsuite on a Mac.
 - [ ] NEON, and measurements on the generations of Macs.
 
 RISC-V follows with the same steps.
