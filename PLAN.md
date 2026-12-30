@@ -80,6 +80,11 @@ The [design](DESIGN.md#one-library-three-ways-in) replaces the chain of processe
 - [ ] **L6 fo** moves from the FortFront of before December 2026 to the present one, then hands its tables over.
 - [ ] **L7 Procedures by hash:** only changed ones are translated and exchanged in the finished program.
 - [ ] **L8 Several procedures at once** in threads, each with work arrays of its own. Before it starts, a measurement shows how large a file has to be for a gain.
+- [ ] **L9 Facts:** the table and its three origins. First ranges and shared memory, which the vector pass now finds again for itself.
+- [ ] **L10 Safe by default.** At present an index outside its array is not noticed without `-fcheck=bounds`. First the cost is measured on the 32 programs of the speed test,
+      then checks move in front of loops, then they become the default. The speed test names both numbers.
+- [ ] **L11 Versions:** direct calls for `class` and procedure arguments where the types are known, first within a file, then for the whole program through fo.
+- [ ] **L12 Translation to memory:** `prepare` and `exchange`, the interpreter mode without a file, then versions for values known only at run time.
 
 ### 4. Language by area
 
@@ -102,7 +107,7 @@ design of the largest area is revised first.
 
 ### 5. Users
 
-- [ ] Checks while the program runs, left out at the places that [fortcheck](https://github.com/lazy-fortran/fortcheck) has proven.
+- [ ] Checks while the program runs (step L10), left out at the places that [fortcheck](https://github.com/lazy-fortran/fortcheck) has proven.
 - [ ] fortad uses the new FortFront. For fo see step L6.
 
 ### 6. WebAssembly

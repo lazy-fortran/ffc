@@ -96,6 +96,60 @@ and the command starts it again for the next.
 **Finished programs.** ffc joins its machine code with the runtime library, which is linked in advance, and writes the executable file itself. The linker of the
 system is called for foreign object files and libraries. Code for the running process and for graphics processors goes to memory.
 
+**Other compilers.** Every tool of the stack works with other compilers through Fortran text, object files and the usual options. ffc builds foreign projects, and
+gfortran, Flang and others build ours. What the integrated way adds is speed and earlier messages, never a different result. A program that only the integrated
+way translates is a defect.
+
+### Facts
+
+What one stage knows, the next one receives. A fact is a row in a table: about which value, array, loop or procedure, which kind, and where it comes from.
+
+| Fact | Known to | Use |
+|---|---|---|
+| no shared memory, independent iterations, contiguous, pure | language, FortFront | vectors, order of memory access, equal calls once |
+| range of a number, index inside its array | declarations, loops, fortcheck | no check, 32 bits instead of 64 |
+| equal shapes, constant sizes | interfaces, calls | one loop, unrolled small arrays |
+| no NaN, sign, symmetry, needed accuracy | fortsym, contracts | shorter formulas, 32-bit numbers |
+| all types that extend a class, all callers of a procedure | fo, which sees the whole program | direct calls, unused procedures left out |
+| how often a branch or loop runs | an earlier run | order of code, unrolling |
+
+| Origin | Handling |
+|---|---|
+| proven by the language, FortFront or fortcheck | used, no check |
+| stated by a caller, a contract or fortgen | checked once in front of the loop or procedure, then used. Not checked only where the source says `unsafe` with a reason |
+| observed in an earlier run | chooses between versions, never assumed |
+
+**Safe by default.** A mistake stops the program with its place. The facts make this cheap: a proven check disappears, and one check in front of a loop replaces one
+in each iteration. A check may stop the program earlier only if nothing visible happens in between.
+
+### Specialised versions
+
+Julia is fast because its compiler makes a version of a procedure
+[for the types of the arguments](https://docs.julialang.org/en/v1/manual/performance-tips/), so the inner calls are direct and can be copied to their place.
+Fortran declares its types, so most of this is known before the program starts. The rest follows the same rule:
+
+- `class` arguments, procedure arguments, templates, kinds, constant sizes and options such as `if (inverse)` are parameters of a version. In it, a call
+  through a table becomes a direct call, which can then be copied to its place, and loops over it can use vectors.
+- For the whole program fo knows all extensions of a type. With one, the call is direct. With few, a comparison chooses between direct calls. With
+  many, the table stays.
+- An array of `class` objects of one type needs one choice in front of the loop.
+- Equal versions exist once, under the hash of tree, facts and processor. A version is made only where the estimated gain in cycles exceeds a limit, and the
+  size of all versions is limited, because every version costs time to translate and cache.
+
+### Translation while a program runs
+
+The same library, linked to a running program, translates to memory. The interpreter mode of ffc, FortShell, kernels of fortgen and reloaded procedures in fo use it.
+
+- Input is a tree, building calls or the stored tree of a procedure in the program. Values that only the running program knows, such as sizes,
+  options and the processor, become facts for a new version.
+- A small routine of the program and code created later are combined by translating both together from their stored trees. So the call between them disappears.
+- A call goes through one entry per procedure. Exchanging a procedure writes this entry. Code that contains a copy of it is listed with the copy and exchanged as well.
+- The first version comes from the development way within a millisecond. The optimised one is made by another thread and only for what runs often.
+- For real-time use, `prepare` translates in advance, and a prepared call never translates, allocates or waits.
+- Memory is writable or executable, never both. FortOS gives a program this right only if it asks for it. Programs that never translate do not contain the library.
+
+### Time to translate
+
 | December 2026, program of 68 lines, `-O3` | Now | Target |
 |---|---|---|
 | source to object file | 13 ms | 5 ms |
@@ -147,7 +201,7 @@ For the second way, on the IR with the variables of a procedure as values (SSA f
 4. Calculations moved out of loops, addresses of array elements by addition instead of multiplication.
 5. Vector instructions for loops whose iterations are independent by the language or by the checks.
 
-What costs far more effort than it gains stays with LLVM: reordering of loop nests, scheduling for single processors, vectors for irregular loops, GPUs.
+The passes are part of [fortback](https://github.com/lazy-fortran/fortback), which also plans ARM, RISC-V and graphics processors.
 Every program works without LLVM. The passes are separate from the first way and cost it nothing.
 
 ## One mechanism for each difficult area
@@ -162,7 +216,7 @@ Every program works without LLVM. The passes are separate from the first way and
 | memory of allocatables | one list of things to free per scope |
 | modules | interface file as text, compatible between ffc versions by a version number |
 | parallel images | calls of the common interface for coarray libraries (PRIF), which Flang uses too |
-| OpenMP, `do concurrent`, GPU | parallel region in the IR. Threads through calls named as in LLVM's OpenMP library, the same with and without LLVM. [fortrt](https://github.com/lazy-fortran/fortrt) supplies them where LLVM is absent. Devices through LLVM |
+| OpenMP, `do concurrent`, GPU | parallel region in the IR. Threads through calls named as in LLVM's OpenMP library, the same with and without LLVM. [fortrt](https://github.com/lazy-fortran/fortrt) supplies them where LLVM is absent. Devices through fortback |
 
 ## Runtime library
 
