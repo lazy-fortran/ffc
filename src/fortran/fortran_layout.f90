@@ -522,6 +522,7 @@ contains
   recursive function object_number(s) result(number)
     integer, intent(in) :: s
     integer :: number
+    logical :: is_open                               ! also others can reach it
     number = 0
     if (is_library .or. s <= 0) return
     if (object(s)%same_as > 0) then
@@ -535,8 +536,9 @@ contains
       if (storage(s)%group > 0) return
     end if
     number = 4*s
-    if (symbol(s)%is_target) number = 4*s + of_pointers
-    if (symbol(s)%is_target .and. symbol(s)%argument > 0 .or. symbol(s)%is_pointer) number = of_pointers
+    is_open = symbol(s)%is_target .or. symbol(s)%is_asynchronous
+    if (is_open) number = 4*s + of_pointers
+    if (is_open .and. symbol(s)%argument > 0 .or. symbol(s)%is_pointer) number = of_pointers
   end function object_number
 
   recursive function box_number(s) result(number)              ! the same for its box
@@ -548,7 +550,9 @@ contains
     end if
     number = object_number(s)
     if (number == of_pointers .and. symbol(s)%argument > 0) number = 0
-    if (number > 0) number = 4*s + 1
+    if (number == 0) return
+    number = 4*s + 1
+    if (symbol(s)%argument > 0 .and. .not. symbol(s)%is_allocatable .and. .not. symbol(s)%is_pointer) number = 4*s + 3
   end function box_number
 
   function part_number(s, whole) result(number)      ! of a component with memory of its own in the object whole

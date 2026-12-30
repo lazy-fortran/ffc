@@ -8,6 +8,7 @@ module fortran_values
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token, tokens, k_name, k_hollerith
   use names, only: enter_text
+  use a2_lines, only: is_library
   use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
   use messages, only: makes_objects
@@ -42,8 +43,8 @@ module fortran_values
   use intrinsics, only: i_pack, i_unpack, i_cshift, i_eoshift, i_reshape, i_spread, i_transpose
   use constant_values, only: is_control, find_value, next_character
   use array_sizes, only: find_bounds_of, part
-  use references, only: first_binding, types_fit, next_choice
-  use symbols, only: is_procedure_kind
+  use references, only: first_binding, types_fit, next_choice, find_replacement
+  use symbols, only: is_procedure_kind, s_type, symbols_used
   use references, only: interface_of, find_component, dummy_number, n_kind, n_len, n_re, n_im, is_procedure_value, &
                         is_extension
   use expression_types, only: list_components, is_component_of, list_parameters
@@ -56,7 +57,7 @@ module fortran_values
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
-                o_any_order, o_pure, &
+                o_any_order, o_pure, o_candidate, &
                 o_variable, o_shared
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        change_local, &
@@ -117,7 +118,7 @@ module fortran_values
                r_start, r_assign, &
                request_type, &
                count_bindings, &
-            binding_number, is_new_binding, table_parent, table_copy, table_free, table_template, table_start, table_bytes
+            find_binding, table_parent, table_copy, table_free, table_template, table_start, table_bytes
   public :: interface_or, fill_slots, first_argument, fill_intrinsic_slots, intrinsic_name, is_named, is_library_box, &
              find_library, &
             write_library_call, write_result_call, &
@@ -2660,6 +2661,73 @@ contains
     call add_plain(o_store, t_u64)
     call copy_cut(box + d_address, box + d_length, address, count)
   end subroutine store_transferred_object
+
+  subroutine find_binding(type, number, name)        ! of the procedure in the output, 0: deferred
+    integer, intent(in) :: type, number
+    integer, intent(out) :: name
+    integer :: t, e, s
+    name = 0
+    t = type
+    do while (t > 0)
+      e = scope(symbol(t)%inner)%first
+      do while (e > 0)
+        s = entry(e)%symbol
+        if (is_new_binding(t, s)) then
+          if (binding_number(s) == number) then
+            s = find_replacement(type, s)
+            if (symbol(s)%is_deferred) return
+            s = interface_of(s)
+            if (s == 0) return
+            name = int(symbol(s)%place)
+            call note_call(s, 0)
+            if (takes_addresses(s)) call request_entry(s, name)
+            return
+          end if
+        end if
+        e = entry(e)%next
+      end do
+      t = symbol(t)%parent
+    end do
+  end subroutine find_binding
+
+  subroutine request_entry(s, name)                  ! those who call it through the table pass values
+    integer, intent(in) :: s
+    integer, intent(inout) :: name
+    integer :: e, i
+    e = scope(symbol(s)%inner)%first
+    do i = 1, symbol(s)%arguments
+      if (passing_of(entry(e)%symbol, .true.) /= passing_of(entry(e)%symbol, .false.)) then
+        call name_of_text('.entry.', symbol(s)%name, s, name)
+        call add_request(r_entry, s, name)
+        return
+      end if
+      e = entry(e)%next
+    end do
+  end subroutine request_entry
+
+  subroutine name_candidates(base, number, type, count)                ! what the entry can be for the types that this file knows
+    integer, intent(in) :: base, number, type, count
+    integer, parameter :: most = 4
+    integer :: s, i, name, found, names(most)
+    if (base <= 0 .or. is_library) return
+    found = 0
+    do s = 1, symbols_used
+      if (symbol(s)%kind /= s_type .or. symbol(s)%is_abstract) cycle
+      if (.not. is_extension(s, base)) cycle
+      call find_binding(s, number, name)
+      if (name == 0) cycle
+      do i = 1, found
+        if (names(i) == name) exit
+      end do
+      if (i <= found) cycle
+      if (found == most) return                      ! too many comparisons
+      found = found + 1
+      names(found) = name
+    end do
+    do i = 1, found
+      call add(o_candidate, type, names(i), int(count, int64))
+    end do
+  end subroutine name_candidates
 
   recursive subroutine write_table(n)                ! the address of the table of the type
     integer, intent(in) :: n
@@ -5280,7 +5348,9 @@ contains
       call add(o_call_address, type, 0, int(count, int64))
     else if (table_number > 0) then
       call write_table(object)
+      call note_object(3, 0_int64)
       call load_box_field(table_bytes + 8*(table_number - 1), t_u64)
+      call name_candidates(types(node(object)%type)%symbol, table_number, type, count)
       call add(o_call_address, type, 0, int(count, int64))
     else
       name = int(symbol(p)%place)
