@@ -2,7 +2,7 @@
 
 ffc, the Fortran Fortran Compiler, translates Fortran without a program in C or C++. It is written in
 [F1](docs/f1.md), a small subset of Fortran 2008, and can be built from machine code by the
-[compiler chain of FortOS](https://github.com/lazy-fortran/fortos/blob/main/design/CHAIN.md) as well as by gfortran, Flang and LFortran.
+[compiler chain of FortOS](https://github.com/lazy-fortran/fortseed) as well as by gfortran, Flang and LFortran.
 
 | Mode | State |
 |---|---|

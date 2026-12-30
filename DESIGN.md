@@ -2,7 +2,7 @@
 
 ffc is to compile all of Fortran 2023 and Lazy Fortran, the variant with inferred declarations of this organisation, as completely as Flang and LFortran,
 with small source that a person can check. It is also the last step of the
-[compiler chain of FortOS](https://github.com/lazy-fortran/fortos/blob/main/design/CHAIN.md), which starts from
+[compiler chain of FortOS](https://github.com/lazy-fortran/fortseed), which starts from
 machine code and contains no C. [PLAN.md](PLAN.md) gives the order of work. This is the target. The [design of the toolchain](https://github.com/lazy-fortran/.github/blob/main/TOOLCHAIN.md)
 gives the borders to the other projects.
 

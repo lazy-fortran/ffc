@@ -7,7 +7,7 @@
 Compile, link and correctly execute all of Fortran 2023, including the parallel facilities, and
 the accepted modes of Lazy Fortran. Reject invalid programs with a reason. Parity with Flang
 and LFortran as defined in the design, for native code, GPUs and WebAssembly. Buildable from machine code
-in the chain of [FortOS](https://github.com/lazy-fortran/fortos).
+in the chain of FortOS.
 
 ## Steps
 
