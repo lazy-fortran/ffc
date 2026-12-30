@@ -153,7 +153,7 @@ The code generator for AArch64 follows after step 4, RISC-V only for FortOS and 
 - One edit and its tests take about 5 s.
 - A test compares output with gfortran or with the standard. A new test fails without the change.
 - The IR text allows tests of the front half without output and of the output without source.
-- The programs in `test/programs` of FortFront are the collection for the language. `make test-programs` runs them all and fails for a wrong result.
+- The programs in `test/programs` of FortFront are the collection for the language. `fo test programs` runs them all and fails for a wrong result.
 - Randomly generated programs run on both output paths and are compared.
 
 ## Ownership

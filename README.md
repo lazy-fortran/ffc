@@ -20,23 +20,23 @@ The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfro
 
 ## Build and test
 
-gfortran builds the compiler with [fo](https://github.com/lazy-fortran/fo) or fpm,
-on Linux and on macOS ARM64, where it translates but does not make programs yet:
+With gfortran and [fo](https://github.com/lazy-fortran/fo), on Linux x86-64:
 
 ```sh
-fo build
+fo build --release && fo exec --release make_command     # the command ffc in build/ffc/bin, in the place of gfortran
+fo test                                                  # compares with gfortran and gcc, needs Node too
 ```
 
-`make` builds it from the seed, without another compiler, and the command `ffc` with its library, on Linux x86-64. FortFront and fortrt stand
-beside ffc for it, or `FORTFRONT`, `FORTRT` and `FORTBACK` give their places.
+fpm 0.14 does the same with `fpm build --profile release && fpm run --profile release make_command` and `fpm test`. On macOS ARM64
+`fo build` works too, but ffc makes no programs for it yet.
+
+From the seed, without another compiler:
 
 ```sh
-make -j all command                                 # the command ffc in build/ffc/bin, in the place of gfortran
-fo test                                             # compares it with gfortran and gcc
-make -j -O test                                     # the same and the chain from the seed
+sh bootstrap.sh hello.f90     # builds the chain up to ffc, which translates itself to the same bytes, then translates and runs the program
 ```
 
-The tests need gfortran, gcc and Node.
+`fpm.toml` names the commits of FortFront, fortrt, fortback and fortseed. `sh archive.sh` puts them and ffc into one file, which needs no network.
 
 The compiler used until December 2026, with LIRIC as code generator, is in [ffc-archive](https://github.com/lazy-fortran/ffc-archive).
 

@@ -50,8 +50,8 @@ joined() {
     END { visit(first) }' "$1" $b/wide_numbers.f90 $b/format_rules.f90 \
     $(find src "$fortfront/src" "$fortback/src" -name '*.f90' ! -path 'src/host/*') | xargs cat
 }
-# Makes $b/RESULT with a function, unless the files behind it are as they were. The function writes to the name it gets
-make() {                                             # RESULT FUNCTION FILES
+# Builds $b/RESULT with a function, unless the files behind it are as they were. The function writes to the name it gets
+build() {                                             # RESULT FUNCTION FILES
   result=$1 function=$2
   shift 2
   state=$(cat bootstrap.sh "$@" | cksum)
@@ -79,18 +79,18 @@ own_names $(for part in $parts; do echo "$fortrt/src/$part"; done) > $b/library_
 own_names $(for part in $parts; do [ "$part" = fortrt_system.f90 ] && echo "$fortrt/fortos/$part" || echo "$fortrt/src/$part"; done) > $b/library_fortos.f90
 cat src/program_start.a2 src/fortran/library/memory.a2 src/fortran/library/system_call_x86_64.a2 src/fortran/library/float_state_x86_64.a2 > $b/start.a2
 
-make f1 by_f0 "$fortseed/first_stage.f90" chain/f1.f90 "$seed/f0" "$seed/a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2"
-make fortran_to_a2 by_f1 $b/fortran_to_a2.f90 $b/f1 chain/f1_runtime.a2
-make store_library by_ffc $b/store_library.f90 $b/library_source.f90 $b/fortran_to_a2 $b/start.a2
+build f1 by_f0 "$fortseed/first_stage.f90" chain/f1.f90 "$seed/f0" "$seed/a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2"
+build fortran_to_a2 by_f1 $b/fortran_to_a2.f90 $b/f1 chain/f1_runtime.a2
+build store_library by_ffc $b/store_library.f90 $b/library_source.f90 $b/fortran_to_a2 $b/start.a2
 jobs=
-make library.x86_64 library $b/library_source.f90 $b/store_library & jobs="$jobs $!"
-make library_fortos.x86_64 library $b/library_fortos.f90 $b/store_library & jobs="$jobs $!"
+build library.x86_64 library $b/library_source.f90 $b/store_library & jobs="$jobs $!"
+build library_fortos.x86_64 library $b/library_fortos.f90 $b/store_library & jobs="$jobs $!"
 all_right $jobs
 jobs=
 for name in describe_file c_to_a2 ir_to_module ir_to_a2 object_file; do
-  make $name by_ffc $b/$name.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
+  build $name by_ffc $b/$name.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
 done
-make ffc by_itself $b/fortran_to_a2.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
+build ffc by_itself $b/fortran_to_a2.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
 all_right $jobs
 
 {

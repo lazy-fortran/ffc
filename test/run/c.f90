@@ -32,8 +32,8 @@ contains
   subroutine translate(name, commands, output)
     character(len=*), intent(in) :: name, commands, output
     call save_text(work//'/files/commands', commands)
-    call step('archive of '//name, 'cp test/c/'//name//' $work/files && '// &
-              'tar -chf $work/in.tar --format=ustar -C $work/files commands '//name//' -T $work/library.names')
+    call step('archive of '//name, 'cp test/c/'//name//' $work/files && cd $work/files && '// &
+              'tar -chf ../in.tar --format=ustar commands '//name//' -T ../library.names')
     call step(name, '$chain/starter $build/c_to_a2 < $work/in.tar > '//output)
     call step(name//' by the compiler of gfortran', '$build/host-c_to_a2 < $work/in.tar > $work/host')
     call step(name//': the compilers built with F1 and gfortran do not write the same', 'cmp '//output//' $work/host')

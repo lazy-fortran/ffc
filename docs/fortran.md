@@ -44,7 +44,7 @@ constant 3 is `x*x*x`. As ffc translates the library without optimisation, they 
 ## Programs with C
 
 With `links(c)` in the first line, such as `!$fo language(gnu) links(c)`, the output has the names and calls of the C convention on
-x86-64, and [object_file](../src/object_file.f90) makes an object file of it. Elementary functions then come from the C library.
+x86-64, and [object_file](https://github.com/lazy-fortran/fortback/blob/main/app/object_file.f90) makes an object file of it. Elementary functions then come from the C library.
 With `exports(NAME,NAME)` in the first line of all, C can call these external procedures without `bind(c)` as `NAME_`, as with gfortran,
 and with `exports(*)` all of them.
 
@@ -75,5 +75,5 @@ A procedure that is called and not in the program is assembly with the label `x_
 [form of F1](f1.md#procedures-in-assembly). The kernel of FortOS is translated like this. It then
 builds the whole chain and itself from the seed with the same bytes as on Linux.
 
-[fortsuite](https://github.com/lazy-fortran/fortsuite) runs the test suites of gfortran and LFortran and well-known projects with ffc. `make test-programs` compares the collection of FortFront with gfortran and fails for a wrong result. `make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
+[fortsuite](https://github.com/lazy-fortran/fortsuite) runs the test suites of gfortran and LFortran and well-known projects with ffc. `fo test programs` compares the collection of FortFront with gfortran and fails for a wrong result. `fo test fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
 by gfortran.

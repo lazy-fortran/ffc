@@ -14,23 +14,19 @@ jobs:
     container: gcc:16                    # results are compared with this gfortran. Version 14 prints undefined values in some
     timeout-minutes: 20
     steps:
-      - run: apt-get update -q && apt-get install -qy xxd
       - uses: actions/checkout@v4
-        with: {path: lazy-fortran/ffc}
-      - uses: actions/checkout@v4
-        with: {repository: lazy-fortran/fortfront, path: lazy-fortran/fortfront}
-      - uses: actions/checkout@v4
-        with: {repository: lazy-fortran/fortrt, path: lazy-fortran/fortrt}
       - uses: fortran-lang/setup-fpm@v7
         with: {fpm-version: v0.14.0, github-token: "${{ github.token }}"}
       - uses: actions/setup-node@v4        # exceptions of WebAssembly 3.0
         with: {node-version: 24}
-      - run: make -C lazy-fortran/ffc -j4 -O test
+      - run: git config --global --add safe.directory '*'
+      - run: fpm build --profile release && fpm run --profile release make_command
+      - run: fpm test
       - name: Package ffc for CI
         if: github.event_name == 'push'
         run: |
-          echo "$GITHUB_SHA" > lazy-fortran/ffc/build/ffc/commit
-          tar -czf ffc-linux-x86_64.tar.gz -C lazy-fortran/ffc/build/ffc \
+          echo "$GITHUB_SHA" > build/ffc/commit
+          tar -czf ffc-linux-x86_64.tar.gz -C build/ffc \
             ffc bin fortran_to_a2 describe_file libffc.a library.parts library_fortos.x86_64 fortos_start.a2 a2 starter fortcheck commit
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push'
