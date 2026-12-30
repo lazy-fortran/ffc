@@ -70,14 +70,16 @@ library() { $run $b/store_library < "$2" > "$1"; }
 # ffc, which F1 has built, builds itself. The result does so again and writes the same
 by_itself() { by_ffc "$@"; cat "$2" "$3" | $run "$1" | cmp - "${1%.new}.a2"; }
 
-sed 's/fortrt_wide_numbers/wide_numbers/' "$fortrt/src/fortrt_wide_numbers.f90" > $b/wide_numbers.f90
-sed 's/fortrt_format_rules/format_rules/' "$fortrt/src/fortrt_format_rules.f90" > $b/format_rules.f90
-for name in store_library fortran_to_a2 describe_file c_to_a2 ir_to_module; do joined app/$name.f90 > $b/$name.f90; done
-for name in ir_to_a2 object_file; do joined "$fortback/app/$name.f90" > $b/$name.f90; done
+# Writes a file only if its content is new, since another test may be reading it
+keep() { cat > "$1.new"; if cmp -s "$1.new" "$1"; then rm "$1.new"; else mv "$1.new" "$1"; fi; }
+sed 's/fortrt_wide_numbers/wide_numbers/' "$fortrt/src/fortrt_wide_numbers.f90" | keep $b/wide_numbers.f90
+sed 's/fortrt_format_rules/format_rules/' "$fortrt/src/fortrt_format_rules.f90" | keep $b/format_rules.f90
+for name in store_library fortran_to_a2 describe_file c_to_a2 ir_to_module; do joined app/$name.f90 | keep $b/$name.f90; done
+for name in ir_to_a2 object_file; do joined "$fortback/app/$name.f90" | keep $b/$name.f90; done
 parts=$(cat src/fortran/library/files.txt)
-own_names $(for part in $parts; do echo "$fortrt/src/$part"; done) > $b/library_source.f90
-own_names $(for part in $parts; do [ "$part" = fortrt_system.f90 ] && echo "$fortrt/fortos/$part" || echo "$fortrt/src/$part"; done) > $b/library_fortos.f90
-cat src/program_start.a2 src/fortran/library/memory.a2 src/fortran/library/system_call_x86_64.a2 src/fortran/library/float_state_x86_64.a2 > $b/start.a2
+own_names $(for part in $parts; do echo "$fortrt/src/$part"; done) | keep $b/library_source.f90
+own_names $(for part in $parts; do [ "$part" = fortrt_system.f90 ] && echo "$fortrt/fortos/$part" || echo "$fortrt/src/$part"; done) | keep $b/library_fortos.f90
+cat src/program_start.a2 src/fortran/library/memory.a2 src/fortran/library/system_call_x86_64.a2 src/fortran/library/float_state_x86_64.a2 | keep $b/start.a2
 
 build f1 by_f0 "$fortseed/first_stage.f90" chain/f1.f90 "$seed/f0" "$seed/a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2"
 build fortran_to_a2 by_f1 $b/fortran_to_a2.f90 $b/f1 chain/f1_runtime.a2
@@ -96,7 +98,7 @@ all_right $jobs
 {
   for name in fortseed fortfront fortrt fortback; do eval "echo \"export $name='\$(realpath \"\$$name\")'\""; done
   echo "export build='$PWD/$b' chain='$(realpath "$seed")'"
-} > $b/places
+} | keep $b/places
 [ -n "$program" ] || exit 0
 cat "$program" $b/library.x86_64 | $run $b/ffc > $b/program.a2
 cat $b/start.a2 $b/program.a2 | $run "$seed/a2" > $b/program
