@@ -5,7 +5,7 @@ module fortran_output
   use names, only: enter_text
   use expressions, only: is_symbol
   use messages, only: makes_objects, rule_elsewhere
-  use fortran_layout, only: f_box
+  use fortran_layout, only: object_record, f_box
   use fortran_layout, only: is_fixed_result
   use fortran_layout, only: group_limit, is_elsewhere, is_in_module, is_same_everywhere, put_owner_name, is_shared_adapter
   use c_calls, only: note_root, root, roots, write_object_calls
@@ -34,6 +34,7 @@ module fortran_output
                           r_if_stmt, r_if_construct, r_if_then_stmt, r_else_if_stmt, r_else_stmt, r_do_construct, &
                           r_end_do_stmt, r_case_construct, r_assignment_stmt, r_call_stmt, r_allocate_stmt, &
                           r_deallocate_stmt, r_return_stmt, r_stop_stmt, r_error_stop_stmt, r_cycle_stmt, r_exit_stmt, &
+                          r_pause_stmt, &
                           r_case_stmt, r_case_value, r_continue_stmt, r_goto_stmt, r_computed_goto_stmt, r_assign_stmt, &
                           r_assigned_goto_stmt, r_arithmetic_if_stmt, r_format_stmt, r_pointer_assignment_stmt, &
                           r_nullify_stmt, r_where_stmt, r_where_construct, r_where_construct_stmt, &
@@ -92,7 +93,7 @@ module fortran_output
                           copy_class_object, call_comparison, scale_length, character_type, n_assign, &
                           write_derived, n_form_team, n_change_team, n_end_team, &
                           write_text_address, write_length, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, &
-                          n_make_result, n_announce_text, n_announce_number
+                          n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
   use fortran_types, only: write_requests
   use fortran_values, only: request, requests, r_adapter, r_entry, write_symbol_length
   use fortran_objects, only: store_declared_bounds, store_length, store_text_bytes, write_bytes_of_box, renew_components
@@ -162,6 +163,7 @@ module fortran_output
   type(loop_nest) :: ordered_nest                    ! of the present loop, for depend (sink)
 
   integer, parameter :: forall_limit = 10
+  integer(int64), parameter :: long_loop = 16        ! rounds of a loop in DATA with the same value that become a loop
   type :: forall_record                              ! foralls inside each other
     integer :: levels
     integer :: header(forall_limit)
@@ -1203,8 +1205,8 @@ contains
     integer, intent(inout) :: value
     integer(int64), intent(inout) :: times
     integer :: constant, control, s, a, kind
-    integer(int64) :: i, first, last, step, count, address, keep
-    logical :: is_known
+    integer(int64) :: i, first, last, step, rounds, count, address, keep
+    logical :: is_known, is_single
     type(statement_record) :: around
     if (node(n)%kind == e_implied_do) then
       control = node(n)%child
@@ -1218,17 +1220,37 @@ contains
       step = 1
       if (node(node(a)%next)%next > 0) call find_value(node(node(a)%next)%next, step, is_known)
       kind = symbol(s)%kind
-      symbol(s)%kind = s_constant                    ! the index is known for each round
-      symbol(s)%is_known = .true.
+      a = node(n)%child
+      is_single = node(a)%next == control .and. node(a)%rank == 0 .and. node(a)%kind /= e_implied_do
       i = first
-      do while (step > 0 .and. i <= last .or. step < 0 .and. i >= last)
+      rounds = 0
+      if (step > 0 .and. first <= last .or. step < 0 .and. first >= last) rounds = (last - first)/step + 1
+      do while (rounds > 0)
+        if (is_single) then
+          call next_value(value, times, constant)
+          call count_same(value, times, keep)
+          keep = min(keep, rounds)
+          times = times - 1
+          if (keep >= long_loop) then
+            symbol(s)%kind = kind
+            symbol(s)%is_known = .false.
+            call set_data_loop((node(n)%child), s, constant, i, step, keep)
+            times = times + keep
+            rounds = rounds - keep
+            if (rounds > 0) i = i + keep*step        ! behind the last one can be no number
+            cycle
+          end if
+        end if
+        symbol(s)%kind = s_constant                  ! the index is known for each round
+        symbol(s)%is_known = .true.
         symbol(s)%value = i
         a = node(n)%child
         do while (a /= control)
           call set_data_object(a, value, times)
           a = node(a)%next
         end do
-        i = i + step
+        rounds = rounds - 1
+        if (rounds > 0) i = i + step
       end do
       symbol(s)%kind = kind
       symbol(s)%is_known = .false.
@@ -1262,33 +1284,49 @@ contains
     call close_statement(around)
   end subroutine set_data_object
 
+  subroutine set_data_loop(n, s, constant, first, step, count)   ! data (a(i), i = 1, 100000) / 100000*0 /
+    integer, intent(in) :: n, s, constant
+    integer(int64), intent(in) :: first, step, count
+    integer(int64) :: rest
+    integer :: type
+    type(object_record) :: before
+    type(statement_record) :: around
+    call open_statement(around)
+    before = object(s)
+    type = ir_type(symbol(s)%type)
+    object(s)%home = h_local
+    object(s)%unit = this_unit
+    call reserve_local(16_int64, 8, object(s)%place)
+    call write_home(s)
+    call add(o_constant, t_i64, 0, first)
+    call convert(t_i64, type)
+    call add_plain(o_store, type)
+    call reserve_local(8_int64, 8, rest)
+    call set_local(rest, t_i64, count)
+    call open_counted_loop(rest)
+    call fit_text(constant, (node(n)%type))
+    call assign_constant(n, constant)
+    call write_home(s)
+    call write_home(s)
+    call add_plain(o_load, type)
+    call add(o_constant, t_i64, 0, step)
+    call convert(t_i64, type)
+    call add_plain(o_add, type)
+    call add_plain(o_store, type)
+    call close_counted_loop(rest)
+    object(s) = before
+    call close_statement(around)
+  end subroutine set_data_loop
+
   subroutine set_data_part(n, value, times)          ! data a(1:5:2), x%b / ... /
     integer, intent(in) :: n
     integer, intent(inout) :: value
     integer(int64), intent(inout) :: times
     integer(int64) :: count, keep, box, number, address, rest
-    integer :: constant, list, last, copy
+    integer :: constant, copy
     call count_elements(n, count)
     if (count < 0) call reject(node(n)%token, 'the number of elements has to be constant')
-    if (node(n)%rank == 1 .and. has_vector(n)) then
-      call new_node(e_constructor, (node(n)%token), list)
-      node(list)%type = node(n)%type
-      node(list)%rank = 1
-      last = 0
-      do while (count > 0)
-        call next_value(value, times, constant)
-        call new_node(e_parentheses, (node(constant)%token), copy)
-        node(copy)%child = constant
-        node(copy)%type = node(constant)%type
-        if (last == 0) node(list)%child = copy
-        if (last > 0) node(last)%next = copy
-        last = copy
-        count = count - 1
-      end do
-      call write_assignment(n, list)
-      return
-    end if
-    call open_address(box)
+    call open_address(box)                           ! with a vector as index: of a copy
     call write_box(n, .false.)
     call add_plain(o_store, t_u64)
     call reserve_local(8_int64, 8, address)
@@ -1313,6 +1351,13 @@ contains
       call change_local(number, t_i64, o_add, 1_int64)
       call close_counted_loop(rest)
     end do
+    if (.not. has_vector(n)) return
+    call new_node(e_parentheses, (node(n)%token), copy)
+    node(copy)%child = n
+    node(copy)%type = node(n)%type
+    node(copy)%rank = node(n)%rank
+    call set_prepared(copy, p_box, box)
+    call write_assignment(n, copy)
   end subroutine set_data_part
 
   subroutine count_same(value, times, count)         ! how often the present value can still be used, with this time
@@ -1554,6 +1599,8 @@ contains
       call write_arithmetic_if(child)
     case (r_stop_stmt, r_error_stop_stmt)
       call write_stop(child, node(n)%kind == r_error_stop_stmt)
+    case (r_pause_stmt)
+      call write_pause(child)
     case (r_allocate_stmt)
       call write_allocations(n)
     case (r_deallocate_stmt)
@@ -1743,6 +1790,25 @@ contains
     if (value == 0) call add(o_constant, t_i64, 0, int(usual, int64))
     call add(o_call, t_none, n_stop, 1_int64)
   end subroutine write_stop
+
+  subroutine write_pause(code)
+    integer, intent(in) :: code
+    integer :: value
+    if (code == 0) then
+      call add(o_constant, t_i64, 0, 0_int64)
+      call add(o_constant, t_i64, 0, 0_int64)
+      call add(o_call, t_none, n_pause_text, 2_int64)
+      return
+    end if
+    value = node(code)%child
+    if (types(node(value)%type)%base == b_character) then
+      call write_text(value)
+      call add(o_call, t_none, n_pause_text, 2_int64)
+    else
+      call write_as(value, t_i64)
+      call add(o_call, t_none, n_pause_number, 1_int64)
+    end if
+  end subroutine write_pause
 
   ! ------ Calls of subroutines
 

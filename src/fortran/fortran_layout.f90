@@ -805,11 +805,16 @@ contains
     call enter_name(spelling, long_name%c(1:long_name%length), label)
   end subroutine find_label
 
-  subroutine find_late_bounds()                      ! real :: x(product([2, 3])) in the main program: made when it starts
+  ! real :: x(product([2, 3])), character(len=storage_size(a)) :: t in the main program: made when it starts
+  subroutine find_late_bounds()
     integer :: s, owner
+    logical :: is_late
     do s = 1, symbols_used
       if (symbol(s)%kind /= s_variable .or. .not. symbol(s)%is_saved) cycle
-      if (symbol(s)%rank < 1 .or. symbol(s)%elements >= 0 .or. symbol(s)%is_allocatable .or. symbol(s)%is_pointer) cycle
+      if (symbol(s)%is_allocatable .or. symbol(s)%is_pointer) cycle
+      is_late = has_given_length(s)
+      if (symbol(s)%rank >= 1 .and. symbol(s)%elements < 0) is_late = .true.
+      if (.not. is_late) cycle
       owner = scope(symbol(s)%scope)%owner
       if (owner > 0) then
         if (symbol(owner)%kind == s_program .and. symbol(s)%start == 0) then
@@ -887,10 +892,16 @@ contains
     end do
   end subroutine find_declaration
 
-  function is_ancestor(module, submodule) result(answer)         ! or another submodule of the same module
+  function is_ancestor(module, submodule) result(answer)         ! or the submodule itself
     integer, intent(in) :: module, submodule
     logical :: answer
-    answer = module == symbol(submodule)%parent .or. symbol(module)%parent == symbol(submodule)%parent
+    integer :: place
+    place = symbol(submodule)%inner
+    answer = .false.
+    do while (place > 0 .and. .not. answer)
+      answer = place == symbol(module)%inner
+      place = scope(place)%outer
+    end do
   end function is_ancestor
 
   recursive subroutine put_owner(place)
