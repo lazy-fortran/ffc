@@ -5,6 +5,7 @@ program test_rejected
   character(len=:), allocatable :: names, name, wanted
   integer :: status, count
   call begin('rejected')
+  call build_hosts('fortran_to_a2')
   call step('list of the programs', 'ls test/rejected/*.f90 > $work/names')
   names = content(work//'/names')
   count = 0

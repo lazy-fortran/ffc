@@ -1,11 +1,10 @@
-! Random programs, translated by F1 and by gfortran, must print the same: random_programs FOLDER [SEED [NUMBER]]
-! FOLDER has f1 and a2. The starter stands in RUN, the texts behind every program in RUNTIME, the folder of fortseed in FORTSEED.
+! Random programs in the language of F1. The number gives the program
 module random_text
   use, intrinsic :: iso_fortran_env, only: int64
-  use tools, only: newline, number_text
+  use test_tools, only: content, newline, number_text
   implicit none
   private
-  public :: indented, set_seed, statements
+  public :: random_program
 
   integer(int64), save :: state = 1
   integer, parameter :: width = 40
@@ -302,65 +301,13 @@ contains
       text = text//indented(statements(depth - 1))//'end if'//newline
     end select
   end function statement_of_f1
-end module random_text
 
-program random_programs
-  use random_text, only: set_seed, statements, indented
-  use tools, only: argument, begin, build, fail, finish, newline, number_text, output_of, read_file, run, variable, work, write_file
-  implicit none
-  character(len=:), allocatable :: starter
-  integer :: first, number, seed, compared
-
-  call begin()
-  starter = variable('RUN', '')//' '
-  first = 1
-  number = 5
-  if (command_argument_count() > 1) first = number_of(argument(2))
-  if (command_argument_count() > 2) number = number_of(argument(3))
-  compared = 0
-  do seed = first, first + number - 1
-    call compare()
-  end do
-  if (compared == 0) call fail('no program was valid')
-  write (*, '(a)') 'F1: '//number_text(compared)//' of '//number_text(number)// &
-    ' random programs valid, all as with gfortran'
-  call finish()
-
-contains
-
-  function number_of(text) result(number)
-    character(len=*), intent(in) :: text
-    integer :: number
-
-    read (text, *) number
-  end function number_of
-
-  subroutine compare()
-    character(len=:), allocatable :: source, output, expected
-    integer :: status
-
-    source = work//'/p'//number_text(seed)//'.f90'
-    call write_file(source, random_program())
-    output = output_of('cd '//work//' && gfortran -O0 -w -fsanitize=undefined -fno-sanitize-recover -fcheck=all -o host '// &
-      source// &
-      ' "$FORTSEED/tests/bytes.f90" 2>&1', status)
-    if (status /= 0) call fail('gfortran does not translate seed '//number_text(seed), output)
-    expected = output_of(work//'/host 2> /dev/null', status)
-    if (status /= 0) return                                      ! a result outside of 32 bits: not valid
-    compared = compared + 1
-    output = output_of('exec 2>&1; '//starter//build//'/f1 < '//source//' > '//work// &
-      '/text && cat $RUNTIME >> '// &
-      work//'/text && '//starter//build//'/a2 < '//work//'/text > '//work//'/program && timeout 20 '//starter//work//'/program', &
-        status)
-    if (status == 0 .and. output == expected .and. len(output) == len(expected)) return
-    call run('cp '//source//' '//build)
-    call fail('seed '//number_text(seed)//', '//build//'/p'//number_text(seed)//'.f90', output)
-  end subroutine compare
-
-  function random_program() result(text)
+  function random_program(seed) result(text)
+    integer, intent(in) :: seed
     character(len=:), allocatable :: text
     integer :: i
 
+    call set_seed(seed)
     text = part('f1_start')//part('start')//part('f1_variables')//part('values')
     do i = 1, 12
       text = text//broken(indented(statements(2)))//part('show')//part('f1_show')
@@ -375,7 +322,7 @@ contains
     character(len=:), allocatable, save :: parts
     integer :: first, length
 
-    if (.not. allocated(parts)) parts = newline//read_file('test/random/random_parts.txt')//'= '
+    if (.not. allocated(parts)) parts = newline//content('test/random_parts.txt')//'= '
     first = index(parts, newline//'= '//name//newline) + len(name) + 4
     length = index(parts(first:), newline//'= ')
     text = parts(first:first + length - 1)
@@ -400,4 +347,5 @@ contains
       first = first + length
     end do
   end function broken
-end program random_programs
+
+end module random_text

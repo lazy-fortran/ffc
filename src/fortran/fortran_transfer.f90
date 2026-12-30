@@ -1,4 +1,4 @@
-! print, read, write and the statements for files as calls of fortrt_transfer: begin, one call for each specifier, start, one for each
+! print, read, write and the statements for files as calls of ffc_rt_transfer: begin, one call for each specifier, start, one for each
 ! value, finish. Then the variables that the statement sets, and the labels for errors.
 module fortran_transfer
   use, intrinsic :: iso_fortran_env, only: int64
@@ -30,7 +30,7 @@ module fortran_transfer
   private
   public :: write_transfer_statement, open_transfer_output, transfer_label, transfer_status
 
-  ! Numbers of fortrt_transfer: operations, specifiers in the order of the list in open_transfer_output, types
+  ! Numbers of ffc_rt_transfer: operations, specifiers in the order of the list in open_transfer_output, types
   integer, parameter :: o_read = 1, o_write = 2, o_open = 3, o_close = 4, o_inquire = 5, o_backspace = 6, o_endfile = 7, &
                         o_rewind = 8, o_flush = 9, o_wait = 10, o_length = 11
   integer, parameter :: s_unit = 1, s_format = 2, s_list = 3, s_handled = 7, s_recl = 18, s_newunit = 23, s_iomsg = 25, &
@@ -113,28 +113,28 @@ contains
     call enter_text(spelling, 'end', w_end)
     call enter_text(spelling, 'eor', w_eor)
     call enter_text(spelling, 'nml', w_nml)
-    call enter_text(spelling, 'fortrt_transfer.begin', n_begin)
-    call enter_text(spelling, 'fortrt_transfer.set_number', n_set_number)
-    call enter_text(spelling, 'fortrt_transfer.set_text', n_set_text)
-    call enter_text(spelling, 'fortrt_transfer.set_internal', n_set_internal)
-    call enter_text(spelling, 'fortrt_transfer.set_wide_internal', n_set_wide_internal)
-    call enter_text(spelling, 'fortrt_transfer.start', n_begin_items)
-    call enter_text(spelling, 'fortrt_transfer.item', n_item)
-    call enter_text(spelling, 'fortrt_transfer.items', n_items)
-    call enter_text(spelling, 'fortrt_transfer.set_format', n_set_format)
-    call enter_text(spelling, 'fortrt_transfer.wants_defined', n_wants_defined)
-    call enter_text(spelling, 'fortrt_transfer.open_defined', n_open_defined)
-    call enter_text(spelling, 'fortrt_transfer.close_defined', n_close_defined)
+    call enter_text(spelling, 'ffc_rt_transfer.begin', n_begin)
+    call enter_text(spelling, 'ffc_rt_transfer.set_number', n_set_number)
+    call enter_text(spelling, 'ffc_rt_transfer.set_text', n_set_text)
+    call enter_text(spelling, 'ffc_rt_transfer.set_internal', n_set_internal)
+    call enter_text(spelling, 'ffc_rt_transfer.set_wide_internal', n_set_wide_internal)
+    call enter_text(spelling, 'ffc_rt_transfer.start', n_begin_items)
+    call enter_text(spelling, 'ffc_rt_transfer.item', n_item)
+    call enter_text(spelling, 'ffc_rt_transfer.items', n_items)
+    call enter_text(spelling, 'ffc_rt_transfer.set_format', n_set_format)
+    call enter_text(spelling, 'ffc_rt_transfer.wants_defined', n_wants_defined)
+    call enter_text(spelling, 'ffc_rt_transfer.open_defined', n_open_defined)
+    call enter_text(spelling, 'ffc_rt_transfer.close_defined', n_close_defined)
     call enter_text(spelling, 'read(formatted)', defined_name(1))
     call enter_text(spelling, 'read(unformatted)', defined_name(2))
     call enter_text(spelling, 'write(formatted)', defined_name(3))
     call enter_text(spelling, 'write(unformatted)', defined_name(4))
-    call enter_text(spelling, 'fortrt_transfer.get_number', n_get_number)
-    call enter_text(spelling, 'fortrt_transfer.get_text', n_get_text)
-    call enter_text(spelling, 'fortrt_transfer.finish', n_end)
-    call enter_text(spelling, 'fortrt_namelist.add_part', n_part)
-    call enter_text(spelling, 'fortrt_namelist.transfer_group', n_group)
-    call enter_text(spelling, 'fortrt_namelist.next_object', n_next_object)
+    call enter_text(spelling, 'ffc_rt_transfer.get_number', n_get_number)
+    call enter_text(spelling, 'ffc_rt_transfer.get_text', n_get_text)
+    call enter_text(spelling, 'ffc_rt_transfer.finish', n_end)
+    call enter_text(spelling, 'ffc_rt_namelist.add_part', n_part)
+    call enter_text(spelling, 'ffc_rt_namelist.transfer_group', n_group)
+    call enter_text(spelling, 'ffc_rt_namelist.next_object', n_next_object)
   end subroutine open_transfer_output
 
   function operation_of(kind) result(operation)

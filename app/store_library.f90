@@ -61,9 +61,9 @@ contains
   function is_internal_module(t) result(answer)      ! t: the word module in front of its name
     integer, intent(in) :: t
     logical :: answer
-    character(len=24), parameter :: internal(8) = ['fortrt_constants        ', 'fortrt_many_digits      ', &
-      'fortrt_elementary_tables', 'fortrt_powers_of_ten    ', 'fortrt_number           ', 'fortrt_edit             ', &
-      'fortrt_units            ', 'fortrt_system           ']
+    character(len=24), parameter :: internal(8) = ['ffc_rt_constants        ', 'ffc_rt_many_digits      ', &
+      'ffc_rt_elementary_tables', 'ffc_rt_powers_of_ten    ', 'ffc_rt_number           ', 'ffc_rt_edit             ', &
+      'ffc_rt_units            ', 'ffc_rt_system           ']
     integer :: i, name
     answer = .false.
     do i = 1, 8

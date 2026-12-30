@@ -4,7 +4,7 @@
 archives, shared libraries and programs that link with C and C++.
 
 ```sh
-make command                                        # writes build/ffc/bin with ffc, gfortran, cc, gcc, c++ and g++
+fo build --release && fo exec --release make_command     # writes build/ffc/bin with ffc, gfortran, cc, gcc, c++ and g++
 fpm test --compiler $PWD/build/ffc/bin/gfortran
 cmake -B build -DCMAKE_Fortran_COMPILER=$PWD/build/ffc/bin/gfortran
 ```
@@ -79,7 +79,9 @@ give first:
 main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
 ```
 
-`make command` builds fortcheck if `fpm` 0.14 is there. Otherwise ffc takes it from `PATH`, and without it there are no warnings.
+`make_command` also builds fortcheck. If `build/ffc` has none, ffc takes it from `PATH`, and without it there are no warnings.
+
+With fpm in place of fo: `fpm build --profile release && fpm run --profile release make_command`.
 
 ## Differences from gfortran
 
@@ -99,4 +101,4 @@ main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
   memory and recursion that is not declared. `mem`, `bits` and `array-temps` have no effect.
 - Runs on Linux x86-64 only.
 
-`make test-command` builds a program from Fortran and C in three ways, and compares its output with that of gfortran.
+`fo test command` builds a program from Fortran and C in three ways, and compares its output with that of gfortran.

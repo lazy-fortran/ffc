@@ -1,0 +1,112 @@
+!> make_command [FOLDER]: puts the command ffc together, in build/ffc if no other folder is named, for Linux on x86-64. bin has it also
+!> under the name gfortran and the names of C compilers, for build systems. It uses the programs that fo or fpm has built with this one, and
+!> A2 from fortseed. Build all with a release profile first, because these programs then translate everything else.
+program make_command
+  use, intrinsic :: iso_fortran_env, only: error_unit
+  implicit none
+  ! What nearly every program needs is one member of the archive, because the linker spends its time on their number
+  character(len=*), parameter :: core = 'ffc_rt_stop.announce_text ffc_rt_format_rules.check_format ffc_rt_shapes.copy_box '// &
+    'ffc_rt_transfer.begin ffc_rt_transfer.start ffc_rt_transfer.item ffc_rt_transfer.items ffc_rt_transfer.set_text '// &
+    'ffc_rt_transfer.set_number ffc_rt_transfer.set_internal ffc_rt_transfer.get_number ffc_rt_transfer.second_letter '// &
+    'ffc_rt_transfer.finish ffc_rt_transfer.finish_program ffc_rt_boxes.refit ffc_rt_boxes.gather ffc_rt_boxes.scatter '// &
+    'ffc_rt_boxes.new_array ffc_rt_boxes.copy_elements ffc_rt_boxes.has_no_gaps'
+  character(len=:), allocatable :: programs, folder, places
+
+  places = ''
+  programs = argument(0)
+  programs = programs(:index(programs, '/', back=.true.))
+  folder = argument(1)
+  if (folder == '') folder = 'build/ffc'
+  call step('mkdir -p '//folder//'/bin '//folder//'/parts')
+  places = 'programs='//programs//'; folder='//folder//'; parts='//folder//'/parts; library=src/fortran/library; '
+  call find_dependencies()
+  call step('for name in ffc fortran_to_a2 describe_file; do cp $programs/$name $folder/$name.new && '// &
+            'mv $folder/$name.new $folder/$name || exit 1; done')
+  call step('for name in ffc gfortran cc gcc c++ g++; do ln -sf ../ffc $folder/bin/$name; done')
+  call step('sh $fortseed/bootstrap.sh x86_64 && for name in a2 starter; do '// &
+            'cp $fortseed/build/x86_64/$name $folder/$name.new && '// &
+            'mv $folder/$name.new $folder/$name || exit 1; done')
+  call make_library()
+  call make_archive()
+  call make_fortcheck()
+  print '(a)', folder//'/bin has ffc and the same command as gfortran, gcc, cc, g++ and c++'
+
+contains
+
+  subroutine step(command)
+    character(len=*), intent(in) :: command
+    integer :: status
+    call execute_command_line(places//command, exitstat=status)
+    if (status == 0) return
+    write (error_unit, '(a, i0, a)') 'make_command: status ', status, ' of '//places//command
+    stop 1
+  end subroutine step
+
+  function argument(number) result(word)
+    integer, intent(in) :: number
+    character(len=:), allocatable :: word
+    integer :: length
+    call get_command_argument(number, length=length)
+    allocate (character(len=length) :: word)
+    if (length > 0) call get_command_argument(number, word)
+  end function argument
+
+  !> fo and fpm keep them in build/dependencies
+  subroutine find_dependencies()
+    places = places//'fortseed=build/dependencies/fortseed; fortrt=build/dependencies/fortrt; '
+    call step('test -d $fortseed && test -d $fortrt || { '// &
+              'echo "first build ffc with fo or fpm, and start this in its folder" >&2; exit 1; }')
+  end subroutine find_dependencies
+
+  !> The library as ffc reads it behind a program, and what a file needs of it: the interfaces of the modules that it uses
+  subroutine make_library()
+    call write_library('$fortrt/src/fortrt_system.f90', 'library.x86_64')
+    call write_library('$fortrt/fortos/fortrt_system.f90', 'library_fortos.x86_64')
+    call step('cat src/program_start.a2 $library/memory.a2 $library/system_call_fortos.a2 $library/float_state_x86_64.a2 > '// &
+              '$folder/fortos_start.a2')
+    call step('$programs/make_library_parts $folder/library.x86_64 $folder/library.parts')
+  end subroutine make_library
+
+  !> In a program the library has other names than fortrt, which can also be a part of the program
+  subroutine write_library(system, name)
+    character(len=*), intent(in) :: system, name
+    call step('for part in $(cat $library/files.txt); do if [ $part = fortrt_system.f90 ]; then cat '//system// &
+              '; else cat $fortrt/src/$part; fi || exit 1; done | sed s/fortrt_/ffc_rt_/g > $parts/'//name//'.f90')
+    call step('$programs/store_library < $parts/'//name//'.f90 > $folder/'//name)
+  end subroutine write_library
+
+  !> The library as an archive for object files of their own
+  subroutine make_archive()
+    character(len=*), parameter :: language = '!$fo language(2023) '
+    character(len=*), parameter :: pieces = ' $parts/functions $parts/descriptors $parts/start $parts/members'
+    call step('{ echo '''//language//'links(c) output(functions)''; cat $folder/library.x86_64; } | $programs/fortran_to_a2 '// &
+              '> $parts/functions')
+    call step('cat src/object_start.a2 $library/system_call_x86_64.a2 $library/float_state_x86_64.a2 > $parts/start')
+    call step('{ echo '''//language//'output(object)''; cat $parts/library.x86_64.f90; } | $programs/store_library | '// &
+              'sed ''/^\.global ffc_rt_transfer\.begin$/r src/object_finish.a2'' > $parts/members')
+    ! Procedures of the library that C and programs without its modules call. The library stands behind them, as behind a program
+    call step('sed "s/use.* fortrt_omp_lib/use omp_lib/; s/fortrt_/ffc_rt_/g" $fortrt/src/fortrt_descriptors.f90 '// &
+              '$fortrt/src/fortrt_omp_external.f90 > $folder/descriptors.f90')
+    call step('{ echo '''//language//'links(c) output(object)''; cat $folder/descriptors.f90 $folder/library.x86_64; } | '// &
+              '$programs/fortran_to_a2 > $parts/descriptors')
+    call step('$programs/make_archive $parts/all.a'//pieces)
+    call step('ld -r $(for name in '//core//'; do echo "-u $name"; done) -o $parts/core.o $parts/all.a')
+    call step('nm --defined-only $parts/core.o | sed "s/.* //" > $parts/core_names')
+    call step('$programs/make_archive $parts/others.a -without=$parts/core_names'//pieces)
+    call step('rm -f $parts/libffc.a; printf ''create %s\naddmod %s\naddlib %s\nsave\nend\n'' $parts/libffc.a $parts/core.o '// &
+              '$parts/others.a | ar -M && mv $parts/libffc.a $folder/libffc.a')
+  end subroutine make_archive
+
+  !> fortcheck finds what -Wall warns about. fpm.toml names its commit
+  subroutine make_fortcheck()
+    call step('revision=$(sed -n ''s/^fortcheck = .*rev = "\([0-9a-f]*\)".*/\1/p'' fpm.toml); place=build/fortcheck-$revision; '// &
+              'if [ ! -x $place/installed/bin/fortcheck ]; then mkdir -p $place && git -C $place init -q && '// &
+              'git -C $place fetch -q --depth 1 https://github.com/lazy-fortran/fortcheck $revision && '// &
+              'git -C $place -c advice.detachedHead=false checkout -qf FETCH_HEAD && cd $place && '// &
+              '{ if command -v fpm > /dev/null; then fpm install --profile release --prefix $PWD/installed; '// &
+              'else fo install --prefix $PWD/installed; fi; } > build.log 2>&1 || '// &
+              '{ cat build.log >&2; exit 1; }; cd - > /dev/null; fi && '// &
+              'cp $place/installed/bin/fortcheck $folder/fortcheck.new && mv $folder/fortcheck.new $folder/fortcheck')
+  end subroutine make_fortcheck
+
+end program make_command

@@ -6,7 +6,6 @@ program test_ir
   use test_tools
   implicit none
   integer, parameter :: long = selected_int_kind(38)   ! holds all values of 64 bits with and without sign
-  character(len=*), parameter :: newline = new_line('a')
   character(len=3), parameter :: kinds(10) = ['i8 ', 'i16', 'i32', 'i64', 'u8 ', 'u16', 'u32', 'u64', 'f32', 'f64']
   integer, parameter :: bits(10) = [8, 16, 32, 64, 8, 16, 32, 64, 32, 64], i32 = 3, u64 = 8, f32 = 9
   type :: number                                     ! n for the integer kinds, x for the real ones
@@ -18,6 +17,7 @@ program test_ir
   character(len=:), allocatable :: names, name
   integer :: seed, code, data, checks, tables
   call begin('ir')
+  call build_hosts('ir_to_a2 ir_to_module')
   call choose_seed()
   call write_operations()
   call check_values('operations')

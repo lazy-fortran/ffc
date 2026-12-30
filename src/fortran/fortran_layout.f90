@@ -1085,10 +1085,10 @@ contains
     if (is_left_out(int(long))) call reject(1, 'the whole runtime library is needed')         ! the command ffc gives it then
   end subroutine find_procedure
 
-  function is_in_library(s) result(answer)           ! in a module fortrt_...
+  function is_in_library(s) result(answer)           ! in a module ffc_rt_...
     integer, intent(in) :: s
     logical :: answer
-    character(len=7), parameter :: beginning = 'fortrt_'
+    character(len=7), parameter :: beginning = 'ffc_rt_'
     integer :: owner, first, i
     answer = .false.
     owner = scope(symbol(s)%scope)%owner
