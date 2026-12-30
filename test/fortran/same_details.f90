@@ -7,6 +7,9 @@ module details
   end type empty
   type, extends(empty) :: also_empty
   end type also_empty
+  type, extends(empty) :: item
+    integer :: v = 0
+  end type item
 end module details
 
 program same_details
@@ -18,7 +21,9 @@ program same_details
   complex(kind=8) :: b = (1.0d0, 2.0d0), none = (0.0d0, 0.0d0)
   integer, target :: v(6) = [1, 2, 3, 4, 5, 6], m(3, 4) = 0
   type(empty), target :: x
-  type(also_empty), target :: y
+  type(also_empty), target :: y, list(11)
+  type(item), target :: z
+  class(*), pointer :: u(:)
   class(empty), pointer :: p
   character(len=30), target :: line = 'abcdefghijklmnopqrstuvwxyz'
   integer :: i, four = 4, two = 2
@@ -38,6 +43,10 @@ program same_details
   print *, associated(p, x), associated(p, y)
   nullify (p)
   print *, associated(p, y)
+  u => list
+  print *, storage_size(u), storage_size(y), storage_size(z), associated(p, z)
+  z%v = 7
+  print *, transfer(z, 0)
   print *, len(part(12)), part(12)
 contains
   function part(n)

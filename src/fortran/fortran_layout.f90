@@ -287,7 +287,8 @@ contains
       if (symbol(s)%corank > 0 .and. symbol(s)%is_allocatable) bytes = cobound_place(symbol(s)%rank, symbol(s)%corank + 1)
     else
       bytes = symbol(s)%elements*max(bytes_of(symbol(s)%type), 0_int64)
-      if (bytes == 0 .and. symbol(s)%rank == 0) then ! two objects without components have different addresses
+      ! Two objects without components have different addresses. A component without components has no size
+      if (bytes == 0 .and. symbol(s)%rank == 0 .and. symbol(s)%kind == s_variable) then
         if (types(symbol(s)%type)%base == b_derived) bytes = 1
       end if
     end if
