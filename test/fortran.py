@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of the Fortran mode: fortran.py BUILD FORTOS FORTRT
+"""Test of the Fortran mode: fortran.py BUILD FORTSEED FORTRT
 
 Each program has to print the same and end with the same status as when gfortran translates it: those in fortran/.
 The compiler built with F1 and the one built with gfortran have to write the same text. The programs of ffc, translated by ffc, have to do so
@@ -14,8 +14,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = f"{HERE}/../src"
-BUILD, FORTOS, FORTRT = map(os.path.abspath, sys.argv[1:4])
-CHAIN = f"{FORTOS}/build/x86_64"
+BUILD, FORTSEED, FORTRT = map(os.path.abspath, sys.argv[1:4])
+CHAIN = f"{FORTSEED}/build/x86_64"
 RANDOM, TOGETHER = 24, 3     # programs, by one process
 OWN = ["ir_to_a2", "c_to_a2", "store_library", "fortran_to_a2"]
 
@@ -79,7 +79,7 @@ def compare(path):
         checks.append("-fcray-pointer")
     if b"structures(dec)" in content(path)[:40]:
         checks.append("-fdec" if b"formats(old)" in content(path)[:60] else "-fdec-structure")
-    host = run(["gfortran", "-w", "-fcoarray=single", *checks, f"-std={standard}", f"-J{folder}", "-o", f"{program}.host", path, f"{FORTOS}/tests/host/bytes.f90"])
+    host = run(["gfortran", "-w", "-fcoarray=single", *checks, f"-std={standard}", f"-J{folder}", "-o", f"{program}.host", path, f"{FORTSEED}/tests/bytes.f90"])
     if host.returncode:
         sys.exit(f"FAIL: {name}: gfortran: {host.stderr.decode()}")
     expected = run([f"{program}.host"])
@@ -90,14 +90,8 @@ def compare(path):
         sys.exit(f"FAIL: {name}: status {got.returncode} instead of {expected.returncode}")
 
 
-def build_generator():
-    built = run(["gfortran", "-O1", f"-J{WORK}", "-o", f"{WORK}/random_programs", f"{FORTOS}/tests/tools.f90", f"{FORTOS}/tests/chain/random_programs.f90"])
-    if built.returncode:
-        sys.exit(f"FAIL: generator: {built.stderr.decode()}")
-
-
 def test_random_programs(first):
-    """The generator of FortOS translates with BUILD/f1 and BUILD/a2, here with ffc behind these names. It adds the library of F1 to the
+    """The generator translates with FOLDER/f1 and FOLDER/a2, here with ffc behind these names. It adds the library of F1 to the
     text, which the line END separates"""
     folder = f"{WORK}/random-{first}"
     os.mkdir(folder)
@@ -113,8 +107,8 @@ def test_random_programs(first):
         with open(f"{folder}/{name}", "w") as file:
             file.write(f"#!/bin/sh\n{line}\n")
         os.chmod(file.name, 0o755)
-    result = subprocess.run([f"{WORK}/random_programs", folder, "f1", str(first), str(TOGETHER)], cwd=FORTOS, capture_output=True,
-                            timeout=600, env={**os.environ, "RUN": f"{folder}/run", "RUNTIME": "/dev/null"})
+    result = subprocess.run([f"{BUILD}/random_programs", folder, str(first), str(TOGETHER)], cwd=f"{HERE}/..", capture_output=True,
+                            timeout=600, env={**os.environ, "RUN": f"{folder}/run", "RUNTIME": "/dev/null", "FORTSEED": FORTSEED})
     if result.returncode:
         sys.exit(f"FAIL: random programs: {(result.stdout + result.stderr).decode()[-2000:]}")
 
@@ -126,7 +120,6 @@ with tempfile.TemporaryDirectory() as WORK, concurrent.futures.ThreadPoolExecuto
         sys.exit("FAIL: store_library built with gfortran writes another library")
     first = random.randrange(10**6)
     list(pool.map(compare, names))
-    build_generator()
     list(pool.map(test_random_programs, range(first, first + RANDOM, TOGETHER)))
     for name in OWN:
         again = chain(f"{WORK}/fortran_to_a2", content(f"{BUILD}/{name}.f90") + LIBRARY)

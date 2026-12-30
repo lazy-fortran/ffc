@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The program collection of FortFront: programs.py BUILD FORTOS COLLECTION [AREA] [-l]
+"""The program collection of FortFront: programs.py BUILD CHAIN COLLECTION [AREA] [-l]
 
 Counts the programs that print the same and end with the same status as when gfortran translates them, and shows why ffc rejects the
 others. A program that ffc translates to something wrong is a failure, unless it is in UNDEFINED. -l lists all that are not right. AREA is
@@ -17,9 +17,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 arguments = [a for a in sys.argv[1:] if a != "-l"]
-BUILD, FORTOS, COLLECTION = map(os.path.abspath, arguments[:3])
+BUILD, CHAIN, COLLECTION = map(os.path.abspath, arguments[:3])
 AREA = arguments[3] if len(arguments) > 3 else "*"
-CHAIN = f"{FORTOS}/build/x86_64"
 CACHE = f"{BUILD}/gfortran"
 UNDEFINED = {                                        # the standard leaves the result open
     "real_numbers: if inside do loop",               # prints a random number

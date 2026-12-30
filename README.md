@@ -21,7 +21,7 @@ The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfro
 ## Build and test
 
 On Linux x86-64 with gfortran, gcc and Python for the tests. FortFront, fortrt and fortback stand beside ffc, or `FORTFRONT`,
-`FORTRT` and `FORTBACK` give their places. The build downloads fortseed, FortOS and fortback at fixed commits.
+`FORTRT` and `FORTBACK` give their places. The build downloads fortseed and fortback at fixed commits.
 
 ```sh
 make -j -O test

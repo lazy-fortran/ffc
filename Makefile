@@ -1,5 +1,5 @@
 # Builds the compiler from the seed and with gfortran, and tests it. F1 translates fortran_to_a2, and that one everything else.
-# FortFront, fortrt and fortback stand beside ffc, or they are given. fortseed, FortOS and fortback are downloaded at fixed commits.
+# FortFront, fortrt and fortback stand beside ffc, or they are given. fortseed and fortback are downloaded at fixed commits.
 # The archive of a release contains fortseed, FortFront, fortrt and fortback. In it make seed needs no other compiler and no network.
 FORTSEED_COMMIT := 7d9b09cd2e762c7dbca5deb84c50078a3ee867e0
 FORTSEED := $(if $(wildcard fortseed/f0.a2),fortseed,build/fortseed-$(FORTSEED_COMMIT))
@@ -8,9 +8,6 @@ FORTFRONT := $(if $(wildcard fortfront/src),,../)fortfront/src
 FORTRT := $(if $(wildcard fortrt/src),,../)fortrt/src
 FORTBACK_COMMIT := fdc2c1e16ed6586190ff579a6dd798427ea09758
 FORTBACK := $(if $(wildcard fortback/src),fortback/src,$(if $(wildcard ../fortback/src),../fortback/src,build/fortback-$(FORTBACK_COMMIT)/src))
-FORTOS_COMMIT := 2e3e24f6a648faa754ca3032650c5716e00e2c0b
-FORTOS := build/fortos-$(FORTOS_COMMIT)
-CHAIN := $(FORTOS)/build/x86_64
 B := build/compiler
 vpath %.f90 src
 .DELETE_ON_ERROR:
@@ -24,7 +21,7 @@ endif
 SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
 IR := $(addprefix $(FORTBACK)/,ir.f90 ir_text.f90 processor.f90 real_arithmetic.f90 fixed_data.f90 values.f90 edges.f90 memory.f90 branches.f90 copies.f90 promotion.f90 simplify.f90 temporaries.f90 loops.f90 fixed_conditions.f90 places.f90 addresses.f90 strides.f90 number_ranges.f90 vector_loops.f90 vector_lanes.f90 vector_places.f90 vector_code.f90 vectors.f90 bundles.f90 register_calls.f90 counters.f90 fused.f90 registers.f90 a2_lines.f90 \
   instructions.f90 wide_code.f90 machine_code.f90 optimiser.f90 a2_output.f90)
-MODULE := $(FORTOS)/chain/webassembly/module_writer.f90 module_output.f90
+MODULE := $(CURDIR)/webassembly/module_writer.f90 module_output.f90
 WRITER := $(B)/wide_numbers.f90 ir_writer.f90 data_image.f90 real_numbers.f90 stored_library.f90 used_procedures.f90
 C := $(addprefix c/,c_words.f90 c_files.f90 c_tokens.f90 c_numbers.f90 c_preprocessor.f90 c_types.f90 c_tree.f90 c_output.f90 c_symbols.f90 c_data.f90 c_parser.f90)
 FRONT := $(addprefix $(FORTFRONT)/,languages.f90 fixed_form.f90 fortran_tokens.f90 tree.f90 expressions.f90 syntax.f90 syntax_rules.f90 messages.f90 clause_rules.f90 directive_constructs.f90 old_structures.f90 chosen_directives.f90 construct_ends.f90 front_end.f90 symbols.f90 region_rules.f90 declared_directives.f90 intrinsics.f90 gnu_procedures.f90 constant_values.f90 array_sizes.f90 references.f90) $(wildcard $(FORTFRONT)/part_checks.f90) $(FORTFRONT)/value_checks.f90 $(wildcard $(FORTFRONT)/argument_rules.f90) $(wildcard $(addprefix $(FORTFRONT)/,generic_names.f90 specification_checks.f90)) $(addprefix $(FORTFRONT)/,constraints.f90 storage_checks.f90 outer_calls.f90 expression_types.f90 argument_hints.f90 shared_names.f90 templates.f90 declarations.f90 branch_rules.f90 labels.f90) $(wildcard $(addprefix $(FORTFRONT)/,transfer_checks.f90 data_checks.f90)) $(addprefix $(FORTFRONT)/,transfers.f90 list_rules.f90 value_rules.f90 loop_rules.f90 body_rules.f90 directive_meaning.f90 statements.f90 program_units.f90)
@@ -57,9 +54,6 @@ define fetch
 	git -C $(@D) fetch -q --depth 1 https://github.com/lazy-fortran/$(1) $(2)
 	git -C $(@D) -c advice.detachedHead=false checkout -q FETCH_HEAD
 endef
-build/fortos-$(FORTOS_COMMIT)/Makefile:
-	$(call fetch,fortos,$(FORTOS_COMMIT))
-$(FORTOS)/chain/webassembly/module_writer.f90 $(FORTOS)/tests/host/bytes.f90: | $(FORTOS)/Makefile
 ifeq ($(wildcard $(FORTBACK)/ir.f90),)
 build/fortback-$(FORTBACK_COMMIT)/Makefile:
 	$(call fetch,fortback,$(FORTBACK_COMMIT))
@@ -72,7 +66,7 @@ build/fortseed-$(FORTSEED_COMMIT)/f0.a2:
 $(SEED)/f0: $(FORTSEED)/f0.a2
 	+$(MAKE) -C $(FORTSEED) ARCH=x86_64 all
 $(SEED)/a2 $(SEED)/starter: | $(SEED)/f0 ;
-$(FORTSEED)/first_stage.f90 $(FORTSEED)/tests/bytes.f90: $(FORTSEED)/f0.a2
+$(FORTSEED)/first_stage.f90 $(FORTSEED)/tests/bytes.f90 $(FORTSEED)/tests/tools.f90: $(FORTSEED)/f0.a2
 $(B)/f1: $(FORTSEED)/first_stage.f90 chain/f1.f90 $(SEED)/f0
 	@mkdir -p $(B)
 	cat $(FORTSEED)/first_stage.f90 chain/f1.f90 | $(SEED)/starter $(SEED)/f0 > $@.a2
@@ -124,7 +118,7 @@ archive: $(FORTSEED)/f0.a2
 	cd build && sha256sum ffc-$(RELEASE).tar.gz | tee ffc-$(RELEASE).tar.gz.sha256
 
 # By gfortran, with all checks
-$(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTOS)/tests/host/bytes.f90
+$(PROGRAMS:%=$(B)/host-%): $(B)/host-%: $(B)/%.f90 $(FORTSEED)/tests/bytes.f90
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined -fno-sanitize-recover -J $@-files -o $@ $^
 
@@ -200,12 +194,6 @@ $(H)/descriptors.f90: $(FORTRT)/fortrt_descriptors.f90 $(FORTRT)/fortrt_omp_exte
 	@mkdir -p $(H)
 	sed "s/use.* fortrt_omp_lib/use omp_lib/" $^ | $(OWN_NAMES) > $@
 
-$(CHAIN)/a2 $(CHAIN)/starter: | fortos ;
-
-# FortOS with its Linux layer as a module, for the tests. It knows itself what is outdated.
-fortos: | $(FORTOS)/Makefile
-	+$(MAKE) -C $(FORTOS) all build/x86_64/webassembly/linux
-
 # F1 built by gfortran with all checks writes the same, and its test programs are rejected, stopped or give the right output
 $(B)/host-f1: $(FORTSEED)/first_stage.f90 chain/f1.f90 $(FORTSEED)/tests/bytes.f90
 	@mkdir -p $@-files
@@ -234,18 +222,25 @@ $(B)/f1-tests/%.passed: $(B)/f1-tests/%.program test/f1/%.expected test/f1/%.inp
 	$(SEED)/starter $< < test/f1/$*.input | cmp - test/f1/$*.expected
 	@touch $@
 
-test: test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel test-command
+test: test-f1 test-random test-compilers test-ir test-c test-fortran test-programs test-command
+# Random programs with F1 and with gfortran, which have to print the same. The first number is shown
+$(B)/random_programs: $(FORTSEED)/tests/tools.f90 test/random/random_programs.f90
+	@mkdir -p $@-files
+	gfortran -std=f2018 -Wall -Werror -Wno-integer-division -O1 -J $@-files -o $@ $^
+test-random: $(B)/f1 $(SEED)/a2 $(B)/random_programs
+	@mkdir -p $(B)/random && cp $(B)/f1 $(SEED)/a2 $(B)/random
+	RUN=$(SEED)/starter FORTSEED=$(abspath $(FORTSEED)) RUNTIME="chain/f1_runtime.a2 $(FORTSEED)/runtime.a2" $(B)/random_programs $(B)/random
 test-compilers: all
 	sh test/compilers.sh $(B)
-test-ir: all fortos
-	python3 test/ir.py $(B) $(CHAIN)
-test-c: all fortos
-	python3 test/c.py $(B) $(CHAIN) $(FORTRT)
-test-fortran: all fortos
-	python3 test/fortran.py $(B) $(FORTOS) $(FORTRT)
-test-fortran-core: all fortos $(B)/test-fortran
+test-ir: all
+	python3 test/ir.py $(B) $(SEED)
+test-c: all
+	python3 test/c.py $(B) $(SEED) $(FORTRT)
+test-fortran: all $(B)/random_programs
+	python3 test/fortran.py $(B) $(FORTSEED) $(FORTRT)
+test-fortran-core: all $(B)/test-fortran
 	@parts=; for part in 1 2 3 4 5 6 7 8; do mkdir -p $(B)/test-work/fortran/$$part; \
-	  $(B)/test-fortran $(B) $(FORTOS) $(FORTRT) $(CURDIR)/src $$part 8 $(FILTER) & parts="$$parts $$!"; done; \
+	  $(B)/test-fortran $(B) $(FORTSEED) $(FORTRT) $(CURDIR)/src $$part 8 $(FILTER) & parts="$$parts $$!"; done; \
 	failed=0; for part in $$parts; do wait $$part || failed=1; done; exit $$failed
 $(B)/test-fortran: test/harness.f90 test/fortran.f90
 	@mkdir -p $(B)/test-work/modules
@@ -255,13 +250,7 @@ test-command: command $(H)/fortcheck
 	@mkdir -p $(B)/command
 	gfortran -std=f2018 -Wall -Werror -o $(B)/command/test test/command.f90
 	$(B)/command/test $(abspath $(H)/bin/gfortran) $(B)/command $(abspath test/command)
-test-programs: all fortos
-	python3 test/programs.py $(B) $(FORTOS) $(FORTFRONT)/../test/programs
-test-kernel: all fortos $(B)/test-kernel
-	@mkdir -p $(B)/test-work/kernel
-	$(B)/test-kernel $(B) $(FORTOS) $(CURDIR)/src
-$(B)/test-kernel: test/harness.f90 test/kernel.f90
-	@mkdir -p $(B)/test-work/modules
-	gfortran -std=f2018 -Wall -Werror -O1 -J $(B)/test-work/modules -o $@ test/harness.f90 test/kernel.f90
+test-programs: all
+	python3 test/programs.py $(B) $(SEED) $(FORTFRONT)/../test/programs
 
-.PHONY: all command fortos test test-f1 test-compilers test-ir test-c test-fortran test-programs test-kernel test-command
+.PHONY: all command test test-f1 test-random test-compilers test-ir test-c test-fortran test-programs test-command

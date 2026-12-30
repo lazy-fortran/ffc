@@ -14,7 +14,7 @@ import tempfile
 
 BUILD, CHAIN = map(os.path.abspath, sys.argv[1:3])
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODULES = f"{CHAIN}/../../chain/webassembly/run.js"
+MODULES = f"{HERE}/../webassembly/run.js"
 SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6)
 random.seed(SEED)
 WORK = tempfile.TemporaryDirectory()

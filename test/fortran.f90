@@ -1,14 +1,14 @@
 program test_fortran
   use test_harness
   implicit none
-  character(len=:), allocatable :: build, fortos, fortrt, source, chain, work, filter
+  character(len=:), allocatable :: build, fortseed, fortrt, source, chain, work, filter
   character(len=:), allocatable :: library, library_source, start, listing, line
   character(len=:), allocatable :: path, name, src, got, whole, expected, own_path, std, checks
   character(len=:), allocatable :: paths(:)
   integer :: status, got_status, whole_status, expected_status, n, maxlen, i, passed, part, parts
 
   build = argument(1)
-  fortos = argument(2)
+  fortseed = argument(2)
   fortrt = argument(3)
   source = argument(4)
   filter = ""
@@ -17,7 +17,7 @@ program test_fortran
   line = argument(6)
   read (line, *) parts
   if (command_argument_count() >= 7) filter = argument(7)
-  chain = fortos//"/build/x86_64"
+  chain = fortseed//"/build/x86_64"
   work = build//"/test-work/fortran/"//argument(5)
 
   library = read_bytes(build//"/library.x86_64")
@@ -79,7 +79,7 @@ program test_fortran
       end if
       call execute_command_line("mkdir -p "//work//"/"//name//".files")
       call run_capture("gfortran -w -fcoarray=single "//checks//"-std="//std//" -J "//work//"/"//name//".files "// &
-        "-o "//work//"/"//name//".host "//path//" "//fortos//"/tests/host/bytes.f90", &
+        "-o "//work//"/"//name//".host "//path//" "//fortseed//"/tests/bytes.f90", &
         "/dev/null", work//"/"//name//".gcc.out", work//"/"//name//".gcc.err", status)
       if (status /= 0) call fail(name//": gfortran: "//read_bytes(work//"/"//name//".gcc.err"))
       call run_bytes(work//"/"//name//".host", "", work, name//"-href", expected_status, expected)
