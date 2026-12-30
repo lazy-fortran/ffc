@@ -19,6 +19,7 @@ program command
   call check_kinds()
   call check_fixed_form()
   call check_run_time_checks()
+  call check_processors()
   call check_calls_from_c()
   call check_threads()
   call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &
@@ -145,6 +146,17 @@ contains
              'grep -q "^At" expected.$i || sed -i "/^At/d" found.$i; '// &       ! the library of gfortran gives no line
              'test -s expected.$i && cmp expected.$i found.$i || exit 1; done')
   end subroutine check_run_time_checks
+
+  subroutine check_processors()                      ! products and sums with one rounding only where the options allow it
+    call run('processors: other roundings', 'cd '//trim(work)//' && mkdir -p processors && cd processors && F='//trim(ffc)// &
+             ' && S='//trim(sources)//'/processors.f90 && one() { $F -w -O2 "$@" -o p $S && '// &
+             'test "$(./p)" = "one rounding"; }; two() { $F -w -O2 "$@" -o p $S && test "$(./p)" = "two roundings"; }; '// &
+             'two && two -march=x86-64 && two -march=x86-64-v2 && $F -w -O2 -march=x86-64-v3 -o p $S && '// &
+             'if grep -q "^flags.* fma .* avx2 " /proc/cpuinfo; then one -march=x86-64-v3 && one -march=native && '// &
+             'one -mavx2 -mfma && two -mavx2 && two -march=x86-64-v3 -ffp-contract=off && two -march=x86-64-v3 -mno-fma; fi')
+    call run('processors: an unknown name is taken', '! '//trim(ffc)//' -march=unknown -c -o '//trim(work)//'/none.o '// &
+             trim(sources)//'/processors.f90 2> '//trim(work)//'/unknown.txt && grep -q unknown '//trim(work)//'/unknown.txt')
+  end subroutine check_processors
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library
     character(len=:), allocatable :: start

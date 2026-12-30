@@ -18,6 +18,7 @@ module driver_sources
     logical :: has_escapes = .false.
     logical :: has_old_formats = .false., has_structures = .false.
     logical :: has_openmp = .false.
+    logical :: has_avx2 = .false., has_fma = .false.             ! the processor of the program
     logical :: has_long_includes = .false.           ! include can go on in the next lines
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
     character(len=:), allocatable :: kinds           ! of numbers without a kind, for the first line
@@ -140,6 +141,8 @@ contains
     end if
     if (options%has_openmp) header = header//' directives(openmp)'
     if (allocated(options%kinds)) header = header//options%kinds
+    if (options%has_avx2) header = header//' has(avx2)'
+    if (options%has_fma) header = header//' has(fma)'
     if (is_fixed) header = header//' form(fixed)'
     if (is_fixed .and. options%width /= 72) header = header//' columns(any)'
     if (options%has_old_formats) header = header//' formats(old)'

@@ -32,6 +32,18 @@ needed, it is translated again with all of them.
 Libraries whose `.mod` files come from another compiler need a second set compiled by ffc. `FFC_MODULES` names the folder with their
 `.mod` files and one `library.a`, usually `build/ffc/modules`.
 
+## Processors
+
+| Option | Code |
+|---|---|
+| none, `-march=x86-64`, `-march=x86-64-v2` | runs on every x86-64 processor, and loops use AVX2 if the processor has it |
+| `-march=x86-64-v3`, `-mavx2 -mfma` | needs AVX2 and FMA (Intel from Haswell, AMD from Zen on) |
+| `-march=native` | what the processor of this computer has |
+| `-march=haswell`, `znver3` and other names of gfortran | v3 or the base, whichever the processor has |
+
+`x86-64-v4` gives the code for v3. With FMA, `x*y + z` is rounded once, as with gfortran. `-ffp-contract=off` rounds twice. C files that
+`ffc` translates itself get the code of the base.
+
 ## Errors
 
 fortcheck shows all mistakes of a file that ffc rejects, each with its line. Without fortcheck only the first one is shown.
@@ -66,7 +78,7 @@ main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
 
 - With `-fopenmp` a program has threads, but a task runs at once in the thread that meets it and `target` runs on the host. Without it a
   program runs in one thread. Directives of OpenACC are comments.
-- The code is not optimised. In the plasma codes tried it takes 10 to 20 times as long as that of `gfortran -O3`.
+- The code is always optimised, `-O0` to `-O3` make no difference.
 - Errors in the types of a file are found when it is compiled. Between files `-Wall` finds them at the link.
 - `sin`, `exp`, `x**n` and other elementary functions have the bits of gfortran, because they come from the C library, or multiply in
   the same order. Without the command, ffc rounds these functions correctly instead.
