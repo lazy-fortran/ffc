@@ -12,9 +12,9 @@ auto-examples = false
 implicit-external = true
 
 [dependencies]
-fortfront = { path = "../fortfront" }
-fortrt = { path = "../fortrt" }
-fortback = { path = "../fortback" }
+fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "fdfefa3d9c4b7ff37c420cbc2b5d1a9209b3769d" }
+fortrt = { git = "https://github.com/lazy-fortran/fortrt", rev = "9b6de9b3e7b360a695cd523cc8ee134cb2085930" }
+fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "d4641051f6084fb6b2e831ed53ed31361def4bf6" }
 
 # They compare what make has built from the seed, on Linux x86-64
 [[test]]
@@ -46,3 +46,25 @@ main = "rejected.f90"
 name = "command"
 source-dir = "test/run"
 main = "command.f90"
+
+# What the tests read: fo reuses a passed test only while it stays the same
+[[extra.fo.inputs]]
+path = "build/compiler/places"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "build/compiler/fortran_to_a2"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "build/compiler/library.x86_64"
+kind = "file"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "webassembly"
+kind = "directory"
+role = "test-fixture"
+[[extra.fo.inputs]]
+path = "test"
+kind = "directory"
+role = "test-fixture"
