@@ -300,6 +300,8 @@ contains
         if (a == '-std=legacy') call add_kinds('arguments(any)')
       case ('-fallow-argument-mismatch')
         call add_kinds('arguments(any)')
+      case ('-frecursive')
+        call add_kinds('calls(recursive)')
       case ('-fmodule-private')
         call add_kinds('names(private)')
       case ('-fallow-invalid-boz')
@@ -341,6 +343,7 @@ contains
         keeps_products = .false.
       case ('-fopenmp')
         options%has_openmp = .true.                  ! directives become threads
+        call add_kinds('calls(recursive)')
         call append(for_linker, a)                   ! for C
       case ('-fopenacc')
         options%has_openacc = .true.
