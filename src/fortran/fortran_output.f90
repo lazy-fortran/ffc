@@ -115,6 +115,7 @@ module fortran_output
                           n_begin_iteration, n_end_iteration, n_begin_ordered, n_end_ordered, n_post, n_wait_for, &
                           n_begin_single, n_offer, n_offered, n_begin_critical, n_end_critical, n_begin_exclusive, &
                           n_end_exclusive, n_run_team, n_thread_number
+  use fortran_values, only: find_modes, open_modes, close_modes, open_kept, keeps_order
   use fortran_values, only: write_first_copy, find_regions, set_link, has_region, write_as, writes_first_values
   use rule_numbers, only: r_directive_construct, r_directive_private, r_directive_declaration_stmt
   use symbols, only: unit_scope
@@ -190,6 +191,7 @@ contains
     if (makes_objects) call name_groups()
     call open_objects()
     call find_regions()
+    call find_modes()
     call open_threads()
     call open_assembly_calls()
     call open_c_calls()
@@ -813,6 +815,7 @@ contains
     is_checked = checks_recursion .and. program == 0
     if (is_checked) is_checked = is_checked_for(node(n)%token, rule_recursion) .and. .not. symbol(base)%is_recursive
     if (is_checked) call begin_run(base, n)
+    call open_modes(n, program > 0)
     call open_block(o_block)
     if (entry_node > 0) call add(o_jump, t_none, entry_label, 0_int64)
     child = node(n)%child
@@ -830,6 +833,7 @@ contains
     end if
     call free_variables(symbol(base)%inner)
     if (program > 0 .and. has_transfer) call add(o_call, t_none, n_finish, 0_int64)
+    call close_modes()
     if (form /= f_none) then
       call return_result(symbol(s)%result, form)
     else
@@ -3535,14 +3539,18 @@ contains
 
   recursive subroutine write_region(n, name, outer)
     integer, intent(in) :: n, name, outer
+    logical :: is_ordered
+    is_ordered = keeps_order
     call open_procedure(name)
     call begin_unit((node(n)%symbol))
+    keeps_order = is_ordered
     units = units + 1
     loops = 0
     call open_address(link_place)
     call load_parameter(0_int64)
     call add_plain(o_store, t_u64)
     call set_link(outer)
+    call open_kept()
     call open_block(o_block)
     call open_privates(n)
     call write_body(n)

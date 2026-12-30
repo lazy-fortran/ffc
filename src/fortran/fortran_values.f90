@@ -6,7 +6,7 @@
 ! the results of functions and single values. Then the same procedures as for single values write one element in a loop.
 module fortran_values
   use, intrinsic :: iso_fortran_env, only: int64
-  use fortran_tokens, only: spelling, token
+  use fortran_tokens, only: spelling, token, tokens, k_name
   use names, only: enter_text
   use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
@@ -19,7 +19,7 @@ module fortran_values
   use directive_constructs, only: d_parallel
   use symbols, only: scopes
   use fortran_layout, only: storage, group, variable_bytes
-  use rule_numbers, only: r_directive_construct
+  use rule_numbers, only: r_directive_construct, r_internal_subprogram_part, r_use_stmt
   use rule_numbers, only: r_lower_cobound, r_upper_cobound, r_type_spec, r_declaration_type_spec, r_derived_type_spec, &
                           r_type_param_spec, r_type_param_value
   use tree, only: node, nodes, e_name, e_literal, e_unary, e_binary, e_member, e_empty, e_parentheses, e_element, &
@@ -82,6 +82,7 @@ module fortran_values
   public :: check_lengths, check_argument_length, check_extent, check_shapes
   public :: object_address, write_new_object, start_object, has_vector, is_behind_vector
   public :: write_symbol_length, write_first_copy, writes_first_values, find_regions, set_link, has_region, write_frame_place
+  public :: find_modes, open_modes, close_modes, open_kept, keeps_order
   public :: may_be_missing, may_be_empty, write_own_box, n_lock, n_unlock, alternate_place
   public :: n_rank_or_star
   public :: ends_later, mark_shared_variables
@@ -145,6 +146,11 @@ module fortran_values
   integer, allocatable :: outer_unit(:)              ! by scope of an internal procedure or region: the unit around it
   integer(int64), allocatable :: unit_link(:)        ! and where the address of its local memory stands, -1: nowhere
   logical, allocatable :: has_region(:)
+  logical :: has_modes = .false.                     ! some procedure uses flags or modes of real arithmetic
+  logical :: restores_modes = .false.
+  logical :: keeps_order = .false.                   ! this one does, so its arithmetic stays where it stands
+  integer(int64) :: first_modes                      ! place of what they were when it began
+  integer(int64) :: kept_place                       ! of a variable for the results. A call has got its address
   integer(int64) :: object_address = 0               ! place of the address of the object whose components get their first values
   integer, allocatable :: unit_begin(:), unit_written(:)       ! procedures as written: operations before it, its scope
   integer :: written_units = 0
@@ -352,6 +358,7 @@ contains
     integer, intent(in) :: place
     integer :: i
     this_unit = place
+    keeps_order = .false.
     call note_unit(place)
     link_place = -1
     if (place > 0) then
@@ -779,7 +786,7 @@ contains
   recursive subroutine write_as(n, type)             ! as a value of this type of the output
     integer, intent(in) :: n, type
     integer(int64) :: value, place
-    integer :: name
+    integer :: name, own
     logical :: is_known
     if (types(node(n)%type)%base == b_integer .and. .not. type_is_real(type)) then
       call find_value(n, value, is_known)
@@ -810,8 +817,16 @@ contains
         return
       end if
     end if
+    own = ir_type(node(n)%type)
+    if (keeps_order .and. own /= type .and. (own == t_f32 .or. own == t_f64 .or. type == t_f32 .or. type == t_f64)) then
+      call add(o_local, t_none, 0, kept_place)
+      call write_value(n)
+      call convert(own, type)
+      call keep_value(type)
+      return
+    end if
     call write_value(n)
-    call convert(ir_type(node(n)%type), type)
+    call convert(own, type)
   end subroutine write_as
 
   subroutine find_real_number(n, kind, bits, is_known)         ! of 0.5, -0.5 and the name of a constant
@@ -847,6 +862,23 @@ contains
   end subroutine write_condition
 
   recursive subroutine write_value(n)
+    integer, intent(in) :: n
+    integer :: type
+    logical :: is_kept
+    is_kept = .false.
+    type = ir_type(node(n)%type)
+    if (keeps_order) then
+      is_kept = type == t_f32 .or. type == t_f64
+      if (node(n)%kind == e_binary) then             ! a comparison can signal, too
+        if (types(node(node(n)%child)%type)%base == b_real) is_kept = type_bytes(type) <= 8
+      end if
+    end if
+    if (is_kept) call add(o_local, t_none, 0, kept_place)
+    call write_plain_value(n)
+    if (is_kept) call keep_value(type)
+  end subroutine write_value
+
+  recursive subroutine write_plain_value(n)
     integer, intent(in) :: n
     integer(int64) :: value
     logical :: is_known
@@ -913,7 +945,7 @@ contains
     case default
       call reject(node(n)%token, 'not supported here')
     end select
-  end subroutine write_value
+  end subroutine write_plain_value
 
   recursive subroutine write_choice(condition, type) ! (a ? b : c)
     integer, intent(in) :: condition, type
@@ -1506,6 +1538,127 @@ contains
       if (node(i)%symbol > 0) has_region(unit_scope((node(i)%symbol))) = .true.
     end do
   end subroutine find_regions
+
+  ! ------ Flags and modes of real arithmetic (17.3, 17.4)
+
+  subroutine find_modes()                            ! before the first procedure
+    integer :: i
+    do i = 1, nodes
+      if (.not. has_modes) has_modes = uses_mode(i)
+    end do
+  end subroutine find_modes
+
+  function uses_mode(n) result(answer)               ! a call of ieee_set_flag, ieee_get_rounding_mode and the like
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: name
+    answer = .false.
+    if (node(n)%kind /= e_intrinsic .or. node(n)%child == 0) return
+    if (token(node(node(n)%child)%token)%kind /= k_name) return
+    name = intrinsic_name(n)
+    answer = begins_with(name, 'ieee_get_')
+    if (.not. answer) answer = begins_with(name, 'ieee_set_')
+  end function uses_mode
+
+  function begins_with(name, text) result(answer)
+    integer, intent(in) :: name
+    character(len=*), intent(in) :: text
+    logical :: answer
+    integer :: first, i
+    answer = name > 0
+    if (.not. answer) return
+    first = spelling%first(name)
+    answer = spelling%first(name + 1) - first >= len(text)
+    do i = 1, len(text)
+      if (answer) answer = spelling%text%c(first + i - 1) == text(i:i)
+    end do
+  end function begins_with
+
+  !> As with gfortran, only a procedure with a USE of its own begins with quiet flags and restores the modes
+  recursive function has_own_use(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: child, i
+    answer = .false.
+    if (node(n)%kind == r_use_stmt) then             ! use, intrinsic :: ieee_arithmetic
+      do i = node(n)%token + 1, min(node(n)%token + 5, tokens)
+        if (token(i)%kind == k_name .and. .not. answer) answer = begins_with(token(i)%value, 'ieee_')
+      end do
+      return
+    end if
+    child = node(n)%child
+    do while (child > 0 .and. .not. answer)
+      if (node(child)%kind /= r_internal_subprogram_part) &
+        answer = has_own_use(child)
+      child = node(child)%next
+    end do
+  end function has_own_use
+
+  recursive function contains_mode(n) result(answer) ! not in its internal procedures
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: child
+    answer = uses_mode(n)
+    child = node(n)%child
+    do while (child > 0 .and. .not. answer)
+      if (node(child)%kind /= r_internal_subprogram_part) answer = contains_mode(child)
+      child = node(child)%next
+    end do
+  end function contains_mode
+
+  subroutine open_modes(n, is_program)               ! a procedure begins with quiet flags
+    integer, intent(in) :: n
+    logical, intent(in) :: is_program
+    integer(int64) :: place
+    keeps_order = has_modes
+    if (keeps_order) keeps_order = contains_mode(n)
+    call open_kept()
+    restores_modes = keeps_order .and. .not. is_program
+    if (restores_modes) restores_modes = has_own_use(n)
+    if (.not. restores_modes) return
+    call open_state(first_modes)
+    call open_state(place)
+    call add(o_local, t_none, 0, place)
+    call load_local(first_modes, t_i64)
+    call add_number(o_and, t_i64, -64_int64)
+    call add_plain(o_store, t_i64)
+    call add(o_local, t_none, 0, place)
+    call add(o_call, t_none, n_set_state, 1_int64)
+  end subroutine open_modes
+
+  subroutine open_state(place)                       ! the present one, the lowest 6 bits are the flags
+    integer(int64), intent(out) :: place
+    call reserve_local(8_int64, 8, place)
+    call set_local(place, t_i64, 0_int64)
+    call add(o_local, t_none, 0, place)
+    call add(o_call, t_none, n_get_state, 1_int64)
+  end subroutine open_state
+
+  subroutine close_modes()                           ! the modes are as before, and no flag has become quiet
+    integer(int64) :: place
+    if (.not. restores_modes) return
+    call open_state(place)
+    call add(o_local, t_none, 0, place)
+    call load_local(place, t_i64)
+    call add_number(o_and, t_i64, 63_int64)
+    call load_local(first_modes, t_i64)
+    call add_plain(o_or, t_i64)
+    call add_plain(o_store, t_i64)
+    call add(o_local, t_none, 0, place)
+    call add(o_call, t_none, n_set_state, 1_int64)
+  end subroutine close_modes
+
+  subroutine open_kept()                             ! at the beginning of a procedure or of a region
+    if (keeps_order) call open_state(kept_place)
+  end subroutine open_kept
+
+  ! The value on the stack is calculated between the calls around it. The address of the kept place stands below it
+  subroutine keep_value(type)
+    integer, intent(in) :: type
+    call add_plain(o_store, type)
+    call add_plain(o_fence, t_none)
+    call load_local(kept_place, type)
+  end subroutine keep_value
 
   subroutine set_link(outer)                         ! of the procedure that begins. outer: unit around it. link_place is set
     integer, intent(in) :: outer
