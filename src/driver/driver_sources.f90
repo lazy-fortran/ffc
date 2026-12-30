@@ -18,6 +18,7 @@ module driver_sources
     logical :: has_escapes = .false.
     logical :: has_old_formats = .false., has_structures = .false.
     logical :: has_openmp = .false.
+    logical :: has_long_includes = .false.           ! include can go on in the next lines
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
     character(len=:), allocatable :: kinds           ! of numbers without a kind, for the first line
     integer :: debug_lines = 0                       ! those with D in column 1. 1: comments, 2: statements
@@ -191,6 +192,8 @@ contains
         end if
         if (options%has_openmp) call open_condition(line, is_fixed, is_continued)
         call find_include(line, path)
+        if (path == '' .and. (is_fixed .or. options%has_long_includes)) &
+          call find_long_include(line, source, is_fixed, options, is_continued, at, number, path)
         if (path == 'omp_lib.h') then
           call add(line//new_line('a'))              ! the compiler takes the module
           cycle
@@ -266,6 +269,91 @@ contains
       is_continued = line(len_trim(line):) == '&' .or. line(max(len_trim(line(:comment - 1)), 1):comment - 1) == '&'
     end if
   end subroutine open_condition
+
+  ! In old Fortran include is a statement that can go on in the next lines. at, number: of the line behind it
+  subroutine find_long_include(line, source, is_fixed, options, is_continued, at, number, path)
+    character(len=*), intent(in) :: line, source
+    logical, intent(in) :: is_fixed
+    type(source_options), intent(in) :: options
+    logical, intent(in) :: is_continued
+    integer, intent(inout) :: at, number
+    character(len=:), allocatable, intent(out) :: path
+    character(len=:), allocatable :: next, statement
+    character(len=1) :: mark
+    logical :: goes_on, is_condition
+    integer :: ahead, count, first, last, i, behind, used
+    path = ''
+    statement = ''
+    behind = at
+    used = number
+    mark = ' '
+    next = line
+    ahead = at
+    count = number
+    is_condition = is_continued
+    if (is_fixed) then
+      if (len(next) < 6) return
+      if (next(1:5) /= ' ' .or. scan(next(6:6), ' 0') == 0) return
+    end if
+    do
+      goes_on = is_fixed
+      if (is_fixed) next = next(7:min(len(next), merge(options%width, len(next), options%width > 0)))
+      do i = 1, len(next)
+        if (mark /= ' ') then
+          if (next(i:i) == mark) mark = ' '
+        else if (next(i:i) == '!') then
+          exit
+        else if (scan(next(i:i), '''"') > 0) then
+          mark = next(i:i)
+        end if
+        if (.not. is_fixed .and. next(i:i) == '&') then
+          first = verify(next(i + 1:), ' '//achar(9))
+          if (first > 0) goes_on = next(i + first:i + first) == '!'
+          if (first == 0) goes_on = .true.
+          if (goes_on) exit
+        end if
+        if (is_fixed .and. next(i:i) == ' ' .and. mark == ' ') cycle
+        statement = statement//next(i:i)
+      end do
+      statement = trim(adjustl(statement))
+      first = min(len(statement), 7)
+      if (lower(statement(:first)) /= 'include'(:first)) return
+      if (.not. goes_on) exit
+      do
+        if (ahead == 0) exit
+        first = ahead
+        call next_line(source, ahead, first, last)
+        next = source(first:last)
+        if (options%has_openmp) call open_condition(next, is_fixed, is_condition)
+        count = count + 1
+        i = verify(next, ' '//achar(9))
+        if (i == 0) cycle
+        if (next(i:i) == '!' .and. (i /= 6 .or. .not. is_fixed)) cycle
+        if (is_fixed .and. scan(next(1:1), 'cC*') > 0) cycle
+        exit
+      end do
+      if (is_fixed) then
+        if (count == number .or. len(next) < 6) exit
+        if (next(1:5) /= ' ' .or. scan(next(6:6), ' 0') > 0) exit
+        behind = ahead
+        used = count
+      else
+        i = verify(next, ' '//achar(9))
+        if (i == 0) return
+        if (next(i:i) == '&') then
+          next = next(i + 1:)
+        else if (mark == ' ') then
+          next = ' '//next
+        end if
+      end if
+    end do
+    call find_include(statement, path)
+    if (path == '') return
+    if (.not. is_fixed) behind = ahead
+    if (.not. is_fixed) used = count
+    at = behind
+    number = used
+  end subroutine find_long_include
 
   subroutine find_include(line, path)                ! include 'path', otherwise nothing
     character(len=*), intent(in) :: line

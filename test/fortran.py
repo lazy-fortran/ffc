@@ -75,6 +75,8 @@ def compare(path):
         return
     checks = ["-fcheck=all"] if name.endswith("_too_short.f90") else []
     standard = "gnu" if content(path).startswith(b"!$fo language(gnu)") else "f2018"
+    if standard == "gnu":
+        checks.append("-fcray-pointer")
     if b"structures(dec)" in content(path)[:40]:
         checks.append("-fdec-structure")
     host = run(["gfortran", "-w", "-fcoarray=single", *checks, f"-std={standard}", f"-J{folder}", "-o", f"{program}.host", path, f"{FORTOS}/tests/host/bytes.f90"])

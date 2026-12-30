@@ -24,7 +24,7 @@ module fortran_values
                           r_type_param_spec, r_type_param_value
   use tree, only: node, nodes, e_name, e_literal, e_unary, e_binary, e_member, e_empty, e_parentheses, e_element, &
                   e_part, e_substring, e_call, e_intrinsic, e_constructor, e_typed, e_implied_do, e_complex, e_choice, &
-                  e_section, e_named, e_structure, e_images, e_alternate, new_node
+                  e_section, e_named, e_structure, e_images, e_alternate, e_passed_value, new_node
   use expressions, only: op_power, op_multiply, op_divide, op_add, op_subtract, op_equal, op_less, op_less_equal, &
                          op_greater, op_greater_equal, op_and, op_or, op_equivalent, op_not_equal
   use symbols, only: l_assumed, &
@@ -43,6 +43,7 @@ module fortran_values
   use constant_values, only: is_control, find_value, next_character
   use array_sizes, only: find_bounds_of, part
   use references, only: first_binding
+  use symbols, only: is_procedure_kind
   use references, only: interface_of, find_component, dummy_number, n_kind, n_len, n_re, n_im, is_procedure_value, &
                         is_extension
   use expression_types, only: list_components, is_component_of, list_parameters
@@ -60,6 +61,7 @@ module fortran_values
                        change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
+  use c_calls, only: note_pointer
   use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin, find_twin
   use fortran_layout, only: c_name, lower_is_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
@@ -950,7 +952,7 @@ contains
         call write_address(n)
         call add_plain(o_load, type)
       end if
-    case (e_parentheses)
+    case (e_parentheses, e_passed_value)
       call write_value(node(n)%child)
     case (e_unary)
       call write_value(node(n)%child)
@@ -1821,7 +1823,23 @@ contains
 
   recursive subroutine write_pointed_home(s)         ! pointer (p, a): the address stands in p
     integer, intent(in) :: s
-    if (object(s)%is_box) then
+    integer :: p, name
+    if (symbol(s)%is_procedure) then                 ! the bridge to what loc gave
+      call write_frame_place(object(s)%unit, object(s)%place)
+      if (is_linked) then
+        p = interface_or(s)
+        if (.not. is_procedure_kind(p)) p = 0
+        call note_pointer(p, name)
+        call add(o_procedure_address, t_none, name, 0_int64)
+        call add_plain(o_store, t_u64)
+        call write_frame_place(object(s)%unit, object(s)%place)
+        call add_offset(8_int64)
+      end if                                         ! otherwise the address is that of the procedure itself
+      call write_home(symbol(s)%address)
+      call add_plain(o_load, t_u64)
+      call add_plain(o_store, t_u64)
+      call write_frame_place(object(s)%unit, object(s)%place)
+    else if (object(s)%is_box) then
       call write_frame_place(object(s)%unit, object(s)%place)
       call write_home(symbol(s)%address)
       call add_plain(o_load, t_u64)
@@ -5028,6 +5046,7 @@ contains
     end if
     p = interface_or(s)
     if (symbol(s)%argument > 0 .and. symbol(p)%arguments < 0) call describe_arguments(-s, first)
+    if (symbol(s)%address > 0 .and. symbol(p)%arguments < 0) call describe_arguments(-p, first)
     if (symbol(p)%arguments > argument_limit) call reject(node(n)%token, 'too many arguments')
     is_member = .false.
     if (head > 0) is_member = node(head)%kind == e_member
@@ -5132,6 +5151,8 @@ contains
     do while (n > 0)
       if (node(n)%kind == e_alternate) then
         call add_shape('a')
+      else if (node(n)%kind == e_passed_value) then
+        call add_value_shape(node(n)%type)
       else if (types(node(n)%type)%base == b_procedure) then
         call add_shape('p')
       else if (types(node(n)%type)%base == b_character) then
@@ -5142,6 +5163,20 @@ contains
       n = node(n)%next
     end do
   end subroutine describe_arguments
+
+  subroutine add_value_shape(type)                   ! %val(a): as an argument with value has it
+    integer, intent(in) :: type
+    integer :: number
+    if (types(type)%base == b_complex) then
+      if (types(type)%kind == 4) call add_shape('c')
+      if (types(type)%kind /= 4) call add_shape('z')
+      return
+    end if
+    number = ir_type(type)
+    call add_shape('v')
+    if (number > 9) call add_shape(achar(48 + number/10))
+    call add_shape(achar(48 + mod(number, 10)))
+  end subroutine add_value_shape
 
   subroutine write_link(s)                           ! the local memory of the procedure around an internal one
     integer, intent(in) :: s
@@ -5314,7 +5349,11 @@ contains
       return
     end if
     if (checks_pointers .and. .not. symbol(d)%is_optional) then
-      if (is_checked_for(node(a)%token, rule_pointers) .and. may_be_empty(a, d)) call check_actual(a)
+      if (node(a)%kind == e_passed_value) then
+        if (is_checked_for(node(a)%token, rule_pointers) .and. may_be_empty(passed_name(a), 0)) call check_actual(passed_name(a))
+      else
+        if (is_checked_for(node(a)%token, rule_pointers) .and. may_be_empty(a, d)) call check_actual(a)
+      end if
     end if
     if (form == f_text .and. .not. symbol(d)%is_value .and. types(node(a)%type)%base == b_character) then
       call copy_text(a)
@@ -5356,6 +5395,29 @@ contains
     if (node(n)%symbol == 0) return
     answer = symbol(node(n)%symbol)%is_optional .or. symbol(node(n)%symbol)%is_allocatable .or. symbol(node(n)%symbol)%is_pointer
   end function may_have_no_value
+
+  recursive subroutine write_place(a)                ! loc
+    integer, intent(in) :: a
+    if (types(node(a)%type)%base == b_procedure) then
+      call write_closure(a)
+      if (is_linked) call add(o_call, t_u64, n_c_address, 1_int64)
+      if (.not. is_linked) call add_plain(o_load, t_u64)
+    else if (node(a)%rank > 0) then
+      call write_box(a, .false.)
+      call load_box_field(d_address, t_u64)
+    else
+      call write_reference(a)
+    end if
+  end subroutine write_place
+
+  function passed_name(n) result(inner)              ! a of %val(a)
+    integer, intent(in) :: n
+    integer :: inner
+    inner = n
+    do while (node(inner)%kind == e_passed_value .or. node(inner)%kind == e_parentheses)
+      inner = node(inner)%child
+    end do
+  end function passed_name
 
   function may_be_empty(n, d) result(answer)         ! no memory now, which makes an optional argument d absent
     integer, intent(in) :: n, d
@@ -5844,7 +5906,15 @@ contains
       call add(o_local, t_none, 0, alternate_place)
       return
     end if
-    if (types(node(actual)%type)%base == b_procedure) then
+    if (node(actual)%kind == e_passed_value) then
+      if (node(actual)%rank > 0) call reject(node(actual)%token, 'needs one value')
+      if (checks_pointers) then
+        if (is_checked_for(node(actual)%token, rule_pointers) .and. may_be_empty(passed_name(actual), 0)) &
+          call check_actual(passed_name(actual))
+      end if
+      if (types(node(actual)%type)%base == b_complex) call write_reference(node(actual)%child)
+      if (types(node(actual)%type)%base /= b_complex) call write_value(actual)
+    else if (types(node(actual)%type)%base == b_procedure) then
       call write_closure(actual)
     else if (node(actual)%rank > 0) then
       if (may_be_missing(actual)) then
@@ -6521,9 +6591,7 @@ contains
       if (type_bytes(type) < 16) call add(o_constant, type, 0, largest(type))
     case default
       if (is_named(n, 'loc')) then
-        if (node(a)%rank > 0) call write_box(a, .false.)
-        if (node(a)%rank > 0) call load_box_field(d_address, t_u64)
-        if (node(a)%rank == 0) call write_reference(a)
+        call write_place(a)
         call convert(t_u64, type)
       else if (is_named(n, 'sqrt')) then
         call write_as(a, type)

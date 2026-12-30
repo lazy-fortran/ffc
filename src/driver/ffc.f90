@@ -296,6 +296,9 @@ contains
         options%has_old_formats = .true.
         if (a == '-fdec' .and. options%debug_lines == 0) options%debug_lines = 1
         if (a == '-fdec') options%has_structures = .true.
+        if (a == '-fdec') options%has_long_includes = .true.
+      case ('-fdec-include')
+        options%has_long_includes = .true.
       case ('-fdec-structure')
         options%has_structures = .true.
       case ('-fopenmp')
