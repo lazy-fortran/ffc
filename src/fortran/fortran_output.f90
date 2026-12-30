@@ -94,7 +94,7 @@ module fortran_output
                           write_text_address, write_length, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, &
                           n_make_result, n_announce_text, n_announce_number
   use fortran_types, only: write_requests
-  use fortran_values, only: request, requests, r_adapter, r_entry
+  use fortran_values, only: request, requests, r_adapter, r_entry, write_symbol_length
   use fortran_objects, only: store_declared_bounds, store_length, store_text_bytes, write_bytes_of_box, renew_components
   use a2_lines, only: is_library
   use used_procedures, only: leave_out_unused
@@ -2111,6 +2111,7 @@ contains
       call store_pointer(to, b, node(pointer)%rank, is_class)
       if (checks_bounds .and. types(node(pointer)%type)%base == b_character .and. .not. is_null(b)) call check_target(pointer, to)
       if (is_null(b)) call store_declared_type(to, node(pointer)%type, node(pointer)%rank)
+      call store_own_length(to, pointer)
       return
     end if
     if (node(part(bound, 2))%kind == e_empty) then   ! p(0:) => b
@@ -2126,6 +2127,19 @@ contains
     call remap_pointer(to, b, bound, node(pointer)%rank, is_class, stride)
     if (checks_bounds) call check_remapped(to, b, node(pointer)%rank)
   end subroutine write_pointer_assignment
+
+  subroutine store_own_length(to, pointer)           ! character(len=n), pointer :: p keeps n, whatever its target has
+    integer(int64), intent(in) :: to
+    integer, intent(in) :: pointer
+    integer :: s
+    if (node(pointer)%kind /= e_name .or. types(node(pointer)%type)%base /= b_character) return
+    s = node(pointer)%symbol
+    if (types(symbol(s)%type)%length >= 0 .or. symbol(s)%length <= 0 .or. object(s)%length < 0) return
+    call open_box_field(to, d_length)
+    call write_symbol_length(s)
+    call convert(t_i32, t_i64)
+    call add_plain(o_store, t_i64)
+  end subroutine store_own_length
 
   subroutine check_remapped(to, b, rank)             ! the target has all elements
     integer(int64), intent(in) :: to

@@ -192,6 +192,9 @@ contains
       end if
     end if
     if (way == f_raw .or. way == f_raw_text) call open_raw_array(d)
+    if (way == f_box .and. symbol(d)%is_pointer .and. symbol(d)%length > 0 .and. is_text(d)) then
+      if (types(symbol(d)%type)%length < 0) call store_length(d)               ! as declared, whatever the pointer has
+    end if
     if (way == f_box .and. symbol(d)%rank > 0) then
       if (symbol(d)%shape == a_assumed) call store_lower_bounds(d)
       has_bounds = symbol(d)%shape == a_explicit .or. symbol(d)%shape == a_assumed_size
