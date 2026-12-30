@@ -5,7 +5,7 @@ program command
   implicit none
   character(len=*), parameter :: objects = 'numbers.o spline_module.o spline_procedure.o field.o main.o'
   character(len=400) :: ffc, work, sources
-  call begin('command')
+  call begin('command', only_for_x86_64=.true.)
   call get_environment_variable('PWD', sources)
   call step('make_command', program_of('make_command')//' $work/ffc')
   ffc = trim(sources)//'/'//folder//'/ffc/bin/gfortran'

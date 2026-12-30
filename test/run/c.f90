@@ -8,7 +8,7 @@ program test_c
     ' library/numbers.c library/math.c library/time.c'
   character(len=:), allocatable :: names
   integer :: count
-  call begin('c')
+  call begin('c', only_for_x86_64=.true.)
   call build_hosts('c_to_a2')
   call step('list of the programs', 'ls test/c > $work/names; mkdir $work/files; ln -s $fortrt/c $work/files/library')
   call step('names of the library', 'cd $work/files && find -L library -type f > ../library.names')
@@ -34,7 +34,7 @@ contains
     call save_text(work//'/files/commands', commands)
     call step('archive of '//name, 'cp test/c/'//name//' $work/files && cd $work/files && '// &
               'tar -chf ../in.tar --format=ustar commands '//name//' -T ../library.names')
-    call step(name, '$chain/starter $build/c_to_a2 < $work/in.tar > '//output)
+    call step(name, '$run $build/c_to_a2 < $work/in.tar > '//output)
     call step(name//' by the compiler of gfortran', '$build/host-c_to_a2 < $work/in.tar > $work/host')
     call step(name//': the compilers built with F1 and gfortran do not write the same', 'cmp '//output//' $work/host')
   end subroutine translate
@@ -43,13 +43,13 @@ contains
     character(len=*), intent(in) :: name
     integer :: wanted
     call translate(name, '-I library/include '//name//library, '$work/ours.a2')
-    call step(name//' in a2', 'cat src/program_start.a2 $work/ours.a2 | $chain/starter $chain/a2 > $work/program')
+    call step(name//' in a2', 'cat src/program_start.a2 $work/ours.a2 | $run $chain/a2 > $work/program')
     call translate(name, '-W -I library/include '//name//library, '$work/program.wasm')
     call step(name//' by gcc', 'gcc -w -O0 -fsigned-char -o $work/gcc test/c/'//name//' -lm')
     wanted = status_of('cd $work && ./gcc > wanted 2> gcc.messages')
     call save_text(work//'/files/arguments', 'program')
     call step('arguments', 'tar -cf $work/arguments.tar --format=ustar -C $work/files arguments')
-    call check(name//' as machine code', '$chain/starter $work/program', wanted)
+    call check(name//' as machine code', '$run $work/program', wanted)
     call check(name//' as module', 'node webassembly/run.js $work/program.wasm', wanted)
   end subroutine compare
 
@@ -73,7 +73,7 @@ contains
     call save_text(work//'/files/a.c', text)
     call save_text(work//'/files/commands', 'a.c')
     call step(name, 'tar -cf $work/in.tar --format=ustar -C $work/files commands a.c')
-    status = status_of('timeout 60 $chain/starter $build/c_to_a2 < $work/in.tar > /dev/null 2> $work/messages')
+    status = status_of('timeout 60 $run $build/c_to_a2 < $work/in.tar > /dev/null 2> $work/messages')
     if (status == 0) call fail(name//' is accepted')
     if (line > 0 .and. index(content(work//'/messages'), 'a.c:'//number_text(line)//':') == 0) &
       call fail(name//': '//content(work//'/messages'))

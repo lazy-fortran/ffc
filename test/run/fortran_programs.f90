@@ -38,7 +38,7 @@ contains
     do i = 1, random_programs
       if (is_mine(i)) call test_random_program(first + i - 1)
     end do
-    call compare_all('$build/library.x86_64')
+    call compare_all('$stored_library')
   end subroutine test_quickly
 
   subroutine test_slowly()
@@ -48,9 +48,9 @@ contains
     if (part == 0) then
       count = number_of_programs()
       call build_hosts('fortran_to_a2 store_library')
-      call step('library', 'cat $library_source > $work/library.f90; $build/host-store_library < $work/library.f90 | '// &
-                'cmp - $build/library.x86_64')
-      call translate('fortran_to_a2', '$build/fortran_to_a2.f90', '$build/library.x86_64', shared//'/fortran_to_a2')
+      call step('library', 'text $library_source > $work/library.f90; $build/host-store_library < $work/library.f90 | '// &
+                'cmp - $stored_library')
+      call translate('fortran_to_a2', '$build/fortran_to_a2.f90', '$stored_library', shared//'/fortran_to_a2')
       call begin_parts()
       print '(a,i0,a)', 'Fortran: ', count, ' programs with the whole library, ffc translates itself to equal bytes'
       return
@@ -64,15 +64,15 @@ contains
   !> A2 for x86-64 that writes instructions of ARM64, and the library. Only the programs need the emulator
   subroutine prepare_arm64()
     if (status_of('command -v qemu-aarch64 > /dev/null') /= 0) then
-      print '(a)', 'ARM64: NOT run, needs qemu-aarch64'
+      if (status_of('test $processor = aarch64') /= 0) print '(a)', 'ARM64: NOT run, needs qemu-aarch64'
       return
     end if
     call step('chain for ARM64', 'sh $fortseed/bootstrap.sh aarch64 && mkdir -p '//arm64)
-    call step('A2 for ARM64', 'cat $fortseed/a2.a2 $fortseed/aarch64/table.a2 | $chain/starter $chain/a2 > '//arm64//'/a2')
+    call step('A2 for ARM64', 'cat $fortseed/a2.a2 $fortseed/aarch64/table.a2 | $run $chain/a2 > '//arm64//'/a2')
     call step('start for ARM64', 'cd src/fortran/library && cat ../../program_start.a2 memory.a2 system_call_aarch64.a2 '// &
-              'float_state_aarch64.a2 > $OLDPWD/'//arm64//'/start.a2')
+              'atomic_aarch64.a2 float_state_aarch64.a2 > $OLDPWD/'//arm64//'/start.a2')
     call step('library for ARM64', '{ echo ''!$fo language(2023) processor(aarch64)''; cat $library_source; } | '// &
-              '$chain/starter $build/store_library > '//arm64//'/library')
+              '$run $build/store_library > '//arm64//'/library')
   end subroutine prepare_arm64
 
   !> The same status and output as on x86-64. The first line of a program can be about its language
@@ -86,7 +86,7 @@ contains
               '; else echo ''!$fo language(2023) processor(aarch64)''; cat '//path//'; fi; cat '//arm64//'/library; } | '// &
               '$build/host-fortran_to_a2 > $work/arm64.a2')
     call step(name//' in a2 for ARM64', 'cat '//arm64//'/start.a2 $work/arm64.a2 | '// &
-              '$chain/starter '//arm64//'/a2 > $work/program.arm64')
+              '$run '//arm64//'/a2 > $work/program.arm64')
     status_on_arm64 = status_of('timeout 300 $(cat $fortseed/build/aarch64/run) $work/program.arm64 < /dev/null '// &
                                 '> $work/got.arm64 2> $work/arm64.messages')
     if (first_difference(work//'/got.arm64', work//'/got') /= '') &
@@ -126,28 +126,28 @@ contains
 
   subroutine translate(name, source, library, program)
     character(len=*), intent(in) :: name, source, library, program
-    call step(name, 'cat '//source//' '//library//' > $work/in.f90 && '// &
-              '$chain/starter $build/fortran_to_a2 < $work/in.f90 > $work/ours.a2')
+    call step(name, 'text '//source//' '//library//' > $work/in.f90 && '// &
+              '$run $build/fortran_to_a2 < $work/in.f90 > $work/ours.a2')
     call step(name//' by the compiler of gfortran', '$build/host-fortran_to_a2 < $work/in.f90 > $work/host.a2')
     call step(name//': the compilers built with F1 and gfortran write different texts', 'cmp $work/ours.a2 $work/host.a2')
-    call step(name//' in a2', 'cat $start $work/ours.a2 | $chain/starter $chain/a2 > '//program)
+    call step(name//' in a2', 'cat $start $work/ours.a2 | $run $chain/a2 > '//program)
   end subroutine translate
 
   subroutine translate_again(name, translated)
     character(len=*), intent(in) :: name, translated  ! ffc, translated by ffc
-    call translate(name, '$build/'//name//'.f90', '$build/library.x86_64', '$work/own')
+    call translate(name, '$build/'//name//'.f90', '$stored_library', '$work/own')
     call step(name//': ffc translated by ffc writes another text', &
-              '$chain/starter '//translated//' < $work/in.f90 > $work/again.a2 && cmp $work/again.a2 $work/ours.a2')
+              '$run '//translated//' < $work/in.f90 > $work/again.a2 && cmp $work/again.a2 $work/ours.a2')
   end subroutine translate_again
 
   subroutine compare(path, library)
     character(len=*), intent(in) :: path, library
     character(len=:), allocatable :: name, source, options, wanted
-    integer :: status, wanted_status
+    integer :: status, wanted_status, status_of_gfortran
     name = path(index(path, '/', back=.true.) + 1:)
     source = content(path)
     call translate(name, path, library, '$work/program')
-    status = status_of('timeout 300 $chain/starter $work/program < /dev/null > $work/got 2> $work/got.messages')
+    status = status_of('timeout 300 $run $work/program < /dev/null > $work/got 2> $work/got.messages')
     wanted = path(:len(path) - 4)//'.expected'
     wanted_status = 0
     if (.not. is_there(wanted)) then
@@ -160,13 +160,18 @@ contains
         options = options//' -fdec-structure'
       end if
       if (index(name, '_too_short.f90') > 0) options = options//' -fcheck=all'
-      call step(name//' by gfortran', 'rm -rf $work/modules && mkdir $work/modules && gfortran -w -fcoarray=single'//options// &
-                ' -J $work/modules -o $work/host '//path//' $fortseed/tests/bytes.f90')
+      status_of_gfortran = status_of('rm -rf $work/modules && mkdir $work/modules && gfortran -w -fcoarray=single'//options// &
+                                     ' -J $work/modules -o $work/host '//path//' $fortseed/tests/bytes.f90 2> $work/messages')
+      if (status_of_gfortran /= 0 .and. index(content(work//'/messages'), 'real kind 10 at') > 0) then
+        print '(a)', name//': NOT compared, this gfortran has no real(10), a kind of x86-64 only'
+        return
+      end if
+      if (status_of_gfortran /= 0) call fail(name//' by gfortran: '//content(work//'/messages'))
       wanted_status = status_of('timeout 300 $work/host < /dev/null > $work/wanted 2> $work/wanted.messages')
     end if
     if (first_difference(work//'/got', wanted) /= '') call fail(name//': '//first_difference(work//'/got', wanted))
     if (status /= wanted_status) call fail(name//': status '//number_text(status)//' instead of '//number_text(wanted_status))
-    if (library == '$build/library.x86_64') call compare_with_arm64(name, path, status)
+    if (library == '$stored_library') call compare_with_arm64(name, path, status)
   end subroutine compare
 
   subroutine test_random_program(seed)
@@ -178,8 +183,8 @@ contains
     call step(name//' by gfortran', 'cd $work && gfortran -O0 -w -fsanitize=undefined -fno-sanitize-recover '// &
               '-fcheck=all -o host random.f90 "$fortseed/tests/bytes.f90"')
     if (status_of('$work/host < /dev/null > $work/wanted 2> /dev/null') /= 0) return  ! a result outside of 32 bits: not valid
-    call translate(name, '$work/random.f90', '$build/library.x86_64', '$work/program')
-    status = status_of('timeout 60 $chain/starter $work/program < /dev/null > $work/got 2> $work/got.messages')
+    call translate(name, '$work/random.f90', '$stored_library', '$work/program')
+    status = status_of('timeout 60 $run $work/program < /dev/null > $work/got 2> $work/got.messages')
     if (first_difference(work//'/got', work//'/wanted') /= '') &
       call fail(name//': '//first_difference(work//'/got', work//'/wanted'))
     if (status /= 0) call fail(name//': status '//number_text(status))

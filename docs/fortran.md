@@ -44,7 +44,9 @@ constant 3 is `x*x*x`. As ffc translates the library without optimisation, they 
 ## Programs with C
 
 With `processor(aarch64)` in the first line, for the program and for `store_library`, the output is for ARM64, still without the C convention.
-`PROCESSOR=aarch64 sh bootstrap.sh` builds the whole chain for it, on another processor in `qemu-aarch64`. ARM64 does not stop at a division of
+`PROCESSOR=aarch64 sh bootstrap.sh` builds the whole chain for it, on another processor in `qemu-aarch64`. On macOS
+[starter](../macos/starter.f90) runs the programs and
+[fortrt_linux_calls](https://github.com/lazy-fortran/fortrt/blob/main/macos/fortrt_linux_calls.f90) calls the system. ARM64 does not stop at a division of
 integers by zero, and most of its processors do not know `ieee_set_halting_mode`.
 
 With `links(c)` in the first line, such as `!$fo language(gnu) links(c)`, the output has the names and calls of the C convention on

@@ -13,7 +13,7 @@ program test_rejected
     name = first_line(names)
     wanted = content(name(:len(name) - 4)//'.expected')
     wanted = first_line(wanted)
-    status = status_of('cat '//name//' $build/library.x86_64 | $build/host-fortran_to_a2 > /dev/null 2> $work/messages')
+    status = status_of('cat '//name//' $stored_library | $build/host-fortran_to_a2 > /dev/null 2> $work/messages')
     if (status /= 1 .or. index(content(work//'/messages'), wanted) == 0) &
       call fail(name//': status '//number_text(status)//', '//content(work//'/messages'))
     count = count + 1

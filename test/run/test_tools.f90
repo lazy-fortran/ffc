@@ -14,14 +14,20 @@ contains
 
   !> Builds the chain from the seed if it has changed, and an empty folder for the test. In all commands $build and $chain are the folders
   !> with the programs of ffc and of fortseed, $library_source and $start texts, $fortseed, $fortfront, $fortrt and $fortback the
-  !> dependencies, and $work the folder. Other computers than Linux on x86-64 cannot run the programs
-  subroutine begin(test)
+  !> dependencies, and $work the folder. $run starts a program, $stored_library is the runtime library, and text writes files for the translator
+  subroutine begin(test, only_for_x86_64)
     character(len=*), intent(in) :: test
+    logical, intent(in), optional :: only_for_x86_64
     character(len=20) :: argument
     integer :: status
     call execute_command_line('test "$(uname -s -m)" = "Linux x86_64"', exitstat=status)
-    if (status /= 0) then
+    if (status /= 0 .and. present(only_for_x86_64)) then
       print '(a)', test//': NOT run, needs Linux on x86-64'
+      stop
+    end if
+    call execute_command_line('case $(uname -s -m) in "Linux x86_64" | "Darwin arm64") ;; *) exit 1 ;; esac', exitstat=status)
+    if (status /= 0) then
+      print '(a)', test//': NOT run, needs Linux on x86-64 or macOS on ARM64'
       stop
     end if
     call get_command_argument(1, argument)
@@ -39,7 +45,8 @@ contains
   !> The compilers $build/host-NAME, by gfortran and with all checks. Tests that start together build each one once
   subroutine build_hosts(names)
     character(len=*), intent(in) :: names            ! blanks between them
-    call step(names//' by gfortran', 'all=; for name in '//names//'; do ( host=$build/host-$name; exec 9> $host.lock; flock 9; '// &
+    call step(names//' by gfortran', 'all=; for name in '//names//'; do ( host=$build/host-$name; exec 9> $host.lock; '// &
+              '! command -v flock > /dev/null || flock 9; '// &
               'state=$(cat $build/$name.f90 | cksum); '// &
               'test -x $host && test "$(cat $host.state)" = "$state" && exit; mkdir -p $host-files; '// &
               'gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined -fno-sanitize-recover '// &

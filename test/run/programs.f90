@@ -15,6 +15,8 @@ program test_programs
     'pointers: pointer assignment if', &             ! asks for the state of a pointer without one
     'formats: e descriptor 3', &                     ! digits of the exponent for a width of 0, gfortran 14 and 16 differ
     'formats: io implied do print 5']                ! a format without a descriptor for the value: what is printed before the error
+  character(len=*), parameter :: inexact_on_macos(2) = [character(len=48) :: &   ! the last digit of tan and atan in its C library
+    'arrays: array elemental intrinsic print 2', 'real_numbers: libm extra']
   character(len=*), parameter :: too_large(2) = [character(len=48) :: &
     'texts: huge intrinsic 2', &                     ! prints 2 GB
     'allocatable: integer character width']          ! a text of 4 GB, more memory than a CI machine has
@@ -61,7 +63,7 @@ contains
       return
     end if
     call save_text(work//'/in.f90', source//newline)
-    status = status_of('cat $work/in.f90 $build/library.x86_64 | '// &
+    status = status_of('text $work/in.f90 $stored_library | '// &
                        'timeout 20 $build/host-fortran_to_a2 > $work/ours.a2 2> $work/messages')
     if (status /= 0) then
       why = content(work//'/messages')
@@ -70,13 +72,13 @@ contains
       call decide('rejected', name, without_place(why))
       return
     end if
-    if (status_of('cat $start $work/ours.a2 | timeout 20 $chain/starter $chain/a2 > $work/program 2> $work/messages') /= 0) then
+    if (status_of('cat $start $work/ours.a2 | timeout 20 $run $chain/a2 > $work/program 2> $work/messages') /= 0) then
       why = content(work//'/messages')
       call decide('rejected', name, 'a2: '//first_line(why))
       return
     end if
     status = status_of('rm -rf $work/files && mkdir $work/files && cd $work/files && '// &
-                       'timeout 20 $chain/starter ../program < /dev/null > ../got 2> ../got.messages')
+                       'timeout 20 $run ../program < /dev/null > ../got 2> ../got.messages')
     why = first_difference(work//'/got', folder//'/output')
     if (why == '' .and. status /= wanted) why = 'status '//number_text(status)//' instead of '//number_text(wanted)
     call decide(trim(merge('right', 'wrong', why == '')), name, why)
@@ -112,6 +114,8 @@ contains
   subroutine show_verdicts()
     character(len=:), allocatable :: verdicts, line, kind, name, wrong
     integer :: count
+    logical :: is_macos
+    is_macos = status_of('test $(uname -s) = Darwin') == 0
     call step('verdicts', 'all=build/compiler/tests/programs/verdicts; '// &
       'cat build/compiler/tests/programs/[1-9]*/verdicts | sort > $all; '// &
       'awk -F ''\t'' ''{ sub(/:.*/, "", $2); n[$2, $1]++; n["all", $1]++; areas[$2]; kinds[$1] } '// &
@@ -127,6 +131,7 @@ contains
       line = line(len(kind) + 2:)
       name = line(:index(line, tab) - 1)
       if (kind == 'right') count = count + 1
+      if (is_macos .and. any(inexact_on_macos == name)) cycle
       if (kind == 'wrong' .and. .not. any(undefined == name)) wrong = wrong//newline//line
     end do
     if (wrong /= '' .or. count == 0) call fail('programs:'//wrong)
