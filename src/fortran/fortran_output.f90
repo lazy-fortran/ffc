@@ -79,7 +79,7 @@ module fortran_output
                           write_closure, write_presence, write_element_bytes, write_table, write_dynamic_table, &
                           write_extension_test, store_text, store_value, store_start, store_pointer, free_box, &
                           run_ends, ends_place, uses_temporary, take_for_caller, open_bounds, write_bound, write_box_count, &
-                          write_assignment, prepare_source, has_vector, save_changed_object, is_designator, &
+                          write_assignment, prepare_source, check_source, has_vector, save_changed_object, is_designator, &
                           store_temporary, temporary_is_own, end_parts_later, ends_later, free_array, r_free_parts, &
                           store_temporary, store_own_text, assign_masked, set_mask, &
                           open_address, open_value, load_box_field, add_offset, &
@@ -104,6 +104,7 @@ module fortran_output
   use fortran_variables, only: start_by_table
   use fortran_layout, only: is_value_type, is_box
   use fortran_variables, only: entry_result
+  use fortran_variables, only: gather_arguments, scatter_arguments
   use fortran_variables, only: is_result_of_entry, find_entry_results, load_parameter, open_arguments, open_needed, &
                           open_raw_array, open_variables, open_new_box, free_variables, open_first_element, group_unit, &
                           this_procedure, entry_results
@@ -795,6 +796,7 @@ contains
     integer, intent(in) :: n, name, program, entry_node          ! procedure itself
     integer :: s, base, child, form
     logical :: has_inner, is_checked
+    type(statement_record) :: before
     base = node(n)%symbol
     s = base
     if (entry_node > 0) s = node(entry_node)%symbol
@@ -842,6 +844,7 @@ contains
     end do
     if (program == 0) call place_arguments(s, form, has_inner)
     if (program == 0) call place_missing_arguments(base, s)
+    if (program == 0) call gather_arguments(s, before)
     if (form /= f_none) call open_result(s, symbol(s)%result, form, has_inner)
     if (program == 0) call open_arguments(s)
     call open_variables(symbol(base)%inner)
@@ -866,6 +869,7 @@ contains
       call add_plain(o_store, t_i32)
     end if
     call free_variables(symbol(base)%inner)
+    if (program == 0) call scatter_arguments(before)
     if (program > 0 .and. has_transfer) call add(o_call, t_none, n_finish, 0_int64)
     call close_modes()
     if (form /= f_none) then
@@ -2503,6 +2507,7 @@ contains
       call add(o_constant, t_i64, 0, bytes_of(type))
     end if
     call add_plain(o_store, t_i64)
+    if (checks_bounds .and. spec == 0 .and. shape > 0) call check_source(a, shape, nest%extent, length)
     call add(o_local, t_none, 0, nest%extent)
     call add(o_local, t_none, 0, lower)
     call add(o_constant, t_i32, 0, int(rank, int64))
@@ -4688,7 +4693,8 @@ contains
     type(statement_record) :: statement
     value = behind_name(first)
     call open_statement(statement)
-    is_text = types(node(value)%type)%base == b_character .and. .not. is_one_character(value)
+    is_text = types(node(value)%type)%base == b_character
+    if (is_text) is_text = .not. is_one_character(value) .or. has_long_case(first)
     call reserve_local(16_int64, 8, place)
     call store_selector(value, is_text, place)
     if (.not. is_text) call close_inside(statement)      ! a text can need its memory for the comparisons
@@ -4736,6 +4742,30 @@ contains
     if (is_text) call close_inside(statement)
     loops = loops - 1
   end subroutine write_selection
+
+  function has_long_case(first) result(answer)       ! a text of several characters, which can be greater than one character
+    integer, intent(in) :: first
+    logical :: answer
+    integer :: n, range, a, b
+    answer = .false.
+    n = node(first)%next
+    do while (n > 0 .and. .not. answer)
+      if (node(n)%kind == r_case_stmt) then
+        range = node(node(n)%child)%child
+        do while (range > 0)
+          call find_limits(range, a, b)
+          if (a > 0) then
+            if (types(node(a)%type)%length > 1) answer = .true.
+          end if
+          if (b > 0) then
+            if (types(node(b)%type)%length > 1) answer = .true.
+          end if
+          range = node(range)%next
+        end do
+      end if
+      n = node(n)%next
+    end do
+  end function has_long_case
 
   subroutine store_selector(value, is_text, place)
     integer, intent(in) :: value

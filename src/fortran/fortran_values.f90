@@ -122,6 +122,7 @@ module fortran_values
             write_library_call, write_result_call, &
             add_library_name
   public :: n_fill, n_form_team, n_change_team, n_end_team, write_derived
+  public :: check_source, expect_taken, needs_no_gaps, n_gather, n_scatter, n_close_up
   public :: scale_length, character_type, call_comparison, n_assign, n_fail, n_allocate, n_free, n_stop, n_start, n_memory, &
                n_make, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
 
@@ -2465,6 +2466,65 @@ contains
     call stop_without_numbers()
     call close_block()
   end subroutine check_actual
+
+  recursive subroutine check_target_array(a)
+    integer, intent(in) :: a
+    if (.not. symbol(node(a)%symbol)%is_allocatable) return
+    call write_memory_presence(a)
+    call add_number(o_equal, t_i32, 0_int64)
+    call open_block(o_if)
+    call open_report(node(a)%token)
+    call add_report('Assignment of scalar to unallocated array')
+    call stop_without_numbers()
+    call close_block()
+  end subroutine check_target_array
+
+  ! ALLOCATE (a(n), source = b): b has the shape and the length of a. Places of the extents and of the bytes of an element
+  recursive subroutine check_source(a, b, extents, length)
+    integer, intent(in) :: a, b
+    integer(int64), intent(in) :: extents, length
+    integer(int64) :: found, wanted
+    integer :: k
+    if (.not. is_checked_for(node(a)%token, rule_bounds)) return
+    call open_address(found)
+    if (node(b)%rank > 0 .and. node(b)%rank == node(a)%rank) then
+      do k = 1, node(a)%rank
+        call add(o_local, t_none, 0, found)
+        call write_extent(b, k)
+        call add_plain(o_store, t_i64)
+        call load_local(extents + 8*(k - 1), t_i64)
+        call load_local(found, t_i64)
+        call add_plain(o_not_equal, t_i64)
+        call open_block(o_if)
+        call open_report(node(a)%token)
+        call add_report('Array bound mismatch for dimension ')
+        if (k > 9) call add_report('1')
+        call add_report(achar(ichar('0') + mod(k, 10)))
+        call add_report(' of array ''')
+        call add_designator(a)
+        call add_report(''' (')
+        call add_marked_number(1)
+        call add_report('/')
+        call add_marked_number(2)
+        call add_report(')')
+        call stop_with_numbers(extents + 8*(k - 1), found)
+        call close_block()
+      end do
+    end if
+    if (types(node(a)%type)%base /= b_character .or. types(node(b)%type)%base /= b_character) return
+    if (types(node(a)%type)%length < 0 .and. symbol(node(a)%symbol)%length == 0) return      ! the one of b
+    call open_address(wanted)
+    call load_local(length, t_i64)
+    call add(o_constant, t_i64, 0, int(types(node(a)%type)%kind, int64))
+    call add_plain(o_divide, t_i64)
+    call add_plain(o_store, t_i64)
+    call add(o_local, t_none, 0, found)
+    call write_length(b)
+    call convert(t_i32, t_i64)
+    call add_plain(o_store, t_i64)
+    call check_lengths(wanted, found, node(a)%token, 'Unequal character lengths (', &
+                       ') in ALLOCATE with SOURCE= or MOLD=')
+  end subroutine check_source
 
   ! All arrays in the prepared value n have the shape of the loops over the elements of the variable a, 0: of n itself
   recursive subroutine check_shapes(n, a, nest)
@@ -5816,18 +5876,33 @@ contains
       call free_box(box, symbol(d)%type, rank)
       call close_block()
     end if
-    if (rank < 0) rank = node(a)%rank
+    rank = max(rank, node(a)%rank)
     if (rank < 0) rank = 15
     attribute = 2
     if (symbol(d)%is_allocatable) attribute = 1
     if (symbol(d)%is_pointer) attribute = 0
     call reserve_local(box_bytes(rank, .false.), 8, copy)
     call add(o_constant, t_i32, 0, int(attribute, int64))
-    call add(o_constant, t_i32, 0, int(type_for_c(node(a)%type), int64))
+    call write_type_for_c(a)
     call add(o_local, t_none, 0, copy)
     call load_local(box, t_u64)
     call add(o_call, t_i64, n_for_c, 4_int64)
   end subroutine write_box_for_c
+
+  recursive subroutine write_type_for_c(a)
+    integer, intent(in) :: a
+    logical :: is_in_box
+    is_in_box = .false.
+    if (types(node(a)%type)%base == b_any .and. .not. types(node(a)%type)%is_class) is_in_box = has_box(a)
+    if (is_in_box) is_in_box = .not. may_be_missing(a)
+    if (is_in_box) then                              ! type(*): only the box given knows it
+      call write_box_address(a)
+      call load_box_field(d_rank, t_i32)
+      call add_number(o_shift_right, t_i32, 16_int64)
+    else
+      call add(o_constant, t_i32, 0, int(type_for_c(node(a)%type), int64))
+    end if
+  end subroutine write_type_for_c
 
   function type_for_c(t) result(code)                ! as in ISO_Fortran_binding.h of gcc. 0: not known here
     integer, intent(in) :: t
@@ -8903,6 +8978,9 @@ contains
         call assign_ended_array(a, b)
         return
       end if
+    end if
+    if (checks_pointers .and. node(b)%rank == 0) then
+      if (is_checked_for(node(a)%token, rule_pointers) .and. may_be_empty(a, 0)) call check_target_array(a)
     end if
     before = prepared_count
     moved_node = 0

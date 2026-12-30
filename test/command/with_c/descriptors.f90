@@ -24,10 +24,29 @@ module m
       import
       integer(c_int), allocatable, intent(out) :: a(:)
     end subroutine
+    subroutine texts(t, n) bind(c)
+      import
+      integer(c_int), value :: n
+      character(kind=c_char, len=*), intent(in) :: t(2, *)
+    end subroutine
     subroutine back() bind(c)
     end subroutine
   end interface
 contains
+  subroutine tight(a, b, t, n) bind(c)               ! C passes arrays with gaps
+    integer(c_int), intent(inout), contiguous :: a(:)
+    integer(c_int), intent(in), contiguous, optional :: b(..)
+    integer(c_int), value :: n
+    character(kind=c_char, len=*), intent(inout) :: t(n)
+    print *, is_contiguous(a), a, len(t), t, present(b)
+    a = 10*a
+    t(2) = 'new'
+    call pass_on(a)
+  end subroutine
+  subroutine pass_on(a)                              ! the type is still that of the first caller
+    type(*), intent(in) :: a(:)
+    call show(a)
+  end subroutine
   subroutine from_c(s, a) bind(c)
     character(kind=c_char, len=*), intent(in) :: s
     integer(c_int), intent(inout) :: a(:)
@@ -41,6 +60,7 @@ program p
   integer(c_int), allocatable :: k(:)
   integer(c_int) :: j(4) = [1, 2, 3, 4]
   complex(c_double) :: z
+  character(kind=c_char, len=4) :: names(3) = ['one ', 'two ', 'four']
   logical(c_bool) :: l
   type(c_ptr) :: q
   type, bind(c) :: t
@@ -65,5 +85,7 @@ program p
   print *, lbound(k), ubound(k), k
   call renew(k)
   print *, allocated(k)
+  call texts(names, 3)
+  call pass_on([1.0_c_double, 2.0_c_double])
   call back()
 end program
