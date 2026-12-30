@@ -4,7 +4,7 @@ module fortran_transfer
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token, k_integer, k_name, k_text
   use names, only: enter_text
-  use messages, only: reject, has_old_formats, has_unsigned_zeros
+  use messages, only: reject, has_old_formats, has_unsigned_zeros, turns_bytes
   use fortran_values, only: write_own_box
   use tree, only: node, nodes, e_name, e_literal, e_implied_do, e_element
   use constant_values, only: is_control, get_character
@@ -34,10 +34,10 @@ module fortran_transfer
   integer, parameter :: o_read = 1, o_write = 2, o_open = 3, o_close = 4, o_inquire = 5, o_backspace = 6, o_endfile = 7, &
                         o_rewind = 8, o_flush = 9, o_wait = 10, o_length = 11
   integer, parameter :: s_unit = 1, s_format = 2, s_list = 3, s_handled = 7, s_recl = 18, s_newunit = 23, s_iomsg = 25, &
-                        s_iolength = 40, specifiers = 44, s_variable_format = 45, s_old_widths = 46, &
-                        s_unsigned_zeros = 47
+                        s_iolength = 40, s_convert = 44, s_variable_format = 45, s_old_widths = 46, &
+                        s_unsigned_zeros = 47, s_share = 49, s_readonly = 50, specifiers = 50
   integer, parameter :: b_parent = 7                 ! in the description of a namelist
-  integer :: word(specifiers), w_iostat, w_err, w_end, w_eor, w_nml
+  integer :: word(specifiers), w_shared, w_noshared, w_iostat, w_err, w_end, w_eor, w_nml
   integer :: this_operation
   logical :: has_format, is_list                     ! the statement
   integer :: defined_name(4), n_set_format, n_wants_defined, n_open_defined, n_close_defined
@@ -96,7 +96,15 @@ contains
     call enter_text(spelling, 'id', word(41))
     call enter_text(spelling, 'pending', word(42))
     call enter_text(spelling, 'leading_zero', word(43))
-    call enter_text(spelling, 'convert', word(44))
+    call enter_text(spelling, 'convert', word(s_convert))
+    word(s_variable_format) = word(7)                ! these are no words of a program
+    word(s_old_widths) = word(7)
+    word(s_unsigned_zeros) = word(7)
+    call enter_text(spelling, 'carriagecontrol', word(48))
+    call enter_text(spelling, 'share', word(s_share))
+    call enter_text(spelling, 'readonly', word(s_readonly))
+    call enter_text(spelling, 'shared', w_shared)
+    call enter_text(spelling, 'noshared', w_noshared)
     call enter_text(spelling, 'iostat', w_iostat)
     call enter_text(spelling, 'err', w_err)
     call enter_text(spelling, 'end', w_end)
@@ -171,6 +179,7 @@ contains
     if (keeps_lock) call add(o_call, t_none, n_lock, 0_int64)    ! no other thread before the results are read
     call write_number(operation)
     call add(o_call, t_none, n_begin, 1_int64)
+    if (turns_bytes) call set_constant(s_convert, 1)
     handled = 0
     this_group = 0
     this_operation = operation
@@ -254,6 +263,13 @@ contains
     logical, intent(inout) :: has_unit
     integer, intent(inout) :: handled
     integer :: child, name, i
+    if (operation == o_open .and. node(n)%child == 0) then           ! the extensions of DEC without a value
+      name = token(node(n)%token)%value
+      if (name == word(s_readonly)) call set_constant(s_readonly, 1)
+      if (name == w_shared) call set_constant(s_share, 1)
+      if (name == w_noshared) call set_constant(s_share, 2)
+      return
+    end if
     if (node(n)%kind == r_format) then               ! print
       call write_format_of(n)
       return
@@ -309,7 +325,7 @@ contains
   function is_result(which, operation) result(answer)            ! the statement sets the variable
     integer, intent(in) :: which, operation
     logical :: answer
-    answer = which >= s_newunit .and. word(which) /= word(specifiers)     ! convert=
+    answer = which >= s_newunit .and. which < s_convert
     if (operation == o_inquire) answer = which /= s_unit .and. which /= 14               ! file=
   end function is_result
 
@@ -340,7 +356,7 @@ contains
     integer(int64) :: length
     child = node(n)%child
     has_format = .true.
-    if (has_old_formats .and. child /= 0) call set_constant(s_old_widths, 1)
+    if (has_old_formats .and. (child /= 0 .or. this_operation == o_read)) call set_constant(s_old_widths, 1)
     if (has_unsigned_zeros) call set_constant(s_unsigned_zeros, 1)
     if (child == 0) then
       is_list = .true.
