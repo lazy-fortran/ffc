@@ -62,7 +62,7 @@ ffc is a library. The command `ffc`, fo and fortgen call the same procedures in 
 ```text
 Fortran text ---- FortFront --+
 tree that fo has read --------+-- ffc --+
-formulas of fortgen --- building calls -+-- fortback -- x86-64, ARM, PTX, Metal
+formulas of fortgen --- building calls -+-- fortback -- x86-64, ARM, GPUs
 ```
 
 | Caller | Hands over | Saves |
@@ -305,8 +305,8 @@ Compared with the current releases of gfortran, Flang and LFortran:
 | speed of the compiler | development way: an edit in one procedure runs in less time than with every other Fortran compiler, and the whole program is translated faster than by LIRIC from finished IR |
 | speed of programs without LLVM | geometric mean at most 1.25 times the time of LLVM with the same source |
 | WebAssembly | FortUI and FortShell run in the browser, now built with LFortran |
-| parallel | OpenMP and `do concurrent` on threads and NVIDIA GPUs, images |
+| parallel | OpenMP and `do concurrent` on threads and on GPUs of Intel and NVIDIA, images |
 | use | errors with place and reason, debug information, `--json` |
 
 Unlike the others, ffc translates the whole language without any C or C++ program and can be built from machine code.
-GPUs need LLVM. Optimised code and OpenMP threads do not. Several images need a library for PRIF.
+Optimised code, OpenMP threads and GPUs need no LLVM: fortback [writes the machine code](https://github.com/lazy-fortran/fortback/blob/main/docs/graphics.md) for GPUs. Several images need a library for PRIF.
