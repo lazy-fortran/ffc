@@ -94,7 +94,7 @@ module fortran_output
                           write_derived, n_form_team, n_change_team, n_end_team, &
                           write_text_address, write_length, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, &
                           n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
-  use fortran_values, only: open_array, write_array_start, write_size, n_allocate
+  use fortran_values, only: is_scattered, store_scattered, open_array, write_array_start, write_size, n_allocate
   use fortran_types, only: write_requests
   use fortran_values, only: request, requests, r_adapter, r_entry, write_symbol_length
   use fortran_objects, only: store_declared_bounds, store_length, store_text_bytes, write_bytes_of_box, renew_components
@@ -3688,6 +3688,11 @@ contains
         call reserve_local(box_bytes(node(selector)%rank, .true.), 8, box)
         call store_temporary(selector, box)
         if (temporary_is_own) call end_parts_later(selector, box)
+        call add(o_local, t_none, 0, object(s)%place)
+        call add(o_local, t_none, 0, box)
+      else if (is_scattered(selector) .and. .not. types(symbol(s)%type)%is_class) then
+        call reserve_local(box_bytes(node(selector)%rank, .true.), 8, box)
+        call store_scattered(selector, box)
         call add(o_local, t_none, 0, object(s)%place)
         call add(o_local, t_none, 0, box)
       else

@@ -8,7 +8,7 @@ module fortran_transfer
   use fortran_values, only: write_own_box, write_table_place
   use tree, only: node, nodes, e_name, e_literal, e_implied_do, e_element
   use constant_values, only: is_control, get_character
-  use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer
+  use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer, b_logical
   use rule_numbers, only: r_input_item, r_output_item, r_io_unit, r_format, r_file_unit_number, r_inquire_stmt, &
                           r_read_stmt, r_open_stmt, r_close_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, &
                           r_flush_stmt, r_wait_stmt, r_format_stmt, r_namelist_stmt, r_namelist_group_object
@@ -393,7 +393,7 @@ contains
       call add(o_call, t_none, n_set_format, 1_int64)
       return
     end if
-    if (types(node(child)%type)%base == b_integer .and. node(child)%kind == e_element) then
+    if (types(node(child)%type)%base <= b_logical .and. node(child)%kind == e_element) then
       if (node(node(child)%child)%kind == e_name) then               ! from this element to the end of the array
         length = symbol(node(node(child)%child)%symbol)%elements*bytes_of(node(child)%type)
         if (length > 0) then

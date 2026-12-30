@@ -125,11 +125,13 @@ module fortran_values
             add_library_name
   public :: n_fill, n_form_team, n_change_team, n_end_team, write_derived
   public :: open_placement, take_placed, n_place_box, check_source, expect_taken, needs_no_gaps, n_gather, n_scatter, n_close_up
+  public :: is_scattered, store_scattered
   public :: open_array, write_array_start, write_size
   public :: scale_length, character_type, call_comparison, n_assign, n_fail, n_allocate, n_free, n_stop, n_start, n_memory, &
                n_make, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
 
   ! Procedures of fortrt, of library/memory.a2 and of program_start.a2
+  integer :: n_give_back                             ! the elements of a section that belong to several objects
   integer :: n_end_later, n_count_ends, n_object_to_end, n_procedure_to_end, n_drop_ends
   integer :: n_fill_highest, n_assign_wide, n_compare_wide, n_trimmed_wide, n_widen, n_narrow_text
   integer :: n_floor, n_ceiling, n_nint
@@ -270,6 +272,7 @@ contains
     call enter_text(spelling, 'fortrt_temporaries.mark', n_mark)
     call enter_text(spelling, 'fortrt_temporaries.release', n_release)
     call enter_text(spelling, 'fortrt_temporaries.end_later', n_end_later)
+    call enter_text(spelling, 'fortrt_temporaries.give_back', n_give_back)
     call enter_text(spelling, 'fortrt_temporaries.count_ends', n_count_ends)
     call enter_text(spelling, 'fortrt_temporaries.object_to_end', n_object_to_end)
     call enter_text(spelling, 'fortrt_temporaries.procedure_to_end', n_procedure_to_end)
@@ -3682,6 +3685,54 @@ contains
     answer = .true.
   end function is_flat
 
+  !> A copy of a section with elements in the memory of several objects. What changes in it goes back behind the statement
+  recursive subroutine store_scattered(n, box)
+    integer, intent(in) :: n
+    integer(int64), intent(in) :: box
+    type(nest_record) :: nest
+    integer(int64) :: list, cursor
+    integer :: before
+    call store_temporary(n, box)
+    before = prepared_count
+    call prepare(n)
+    call open_extents(n, node(n)%rank, nest)
+    call open_address(list)                          ! number, bytes and place of the copies, then the addresses of the elements
+    call element_count(nest%extent, nest%rank)
+    call add_number(o_multiply, t_i64, 8_int64)
+    call add_number(o_add, t_i64, 24_int64)
+    call convert(t_i64, t_u64)
+    call take()
+    call add_plain(o_store, t_u64)
+    call load_local(list, t_u64)
+    call element_count(nest%extent, nest%rank)
+    call add_plain(o_store, t_i64)
+    call load_local(list, t_u64)
+    call add_offset(8_int64)
+    call load_local(box + d_length, t_i64)
+    call add_plain(o_store, t_i64)
+    call load_local(list, t_u64)
+    call add_offset(16_int64)
+    call load_local(box + d_address, t_u64)
+    call add_plain(o_store, t_u64)
+    call open_address(cursor)
+    call load_local(list, t_u64)
+    call add_offset(24_int64)
+    call add_plain(o_store, t_u64)
+    call open_loops(nest)
+    call load_local(cursor, t_u64)
+    if (types(node(n)%type)%base == b_character) call write_text_address(n)
+    if (types(node(n)%type)%base /= b_character) call write_address(n)
+    call add_plain(o_store, t_u64)
+    call change_local(cursor, t_u64, o_add, 8_int64)
+    call close_nest(nest)
+    call forget(before)
+    if (ends_place < 0) call reserve_local(8_int64, 8, ends_place)
+    call add(o_procedure_address, t_none, n_give_back, 0_int64)
+    call convert(t_u64, t_i64)
+    call load_local(list, t_i64)
+    call add(o_call, t_none, n_end_later, 2_int64)
+  end subroutine store_scattered
+
   subroutine join_dimensions(nest)                   ! one loop over all elements, for flat arrays
     type(nest_record), intent(inout) :: nest
     integer(int64) :: all
@@ -6072,10 +6123,14 @@ contains
       call store_scalar_box(a, box, as_class)
       call add(o_local, t_none, 0, box)
     else if (needs_no_gaps(d) .and. node(a)%rank > 0 .and. is_designator(a) .and. .not. is_without_gaps(a) .and. &
-             .not. is_row(a)) then
+             .not. is_row(a) .and. .not. is_scattered(a)) then
       call write_gathered_box(a, as_class, symbol(d)%intent /= intent_in)
     else if (symbol(d)%is_pointer) then
       call write_own_box(a, as_class)
+    else if (symbol(d)%intent /= intent_in .and. .not. as_class .and. is_scattered(a)) then
+      call reserve_local(box_bytes(node(a)%rank, .true.), 8, box)
+      call store_scattered(a, box)
+      call add(o_local, t_none, 0, box)
     else
       call write_box(a, as_class)
     end if
@@ -6232,6 +6287,10 @@ contains
       call write_reference(a)
     else if (is_without_gaps(a) .and. .not. is_class) then
       call write_address(a)
+    else if (is_changed .and. .not. is_class .and. is_scattered(a)) then
+      call reserve_local(box_bytes(node(a)%rank, .true.), 8, box)
+      call store_scattered(a, box)
+      call load_local(box + d_address, t_u64)
     else
       call open_address(box)
       call write_box(a, .false.)

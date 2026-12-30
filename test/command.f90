@@ -189,6 +189,12 @@ contains
              'gfortran -w -std=f95 -o older $S && { ./older 2> stop; echo $?; cat stop; } > older.expected && '// &
              trim(ffc)//' -w -std=f95 -o older $S && { ./older 2> stop; echo $?; cat stop; } > older.output; '// &
              'diff older.expected older.output && ! '//trim(ffc)//' -w -std=f2008 -c $S 2> /dev/null')
+    call run('Hollerith constants: other output than with gfortran', 'cd '//trim(work)//' && S='//trim(sources)// &
+             '/hollerith_texts.f90 && gfortran -w -o texts $S && ./texts > texts.expected && '//trim(ffc)// &
+             ' -w -o texts $S && ./texts > texts.output && diff texts.expected texts.output')
+    ! It checks itself: gfortran 16 does not give the changed copies back
+    call run('sections with elements of several objects', 'cd '//trim(work)//' && '//trim(ffc)//' -w -o parts '//trim(sources)// &
+             '/parts_of_objects.f90 && test "$(./parts)" = right')
     call run('constants without type', 'cd '//trim(work)//' && S='//trim(sources)//'/loose_constants.f90 && '// &
              'gfortran -w -fallow-invalid-boz -o loose $S && ./loose > loose.expected && '//trim(ffc)// &
              ' -w -fallow-invalid-boz -o loose $S && ./loose > loose.output && diff loose.expected loose.output && ! '// &
@@ -247,6 +253,9 @@ contains
              '$S/placed_memory.f90 && test "$(OMP_NUM_THREADS=4 timeout 60 ./placed)" = right')
     call run('threads: a tab behind the sentinel, #include "omp_lib.h"', start//trim(ffc)//' -w -fopenmp -o tabs '// &
              '$S/tabs_and_header.F && OMP_NUM_THREADS=4 ./tabs > /dev/null')
+    call run('threads: words of directives in two lines', start//'gfortran -w -fopenmp -o words $S/split_words.f && '// &
+             './words > words.expected && '//trim(ffc)//' -w -fopenmp -o words $S/split_words.f && ./words > words.output && '// &
+             'diff words.expected words.output')
     call run('threads: the directive error', start//'for c in gfortran '//trim(ffc)//'; do $c -w -fopenmp -o stops '// &
              '$S/stop_with_error.f90 && { ./stops > /dev/null 2> stops.$(basename $c); test $? = 1; } || exit 1; done; '// &
              'cmp stops.gfortran stops.$(basename '//trim(ffc)//')')
