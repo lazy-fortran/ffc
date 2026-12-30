@@ -217,10 +217,11 @@ contains
 
   subroutine read_options()
     character(len=:), allocatable :: a, value, language
-    logical :: keeps_products
+    logical :: keeps_products, names_order          ! names_order: an option for sums counts more than the level
     integer :: i, status
     language = ''
     keeps_products = .false.
+    names_order = .false.
     i = 0
     do while (i < size(arguments))
       i = i + 1
@@ -313,10 +314,13 @@ contains
         if (options%has_fma) options%has_avx2 = .true.
       case ('-O3', '-Ofast')
         options%has_wide_functions = has_libmvec()
+        if (.not. names_order) options%keeps_sums = .false.
       case ('-O', '-O0', '-O1', '-O2', '-Os', '-Og')
         options%has_wide_functions = .false.
-      case ('-fno-associative-math')
-        options%keeps_sums = .true.
+        if (.not. names_order) options%keeps_sums = .true.
+      case ('-fassociative-math', '-fno-associative-math')
+        options%keeps_sums = a == '-fno-associative-math'
+        names_order = .true.
       case ('-ffp-contract=off')
         keeps_products = .true.
       case ('-ffp-contract=fast', '-ffp-contract=on')
