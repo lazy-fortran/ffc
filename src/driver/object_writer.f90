@@ -457,6 +457,8 @@ contains
           cycle
         end if
         select case (f%kind)
+        case (f_near)
+          call set_near(f, mistake)
         case (f_behind)
           if (name(n)%section /= s_text) mistake = 'no place '//spelling(n)
           code%c(f%place + 1:f%place + 4) = low_first(name(n)%place - f%place - 4, 4)

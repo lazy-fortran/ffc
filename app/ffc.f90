@@ -80,7 +80,7 @@ contains
     machine = machine(first:last)
     call choose_target(machine)
     options%processor_words = ''
-    if (index(machine, 'aarch64') == 1) options%processor_words = ' processor(aarch64)'
+    if (index(machine, 'aarch64') == 1) options%processor_words = ' processor(aarch64) lacks(real10)'
     if (machine == 'aarch64-macos') options%processor_words = options%processor_words//' system(macos)'
   end subroutine find_machine
 
@@ -352,7 +352,7 @@ contains
         options%has_fma = a == '-mfma'
         if (options%has_fma) options%has_avx2 = .true.
       case ('-O3', '-Ofast')
-        options%has_wide_functions = has_libmvec()
+        options%has_wide_functions = machine == 'aarch64-macos' .or. has_libmvec()
         if (.not. names_order) options%keeps_sums = .false.
       case ('-O', '-O0', '-O1', '-O2', '-Os', '-Og')
         options%has_wide_functions = .false.
@@ -478,6 +478,7 @@ contains
       end select
     end do
     call add_kinds('elements('//most_elements//')')  ! of constant arrays, as gfortran
+    if (index(machine, 'aarch64') == 1) options%has_fma = .true.               ! each of these processors
     if (keeps_products) options%has_fma = .false.
     if (module_folder /= '') call append(options%includes, module_folder)
     do i = 1, size(folders)

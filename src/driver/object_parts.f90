@@ -25,7 +25,8 @@ module object_parts
   type(byte_list) :: names
 
   ! A place that gets a distance or an address
-  integer, parameter :: f_distance = 1, f_address = 2, f_word = 3, f_optional = 4, f_got = 5, f_thread = 6, f_behind = 7
+  integer, parameter :: f_distance = 1, f_address = 2, f_word = 3, f_optional = 4, f_got = 5, f_thread = 6, f_behind = 7, &
+                        f_near = 8
   type, public :: fix_record
     integer :: kind, section, name
     integer(int64) :: place, number                  !! number: f_optional counts from the place number
@@ -359,6 +360,14 @@ contains
     integer(int64), intent(in) :: place, target
     call add_bits(place, iand(shifta(target - place, 2), 67108863_int64))
   end subroutine set_branch
+
+  subroutine set_near(f, mistake)                    ! 19 bits, for a condition or a load
+    type(fix_record), intent(in) :: f
+    character(len=:), allocatable, intent(inout) :: mistake
+    if (name(f%name)%section /= s_text) mistake = 'no place '//spelling(f%name)
+    if (.not. is_near(f%place, name(f%name)%place)) mistake = 'too far: '//spelling(f%name)
+    call add_bits(f%place, 32*iand(shifta(name(f%name)%place - f%place, 2), 524287_int64))
+  end subroutine set_near
 
   subroutine set_near_address(place, target)         ! adr and nop, if 21 bits are enough
     integer(int64), intent(in) :: place, target

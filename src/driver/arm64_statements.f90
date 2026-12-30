@@ -1,6 +1,7 @@
 !> The statements of A2 as instructions of ARM64, as in fortseed/aarch64/table.a2 but shorter where numbers are small. t0 to t7 are x19 to
 !> x26, x9 is free within a statement, x28 is the stack pointer. These statements are only for object files:
 !>   address_in REGISTER NAME   the same for register 0 to 30
+!>   near WORD LABEL            an instruction with the distance to a place of this file, up to 1 MB: a jump on a condition or a load
 !>   call_c "NAME"              a function of C, with its arguments in its registers and sp at a multiple of 16
 !>   address_c REGISTER "NAME"  its address
 !>   address_if REGISTER "NAME" the address of a procedure that another object file may have, otherwise 0
@@ -250,6 +251,10 @@ contains
         call put_word(int(z'7100013f', int64))                                             ! cmp w9, 0
         call put_word(int(z'9a9f1000', int64) + 33*a)                                      ! csel a, a, xzr, ne
       end if
+    case ('near')
+      b = int(code%length)
+      call put_word(next_number(text, at))
+      call add_fix(f_near, s_text, int(b, int64), next_name(text, at), 0_int64)
     case ('call_c')                                  ! bl. C keeps x19 to x29
       a = next_string(text, at)
       call add_fix(f_distance, s_text, int(code%length, int64), a, 0_int64)
@@ -272,17 +277,18 @@ contains
       call compare_number_and_jump(text, at, not_equal)
     case ('jump_is_not')
       call compare_number_and_jump(text, at, equal)
-    case ('call')
+    case ('call')                                    ! bl and ret, so that the processor knows where the procedure goes on
       call push_return_address()
-      call jump_to(next_name(text, at))
+      call add_fix(f_distance, s_text, int(code%length, int64), next_name(text, at), 0_int64)
+      call put_word(int(z'94000000', int64))
     case ('call_address')
       call push_return_address()
-      call three(int(z'd61f0000', int64), 0, one_register(text, at), 0)
+      call three(int(z'd63f0000', int64), 0, one_register(text, at), 0)
     case ('jump_address')
       call three(int(z'd61f0000', int64), 0, one_register(text, at), 0)
     case ('return')
-      call put_word(int(z'f8408789', int64))         ! ldr x9, [x28], 8
-      call put_word(int(z'd61f0120', int64))         ! br x9
+      call put_word(int(z'f840879e', int64))         ! ldr x30, [x28], 8
+      call put_word(int(z'd65f03c0', int64))         ! ret
     case ('push')
       call put_word(int(z'f81f8f80', int64) + one_register(text, at))
     case ('pop')

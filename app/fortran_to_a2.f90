@@ -5,7 +5,7 @@ program fortran_to_a2
   use front_end, only: open_front_end, read_program
   use program_units, only: open_meaning, find_meaning
   use ir, only: open_code
-  use ir_writer, only: code, vector_name
+  use ir_writer, only: code
   use data_image, only: constants, open_data
   use a2_lines, only: a2_text, makes_object
   use fixed_data, only: note_fixed_data
@@ -42,7 +42,6 @@ program fortran_to_a2
   has_avx2 = runs_on_avx2
   has_fma = runs_on_fma
   is_arm64 = runs_on_arm64
-  if (is_arm64) vector_name = 0                      ! there is no AVX2 to ask for
   has_free_sums = .not. keeps_sums
   call open_a2()
   call write_program(1)

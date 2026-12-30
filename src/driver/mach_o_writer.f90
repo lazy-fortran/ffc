@@ -207,6 +207,8 @@ contains
       type(fix_record), intent(in) :: f
       associate (t => name(f%name))
         select case (f%kind)
+        case (f_near)
+          call set_near(f, mistake)
         case (f_optional)
           if (t%section == s_text) code%c(f%place + 1:f%place + 4) = low_first(t%place - f%number, 4)
         case (f_behind)

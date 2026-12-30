@@ -28,6 +28,7 @@ module c_calls
   use c_data, only: write_commons, write_c_data, data_count
   use messages, only: runs_on_arm64, runs_on_macos, makes_functions
   use arm64_calls, only: arm64_access, open_for_c, close_for_c, before_c, behind_c, write_arm64_power, write_arm64_function, &
+                         write_arm64_register_function, write_arm64_pair, &
                          write_arm64_complex_function, extend_from_c
   use assembly_calls, only: line, with_number, end_line, outside, calls, is_inside
   implicit none
@@ -114,6 +115,10 @@ module c_calls
     'ffc_rt_elementary.power_r8.wide ']
   character(len=14), parameter :: wide_in_c(wide_functions) = ['_ZGVdN8v_expf ', '_ZGVdN8v_logf ', '_ZGVdN8v_sinf ', &
     '_ZGVdN8v_cosf ', '_ZGVdN8vv_powf', '_ZGVdN4v_exp  ', '_ZGVdN4v_log  ', '_ZGVdN4v_sin  ', '_ZGVdN4v_cos  ', '_ZGVdN4vv_pow ']
+  character(len=14), parameter :: wide_on_macos(wide_functions) = ['_simd_exp_f4  ', '_simd_log_f4  ', '_simd_sin_f4  ', &
+    '_simd_cos_f4  ', '_simd_pow_f4  ', '_simd_exp_d2  ', '_simd_log_d2  ', '_simd_sin_d2  ', '_simd_cos_d2  ', '_simd_pow_d2  ']
+  character(len=14), parameter :: wide_on_arm64(wide_functions) = ['_ZGVnN4v_expf ', '_ZGVnN4v_logf ', '_ZGVnN4v_sinf ', &
+    '_ZGVnN4v_cosf ', '_ZGVnN4vv_powf', '_ZGVnN2v_exp  ', '_ZGVnN2v_log  ', '_ZGVnN2v_sin  ', '_ZGVnN2v_cos  ', '_ZGVnN2vv_pow ']
   integer :: wide_name(wide_functions), single_name(functions)
   logical :: single_is_used(functions)
   logical :: wide_is_used(wide_functions)
@@ -146,7 +151,7 @@ contains
     single = 0
     name = 0
     lanes = 0
-    if (.not. is_linked .or. runs_on_arm64) return
+    if (.not. is_linked) return
     if (.not. has_names) then
       has_names = .true.
       do i = 1, functions
@@ -170,6 +175,7 @@ contains
       name = wide_name(i)
       lanes = 4
       if (i <= 5) lanes = 8
+      if (runs_on_arm64) lanes = lanes/2             ! 16 bytes
       wide_is_used(i) = .true.
       return
     end do
@@ -222,6 +228,10 @@ contains
     type(buffer), intent(inout) :: out
     integer :: i, name
     if (.not. has_names) return
+    if (runs_on_arm64) then
+      call write_arm64_wide_functions(out)
+      return
+    end if
     call write_pairs(out)
     do i = 1, functions
       if (.not. single_is_used(i)) cycle
@@ -256,6 +266,27 @@ contains
       call write_row_name(name, '')
     end do
   end subroutine write_wide_functions
+
+  subroutine write_arm64_wide_functions(out)         ! numbers in d0, d1 or v0, v1, as in C
+    type(buffer), intent(inout) :: out
+    integer :: i
+    do i = 1, 2
+      if (.not. pair_is_used(i)) cycle
+      call write_name(out, ':', pair_name(i), '')
+      call write_arm64_pair(out, i == 1)
+    end do
+    do i = 1, functions
+      if (.not. single_is_used(i)) cycle
+      call write_name(out, ':', single_name(i), '')
+      call write_arm64_register_function(out, c_function(i)(1:len_trim(c_function(i))))
+    end do
+    do i = 1, wide_functions
+      if (.not. wide_is_used(i)) cycle
+      call write_name(out, ':', wide_name(i), '')
+      if (runs_on_macos) call write_arm64_register_function(out, wide_on_macos(i)(1:len_trim(wide_on_macos(i))))
+      if (.not. runs_on_macos) call write_arm64_register_function(out, wide_on_arm64(i)(1:len_trim(wide_on_arm64(i))))
+    end do
+  end subroutine write_arm64_wide_functions
 
   subroutine write_functions_of_c(out)               ! their arguments are values on the stack, the first one at the top
     type(buffer), intent(inout) :: out
