@@ -7153,6 +7153,11 @@ contains
 
   recursive subroutine write_association(a, b)       ! associated(a), associated(a, b). i32
     integer, intent(in) :: a, b
+    integer(int64) :: place
+    logical :: is_object
+    is_object = .false.
+    if (b > 0) is_object = types(node(a)%type)%base == b_derived .and. types(node(b)%type)%base == b_derived .and. &
+                           node(a)%rank == 0 .and. node(b)%rank == 0
     if (is_procedure_value(a)) then
       if (b > 0) then
         call write_same_procedure(a, b)
@@ -7165,6 +7170,18 @@ contains
       call write_box(a, .false.)
       call load_box_field(d_address, t_u64)
       call add_number(o_not_equal, t_u64, 0_int64)
+    else if (is_object) then                         ! also of a type without components, as with gfortran
+      call open_address(place)
+      call write_box(a, .false.)
+      call load_box_field(d_address, t_u64)
+      call add_plain(o_store, t_u64)
+      call write_box(b, .false.)
+      call load_box_field(d_address, t_u64)
+      call load_local(place, t_u64)
+      call add_plain(o_equal, t_u64)
+      call load_local(place, t_u64)
+      call add_number(o_not_equal, t_u64, 0_int64)
+      call add_plain(o_and, t_i32)
     else
       call write_box(b, .false.)
       call write_box(a, .false.)
@@ -7231,7 +7248,8 @@ contains
     logical :: is_open
     is_open = .false.
     if (types(node(n)%type)%is_class .and. (node(n)%kind == e_name .or. node(n)%kind == e_member)) &
-      is_open = symbol(node(n)%symbol)%is_allocatable .or. symbol(node(n)%symbol)%is_pointer
+      is_open = symbol(node(n)%symbol)%is_allocatable .or. symbol(node(n)%symbol)%is_pointer .or. &
+                types(node(n)%type)%base == b_any .and. symbol(node(n)%symbol)%argument > 0        ! it gets one without a value
     if (.not. is_open) then
       call write_table(n)
       return
