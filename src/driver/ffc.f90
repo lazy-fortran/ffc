@@ -217,8 +217,10 @@ contains
 
   subroutine read_options()
     character(len=:), allocatable :: a, value, language
+    logical :: keeps_products
     integer :: i, status
     language = ''
+    keeps_products = .false.
     i = 0
     do while (i < size(arguments))
       i = i + 1
@@ -303,6 +305,16 @@ contains
         call add_kinds('bytes(turned)')
       case ('-fdec-structure', '-fdec-intrinsic-ints')
         options%has_structures = .true.
+      case ('-mavx2', '-mno-avx2')
+        options%has_avx2 = a == '-mavx2'
+        if (.not. options%has_avx2) options%has_fma = .false.
+      case ('-mfma', '-mno-fma')
+        options%has_fma = a == '-mfma'
+        if (options%has_fma) options%has_avx2 = .true.
+      case ('-ffp-contract=off')
+        keeps_products = .true.
+      case ('-ffp-contract=fast', '-ffp-contract=on')
+        keeps_products = .false.
       case ('-fopenmp')
         options%has_openmp = .true.                  ! directives become threads
         call append(for_linker, a)                   ! for C
@@ -387,6 +399,8 @@ contains
             call add_kinds('unset_logicals('//lower(a(16:))//')')
           else if (index(a, '-finit-real=') == 1) then
             call add_kinds('unset_reals('//lower(a(13:))//')')
+          else if (index(a, '-march=') == 1) then
+            call choose_processor(a(8:))
           else if (index(a, '-Wl,') == 1) then
             call append(for_linker, a)
           else if (index(a, '-ffixed-line-length-') == 1) then
@@ -402,6 +416,7 @@ contains
         end select
       end select
     end do
+    if (keeps_products) options%has_fma = .false.
     if (module_folder /= '') call append(options%includes, module_folder)
     do i = 1, size(folders)
       call append(options%includes, folders(i)%s)
@@ -421,6 +436,37 @@ contains
       if (arguments(i)%s == opposite) answer = .true.
     end do
   end function is_undone
+
+  subroutine choose_processor(name)                  ! as gfortran names them. Those of v4 get the code for v3
+    character(len=*), intent(in) :: name
+    character(len=*), parameter :: old = ' x86-64 x86-64-v2 k8 k8-sse3 opteron athlon64 amdfam10 btver1 btver2 bdver1 bdver2'// &
+      ' bdver3 nocona core2 nehalem corei7 westmere sandybridge corei7-avx ivybridge core-avx-i bonnell silvermont goldmont '
+    character(len=*), parameter :: new = ' x86-64-v3 haswell core-avx2 broadwell skylake bdver4 znver1 znver2 znver3 znver4'// &
+      ' znver5 alderlake raptorlake meteorlake arrowlake gracemont sierraforest x86-64-v4 skylake-avx512 cascadelake cooperlake'// &
+      ' cannonlake icelake-client icelake-server tigerlake rocketlake sapphirerapids emeraldrapids graniterapids '
+    character(len=8192) :: flags
+    integer :: unit, status
+    if (name == 'native') then
+      open (newunit=unit, file='/proc/cpuinfo', status='old', action='read', iostat=status)
+      if (status /= 0) return
+      flags = ''
+      do while (status == 0 .and. index(flags, 'flags') /= 1)
+        read (unit, '(a)', iostat=status) flags
+      end do
+      close (unit)
+      if (status /= 0) return
+      options%has_avx2 = index(flags, ' avx2 ') > 0
+      options%has_fma = options%has_avx2 .and. index(flags, ' fma ') > 0
+    else if (index(new, ' '//name//' ') > 0) then
+      options%has_avx2 = .true.
+      options%has_fma = .true.
+    else if (index(old, ' '//name//' ') > 0) then
+      options%has_avx2 = .false.
+      options%has_fma = .false.
+    else
+      call stop_with('unknown processor in -march='//name)
+    end if
+  end subroutine choose_processor
 
   subroutine add_kinds(kinds)
     character(len=*), intent(in) :: kinds
