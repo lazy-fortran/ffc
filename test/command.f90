@@ -173,6 +173,9 @@ contains
     call run('threads: gfortran', start//'gfortran'//command//'gfortran -fopenmp -o threads *.o && ./threads > expected')
     call run('threads: ffc', start//trim(ffc)//command//trim(ffc)//' -fopenmp -o threads *.o && ./threads > output')
     call run('threads: other output than with gfortran', start//'diff expected output')
+    ! It checks itself, as metadirectives are new in gfortran 15
+    call run('threads: directives that are chosen', start//trim(ffc)//' -w -fopenmp -o chosen $S/chosen_directives.f90 && '// &
+             'test "$(./chosen)" = right')
     call run('threads: without -fopenmp there is one', start//trim(ffc)//' -w -c $S/shared_state.f90 && printf ''%s\n'' '// &
              '"use shared_state" "!$omp parallel num_threads(3)" "!$omp critical" "print *, own" "!$omp end critical" '// &
              '"!$omp end parallel" end > one.f90 && '//trim(ffc)//' -o one one.f90 shared_state.o && test "$(./one | wc -l)" = 1')
