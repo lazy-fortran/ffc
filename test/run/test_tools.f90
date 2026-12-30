@@ -77,8 +77,9 @@ contains
 
   subroutine save_text(path, text)
     character(len=*), intent(in) :: path, text
-    integer :: unit
-    open (newunit=unit, file=path, access='stream', form='unformatted', status='replace', action='write')
+    integer :: unit, status
+    open (newunit=unit, file=path, access='stream', form='unformatted', status='replace', action='write', iostat=status)
+    if (status /= 0) call fail('cannot write '//path)
     write (unit) text
     close (unit)
   end subroutine save_text

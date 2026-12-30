@@ -41,18 +41,19 @@ program test_programs
       place = index(text, start)
       if (any(too_large == name)) cycle
       number = number + 1
-      if (is_mine(number)) call judge(name, text(:merge(place - 1, len(text), place > 0)))
+      if (is_mine(number)) call judge(number, name, text(:merge(place - 1, len(text), place > 0)))
     end do
   end do
   close (verdicts)
 
 contains
 
-  subroutine judge(name, source)
+  subroutine judge(number, name, source)
+    integer, intent(in) :: number
     character(len=*), intent(in) :: name, source
     character(len=:), allocatable :: folder, why
     integer :: status, wanted
-    folder = 'build/gfortran/'//replaced(name)
+    folder = 'build/gfortran/'//number_text(number)
     call find_wanted(folder, source, wanted)
     if (wanted == -1) then
       call decide('not by gfortran', name, '')
@@ -140,15 +141,5 @@ contains
     if (place < 2) return
     if (scan(message(place - 1:place - 1), '0123456789') == 1 .and. index(message(:place), ' ') == 0) text = message(place + 2:)
   end function without_place
-
-  pure function replaced(name) result(text)          ! a name for a folder
-    character(len=*), intent(in) :: name
-    character(len=len(name)) :: text
-    integer :: i
-    text = name
-    do i = 1, len(name)
-      if (verify(name(i:i), 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-') > 0) text(i:i) = '_'
-    end do
-  end function replaced
 
 end program test_programs
