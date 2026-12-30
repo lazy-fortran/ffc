@@ -23,7 +23,7 @@ module fortran_layout
   use array_sizes, only: part
   use intrinsics, only: i_achar, i_char
   use expressions, only: op_subtract, op_power, op_join
-  use rule_numbers, only: r_language_binding_spec
+  use rule_numbers, only: r_language_binding_spec, r_data_stmt_object
   use fortran_tokens, only: k_text, k_hollerith, k_boz
   use symbols, only: global_scope, is_unsigned, symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, &
                b_logical, &
@@ -696,6 +696,7 @@ contains
     logical :: is_data
     call find_c_names()
     call find_late_bounds()
+    call find_small_variables()
     do s = 1, symbols_used
       if (symbol(s)%token == 0 .and. .not. is_kind_list(s)) cycle
       is_data = symbol(s)%argument == 0 .and. (symbol(s)%kind == s_variable .and. symbol(s)%is_saved .or. &
@@ -801,6 +802,49 @@ contains
       call reject(symbol(s)%token, 'bounds not supported here')
     end do
   end subroutine find_late_bounds
+
+  ! Small variables of the main program stand in its local memory, where they can be in registers. The program ends with it, so
+  ! nobody sees that they are not saved. Those with a value from the beginning stay in the data
+  subroutine find_small_variables()
+    integer, parameter :: small = 1024               ! bytes
+    logical, allocatable :: has_data(:)
+    integer :: s, n, owner, base
+    allocate (has_data(symbols_used))
+    do s = 1, symbols_used
+      has_data(s) = .false.
+    end do
+    do n = 1, nodes
+      if (node(n)%kind == r_data_stmt_object) call mark_names(node(n)%child, has_data)
+    end do
+    do s = 1, symbols_used
+      if (symbol(s)%kind /= s_variable .or. .not. symbol(s)%is_saved .or. symbol(s)%type <= 0) cycle
+      owner = scope(symbol(s)%scope)%owner
+      if (owner <= 0) cycle
+      if (symbol(owner)%kind /= s_program) cycle
+      if (symbol(s)%start > 0 .or. has_data(s) .or. symbol(s)%is_threadprivate .or. symbol(s)%corank /= 0) cycle
+      if (symbol(s)%common /= 0 .or. storage(s)%group > 0 .or. symbol(s)%address > 0 .or. c_name(s) /= 0) cycle
+      base = types(symbol(s)%type)%base
+      if (base == b_derived .or. base == b_any .or. types(symbol(s)%type)%is_class .or. symbol(s)%is_procedure) cycle
+      if (symbol(s)%is_target) cycle                 ! an initial value can be its address
+      if (.not. is_box(s)) then
+        if (symbol(s)%elements < 0 .or. bytes_of(symbol(s)%type) < 0) cycle
+        if (symbol(s)%elements*bytes_of(symbol(s)%type) > small) cycle
+      end if
+      symbol(s)%is_saved = .false.
+    end do
+  end subroutine find_small_variables
+
+  recursive subroutine mark_names(n, is_marked)      ! all variables in the expression n and behind it
+    integer, intent(in) :: n
+    logical, intent(inout) :: is_marked(:)
+    integer :: k
+    k = n
+    do while (k > 0)
+      if (node(k)%kind == e_name .and. node(k)%symbol > 0) is_marked(node(k)%symbol) = .true.
+      call mark_names(node(k)%child, is_marked)
+      k = node(k)%next
+    end do
+  end subroutine mark_names
 
   subroutine share_name(s)                           ! the body of a module procedure in a submodule has the name of the interface
     integer, intent(in) :: s
