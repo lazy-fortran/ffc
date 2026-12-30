@@ -6,7 +6,7 @@ FORTSEED := $(if $(wildcard fortseed/f0.a2),fortseed,build/fortseed-$(FORTSEED_C
 SEED = $(FORTSEED)/build/x86_64
 FORTFRONT := $(if $(wildcard fortfront/src),,../)fortfront/src
 FORTRT := $(if $(wildcard fortrt/src),,../)fortrt/src
-FORTBACK_COMMIT := 4a1c605167d1f0965583e7d931656a250b3c425c
+FORTBACK_COMMIT := 90ce10fd184b9cef9c7965c968cc0da5b06b70d1
 FORTBACK := $(if $(wildcard fortback/src),fortback/src,$(if $(wildcard ../fortback/src),../fortback/src,build/fortback-$(FORTBACK_COMMIT)/src))
 FORTOS_COMMIT := e77f2dbc9761611e7d287ee84f29457f69061f36
 FORTOS := build/fortos-$(FORTOS_COMMIT)
@@ -22,7 +22,7 @@ $(shell rm -f $(STRAY))
 endif
 
 SHARED := $(FORTFRONT)/buffers.f90 $(FORTFRONT)/names.f90
-IR := $(addprefix $(FORTBACK)/,ir.f90 ir_text.f90 processor.f90 real_arithmetic.f90 fixed_data.f90 values.f90 edges.f90 memory.f90 branches.f90 copies.f90 promotion.f90 simplify.f90 temporaries.f90 loops.f90 places.f90 addresses.f90 strides.f90 vectors.f90 counters.f90 fused.f90 registers.f90 a2_lines.f90 \
+IR := $(addprefix $(FORTBACK)/,ir.f90 ir_text.f90 processor.f90 real_arithmetic.f90 fixed_data.f90 values.f90 edges.f90 memory.f90 branches.f90 copies.f90 promotion.f90 simplify.f90 temporaries.f90 loops.f90 places.f90 addresses.f90 strides.f90 number_ranges.f90 vector_loops.f90 vector_lanes.f90 vector_places.f90 vector_code.f90 vectors.f90 register_calls.f90 counters.f90 fused.f90 registers.f90 a2_lines.f90 \
   instructions.f90 wide_code.f90 machine_code.f90 optimiser.f90 a2_output.f90)
 MODULE := $(FORTOS)/chain/webassembly/module_writer.f90 module_output.f90
 WRITER := $(B)/wide_numbers.f90 ir_writer.f90 data_image.f90 real_numbers.f90 stored_library.f90 used_procedures.f90
