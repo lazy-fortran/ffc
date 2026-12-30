@@ -299,7 +299,9 @@ contains
         if (a == '-fdec') options%has_long_includes = .true.
       case ('-fdec-include')
         options%has_long_includes = .true.
-      case ('-fdec-structure')
+      case ('-fconvert=big-endian', '-fconvert=swap')
+        call add_kinds('bytes(turned)')
+      case ('-fdec-structure', '-fdec-intrinsic-ints')
         options%has_structures = .true.
       case ('-fopenmp')
         options%has_openmp = .true.                  ! directives become threads

@@ -78,7 +78,7 @@ def compare(path):
     if standard == "gnu":
         checks.append("-fcray-pointer")
     if b"structures(dec)" in content(path)[:40]:
-        checks.append("-fdec-structure")
+        checks.append("-fdec" if b"formats(old)" in content(path)[:60] else "-fdec-structure")
     host = run(["gfortran", "-w", "-fcoarray=single", *checks, f"-std={standard}", f"-J{folder}", "-o", f"{program}.host", path, f"{FORTOS}/tests/host/bytes.f90"])
     if host.returncode:
         sys.exit(f"FAIL: {name}: gfortran: {host.stderr.decode()}")
