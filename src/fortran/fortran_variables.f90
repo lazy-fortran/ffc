@@ -25,7 +25,7 @@ module fortran_variables
   use fortran_values, only: statement_record, open_statement, close_statement, this_unit, write_as, &
                           write_home, write_presence, free_box, free_array, table_free_array, make_constant_box, &
                           write_box_count, open_address, load_box_field, clear, fail_if, convert, store_kind_of_box, &
-                          request_type, r_free, r_free_parts, add_box_end, n_element, n_allocate, n_free
+                          request_type, r_free, r_free_parts, add_box_end, n_element, n_free, open_placement, take_placed
   use fortran_objects, only: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
                           write_bytes_of_box, renew_components
   use fortran_values, only: expect_taken, needs_no_gaps, n_gather, n_scatter, n_close_up
@@ -532,15 +532,17 @@ contains
       call store_text_bytes(s, object(s)%place)
       call store_declared_bounds(s, object(s)%place)
       call add(o_local, t_none, 0, object(s)%place)
+      call open_placement(symbol(s)%alignment, symbol(s)%allocator)
       call write_bytes_of_box(object(s)%place, symbol(s)%rank)
-      call add(o_call, t_i64, n_allocate, 1_int64)
+      call take_placed(s)
       call add_plain(o_store, t_i64)
     else if (is_far(s)) then
       call store_length(s)
       object(s)%home = h_indirect
       call open_address(object(s)%place)
+      call open_placement(symbol(s)%alignment, symbol(s)%allocator)
       call write_variable_bytes(s)
-      call add(o_call, t_i64, n_allocate, 1_int64)
+      call take_placed(s)
       call add_plain(o_store, t_i64)
     else
       bytes = variable_bytes(s)
@@ -597,7 +599,7 @@ contains
     logical :: answer
     answer = .false.
     if (symbol(s)%is_procedure .or. object(s)%is_box) return
-    answer = bytes_of(symbol(s)%type) < 0 .or. variable_bytes(s) > large
+    answer = bytes_of(symbol(s)%type) < 0 .or. variable_bytes(s) > large .or. symbol(s)%alignment > 0 .or. symbol(s)%allocator > 0
   end function is_far
 
   subroutine write_variable_bytes(s)                 ! i64

@@ -9,11 +9,11 @@ module directive_output
   use array_sizes, only: part
   use constant_values, only: find_value
   use intrinsics, only: i_lbound
-  use rule_numbers, only: r_directive_construct, r_directive_private, r_block, r_do_construct, r_loop_control, &
+  use rule_numbers, only: r_directive_clause, r_directive_construct, r_directive_private, r_block, r_do_construct, r_loop_control, &
                           r_concurrent_header
   use symbols, only: symbol, types, scope, b_integer
   use directive_constructs, only: clause_of, d_parallel, d_do, d_sections, d_simd, d_tile, d_loop, d_distribute, &
-                                  k_schedule, k_collapse, k_ordered, k_copyprivate, k_linear, k_teams, k_limit
+                                  k_schedule, k_collapse, k_ordered, k_copyprivate, k_linear, k_teams, k_limit, k_lastprivate
   use directive_meaning, only: f_copyin, f_copyprivate, f_first, f_last, f_linear, f_loop
   use ir, only: t_none, t_i32, t_i64, t_u64, o_constant, o_local, o_load, o_store, o_add, o_subtract, o_multiply, &
                 o_divide, o_less, o_less_equal, o_greater, o_greater_equal, o_equal, o_not_equal, o_and, o_call, o_if, &
@@ -26,7 +26,7 @@ module directive_output
   use fortran_values, only: this_unit, write_home, write_as, write_box, write_bound, open_bounds, write_symbol_length, &
                             open_address, clear, write_presence, convert, statement_record, open_statement, close_statement, &
                             close_inside, &
-                                                    n_allocate
+                            open_placement, take_placed
   use fortran_objects, only: renew_components, write_bytes_of_box
   use fortran_variables, only: open_variable, write_variable_bytes, is_far
   implicit none
@@ -54,6 +54,8 @@ module directive_output
     integer(int64) :: total
     integer(int64) :: linear_step(linear_limit)      ! of the variables with linear, in their order
     integer(int64) :: linear_first(linear_limit)     ! their values outside, which the last thread changes
+    integer(int64) :: linear_place(linear_limit)     ! of arrays: the address, linear_first has that of the copy
+    integer(int64) :: linear_bytes(linear_limit)
     integer(int64) :: share_first, share_last        ! the iterations for this thread at the moment
     integer(int64) :: at                             ! the present one
     integer :: rest                                  ! loops that ordered counts
@@ -162,8 +164,9 @@ contains
       object(own)%unit = this_unit
       object(own)%home = h_indirect
       call open_address(object(own)%place)
+      call open_placement(symbol(own)%alignment, symbol(own)%allocator)
       call write_variable_bytes(own)
-      call add(o_call, t_i64, n_allocate, 1_int64)
+      call take_placed(own)
       call add_plain(o_store, t_i64)
       if (has_start(symbol(own)%type)) call renew_components(own)
     else
@@ -274,8 +277,9 @@ contains
       call add_plain(o_store, t_i64)
     end do
     call add(o_local, t_none, 0, box)
+    call open_placement(symbol(own)%alignment, symbol(own)%allocator)
     call write_bytes_of_box(box, symbol(own)%rank)
-    call add(o_call, t_i64, n_allocate, 1_int64)
+    call take_placed(own)
     call add_plain(o_store, t_i64)
     if (has_start(symbol(own)%type)) call renew_components(own)
     if (symbol(own)%is_allocatable) call close_block()
@@ -476,10 +480,23 @@ contains
     end do
   end function uses_symbol
 
+  function has_conditional(n) result(answer)         ! lastprivate (conditional: a). One thread runs the loop, so its value is the last one
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: c
+    answer = .false.
+    c = node(n)%child
+    do while (c > 0)
+      if (node(c)%kind == r_directive_clause .and. node(c)%type == k_lastprivate .and. node(c)%rank > 0) answer = .true.
+      c = node(c)%next
+    end do
+  end function has_conditional
+
   function schedule_kind(n) result(kind)             ! as in fortrt_threads
     integer, intent(in) :: n
     integer :: kind, c, name
     kind = 1
+    if (has_conditional(n)) return
     c = clause_of(n, k_schedule)
     if (c == 0) return
     name = token(node(c)%rank)%value
@@ -516,7 +533,9 @@ contains
     end if
     c = clause_of(n, k_schedule)
     if (c > 0) c = node(c)%child
-    if (c > 0) then
+    if (has_conditional(n)) then
+      call load_local(nest%total, t_i64)
+    else if (c > 0) then
       call write_as(c, t_i64)
     else
       call add(o_constant, t_i64, 0, 0_int64)

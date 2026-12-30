@@ -124,7 +124,8 @@ module fortran_values
             write_library_call, write_result_call, &
             add_library_name
   public :: n_fill, n_form_team, n_change_team, n_end_team, write_derived
-  public :: check_source, expect_taken, needs_no_gaps, n_gather, n_scatter, n_close_up
+  public :: open_placement, take_placed, n_place_box, check_source, expect_taken, needs_no_gaps, n_gather, n_scatter, n_close_up
+  public :: open_array, write_array_start, write_size
   public :: scale_length, character_type, call_comparison, n_assign, n_fail, n_allocate, n_free, n_stop, n_start, n_memory, &
                n_make, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
 
@@ -139,7 +140,7 @@ module fortran_values
              n_is_same, n_keep_text, n_refit, n_make, n_make_result, n_finish, n_end_text, n_announce_text, n_announce_number, &
              n_pause_text, n_pause_number, &
              n_count, n_bound, n_bounds
-  integer :: w_public_system_call
+  integer :: w_public_system_call, w_take_aligned, n_allocate_aligned, n_placed_memory, n_place_box
   integer :: w_get_byte, w_put_byte, w_put_error_byte, w_take_memory, w_give_memory, w_copy_memory, w_system_call, w_box, w_dim
   integer :: w_c_funptr, n_rank_or_star
   integer :: w_get_environment, n_get_environment, w_get_arguments, n_get_arguments
@@ -274,6 +275,10 @@ contains
     call enter_text(spelling, 'fortrt_temporaries.procedure_to_end', n_procedure_to_end)
     call enter_text(spelling, 'fortrt_temporaries.drop_ends', n_drop_ends)
     call enter_text(spelling, 'allocate_memory', n_allocate)
+    call enter_text(spelling, 'allocate_aligned', n_allocate_aligned)
+    call enter_text(spelling, 'fortrt_take_aligned', w_take_aligned)
+    call enter_text(spelling, 'fortrt_omp_lib.placed_memory', n_placed_memory)
+    call enter_text(spelling, 'fortrt_omp_lib.place_box', n_place_box)
     call enter_text(spelling, 'free_memory', n_free)
     call enter_text(spelling, 'read_byte', n_read_byte)
     call enter_text(spelling, 'write_byte', n_write_byte)
@@ -5442,10 +5447,56 @@ contains
     end do
   end subroutine copy_back
 
+  !> The arguments behind the number of bytes for the memory of a variable: none, or those of the directive allocate
+  recursive subroutine open_placement(alignment, allocator)
+    integer, intent(in) :: alignment, allocator      ! nodes
+    if (alignment == 0 .and. allocator == 0) return
+    call write_placement(allocator, 0_int64)
+    call write_placement(alignment, 16_int64)
+  end subroutine open_placement
+
+  recursive subroutine write_placement(n, usual)
+    integer, intent(in) :: n
+    integer(int64), intent(in) :: usual
+    logical :: is_given, is_optional
+    integer(int64) :: place
+    is_given = n > 0
+    if (is_given) is_given = node(n)%kind /= e_empty
+    is_optional = .false.
+    if (is_given) then
+      if (node(n)%kind == e_name) is_optional = symbol(node(n)%symbol)%is_optional
+    end if
+    if (is_optional) then                            ! as gfortran, which takes one that is missing as 0
+      call open_address(place)
+      call add(o_constant, t_i64, 0, usual)
+      call add_plain(o_store, t_i64)
+      call write_presence(node(n)%symbol)
+      call open_block(o_if)
+      call add(o_local, t_none, 0, place)
+      call write_as(n, t_i64)
+      call add_plain(o_store, t_i64)
+      call close_block()
+      call load_local(place, t_i64)
+      return
+    end if
+    if (is_given) call write_as(n, t_i64)
+    if (.not. is_given) call add(o_constant, t_i64, 0, usual)
+  end subroutine write_placement
+
+  subroutine take_placed(s)                          ! the bytes are written: i64, the address
+    integer, intent(in) :: s
+    if (symbol(s)%alignment == 0 .and. symbol(s)%allocator == 0) then
+      call add(o_call, t_i64, n_allocate, 1_int64)
+    else
+      call add(o_call, t_i64, n_placed_memory, 3_int64)
+    end if
+  end subroutine take_placed
+
   function is_system_call(name) result(answer)
     integer, intent(in) :: name
     logical :: answer
     answer = name == w_get_byte .or. name == w_put_byte .or. name == w_put_error_byte .or. name == w_take_memory .or. &
+             name == w_take_aligned .or. &
              name == w_give_memory .or. name == w_copy_memory .or. name == w_system_call .or. &
              name == w_public_system_call .or. &
              name == w_get_state .or. name == w_set_state .or. name == w_get_environment .or. name == w_get_arguments .or. &
@@ -5474,6 +5525,12 @@ contains
       call write_address(node(a)%next)
       call write_as(a, t_i64)
       call add(o_call, t_i64, n_allocate, 1_int64)
+      call add_plain(o_store, t_i64)
+    else if (name == w_take_aligned) then            ! bytes, alignment, address
+      call write_address(node(node(a)%next)%next)
+      call write_as(node(a)%next, t_i64)
+      call write_as(a, t_i64)
+      call add(o_call, t_i64, n_allocate_aligned, 2_int64)
       call add_plain(o_store, t_i64)
     else if (name == w_get_environment) then
       call write_address(a)
