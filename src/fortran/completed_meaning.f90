@@ -14,7 +14,7 @@ module completed_meaning
   use messages, only: is_linked
   use intrinsics, only: intrinsic, argument, i_present, i_null, i_allocated, i_associated, c_inquiry, c_reduction, i_size, &
                         i_lbound, i_ubound, x_nothing, i_maxloc, i_minloc, i_findloc
-  use fortran_layout, only: find_specific
+  use fortran_layout, only: find_specific, is_length_given
   implicit none
   private
   public :: choose_missing_arguments, find_external_procedures
@@ -69,7 +69,9 @@ contains
       symbol(s)%inner = symbol(d)%inner
       symbol(s)%arguments = symbol(d)%arguments
       symbol(s)%result = symbol(d)%result
-      if (symbol(d)%type > 0) symbol(s)%type = symbol(d)%type
+      if (symbol(d)%type > 0) then
+        if (.not. (is_length_given(d) .and. symbol(s)%type > 0)) symbol(s)%type = symbol(d)%type
+      end if
     end do
   end subroutine find_definitions
 

@@ -99,6 +99,8 @@ module fortran_output
   use stored_library, only: is_stored
   use fortran_transfer, only: write_transfer_statement, open_transfer_output, transfer_label, transfer_status
   use fortran_variables, only: start_by_table
+  use fortran_layout, only: is_value_type, is_box
+  use fortran_variables, only: entry_result
   use fortran_variables, only: is_result_of_entry, find_entry_results, load_parameter, open_arguments, open_needed, &
                           open_raw_array, open_variables, open_new_box, free_variables, open_first_element, group_unit, &
                           this_procedure, entry_results
@@ -637,7 +639,8 @@ contains
       if (node(child)%kind == r_entry_stmt) then
         s = node(child)%symbol
         if (symbol(base)%result > 0 .and. symbol(s)%result /= symbol(base)%result) then
-          if (result_form(s) /= result_form(base) .or. symbol(symbol(s)%result)%is_allocatable) &
+          if (max(result_form(s), result_form(base)) > f_address .and. result_form(s) /= result_form(base) .or. &
+              symbol(symbol(s)%result)%is_allocatable .neqv. symbol(symbol(base)%result)%is_allocatable) &
             call reject(node(child)%token, 'entry with this result not supported here')
         end if
         call write_inner(n, 0)
@@ -718,12 +721,14 @@ contains
     integer :: e, r, own
     own = symbol(s)%result
     if (own == 0) return
+    object(own)%shares = 0
     e = scope(symbol(base)%inner)%first
     do while (e > 0)
       r = entry(e)%symbol
       if (r /= own .and. is_result_of_entry(r)) then
         object(own)%is_alias = .true.
         object(r) = object(own)
+        object(r)%shares = own
       end if
       e = entry(e)%next
     end do
@@ -910,7 +915,11 @@ contains
     type(statement_record) :: statement
     if (r == 0) return
     object(r)%unit = this_unit
-    if (form == f_value) then
+    if (has_mixed_results(form)) then                ! memory for the largest one
+      call reserve_local(32_int64, 16, object(r)%place)
+      object(r)%home = h_local
+      return
+    else if (form == f_value) then
       call reserve_local(8_int64, 8, object(r)%place)
       object(r)%home = h_local
       return
@@ -935,6 +944,13 @@ contains
       return
     end if
     call open_statement(statement)                   ! memory that lives until the statement with the call ends
+    if (is_text(r) .and. types(symbol(r)%type)%length < 0 .and. symbol(r)%length == 0) then      ! *: the caller gives it
+      call open_address(place)
+      call load_parameter(0_int64)
+      call load_box_field(d_length, t_i32)
+      call add_plain(o_store, t_i32)
+      object(r)%length = place
+    end if
     call store_length(r)
     if (object(r)%is_box) then
       call reserve_local(variable_bytes(r), 8, object(r)%place)
@@ -964,6 +980,21 @@ contains
     if (has_start(symbol(r)%type)) call renew_components(r)
   end subroutine open_result
 
+  function has_mixed_results(form) result(answer)    ! of entries: values, and others in memory of the caller such as complex ones
+    integer, intent(in) :: form
+    logical :: answer
+    integer :: i, r
+    logical :: is_single
+    answer = .false.
+    do i = 1, entry_results
+      r = entry_result(i)
+      if (symbol(r)%rank /= 0 .or. is_box(r) .or. symbol(r)%is_procedure .or. symbol(r)%type == 0) return
+      if (types(symbol(r)%type)%base >= b_character) return
+      is_single = is_value_type(symbol(r)%type) .and. .not. is_wide(symbol(r)%type)
+      if (is_single .neqv. form == f_value) answer = .true.
+    end do
+  end function has_mixed_results
+
   subroutine close_kept(statement)                   ! without giving back the memory
     type(statement_record), intent(in) :: statement
     type(statement_record) :: inner
@@ -983,6 +1014,12 @@ contains
       call add_plain(o_return, ir_type(symbol(r)%type))
       return
     else if (form == f_address) then
+      if (has_mixed_results(form)) then
+        call load_parameter(0_int64)
+        call write_home(r)
+        call add(o_constant, t_u64, 0, bytes_of(symbol(r)%type))
+        call add_plain(o_copy_memory, t_none)
+      end if
       call add_plain(o_return, t_none)
       return
     end if
@@ -3171,6 +3208,7 @@ contains
     if (node(n)%kind == e_call) answer = is_far_known(s)         ! the function can use it itself
     if ((node(n)%kind == e_name .or. node(n)%kind == e_member) .and. node(n)%symbol > 0) then
       if (node(n)%symbol == s) answer = .true.
+      if (entry_results > 0 .and. .not. answer) answer = is_result_of_entry(s) .and. is_result_of_entry((node(n)%symbol))
       if (has_other_names .and. (symbol(node(n)%symbol)%is_pointer .or. symbol(node(n)%symbol)%is_target)) answer = .true.
     end if
     if (node(n)%kind == e_name) return
