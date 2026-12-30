@@ -9,7 +9,7 @@ cat src/program_start.a2 src/fortran/library/{memory,system_call_x86_64,float_st
 ```
 
 [FortFront](https://github.com/lazy-fortran/fortfront) reads the source and finds all names, types and errors.
-[fortrt](https://github.com/lazy-fortran/fortrt) is the runtime library. [store_library](../src/fortran/store_library.f90) translates it once, when ffc is built, into one file:
+[fortrt](https://github.com/lazy-fortran/fortrt) is the runtime library. [store_library](../app/store_library.f90) translates it once, when ffc is built, into one file:
 the interfaces of its modules in Fortran, a byte 0, and each procedure as text for A2 with the names that it uses. The program gets the procedures that it needs.
 Translating a small program takes 0.02 s with this file and 0.07 s with the source of the library, which works as well. The file is no part of
 the repository. ffc built from the seed and ffc built by gfortran write the same bytes.

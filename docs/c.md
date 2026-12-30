@@ -56,9 +56,9 @@ Fortran exported by `bind(C)`.
 
 | File | Content |
 |---|---|
-| [c_words](c/c_words.f90), [c_files](c/c_files.f90), [c_tokens](c/c_tokens.f90) | names, the archive, tokens |
-| [c_preprocessor](c/c_preprocessor.f90), [c_numbers](c/c_numbers.f90) | macros and conditions, constants |
-| [c_types](c/c_types.f90), [c_symbols](c/c_symbols.f90), [c_data](c/c_data.f90) | types, names in scope, initial values |
-| [c_tree](c/c_tree.f90), [c_parser](c/c_parser.f90), [c_output](c/c_output.f90) | expressions, grammar, output |
+| [c_words](../src/c/c_words.f90), [c_files](../src/c/c_files.f90), [c_tokens](../src/c/c_tokens.f90) | names, the archive, tokens |
+| [c_preprocessor](../src/c/c_preprocessor.f90), [c_numbers](../src/c/c_numbers.f90) | macros and conditions, constants |
+| [c_types](../src/c/c_types.f90), [c_symbols](../src/c/c_symbols.f90), [c_initial_values](../src/c/c_initial_values.f90) | types, names in scope, initial values |
+| [c_tree](../src/c/c_tree.f90), [c_parser](../src/c/c_parser.f90), [c_output](../src/c/c_output.f90) | expressions, grammar, output |
 
 `make test-c` compares programs, as machine code and as modules, with gcc and the compiler built from the seed with the one built by gfortran, and checks that invalid programs are rejected.

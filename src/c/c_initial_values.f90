@@ -1,5 +1,5 @@
 ! Constant values as bytes of data, and texts.
-module c_data
+module c_initial_values
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer
   use ir, only: add_operation, type_bytes, t_none, t_u8, o_data, o_end_data, o_constant, o_address, o_procedure_address
@@ -92,4 +92,4 @@ contains
     call add_operation(constants, o_end_data, t_none, 0, 0_int64)
   end subroutine write_text
 
-end module c_data
+end module c_initial_values

@@ -1,12 +1,15 @@
-!> command FFC WORK SOURCES: the command ffc and gfortran build the same program in the ways of the usual build tools. The programs
+!> The command ffc and gfortran build the same program in the ways of the usual build tools. The programs
 !> have to print the same and end with the same status.
 program command
+  use test_tools, only: begin, folder => work
   implicit none
   character(len=*), parameter :: objects = 'numbers.o spline_module.o spline_procedure.o field.o main.o'
   character(len=400) :: ffc, work, sources
-  call get_command_argument(1, ffc)
-  call get_command_argument(2, work)
-  call get_command_argument(3, sources)
+  call begin('command')
+  call get_environment_variable('PWD', sources)
+  ffc = trim(sources)//'/build/ffc/bin/gfortran'
+  work = trim(sources)//'/'//folder
+  sources = trim(sources)//'/test/command'
   call compare('objects', '$F -o main '//objects//' by_c.o')
   call compare('archive', 'ar rc liball.a numbers.o spline_module.o spline_procedure.o field.o by_c.o && '// &
                '$F -o main main.o -L. -lall')

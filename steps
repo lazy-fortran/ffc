@@ -1,6 +1,0 @@
-! Builds the C mode of ffc inside FortOS. The Makefile does the same on Linux
-set shared fortfront/buffers.f90 fortfront/names.f90 src/ir.f90 src/ir_text.f90 src/a2_output.f90 src/ir_writer.f90 src/data_image.f90
-set c src/c/c_words.f90 src/c/c_files.f90 src/c/c_tokens.f90 src/c/c_numbers.f90 src/c/c_preprocessor.f90 src/c/c_types.f90 src/c/c_tree.f90 src/c/c_output.f90 src/c/c_symbols.f90 src/c/c_data.f90 src/c/c_parser.f90 src/c/c_to_a2.f90
-translate c_to_a2.a2 f1 $shared $c
-translate bin/c_to_a2 a2 c_to_a2.a2 fortos/chain/runtime.a2
-move src/program_start.a2 bin/program_start.a2

@@ -16,7 +16,7 @@ program c_to_a2
   use module_output, only: open_module, write_module, close_module
   use c_symbols, only: write_tentative, check_defined
   use data_image, only: constants, open_data
-  use c_data, only: open_texts
+  use c_initial_values, only: open_texts
   use ir_writer, only: code
   use c_parser, only: open_parser, read_unit
   use c_preprocessor, only: open_preprocessor, folders, add_folder, define_text, preprocess, tokens, token_count
