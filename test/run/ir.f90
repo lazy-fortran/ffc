@@ -80,6 +80,7 @@ contains
     character(len=*), intent(in) :: name
     character(len=:), allocatable :: output, line, wrong
     integer :: status, which
+    call lines(code, 'end_procedure')
     close (code)
     close (data)
     call step(name, 'cat $work/data $work/code > $work/'//name//'.ir')

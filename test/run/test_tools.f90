@@ -43,8 +43,9 @@ contains
 
   function status_of(command) result(status)
     character(len=*), intent(in) :: command
-    integer :: status
-    call execute_command_line('. ./'//places//'; work='//work//'; '//command, exitstat=status)
+    integer :: status, problem
+    call execute_command_line('. ./'//places//'; work='//work//'; '//command, exitstat=status, cmdstat=problem)
+    if (problem < 0) call fail('no shell: '//command)  ! above 0: status 126 or 127, which a program may have too
   end function status_of
 
   !> A command that has to succeed. What it writes to standard error is shown if not

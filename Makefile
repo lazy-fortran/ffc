@@ -234,8 +234,8 @@ test-compilers: all
 	sh test/compilers.sh $(B)
 # The tests in Fortran, which fo test and fpm test run too. They find what was built in $(B)/places
 $(B)/places: Makefile | $(B)/f1
-	printf '%s\n' 'export build=$(B)' 'export chain=$(SEED)' 'export seed=$(FORTSEED)' 'export fortrt=$(FORTRT)/..' \
-	  'export collection=$(FORTFRONT)/../test/programs' 'export library_source="$(LIBRARY)"' 'export start="$(START)"' > $@
+	printf '%s\n' 'export build=$(abspath $(B))' 'export chain=$(abspath $(SEED))' 'export seed=$(abspath $(FORTSEED))' 'export fortrt=$(abspath $(FORTRT)/..)' \
+	  'export collection=$(abspath $(FORTFRONT)/../test/programs)' 'export library_source="$(LIBRARY)"' 'export start="$(START)"' > $@
 $(B)/run/%: test/run/test_tools.f90 test/run/%.f90
 	@mkdir -p $@-files
 	gfortran -std=f2018 -Wall -Werror -O1 -J $@-files -o $@ $^
