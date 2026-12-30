@@ -198,7 +198,7 @@ $(H)/starter: $(SEED)/starter
 # Procedures of the library that C and programs without its modules call. The library stands behind them, as behind a program
 $(H)/descriptors.f90: $(FORTRT)/fortrt_descriptors.f90 $(FORTRT)/fortrt_omp_external.f90
 	@mkdir -p $(H)
-	sed "s/use fortrt_omp_lib/use omp_lib/" $^ | $(OWN_NAMES) > $@
+	sed "s/use.* fortrt_omp_lib/use omp_lib/" $^ | $(OWN_NAMES) > $@
 
 $(CHAIN)/a2 $(CHAIN)/starter: | fortos ;
 

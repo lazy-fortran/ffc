@@ -251,6 +251,12 @@ contains
     call run('module function and included files', start//'cp $S/use_module_function.f90 main.f90 && '// &
              'echo "include ''second.inc''" > inner/first.inc && echo "print *, 1" > second.inc && cd inner && '// &
              '$F -w -c $S/module_function.f90 && $F -w -c ../main.f90 && $F -o main *.o && test "$(./main | wc -l)" = 1')
+    call run('source in UTF-16 with the mark of its order', start//'{ printf ''\377\376'' && '// &
+             'echo "print ''(a)'', ''right''; end" | iconv -f ascii -t utf-16le; } > wide.f90 && $F -o wide wide.f90 && '// &
+             'test "$(./wide)" = right')
+    call run('lines of a missing file and module', start//'printf ''\ninclude "none.inc"\nend\n'' > missing.f90 && '// &
+             'printf ''\n\nuse none\nend\n'' > unknown.f90 && ! $F -c missing.f90 2> messages && '// &
+             '! $F -c unknown.f90 2>> messages && grep -q "^missing.f90:2:" messages && grep -q "^unknown.f90:3:" messages')
   end subroutine check_files
 
   subroutine compare(title, link)

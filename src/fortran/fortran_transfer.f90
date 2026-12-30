@@ -17,7 +17,7 @@ module fortran_transfer
   use ir_writer, only: add, add_plain, add_number, load_local, reserve_local, set_local, change_local, open_counted_loop, &
                        close_counted_loop, open_block, close_block
   use fortran_layout, only: format_text, check_format_text
-  use fortran_layout, only: bytes_of, ir_type, dimension_place, d_lower, d_extent, d_stride, d_length, box_bytes, &
+  use fortran_layout, only: bytes_of, ir_type, dimension_place, d_lower, d_extent, d_stride, d_length, d_address, box_bytes, &
                             write_format, write_spelling, object
   use defined_transfer, only: find_defined_transfer, name_defined_object, name_object_at, write_defined_call
   use ir, only: o_copy_memory, o_subtract
@@ -25,7 +25,7 @@ module fortran_transfer
   use fortran_values, only: write_as, write_text, write_box, write_reference, write_address, open_address, &
                             statement_record, open_statement, close_statement, open_implied_loop, close_implied_loop, &
                             prepare, open_nest, close_nest, nest_record, prepared_count, forget, convert, add_offset, &
-                            store_kind_of_box, make_constant_box, write_home
+                            store_kind_of_box, make_constant_box, write_home, load_box_field, write_box_count
   implicit none
   private
   public :: write_transfer_statement, open_transfer_output, transfer_label, transfer_status
@@ -34,7 +34,7 @@ module fortran_transfer
   integer, parameter :: o_read = 1, o_write = 2, o_open = 3, o_close = 4, o_inquire = 5, o_backspace = 6, o_endfile = 7, &
                         o_rewind = 8, o_flush = 9, o_wait = 10, o_length = 11
   integer, parameter :: s_unit = 1, s_format = 2, s_list = 3, s_handled = 7, s_recl = 18, s_newunit = 23, s_iomsg = 25, &
-                        s_iolength = 40, s_convert = 44, s_variable_format = 45, s_old_widths = 46, &
+                        s_iolength = 40, s_id = 41, s_convert = 44, s_variable_format = 45, s_old_widths = 46, &
                         s_unsigned_zeros = 47, s_share = 49, s_readonly = 50, specifiers = 50
   integer, parameter :: b_parent = 7                 ! in the description of a namelist
   integer :: word(specifiers), w_shared, w_noshared, w_iostat, w_err, w_end, w_eor, w_nml
@@ -330,7 +330,8 @@ contains
     integer, intent(in) :: which, operation
     logical :: answer
     answer = which >= s_newunit .and. which < s_convert
-    if (operation == o_inquire) answer = which /= s_unit .and. which /= 14               ! file=
+    if (operation == o_inquire) answer = which /= s_unit .and. which /= 14 .and. which /= s_id     ! 14: file=
+    if (operation == o_wait .and. which == s_id) answer = .false.
   end function is_result
 
   subroutine set_value(which, n)
@@ -639,7 +640,7 @@ contains
     call list_components(types(type)%symbol, list, count)
     answer = .true.
     do i = 1, count
-      if (object(list(i))%is_box .or. symbol(list(i))%is_procedure) then
+      if (is_no_part(list(i))) then
         answer = .false.
       else if (types(symbol(list(i))%type)%base == b_derived) then
         if (.not. has_plain_parts(symbol(list(i))%type)) answer = .false.
@@ -795,7 +796,7 @@ contains
     do while (e > 0)
       c = entry(e)%symbol
       e = entry(e)%next
-      if (symbol(c)%kind /= s_component) cycle
+      if (symbol(c)%kind /= s_component .or. symbol(c)%is_fixed) cycle
       if (symbol(c)%parent > 0) then
         call make_constant_box(c, place, box)
         call write_part(symbol(c)%name, box, b_parent, level)
@@ -828,9 +829,12 @@ contains
     call list_components(types(type)%symbol, list, count)
     do i = 1, count
       c = list(i)
-      if (object(c)%is_box .or. symbol(c)%is_procedure) call reject(symbol(c)%token, 'component not supported here')
+      if (symbol(c)%is_fixed) cycle                  ! a parameter of the type
+      if (is_no_part(c)) call reject(symbol(c)%token, 'component not supported here')
       at = offset + symbol(c)%place
-      if (types(symbol(c)%type)%base /= b_derived) then
+      if (object(c)%is_box) then
+        call write_sized_component(c, place, at)
+      else if (types(symbol(c)%type)%base /= b_derived) then
         call write_flat_items(symbol(c)%type, place, at, symbol(c)%elements)
       else if (symbol(c)%rank == 0) then
         call open_address(element)
@@ -852,6 +856,40 @@ contains
       end if
     end do
   end subroutine write_components
+
+  function is_no_part(c) result(answer)              ! of a value that is read or written without a procedure of the program
+    integer, intent(in) :: c
+    logical :: answer
+    answer = symbol(c)%is_procedure .or. object(c)%is_box .and. .not. symbol(c)%is_optional
+  end function is_no_part
+
+  recursive subroutine write_sized_component(c, place, at)       ! its size comes from parameters of the type: a box of its own
+    integer, intent(in) :: c
+    integer(int64), intent(in) :: place, at
+    integer(int64) :: box, element, rest
+    if (types(symbol(c)%type)%base /= b_derived) then
+      call load_local(place, t_u64)
+      call add_offset(at)
+      call write_number(base_number(symbol(c)%type))
+      call add(o_call, t_none, n_items, 2_int64)
+      return
+    end if
+    call open_address(box)
+    call load_local(place, t_u64)
+    call add_offset(at)
+    call add_plain(o_store, t_u64)
+    call open_address(element)
+    call load_local(box, t_u64)
+    call load_box_field(d_address, t_u64)
+    call add_plain(o_store, t_u64)
+    call open_address(rest)
+    call write_box_count(box, symbol(c)%rank)
+    call add_plain(o_store, t_i64)
+    call open_counted_loop(rest)
+    call write_object_at(symbol(c)%type, element)
+    call change_local(element, t_u64, o_add, bytes_of(symbol(c)%type))
+    call close_counted_loop(rest)
+  end subroutine write_sized_component
 
   subroutine write_flat_items(type, place, at, elements)         ! a component as an array with one dimension
     integer, intent(in) :: type

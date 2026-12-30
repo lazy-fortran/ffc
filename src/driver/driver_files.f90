@@ -3,7 +3,7 @@ module driver_files
   use, intrinsic :: iso_fortran_env, only: int64, error_unit
   implicit none
   private
-  public :: text, append, has, read_file, write_file, file_exists, folder_of, base_of, ending_of, quoted, run, stop_with, &
+  public :: text, append, has, read_file, write_file, file_exists, folder_of, base_of, ending_of, quoted, run, stop_with, stop_at, &
             next_line, number_text, lower
 
   type :: text
@@ -123,6 +123,13 @@ contains
     write (error_unit, '(a)') 'ffc: '//message
     stop 1, quiet=.true.
   end subroutine stop_with
+
+  subroutine stop_at(name, line, message)            ! as the compiler says what is wrong in a file
+    character(len=*), intent(in) :: name, message
+    integer, intent(in) :: line
+    write (error_unit, '(a)') name//':'//number_text(line)//':1: error: '//message
+    stop 1, quiet=.true.
+  end subroutine stop_at
 
   ! The line that begins at place at, without its end. at becomes the start of the next one, or 0 behind the last one
   subroutine next_line(content, at, first, last)

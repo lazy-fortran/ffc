@@ -88,9 +88,24 @@ program task_loops                                   ! the procedures of OpenMP 
   !$ k = 4&
   !$2
   if (k /= 42) stop 10
+  call map_by_category()
   print '(a)', 'right'
 
 contains
+
+  subroutine map_by_category()                       ! in the construct the pointer is a copy, the number is not
+    integer, target :: value
+    integer, pointer :: p
+    integer :: n
+    value = 5
+    n = 1
+    p => value
+    !$omp target defaultmap(tofrom: scalar) defaultmap(firstprivate: pointer)
+    n = n + p
+    p => null()
+    !$omp end target
+    if (n /= 6 .or. .not. associated(p, value)) stop 11
+  end subroutine map_by_category
 
   subroutine clear()
     place = 0

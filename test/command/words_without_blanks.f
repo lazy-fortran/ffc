@@ -21,8 +21,15 @@ c Fixed form without the blanks: names that begin like a statement, names of con
          functionx(i) = functionx(i) + i
       enddo
       callranks(functionx)
-      print *, bytes, functionx
+      print *, bytes, functionx, functiony(2)
+      write(*, 20) 1
+ 20   format('one '
+     &       'two' ' three' 'four ', i0, ' don''t')
       contains
+      integerfunctionfunctiony(n)
+      integer n
+      functiony = n + 1
+      endfunctionfunctiony
       subroutineranks(x)
       integer x(..)
       selectrank (x)

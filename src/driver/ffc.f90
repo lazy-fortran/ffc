@@ -7,7 +7,7 @@
 program ffc
   use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, base_of, ending_of, quoted, run, &
-                          stop_with, next_line, number_text, lower
+                          stop_with, stop_at, next_line, number_text, lower
   use driver_system, only: own_folder, make_folder, remove_file, set_environment, start, become
   use driver_objects, only: sources_in
   use library_parts, only: choose_library
@@ -777,6 +777,27 @@ contains
     end do
   end subroutine add_used
 
+  ! The first line that begins with use or submodule and has the name. 1 if it comes from an included file
+  function line_of_use(name, module_name) result(number)
+    character(len=*), intent(in) :: name, module_name
+    character(len=:), allocatable :: content, line
+    integer :: number, at, first, last, i
+    logical :: is_there
+    call read_file(name, content, is_there)
+    number = 0
+    at = 1
+    do while (is_there .and. at > 0)
+      call next_line(content, at, first, last)
+      number = number + 1
+      line = adjustl(lower(content(first:last)))//' '
+      if (index(line, 'use') /= 1 .and. index(line, 'submodule') /= 1) cycle
+      i = index(line, module_name)
+      if (i < 4) cycle
+      if (verify(line(i - 1:i - 1), ' :(') == 0 .and. verify(line(i + len(module_name):i + len(module_name)), ' ,!:)') == 0) return
+    end do
+    number = 1
+  end function line_of_use
+
   recursive subroutine add_module(name, module_name, ending, own, known, used)
     character(len=*), intent(in) :: name, module_name, ending, own
     type(text), allocatable, intent(inout) :: known(:)
@@ -817,7 +838,8 @@ contains
     if (.not. is_there) then
       if (any(own_modules == module_name)) return
       if (file_exists(path)) call stop_with(path//' was not written by ffc and '//modules//' has no other one')
-      call stop_with(name//': cannot open the module file '//module_name//ending//' of the module '//module_name)
+      call stop_at(name, line_of_use(name, module_name), 'cannot open the module file '//module_name//ending// &
+                   ' of the module '//module_name)
     end if
     read (content(5:), *) bytes                      ! ffc BYTES, then the facts, then the text
     start = index(content, end_of_line) + 1
