@@ -8,6 +8,7 @@ module driver_objects
 
   character(len=*), parameter :: section = '.fortran'
   integer, parameter :: header_bytes = 64
+  character(len=4), parameter :: mach_o = char(207)//char(250)//char(237)//char(254)
 
 contains
 
@@ -41,7 +42,7 @@ contains
     else if (content(:8) == '!<thin>'//new_line('a')) then
       is_archive = .true.
       call read_thin_archive(name, content, found)
-    else if (content(:4) == achar(127)//'ELF') then
+    else if (content(:4) == achar(127)//'ELF' .or. content(:4) == mach_o) then
       call read_object(content, found)
     end if
   end subroutine sources_in
@@ -49,13 +50,17 @@ contains
   subroutine read_archive(content, found)
     character(len=*), intent(in) :: content
     type(text), allocatable, intent(inout) :: found(:)
-    integer :: at, length
+    integer :: at, length, name_bytes
     at = 9
     do while (at + 60 <= len(content))
       read (content(at + 48:at + 57), *) length
+      name_bytes = 0                                 ! macOS: the name can stand in front of the file
+      if (content(at:at + 2) == '#1/') read (content(at + 3:at + 15), *) name_bytes
       at = at + 60
-      if (length > header_bytes .and. .not. is_table(content(at - 60:at - 54))) then
-        if (content(at:at + 3) == achar(127)//'ELF') call read_object(content(at:at + length - 1), found)
+      if (length - name_bytes > header_bytes .and. .not. is_table(content(at - 60:at - 54))) then
+        associate (file => content(at + name_bytes:at + length - 1))
+          if (file(:4) == achar(127)//'ELF' .or. file(:4) == mach_o) call read_object(file, found)
+        end associate
       end if
       at = at + length + modulo(length, 2)
     end do
@@ -105,7 +110,8 @@ contains
     integer(int64) :: table, names, entry, name, start, length
     integer :: sections, i
     if (len(content) < header_bytes) return
-    if (iachar(content(5:5)) /= 2) return            ! 64 bits
+    if (content(:4) == mach_o) call read_mach_o(content, found)
+    if (content(:4) /= achar(127)//'ELF' .or. iachar(content(5:5)) /= 2) return            ! 64 bits
     table = number_at(content, 40_int64, 8)
     sections = int(number_at(content, 60_int64, 2))
     if (table == 0 .or. table + 64_int64*sections > len(content)) return
@@ -120,5 +126,21 @@ contains
       call append(found, content(start + 1:start + length))
     end do
   end subroutine read_object
+
+  subroutine read_mach_o(content, found)             ! as mach_o_writer.f90 writes it: the sections stand in the first command
+    character(len=*), intent(in) :: content
+    type(text), allocatable, intent(inout) :: found(:)
+    integer(int64) :: entry, start, length
+    integer :: i
+    if (len(content) < 32 + 72) return
+    do i = 1, int(number_at(content, 32_int64 + 64, 4))
+      entry = 32 + 72 + 80*(i - 1)
+      if (entry + 80 > len(content)) return
+      if (content(entry + 1:entry + 10) /= '__fortran'//achar(0)) cycle
+      start = number_at(content, entry + 48, 4)
+      length = number_at(content, entry + 40, 8)
+      if (start + length <= len(content)) call append(found, content(start + 1:start + length))
+    end do
+  end subroutine read_mach_o
 
 end module driver_objects

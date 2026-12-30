@@ -23,6 +23,7 @@ module driver_sources
     logical :: keeps_sums = .true.                   ! in the order of the elements
     logical :: has_long_includes = .false.           ! include can go on in the next lines
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
+    character(len=:), allocatable :: processor_words ! for the first line, empty for x86-64
     character(len=:), allocatable :: kinds           ! of numbers without a kind, for the first line
     integer :: debug_lines = 0                       ! those with D in column 1. 1: comments, 2: statements
     integer :: free_width = 0                        ! in free form, 0: as long as it is
@@ -160,7 +161,7 @@ contains
         end if
       end if
     end if
-    header = header//directives_of(options)
+    header = header//options%processor_words//directives_of(options)
     if (allocated(options%kinds)) header = header//options%kinds
     if (options%has_avx2) header = header//' has(avx2)'
     if (options%has_fma) header = header//' has(fma)'

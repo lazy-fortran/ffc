@@ -20,15 +20,15 @@ The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfro
 
 ## Build and test
 
-With gfortran and [fo](https://github.com/lazy-fortran/fo), on Linux x86-64:
+With gfortran and [fo](https://github.com/lazy-fortran/fo), on Linux x86-64 or macOS ARM64:
 
 ```sh
 fo build --release && fo run --release make_command     # the command ffc in build/ffc/bin, in the place of gfortran
 fo test                                                 # compares with gfortran and gcc, needs Node too
 ```
 
-fpm 0.14 does the same with `fpm build --profile release && fpm run --profile release make_command` and `fpm test`. On macOS ARM64
-`fo test` works too, but without the C mode and the command ffc, which need Linux on x86-64.
+fpm 0.14 does the same with `fpm build --profile release && fpm run --profile release make_command` and `fpm test`.
+The C mode needs Linux on x86-64.
 
 From the seed, without another compiler, on Linux x86-64 or ARM64. On macOS ARM64 gfortran makes the first program, which starts the others:
 

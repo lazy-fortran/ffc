@@ -1,11 +1,13 @@
 !> The command ffc and gfortran build the same program in the ways of the usual build tools. The programs
 !> have to print the same and end with the same status.
 program command
-  use test_tools, only: begin, program_of, step, folder => work
+  use test_tools, only: begin, program_of, step, status_of, folder => work
   implicit none
   character(len=*), parameter :: objects = 'numbers.o spline_module.o spline_procedure.o field.o main.o'
   character(len=400) :: ffc, work, sources
-  call begin('command', only_for_x86_64=.true.)
+  logical :: is_linux                                !! otherwise macOS, whose tools and C library lack some things
+  call begin('command')
+  is_linux = status_of('test $(uname) = Linux') == 0
   call get_environment_variable('PWD', sources)
   call step('make_command', program_of('make_command')//' $work/ffc')
   ffc = trim(sources)//'/'//folder//'/ffc/bin/gfortran'
@@ -32,17 +34,14 @@ program command
   call check_calls_from_c()
   call check_threads()
   call check_files()
-  call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &
-           ' --system=fortos -o native_system_call '//trim(sources)//'/native_system_call.f90')
-  call run('missing FortOS module interface is diagnosed', 'cd '//trim(work)//' && ! '//trim(ffc)// &
-           ' -w --system=fortos -o unknown_module_call '//trim(sources)//'/unknown_module_call.f90 2> missing-module.log && '// &
-           'grep -q "error: module interface is missing for this name" missing-module.log')
+  if (is_linux) call check_fortos()
   call check_with_c('data_for_c')
   call check_with_c('data_of_c')
   call check_with_c('descriptors')
   call check_with_c('callbacks')
   call check_with_c('any_arguments')
   call check_with_c('long_numbers')
+  call check_with_c('registers')
   print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, types, procedures and data are the same '// &
     'in all object files, -Wall warns about a missing value, '// &
     'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &
@@ -64,7 +63,7 @@ contains
     call run('separate files: gfortran', 'F=gfortran; cd '//trim(work)//command//'expected 2> messages')
     call run('separate files: ffc', 'F='//trim(ffc)//'; cd '//trim(work)//command//'output')
     call run('separate files: calls of short procedures are left', 'cd '//trim(work)//'/separate && nm use_bodies.o > names && '// &
-             'grep -q " U bodies.first" names && ! grep -E " U bodies.(over|half|scaled|count_call|with_hidden|mean_real)$" names')
+             'grep -q " U _*bodies.first" names && ! grep -E " U _*bodies.(over|half|scaled|count_call|with_hidden|mean_real)$" names')
     call run('separate files: other output than with gfortran', 'cd '//trim(work)//'/separate && diff expected output')
   end subroutine check_separate_files
 
@@ -157,7 +156,7 @@ contains
              'cp '//trim(sources)//'/planted_mistakes.f90 . && gfortran -w -fcheck=all -o expected planted_mistakes.f90 && '// &
              trim(ffc)//' -w -fcheck=all -o found planted_mistakes.f90 && for i in $(seq 0 25); do '// &
              'for p in expected found; do ./$p $i 2>&1 | sed -n ''/^At line/p;/^Fortran runtime/p;/^ /p'' > $p.$i; done; '// &
-             'grep -q "^At" expected.$i || sed -i "/^At/d" found.$i; '// &       ! the library of gfortran gives no line
+             'grep -q "^At" expected.$i || sed -i.old "/^At/d" found.$i; '// &       ! the library of gfortran gives no line
              'test -s expected.$i && cmp expected.$i found.$i || exit 1; done')
   end subroutine check_run_time_checks
 
@@ -165,7 +164,7 @@ contains
     call run('processors: other roundings', 'cd '//trim(work)//' && mkdir -p processors && cd processors && F='//trim(ffc)// &
              ' && S='//trim(sources)//'/processors.f90 && one() { $F -w -O2 "$@" -o p $S && '// &
              'test "$(./p)" = "one rounding"; }; two() { $F -w -O2 "$@" -o p $S && test "$(./p)" = "two roundings"; }; '// &
-             'two && two -march=x86-64 && two -march=x86-64-v2 && $F -w -O2 -march=x86-64-v3 -o p $S && '// &
+             'two && test $(uname -m) != x86_64 && exit; two && two -march=x86-64 && two -march=x86-64-v2 && $F -w -O2 -march=x86-64-v3 -o p $S && '// &
              'if grep -q "^flags.* fma .* avx2 " /proc/cpuinfo; then one -march=x86-64-v3 && one -march=native && '// &
              'one -mavx2 -mfma && two -mavx2 && two -march=x86-64-v3 -ffp-contract=off && two -march=x86-64-v3 -mno-fma; fi')
     call run('processors: an unknown name is taken', '! '//trim(ffc)//' -march=unknown -c -o '//trim(work)//'/none.o '// &
@@ -175,7 +174,7 @@ contains
   subroutine check_equal_operations()                ! two at a time with AVX2, with the results of single ones
     call run('equal operations', 'cd '//trim(work)//' && mkdir -p equal && cd equal && S='//trim(sources)// &
              '/equal_operations.f90 && gfortran -O0 -ffp-contract=off -o p $S && ./p > expected && '// &
-             'for o in "" -march=x86-64-v3; do '//trim(ffc)//' -w -O2 -ffp-contract=off $o -o p $S || exit 1; '// &
+             'for o in "" $(test $(uname -m) != x86_64 || echo -march=x86-64-v3); do '//trim(ffc)//' -w -O2 -ffp-contract=off $o -o p $S || exit 1; '// &
              'if test -z "$o" || grep -q "^flags.* avx2 " /proc/cpuinfo; then ./p > output && '// &
              'diff expected output || exit 1; fi; done')
   end subroutine check_equal_operations
@@ -199,7 +198,7 @@ contains
     call run('Hollerith constants: other output than with gfortran', 'cd '//trim(work)//' && S='//trim(sources)// &
              '/hollerith_texts.f90 && gfortran -w -o texts $S && ./texts > texts.expected && '//trim(ffc)// &
              ' -w -o texts $S && ./texts > texts.output && diff texts.expected texts.output')
-    call run('output without memory', 'cd '//trim(work)//' && S='//trim(sources)//'/memory_limit.f90 && '// &
+    if (is_linux) call run('output without memory', 'cd '//trim(work)//' && S='//trim(sources)//'/memory_limit.f90 && '// &
              'gfortran -w -o limit $S && ./limit > limit.expected && '//trim(ffc)//' -w -o limit $S && '// &
              './limit > limit.output && diff limit.expected limit.output')
     ! It checks itself: gfortran 16 does not give the changed copies back
@@ -237,6 +236,14 @@ contains
     call run('called by C: archive', start//'${F%gfortran}gcc -o from_c calls_fortran.o libcalled.a && ./from_c')
     call run('called by C: shared library', start//'cc -o from_c calls_fortran.o -L. -lcalled -Wl,-rpath,. && ./from_c')
   end subroutine check_calls_from_c
+
+  subroutine check_fortos()
+    call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &
+             ' --system=fortos -o native_system_call '//trim(sources)//'/native_system_call.f90')
+    call run('missing FortOS module interface is diagnosed', 'cd '//trim(work)//' && ! '//trim(ffc)// &
+             ' -w --system=fortos -o unknown_module_call '//trim(sources)//'/unknown_module_call.f90 2> missing-module.log && '// &
+             'grep -q "error: module interface is missing for this name" missing-module.log')
+  end subroutine check_fortos
 
   subroutine check_with_c(name)                      ! both print, so the order of the lines depends on their buffers
     character(len=*), intent(in) :: name
@@ -278,7 +285,7 @@ contains
              'test "$(./own)" = right')
     call run('threads: without -fopenmp there is one', start//trim(ffc)//' -w -c $S/shared_state.f90 && printf ''%s\n'' '// &
              '"use shared_state" "!$omp parallel num_threads(3)" "!$omp critical" "print *, own" "!$omp end critical" '// &
-             '"!$omp end parallel" end > one.f90 && '//trim(ffc)//' -o one one.f90 shared_state.o && test "$(./one | wc -l)" = 1')
+             '"!$omp end parallel" end > one.f90 && '//trim(ffc)//' -o one one.f90 shared_state.o && test $(./one | wc -l) = 1')
   end subroutine check_threads
 
   subroutine check_files()
@@ -288,7 +295,7 @@ contains
     ! An included file includes one beside the main source. The module function has no interface body
     call run('module function and included files', start//'cp $S/use_module_function.f90 main.f90 && '// &
              'echo "include ''second.inc''" > inner/first.inc && echo "print *, 1" > second.inc && cd inner && '// &
-             '$F -w -c $S/module_function.f90 && $F -w -c ../main.f90 && $F -o main *.o && test "$(./main | wc -l)" = 1')
+             '$F -w -c $S/module_function.f90 && $F -w -c ../main.f90 && $F -o main *.o && test $(./main | wc -l) = 1')
     call run('source in UTF-16 with the mark of its order', start//'{ printf ''\377\376'' && '// &
              'echo "print ''(a)'', ''right''; end" | iconv -f ascii -t utf-16le; } > wide.f90 && $F -o wide wide.f90 && '// &
              'test "$(./wide)" = right')

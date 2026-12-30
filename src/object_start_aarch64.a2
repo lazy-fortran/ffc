@@ -1,0 +1,364 @@
+! What the system has to do for object files on ARM64, as object_start.a2 for x86-64. t0 to t7 are x19 to x26. Procedures of ffc have the stack
+! x28 and leave sp alone, and C continues on the stack of ffc, see arm64_calls.f90. A frame for calls of C has the arguments from +18 of t7.
+.member
+:main
+fc 03 00 91                             ! mov x28, sp
+set t6 0
+set t0 100000000
+push t0
+call get_memory
+drop 8
+set t1 100000000
+add t0 t1
+stack_from t0
+set t0 1000                             ! the C library has memory for output from now on, also when a program uses up the rest
+push t0
+call allocate_memory
+push t0                                 ! in front of the number of bytes
+call free_memory
+drop 10
+call program
+set t0 0
+push t0
+call stop_program
+:c_names
+03 >main "main" 00
+00
+.member
+.global stop_program
+.global get_memory
+.global get_environment
+.global get_arguments
+.global read_byte
+.global write_error_byte
+.global write_byte
+.global c_address
+.global allocate_memory
+.global allocate_aligned
+.global free_memory
+.global thread_memory
+.global lock_library
+.global unlock_library
+.global start_thread
+.global linux
+.global exchange_if
+.global add_to
+.global get_float_state
+.global set_float_state
+.data ffc_memory 10                     ! address of the thread with the lock, how often it has locked, the arguments of the command, 1 + key of thread_memory
+zeros 20
+.end
+:keep_arguments                         ! called by C before main, with the number of arguments and their addresses
+address_in 9 ffc_memory
+21 09 00 f9                             ! str x1, [x9, #16]
+c0 03 5f d6                             ! ret
+.init keep_arguments
+
+:c_address                              ! for C, of a procedure as a value, whose place is the parameter. Procedures that C can get begin with a
+stack_to t0                             ! jump over the distances to the twin and to the code that gives the address of a function of C
+load64 t0 t0 8
+jump_is t0 0 c_address_known
+load64 t1 t0 0
+jump_is t1 0 c_address_missing
+load32 t2 t1 0
+jump_is_not t2 14000003 no_function
+load32 t2 t1 4
+jump_is t2 0 no_twin
+add t2 t1
+copy t0 t2
+return
+:no_twin
+load32 t2 t1 8
+jump_is t2 0 no_function
+add t2 t1
+jump_address t2
+:no_function                            ! the address stands behind the one of the procedure
+load64 t0 t0 8
+return
+:c_address_missing
+set t0 0
+:c_address_known
+return
+
+:stop_program                           ! by the function exit of C, which ends the libraries
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+load64 t0 t7 18
+e0 03 13 aa                             ! mov x0, x19
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "exit"
+1f 03 00 91                             ! mov sp, x24
+
+:get_arguments
+address t0 ffc_memory
+load64 t0 t0 10
+return
+
+:read_byte
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+reserve 10
+00 00 80 d2                             ! mov x0, #0
+e1 03 1c aa                             ! mov x1, x28
+22 00 80 d2                             ! mov x2, #1
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "read"
+1f 03 00 91                             ! mov sp, x24
+e9 03 00 aa                             ! mov x9, x0
+13 00 80 92                             ! mov x19, #-1
+3f 05 00 f1                             ! cmp x9, #1
+41 00 00 54                             ! b.ne #8
+93 03 40 39                             ! ldrb w19, [x28]
+stack_from t7
+pop t5
+pop t7
+return
+
+:write_error_byte
+set t1 2
+jump write_byte_to
+:write_byte
+set t1 1
+:write_byte_to
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+e0 03 14 aa                             ! mov x0, x20
+41 63 00 91                             ! add x1, x26, #24
+22 00 80 d2                             ! mov x2, #1
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "write"
+1f 03 00 91                             ! mov sp, x24
+stack_from t7
+pop t5
+pop t7
+return
+
+! Memory comes from malloc, so C can also free it, and threads of C can call the program
+:allocate_memory                        ! bytes
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+40 0f 40 f9                             ! ldr x0, [x26, #24]
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "malloc"
+1f 03 00 91                             ! mov sp, x24
+f3 03 00 aa                             ! mov x19, x0
+stack_from t7
+pop t5
+pop t7
+return
+
+:allocate_aligned                       ! bytes, alignment. aligned_alloc of macOS takes only multiples of the alignment
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+reserve 10
+set t0 0
+store64 t0 t7 fffffff0
+40 43 00 d1                             ! add x0, x26, #-16
+41 13 40 f9                             ! ldr x1, [x26, #32]
+09 01 80 d2                             ! mov x9, #8
+3f 00 09 eb                             ! cmp x1, x9
+21 80 89 9a                             ! csel x1, x1, x9, hi
+42 0f 40 f9                             ! ldr x2, [x26, #24]
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "posix_memalign"
+1f 03 00 91                             ! mov sp, x24
+load64 t0 t7 fffffff0
+stack_from t7
+pop t5
+pop t7
+return
+
+:free_memory                            ! address, bytes
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+40 0f 40 f9                             ! ldr x0, [x26, #24]
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "free"
+1f 03 00 91                             ! mov sp, x24
+stack_from t7
+pop t5
+pop t7
+return
+
+! 768 bytes of each thread, zero at its start
+:thread_memory
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+address t0 ffc_memory
+load64 t1 t0 18
+jump_is_not t1 0 key_is_known
+80 43 00 d1                             ! add x0, x28, #-16                      ! memory for the key
+reserve 10
+address_c t1 "free"                     ! at the end of the thread
+e1 03 14 aa                             ! mov x1, x20
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "pthread_key_create"
+1f 03 00 91                             ! mov sp, x24
+94 03 40 b9                             ! ldr w20, [x28]
+add_number t1 1
+store64 t1 t0 18
+:key_is_known
+80 06 00 d1                             ! sub x0, x20, #1
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "pthread_getspecific"
+1f 03 00 91                             ! mov sp, x24
+f3 03 00 aa                             ! mov x19, x0
+jump_is t0 0 first_use
+stack_from t7
+pop t5
+pop t7
+return
+:first_use
+20 00 80 d2                             ! mov x0, #1
+01 60 80 d2                             ! mov x1, #768
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "calloc"
+1f 03 00 91                             ! mov sp, x24
+f3 03 00 aa                             ! mov x19, x0
+80 06 00 d1                             ! sub x0, x20, #1
+e1 03 13 aa                             ! mov x1, x19
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "pthread_setspecific"
+1f 03 00 91                             ! mov sp, x24
+stack_from t7
+pop t5
+pop t7
+return
+
+! One thread at a time in statements for input and output. ffc_memory holds its address and how often it has locked
+:lock_library
+call thread_memory
+address t4 ffc_memory
+:try_to_lock
+load64 t1 t4 0
+jump_equal t1 t0 library_locked
+e9 fe 5f c8                             ! ldaxr x9, [x23]
+69 00 00 b5                             ! cbnz x9, #12
+f3 fe 09 c8                             ! stlxr w9, x19, [x23]
+29 ff ff 34                             ! cbz w9, #-28                           ! to try_to_lock
+5f 3f 03 d5                             ! clrex
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "sched_yield"
+1f 03 00 91                             ! mov sp, x24
+stack_from t7
+pop t5
+pop t7
+jump try_to_lock
+:library_locked
+load64 t1 t4 8
+add_number t1 1
+store64 t1 t4 8
+return
+:unlock_library
+address t4 ffc_memory
+load64 t1 t4 8
+add_number t1 ffffffff
+store64 t1 t4 8
+jump_is t1 0 library_free
+return
+:library_free
+ff fe 9f c8                             ! stlr xzr, [x23]
+return
+
+! A new thread that calls a procedure without arguments, whose address is the parameter. Result 0: it runs. It gets a stack of 64 MB
+:start_thread
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+load64 t0 t7 18
+reserve 60                              ! 8 bytes for its name, and from +16 its attributes
+80 43 00 91                             ! add x0, x28, #16
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "pthread_attr_init"
+1f 03 00 91                             ! mov sp, x24
+80 43 00 91                             ! add x0, x28, #16
+01 80 a0 d2                             ! mov x1, #67108864
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "pthread_attr_setstacksize"
+1f 03 00 91                             ! mov sp, x24
+address t1 c_thread_start
+e0 03 1c aa                             ! mov x0, x28
+81 43 00 91                             ! add x1, x28, #16
+e2 03 14 aa                             ! mov x2, x20
+e3 03 13 aa                             ! mov x3, x19
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "pthread_create"
+1f 03 00 91                             ! mov sp, x24
+13 7c 40 93                             ! sxtw x19, w0
+80 43 00 91                             ! add x0, x28, #16
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "pthread_attr_destroy"
+1f 03 00 91                             ! mov sp, x24
+stack_from t7
+pop t5
+pop t7
+return
+:c_thread_start                         ! called by C with the address in x0
+ff 83 02 d1                             ! sub sp, sp, #160
+f3 53 00 a9                             ! stp x19, x20, [sp]
+f5 5b 01 a9                             ! stp x21, x22, [sp, #16]
+f7 63 02 a9                             ! stp x23, x24, [sp, #32]
+f9 6b 03 a9                             ! stp x25, x26, [sp, #48]
+fb 73 04 a9                             ! stp x27, x28, [sp, #64]
+fd 7b 05 a9                             ! stp x29, x30, [sp, #80]
+e8 27 06 6d                             ! stp d8, d9, [sp, #96]
+ea 2f 07 6d                             ! stp d10, d11, [sp, #112]
+ec 37 08 6d                             ! stp d12, d13, [sp, #128]
+ee 3f 09 6d                             ! stp d14, d15, [sp, #144]
+fc 03 00 91                             ! mov x28, sp
+ff 43 40 d1                             ! sub sp, sp, #16, lsl #12
+stack_to t7
+set t6 0
+f3 03 00 aa                             ! mov x19, x0
+set t1 0
+push t1
+call_address t0
+00 00 80 d2                             ! mov x0, #0
+stack_from t7
+9f 03 00 91                             ! mov sp, x28
+f3 53 40 a9                             ! ldp x19, x20, [sp]
+f5 5b 41 a9                             ! ldp x21, x22, [sp, #16]
+f7 63 42 a9                             ! ldp x23, x24, [sp, #32]
+f9 6b 43 a9                             ! ldp x25, x26, [sp, #48]
+fb 73 44 a9                             ! ldp x27, x28, [sp, #64]
+fd 7b 45 a9                             ! ldp x29, x30, [sp, #80]
+e8 27 46 6d                             ! ldp d8, d9, [sp, #96]
+ea 2f 47 6d                             ! ldp d10, d11, [sp, #112]
+ec 37 48 6d                             ! ldp d12, d13, [sp, #128]
+ee 3f 49 6d                             ! ldp d14, d15, [sp, #144]
+ff 83 02 91                             ! add sp, sp, #160
+c0 03 5f d6                             ! ret

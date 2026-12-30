@@ -1,5 +1,5 @@
-!> make_command [FOLDER]: puts the command ffc together, in build/ffc if no other folder is named, for Linux on x86-64. bin has it also
-!> under the name gfortran and the names of C compilers, for build systems. It uses the programs that fo or fpm has built with this one, and
+!> make_command [FOLDER]: puts the command ffc together, in build/ffc if no other folder is named, for Linux on x86-64 or macOS on ARM64. bin
+!> has it also under the name gfortran and the names of C compilers, for build systems. It uses the programs that fo or fpm has built with this one, and
 !> A2 from fortseed. Build all with a release profile first, because these programs then translate everything else.
 program make_command
   use, intrinsic :: iso_fortran_env, only: error_unit
@@ -10,7 +10,8 @@ program make_command
     'ffc_rt_transfer.set_number ffc_rt_transfer.set_internal ffc_rt_transfer.get_number ffc_rt_transfer.second_letter '// &
     'ffc_rt_transfer.finish ffc_rt_transfer.finish_program ffc_rt_boxes.refit ffc_rt_boxes.gather ffc_rt_boxes.scatter '// &
     'ffc_rt_boxes.new_array ffc_rt_boxes.copy_elements ffc_rt_boxes.has_no_gaps'
-  character(len=:), allocatable :: programs, folder, places
+  character(len=:), allocatable :: programs, folder, places, words
+  logical :: for_x86_64, for_macos
 
   places = ''
   programs = argument(0)
@@ -20,11 +21,13 @@ program make_command
   call step('mkdir -p '//folder//'/bin '//folder//'/parts')
   places = 'programs='//programs//'; folder='//folder//'; parts='//folder//'/parts; library=src/fortran/library; '
   call find_dependencies()
+  call find_target()
   call step('for name in ffc fortran_to_a2 describe_file; do cp $programs/$name $folder/$name.new && '// &
             'mv $folder/$name.new $folder/$name || exit 1; done')
+  call step('mkdir -p $folder/include && cp src/ISO_Fortran_binding.h $folder/include/')
   call step('for name in ffc gfortran cc gcc c++ g++; do ln -sf ../ffc $folder/bin/$name; done')
-  call step('for name in a2 starter; do cp $chain/$name $folder/$name.new && '// &
-            'mv $folder/$name.new $folder/$name || exit 1; done')
+  if (for_x86_64) call step('for name in a2 starter; do cp $chain/$name $folder/$name.new && '// &
+                            'mv $folder/$name.new $folder/$name || exit 1; done')
   call make_library()
   call make_archive()
   call make_fortcheck()
@@ -56,13 +59,30 @@ contains
     places = places//'. ./build/compiler/places; '
   end subroutine find_dependencies
 
+  !> The file target tells the command for which system it works. words: for the first line of a text
+  subroutine find_target()
+    character(len=40) :: target
+    integer :: unit
+    call step('case $(uname -s) in Darwin) system=macos ;; *) system=linux ;; esac; echo $processor-$system > $folder/target')
+    open (newunit=unit, file=folder//'/target', status='old', action='read')
+    read (unit, '(a)') target
+    close (unit)
+    for_x86_64 = target == 'x86_64-linux'
+    for_macos = target == 'aarch64-macos'
+    places = places//'target='//trim(target)//'; '
+    words = ''
+    if (.not. for_x86_64) words = ' processor(aarch64)'
+    if (for_macos) words = words//' system(macos)'
+  end subroutine find_target
+
   !> The library as ffc reads it behind a program, and what a file needs of it: the interfaces of the modules that it uses
   subroutine make_library()
-    call write_library('$fortrt/src/fortrt_system.f90', 'library.x86_64')
+    call write_library('$fortrt/src/fortrt_system.f90', 'library.$processor')
+    call step('$programs/make_library_parts $folder/library.$processor $folder/library.parts')
+    if (.not. for_x86_64) return
     call write_library('$fortrt/fortos/fortrt_system.f90', 'library_fortos.x86_64')
     call step('cat src/program_start.a2 $library/memory.a2 $library/system_call_fortos.a2 '// &
               '$library/float_state_x86_64.a2 $library/vector_state_x86_64.a2 > $folder/fortos_start.a2')
-    call step('$programs/make_library_parts $folder/library.x86_64 $folder/library.parts')
   end subroutine make_library
 
   !> In a program the library has other names than fortrt, which can also be a part of the program
@@ -70,23 +90,47 @@ contains
     character(len=*), intent(in) :: system, name
     call step('for part in $(cat $library/files.txt); do if [ $part = fortrt_system.f90 ]; then cat '//system// &
               '; else cat $fortrt/src/$part; fi || exit 1; done | sed s/fortrt_/ffc_rt_/g > $parts/'//name//'.f90')
-    call step('$programs/store_library < $parts/'//name//'.f90 > $folder/'//name)
+    call step('{ '//first_line('')//'cat $parts/'//name//'.f90; } > $parts/library.new')
+    call step('$programs/store_library < $parts/library.new > $folder/'//name)
   end subroutine write_library
+
+  function first_line(more) result(command)          ! for a text of the library
+    character(len=*), intent(in) :: more
+    character(len=:), allocatable :: command
+    command = 'echo ''!$fo language(2023)'//words//more//'''; '
+  end function first_line
 
   !> The library as an archive for object files of their own
   subroutine make_archive()
-    character(len=*), parameter :: language = '!$fo language(2023) '
-    character(len=*), parameter :: pieces = ' $parts/functions $parts/descriptors $parts/start $parts/members'
-    call step('{ echo '''//language//'links(c) output(functions)''; cat $folder/library.x86_64; } | $programs/fortran_to_a2 '// &
+    character(len=:), allocatable :: pieces, others
+    pieces = ' -target=$target $parts/functions $parts/descriptors $parts/start $parts/members'
+    others = ''
+    if (.not. for_x86_64) others = '_$processor'
+    call step('{ '//first_line(' links(c) output(functions)')//'cat $folder/library.$processor; } | $programs/fortran_to_a2 '// &
               '> $parts/functions')
-    call step('cat src/object_start.a2 $library/system_call_x86_64.a2 $library/float_state_x86_64.a2 > $parts/start')
-    call step('{ echo '''//language//'output(object)''; cat $parts/library.x86_64.f90; } | $programs/store_library | '// &
-              'sed ''/^\.global ffc_rt_transfer\.begin$/r src/object_finish.a2'' > $parts/members')
+    if (for_macos) then
+      call step('cat src/object_start_aarch64.a2 src/object_system_macos.a2 $library/atomic_aarch64.a2 '// &
+                '$library/float_state_aarch64.a2 > $parts/start')
+    else if (for_x86_64) then
+      call step('cat src/object_start.a2 $library/system_call_x86_64.a2 $library/float_state_x86_64.a2 > $parts/start')
+    else
+      call step('cat src/object_start_aarch64.a2 src/object_system_aarch64.a2 $library/system_call_aarch64.a2 '// &
+                '$library/atomic_aarch64.a2 $library/float_state_aarch64.a2 > $parts/start')
+    end if
+    call step('{ '//first_line(' output(object)')//'cat $parts/library.$processor.f90; } | $programs/store_library | '// &
+              'sed ''/^\.global ffc_rt_transfer\.begin$/r src/object_finish'//others//'.a2'' > $parts/members')
     ! Procedures of the library that C and programs without its modules call. The library stands behind them, as behind a program
     call step('sed "s/use.* fortrt_omp_lib/use omp_lib/; s/fortrt_/ffc_rt_/g" $fortrt/src/fortrt_descriptors.f90 '// &
               '$fortrt/src/fortrt_omp_external.f90 > $folder/descriptors.f90')
-    call step('{ echo '''//language//'links(c) output(object)''; cat $folder/descriptors.f90 $folder/library.x86_64; } | '// &
+    call step('{ '//first_line(' links(c) output(object)')//'cat $folder/descriptors.f90 $folder/library.$processor; } | '// &
               '$programs/fortran_to_a2 > $parts/descriptors')
+    if (for_macos) then
+      call step('{ '//first_line(' links(c) output(object)')//'cat $fortrt/macos/fortrt_linux_calls.f90 '// &
+                '$folder/library.$processor; } | $programs/fortran_to_a2 > $parts/calls')
+      call step('$programs/make_archive $folder/libffc.new'//pieces//' $parts/calls && ranlib $folder/libffc.new && '// &
+                'mv $folder/libffc.new $folder/libffc.a')
+      return
+    end if
     call step('$programs/make_archive $parts/all.a'//pieces)
     call step('ld -r $(for name in '//core//'; do echo "-u $name"; done) -o $parts/core.o $parts/all.a')
     call step('nm --defined-only $parts/core.o | sed "s/.* //" > $parts/core_names')

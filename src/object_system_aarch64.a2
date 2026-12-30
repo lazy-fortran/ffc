@@ -1,0 +1,25 @@
+! What object_start_aarch64.a2 needs of Linux, beside system_call_aarch64.a2
+:get_memory                             ! bytes: private, without a file, without a reservation
+push t7
+push t5
+stack_to t7
+9c ef 7c 92                             ! and x28, x28, #-16
+00 00 80 d2                             ! mov x0, #0
+41 0f 40 f9                             ! ldr x1, [x26, #24]
+62 00 80 d2                             ! mov x2, #3
+43 04 88 d2                             ! mov x3, #0x4022
+04 00 80 92                             ! mov x4, #-1
+05 00 80 d2                             ! mov x5, #0
+f8 03 00 91                             ! mov x24, sp
+9f 03 00 91                             ! mov sp, x28
+call_c "mmap"
+1f 03 00 91                             ! mov sp, x24
+f3 03 00 aa                             ! mov x19, x0
+stack_from t7
+pop t5
+pop t7
+return
+:get_environment                        ! the variable environ of C
+address_c t0 "environ"
+load64 t0 t0 0
+return

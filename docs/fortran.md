@@ -50,7 +50,7 @@ With `processor(aarch64)` in the first line, for the program and for `store_libr
 integers by zero, and most of its processors do not know `ieee_set_halting_mode`.
 
 With `links(c)` in the first line, such as `!$fo language(gnu) links(c)`, the output has the names and calls of the C convention on
-x86-64, and [object_file](https://github.com/lazy-fortran/fortback/blob/main/app/object_file.f90) makes an object file of it. Elementary functions then come from the C library.
+x86-64 or, with `processor(aarch64)`, ARM64, for macOS with `system(macos)` in front, and [object_file](https://github.com/lazy-fortran/fortback/blob/main/app/object_file.f90) makes an object file of it. Elementary functions then come from the C library.
 With `exports(NAME,NAME)` in the first line of all, C can call these external procedures without `bind(c)` as `NAME_`, as with gfortran,
 and with `exports(*)` all of them.
 

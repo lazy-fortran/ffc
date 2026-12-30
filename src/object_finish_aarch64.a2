@@ -1,0 +1,66 @@
+! object_finish.a2 for ARM64
+:finish_output
+ff 83 02 d1                             ! sub sp, sp, #160
+f3 53 00 a9                             ! stp x19, x20, [sp]
+f5 5b 01 a9                             ! stp x21, x22, [sp, #16]
+f7 63 02 a9                             ! stp x23, x24, [sp, #32]
+f9 6b 03 a9                             ! stp x25, x26, [sp, #48]
+fb 73 04 a9                             ! stp x27, x28, [sp, #64]
+fd 7b 05 a9                             ! stp x29, x30, [sp, #80]
+e8 27 06 6d                             ! stp d8, d9, [sp, #96]
+ea 2f 07 6d                             ! stp d10, d11, [sp, #112]
+ec 37 08 6d                             ! stp d12, d13, [sp, #128]
+ee 3f 09 6d                             ! stp d14, d15, [sp, #144]
+fc 03 00 91                             ! mov x28, sp
+ff 43 40 d1                             ! sub sp, sp, #16, lsl #12
+stack_to t7
+set t6 0
+call ffc_rt_transfer.finish_program
+stack_from t7
+9f 03 00 91                             ! mov sp, x28
+f3 53 40 a9                             ! ldp x19, x20, [sp]
+f5 5b 41 a9                             ! ldp x21, x22, [sp, #16]
+f7 63 42 a9                             ! ldp x23, x24, [sp, #32]
+f9 6b 43 a9                             ! ldp x25, x26, [sp, #48]
+fb 73 44 a9                             ! ldp x27, x28, [sp, #64]
+fd 7b 45 a9                             ! ldp x29, x30, [sp, #80]
+e8 27 46 6d                             ! ldp d8, d9, [sp, #96]
+ea 2f 47 6d                             ! ldp d10, d11, [sp, #112]
+ec 37 48 6d                             ! ldp d12, d13, [sp, #128]
+ee 3f 49 6d                             ! ldp d14, d15, [sp, #144]
+ff 83 02 91                             ! add sp, sp, #160
+c0 03 5f d6                             ! ret
+:note_finish                            ! called by C at the start
+ff 83 02 d1                             ! sub sp, sp, #160
+f3 53 00 a9                             ! stp x19, x20, [sp]
+f5 5b 01 a9                             ! stp x21, x22, [sp, #16]
+f7 63 02 a9                             ! stp x23, x24, [sp, #32]
+f9 6b 03 a9                             ! stp x25, x26, [sp, #48]
+fb 73 04 a9                             ! stp x27, x28, [sp, #64]
+fd 7b 05 a9                             ! stp x29, x30, [sp, #80]
+e8 27 06 6d                             ! stp d8, d9, [sp, #96]
+ea 2f 07 6d                             ! stp d10, d11, [sp, #112]
+ec 37 08 6d                             ! stp d12, d13, [sp, #128]
+ee 3f 09 6d                             ! stp d14, d15, [sp, #144]
+fc 03 00 91                             ! mov x28, sp
+ff 43 40 d1                             ! sub sp, sp, #16, lsl #12
+stack_to t7
+set t6 0
+address t0 finish_output
+e0 03 13 aa                             ! mov x0, x19
+call_c "atexit"
+stack_from t7
+9f 03 00 91                             ! mov sp, x28
+f3 53 40 a9                             ! ldp x19, x20, [sp]
+f5 5b 41 a9                             ! ldp x21, x22, [sp, #16]
+f7 63 42 a9                             ! ldp x23, x24, [sp, #32]
+f9 6b 43 a9                             ! ldp x25, x26, [sp, #48]
+fb 73 44 a9                             ! ldp x27, x28, [sp, #64]
+fd 7b 45 a9                             ! ldp x29, x30, [sp, #80]
+e8 27 46 6d                             ! ldp d8, d9, [sp, #96]
+ea 2f 47 6d                             ! ldp d10, d11, [sp, #112]
+ec 37 48 6d                             ! ldp d12, d13, [sp, #128]
+ee 3f 49 6d                             ! ldp d14, d15, [sp, #144]
+ff 83 02 91                             ! add sp, sp, #160
+c0 03 5f d6                             ! ret
+.init note_finish

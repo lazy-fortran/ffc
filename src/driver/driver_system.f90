@@ -1,21 +1,38 @@
-! What the command needs of Linux: its own folder, a folder for passing files that is gone at the end, and other programs, which it starts
+! What the command needs of Linux or macOS: its own folder, a folder for passing files that is gone at the end, and other programs, which it starts
 ! without a shell
 module driver_system
   use, intrinsic :: iso_c_binding, only: c_int, c_size_t, c_int64_t, c_ptr, c_funptr, c_char, c_null_char, c_null_ptr, c_loc, &
-                                         c_funloc, c_associated, c_f_pointer, c_intptr_t
+                                         c_funloc, c_associated, c_f_pointer, c_f_procpointer, c_intptr_t
   use driver_files, only: text
   implicit none
   private
   public :: own_folder, make_folder, remove_file, set_environment, start, become
 
   character(kind=c_char), allocatable, save :: passing_folder(:)
-  integer(c_int), parameter :: write_only = 1, to_create = 64, to_empty = 512, readable = 420
+  integer(c_int), parameter :: write_only = 1, readable = 420
+  integer(c_int) :: to_create = 64, to_empty = 512  ! those of Linux
 
   type :: c_word
     character(kind=c_char), allocatable :: c(:)
   end type c_word
 
+  integer(c_intptr_t), parameter :: behind_this_program = -1
+  type(c_funptr) :: no_procedure                    ! only its type counts
+
+  abstract interface
+    function path_of_process(process, place, bytes) bind(c) result(length)
+      import :: c_char, c_int
+      integer(c_int), value :: process, bytes
+      character(kind=c_char), intent(inout) :: place(*)
+      integer(c_int) :: length
+    end function path_of_process
+  end interface
+
   interface
+    function getpid() bind(c) result(process)
+      import :: c_int
+      integer(c_int) :: process
+    end function getpid
     function readlink(path, place, length) bind(c) result(r)
       import :: c_char, c_size_t
       character(kind=c_char), intent(in) :: path(*)
@@ -111,7 +128,6 @@ contains
   function environment() result(list)                ! environ of the C library. A variable with bind(c) would be another one
     type(c_ptr) :: list
     type(c_ptr), pointer :: found
-    integer(c_intptr_t), parameter :: behind_this_program = -1
     call c_f_pointer(dlsym(behind_this_program, for_c('environ')), found)
     list = found
   end function environment
@@ -130,7 +146,14 @@ contains
     character(len=:), allocatable :: folder
     character(kind=c_char) :: place(4096)
     integer :: i, length
+    procedure(path_of_process), pointer :: path_of
     length = int(readlink(for_c('/proc/self/exe'), place, size(place, kind=c_size_t)))
+    if (length < 0) then                             ! on macOS
+      to_create = 512
+      to_empty = 1024
+      call c_f_procpointer(transfer(dlsym(behind_this_program, for_c('proc_pidpath')), no_procedure), path_of)
+      if (associated(path_of)) length = path_of(getpid(), place, size(place, kind=c_int))
+    end if
     folder = ''
     do i = 1, length
       folder = folder//place(i)
