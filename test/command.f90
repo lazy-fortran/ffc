@@ -21,6 +21,7 @@ program command
   call check_run_time_checks()
   call check_processors()
   call check_sums()
+  call check_functions()
   call check_calls_from_c()
   call check_threads()
   call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &
@@ -164,6 +165,13 @@ contains
              '/order_of_sums.f90 && $F -w -O2 -fno-associative-math -o sums $S && test "$(./sums)" = " 15 15 15 15" && '// &
              'if grep -q "^flags.* avx2 " /proc/cpuinfo; then $F -w -O2 -o sums $S && test "$(./sums)" = " 25 25 25 25"; fi')
   end subroutine check_sums
+
+  subroutine check_functions()                       ! only -O3 takes the ones of libmvec, which are less exact
+    call run('functions: in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/functions_in_lanes.f90 && for o in "-O2" "-O3" "-O3 -march=native"; do $F -w $o -o functions $S && '// &
+             'test "$(./functions)" = "functions in lanes are right" || exit 1; done; '// &
+             'if test -e /usr/lib/libmvec.so.1; then nm -D functions | grep -q _ZGVdN4v_exp; fi')
+  end subroutine check_functions
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library
     character(len=:), allocatable :: start

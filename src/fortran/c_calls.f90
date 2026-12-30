@@ -18,7 +18,7 @@ module c_calls
   use ir, only: t_none, t_f32, t_f64, o_data, o_zeros, o_end_data, type_bytes, add_operation
   use data_image, only: constants
   use fortran_layout, only: has_no_label, is_elsewhere
-  use messages, only: makes_objects
+  use messages, only: makes_objects, is_linked, has_wide_functions
   use a2_lines, only: a2_text
   use a2_output, only: declare_name
   use fortran_layout, only: bytes_of, c_name, box_bytes, passing_of, result_form, is_value_type, is_wide, is_box, is_internal, &
@@ -30,7 +30,7 @@ module c_calls
   private
   public :: find_shape, find_twin, note_root, root, roots, write_object_calls, write_functions
   public :: open_c_calls, take_functions_of_c, note_shape, add_shape, name_shape, note_pointer, note_twin, note_export, exported, &
-               exports, is_called_by_c, write_c_calls, wanted_name, wanted, given_name, given
+               exports, find_wide_form, is_called_by_c, write_c_calls, wanted_name, wanted, given_name, given
 
   integer, parameter :: limit = 5000
   integer :: bridge_of(limit), bridge_name(limit), bridges       ! to the C address of a pointer: interface, name
@@ -75,6 +75,17 @@ module c_calls
     'sin   ', 'cos   ', 'pow   ', 'tan   ', 'asin  ', 'acos  ', 'atan  ', 'atan2 ', 'sinh  ', 'cosh  ', 'tanh  ', 'asinh ', &
     'acosh ', 'atanh ', 'log10 ', 'hypot ', 'tgamma', 'lgamma', 'erf   ', 'erfc  ']
   integer :: function_name(functions)
+  integer, parameter :: wide_functions = 10          ! the first ones have a form for 32 bytes of numbers in libmvec
+  character(len=32), parameter :: wide_label(wide_functions) = [ &
+    'fortrt_elementary.exp_r4.wide   ', 'fortrt_elementary.log_r4.wide   ', 'fortrt_elementary.sin_r4.wide   ', &
+    'fortrt_elementary.cos_r4.wide   ', 'fortrt_elementary.power_r4.wide ', 'fortrt_elementary.exp_r8.wide   ', &
+    'fortrt_elementary.log_r8.wide   ', 'fortrt_elementary.sin_r8.wide   ', 'fortrt_elementary.cos_r8.wide   ', &
+    'fortrt_elementary.power_r8.wide ']
+  character(len=14), parameter :: wide_in_c(wide_functions) = ['_ZGVdN8v_expf ', '_ZGVdN8v_logf ', '_ZGVdN8v_sinf ', &
+    '_ZGVdN8v_cosf ', '_ZGVdN8vv_powf', '_ZGVdN4v_exp  ', '_ZGVdN4v_log  ', '_ZGVdN4v_sin  ', '_ZGVdN4v_cos  ', '_ZGVdN4vv_pow ']
+  integer :: wide_name(wide_functions)
+  logical :: wide_is_used(wide_functions)
+  logical :: has_names = .false.
   integer :: power_name(2)                           ! x**n for reals of 4 and 8 bytes
 
 contains
@@ -90,6 +101,57 @@ contains
     call forget_stored_unit(power_name(1))
     call forget_stored_unit(power_name(2))
   end subroutine take_functions_of_c
+
+  ! name: of the function for so many lanes, or the same function and 0. No elementary function: 0
+  subroutine find_wide_form(called, name, lanes)
+    integer, intent(in) :: called
+    integer, intent(out) :: name, lanes
+    integer :: i
+    name = 0
+    lanes = 0
+    if (.not. is_linked) return
+    if (.not. has_names) then
+      has_names = .true.
+      do i = 1, functions
+        call enter_text(spelling, library_function(i)(1:len_trim(library_function(i))), function_name(i))
+        if (i > wide_functions) cycle
+        call enter_text(spelling, wide_label(i)(1:len_trim(wide_label(i))), wide_name(i))
+        wide_is_used(i) = .false.
+      end do
+    end if
+    do i = 1, functions
+      if (function_name(i) /= called) cycle
+      name = called
+      if (i > wide_functions .or. .not. has_wide_functions) return
+      name = wide_name(i)
+      lanes = 4
+      if (i <= 5) lanes = 8
+      wide_is_used(i) = .true.
+      return
+    end do
+  end subroutine find_wide_form
+
+  subroutine write_wide_functions(out)               ! ymm0, ymm1 and the result as in C. The stack gets its alignment
+    type(buffer), intent(inout) :: out
+    integer :: i, name
+    if (.not. has_names) return
+    do i = 1, wide_functions
+      if (.not. wide_is_used(i)) cycle
+      call write_name(out, ':', wide_name(i), '')
+      call line(out, 'push t7')
+      call line(out, 'stack_to t7')
+      call line(out, '48 83 e4 e0')                  ! and rsp, -32
+      call line(out, 'ff 15')
+      call write_name(out, ':', wide_name(i), '.place')
+      call line(out, '00 00 00 00')
+      call line(out, 'stack_from t7')
+      call line(out, 'pop t7')
+      call line(out, 'return')
+      call enter_text(spelling, wide_in_c(i)(1:len_trim(wide_in_c(i))), name)
+      call write_name(rows, '01 >', wide_name(i), '.place')
+      call write_row_name(name, '')
+    end do
+  end subroutine write_wide_functions
 
   subroutine write_functions_of_c(out)               ! their arguments are values on the stack, the first one at the top
     type(buffer), intent(inout) :: out
@@ -1332,6 +1394,7 @@ contains
   subroutine write_all_calls(out)
     type(buffer), intent(inout) :: out
     integer :: i, k
+    call write_wide_functions(out)
     do i = 1, calls
       k = int(symbol(outside(i))%place)
       if (.not. is_inside(i) .and. is_reachable(k)) call write_bridge(out, outside(i), k, .false.)
