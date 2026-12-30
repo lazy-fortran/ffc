@@ -16,6 +16,8 @@ program ffc
   use driver_sources, only: source_options, read_source, preprocess, is_fortran_name, directives_of
   use mistake_list, only: list_mistakes
   implicit none
+  ! For programs that call the library of GCC by its names, as -fopenmp of gcc gives it on Linux
+  character(len=*), parameter :: gomp_of_macos = '/opt/homebrew/lib/gcc/current/libgomp.a'
   character(len=*), parameter :: end_of_line = new_line('a')
   type(text), allocatable :: arguments(:), inputs(:), folders(:), library_folders(:), for_linker(:)
   type(text), allocatable :: used_folders(:)        ! where the modules of this file were found
@@ -1084,6 +1086,7 @@ contains
     if (file_exists(modules//'/library.a')) call append(command, modules//'/library.a')
     call append(command, home//'/libffc.a')
     call append(command, '-lm')
+    if (machine == 'aarch64-macos' .and. options%has_openmp .and. file_exists(gomp_of_macos)) call append(command, gomp_of_macos)
     call start(command, status)
     do i = 1, size(command)
       if (index(command(i)%s, options%work) == 1) call remove_file(command(i)%s)

@@ -54,12 +54,13 @@ contains
   ! archive in any order, and also if the linker gets no other object file that uses them
   subroutine check_separate_files()
     character(len=:), allocatable :: command
-    command = ' && mkdir -p separate && cd separate && for s in types show calls main bodies use_bodies; do '// &
+    command = ' && mkdir -p separate && cd separate && for s in types show calls main bodies use_bodies boxes use_boxes; do '// &
               '$F -w -c -o $s.o '//trim(sources)//'/separate/$s.f90 || exit 1; done && '// &
               '$F -o one main.o calls.o show.o types.o && rm -f libshared.a && ar rc libshared.a types.o calls.o && '// &
               '$F -o two main.o show.o libshared.a && '// &
               '$F -o three use_bodies.o bodies.o && ./three > three.output && '// &
-              './one > one.output && ./two > two.output && cmp one.output two.output && cat one.output three.output > '
+              '$F -o four use_boxes.o boxes.o && ./four > four.output && '// &
+              './one > one.output && ./two > two.output && cmp one.output two.output && cat one.output three.output four.output > '
     call run('separate files: gfortran', 'F=gfortran; cd '//trim(work)//command//'expected 2> messages')
     call run('separate files: ffc', 'F='//trim(ffc)//'; cd '//trim(work)//command//'output')
     call run('separate files: calls of short procedures are left', 'cd '//trim(work)//'/separate && nm use_bodies.o > names && '// &

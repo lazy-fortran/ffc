@@ -39,6 +39,7 @@ contains
     mistake = ''
     call open_all(len(text))
     if (is_arm64) call note_heads(text)
+    if (is_macos) call put(data, repeat(achar(0), 16))          ! ld joins no name with others that is the first one of a section
     at = 1
     do
       call skip(text, at)
@@ -269,6 +270,7 @@ contains
       if (.not. has_values) then
         empty_bytes = aligned(empty_bytes, data_alignment)
         call define(data_name, s_bss, empty_bytes)
+        name(data_name)%bytes = zeros
         empty_bytes = empty_bytes + zeros
       end if
       is_in_data = .false.

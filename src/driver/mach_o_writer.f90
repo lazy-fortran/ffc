@@ -40,6 +40,12 @@ contains
       call put(code, repeat(achar(0), 4))
       name(i)%alignment = is_missing
     end do
+    do i = 1, count                                  ! ld joins equal names of several files only if they have bytes in the file
+      if (name(i)%binding /= b_weak .or. name(i)%section /= s_bss) cycle
+      call put(data, repeat(achar(0), int(modulo(-int(data%length, int64), largest_alignment))))
+      call define(i, s_data, int(data%length, int64))
+      call put(data, repeat(achar(0), int(name(i)%bytes)))
+    end do
 
     bytes = [int(code%length, int64), int(data%length, int64), 8_int64*size(start), int(len(source), int64), empty_bytes]
     alignment = [4, exponent_of(largest_alignment), 3, 0, exponent_of(largest_alignment)]
