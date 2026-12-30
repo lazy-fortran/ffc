@@ -111,7 +111,7 @@ module fortran_values
             p_address, p_value, p_text, p_box, index_place, &
             nest_record, open_nest, open_extents, open_loops, close_nest, open_implied_loop, close_implied_loop, is_designator, &
             constant_length, local_length, is_constant
-  public :: add_request, type_request, request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_free_parts, &
+  public :: add_request, type_request, request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_entry, r_free_parts, &
                r_start, r_assign, &
                request_type, &
                count_bindings, &
@@ -221,7 +221,7 @@ module fortran_values
   integer :: pack_of(pack_limit)                     ! node of an array that can be absent, 0: another one
 
   ! Procedures and data for a type, written at the end
-  integer, parameter :: r_table = 1, r_copy = 2, r_free = 3, r_template = 4, r_adapter = 5
+  integer, parameter :: r_table = 1, r_copy = 2, r_free = 3, r_template = 4, r_adapter = 5, r_entry = 12
   integer, parameter :: r_free_parts = 6             ! as r_free, without the final procedure of the type itself
   integer, parameter :: r_start = 7                  ! the first values that are no data
   integer, parameter :: r_assign = 8                 ! an assignment with those that the types of components have
@@ -4721,6 +4721,7 @@ contains
           call add(o_local, t_none, 0, place)
           call add_plain(o_store, t_u64)
           call store_value(address, node(value)%type, 0_int64, value, .true.)
+          number = 0
           do i = 1, count
             if (is_component_of(component(i), types(node(value)%type)%symbol)) number = i
           end do
@@ -5073,7 +5074,7 @@ contains
     end if
     if (symbol(p)%kind == s_intrinsic) call reject(node(n)%token, 'not supported here')
     is_direct = closure < 0 .and. .not. takes_addresses(p) .and. symbol(p)%arguments >= 0
-    if (table_number > 0) is_direct = .true.          ! the procedures of a type are never external
+    if (table_number > 0) is_direct = .true.          ! its table has entries that take values
     form = result_form(p)
     if (n > 0 .and. symbol(p)%arguments < 0) then    ! called as a subroutine, whatever type its name could have
       if (node(n)%type == 0) form = f_none

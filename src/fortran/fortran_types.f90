@@ -13,10 +13,10 @@ module fortran_types
                        change_local, set_local, open_block, close_block, open_counted_loop, close_counted_loop
   use data_image, only: constants, open_image, write_image
   use fortran_layout, only: bytes_of, ir_type, has_allocatable, needs_free, final_of, has_start, needs_start_code, &
-               put_components_image, passing_of, &
+               put_components_image, passing_of, takes_addresses, name_of_text, &
                             result_form, parameter_count, is_internal, wanted, wanted_name, wanted_count, d_address, &
                                 d_length, d_rank, box_bytes, dimension_place, f_value
-  use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_free_parts, r_start, &
+  use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_entry, r_free_parts, r_start, &
                copy_local, r_assign, r_assign_new, r_free_array, r_free_own, free_array, call_final_of, store_kind_of_box, &
                    n_count, &
                    n_element, n_narrow, &
@@ -26,6 +26,7 @@ module fortran_types
                             copy_class, begin_unit, n_allocate, n_start, n_finish, write_box_count
   use fortran_objects, only: write_start_code
   use assigned_parts, only: write_assign
+  use assembly_calls, only: note_call
   implicit none
   private
   public :: write_requests
@@ -129,8 +130,9 @@ contains
             if (symbol(s)%is_deferred) return
             s = interface_of(s)
             if (s == 0) return
-            if (symbol(s)%is_external) call reject(symbol(s)%token, 'external procedure of a type not supported here')
             name = int(symbol(s)%place)
+            call note_call(s, 0)
+            if (takes_addresses(s)) call request_entry(s, name)
             return
           end if
         end if
@@ -470,7 +472,7 @@ contains
 
   ! ------ Adapters: all arguments are addresses, the last parameter is the local memory of the procedure around
 
-  subroutine write_adapter(s, name)
+  subroutine write_adapter(s, name)                  ! between a caller and s, where only one of them has values for addresses
     integer, intent(in) :: s, name
     integer :: count, type, form
     call open_procedure(name)
@@ -478,7 +480,8 @@ contains
     count = 0
     if (form > f_value) count = 1
     if (is_internal(s)) call pass(count_parameters(s) + count)
-    call pass_arguments(scope(symbol(s)%inner)%first, 1, symbol(s)%arguments, count)
+    if (symbol(s)%arguments > 0) &
+      call pass_arguments(scope(symbol(s)%inner)%first, 1, symbol(s)%arguments, count, takes_addresses(s))
     if (form > f_value) call pass(0)
     count = count + count_parameters(s)
     if (is_internal(s)) count = count + 1
@@ -488,6 +491,21 @@ contains
     call add_plain(o_return, type)
     call close_procedure()
   end subroutine write_adapter
+
+  subroutine request_entry(s, name)                  ! those who call it through the table pass values
+    integer, intent(in) :: s
+    integer, intent(inout) :: name
+    integer :: e, i
+    e = scope(symbol(s)%inner)%first
+    do i = 1, symbol(s)%arguments
+      if (passing_of(entry(e)%symbol, .true.) /= passing_of(entry(e)%symbol, .false.)) then
+        call name_of_text('.entry.', symbol(s)%name, s, name)
+        call add_request(r_entry, s, name)
+        return
+      end if
+      e = entry(e)%next
+    end do
+  end subroutine request_entry
 
   function count_parameters(s) result(count)
     integer, intent(in) :: s
@@ -506,15 +524,23 @@ contains
     call add_plain(o_load, t_u64)
   end subroutine pass
 
-  recursive subroutine pass_arguments(e, number, last, place)    ! the last one first. place: of the first parameter
-    integer, intent(in) :: e, number, last, place
+  recursive subroutine pass_arguments(e, number, last, place, gives_addresses)      ! the last one first
+    integer, intent(in) :: e, number, last, place    ! place: of the first parameter
+    logical, intent(in) :: gives_addresses
     integer :: d, i
+    logical :: is_changed
     d = entry(e)%symbol
-    if (number < last) call pass_arguments(entry(e)%next, number + 1, last, place + parameter_count(d))
+    if (number < last) &
+      call pass_arguments(entry(e)%next, number + 1, last, place + parameter_count(d), gives_addresses)
+    is_changed = passing_of(d, .true.) == f_value .and. passing_of(d, .false.) /= f_value
+    if (is_changed .and. gives_addresses) then
+      call add(o_parameter, t_none, 0, int(place, int64))
+      return
+    end if
     do i = parameter_count(d) - 1, 0, -1
       call pass(place + i)
     end do
-    if (passing_of(d, .true.) == f_value .and. passing_of(d, .false.) /= f_value) call add_plain(o_load, ir_type(symbol(d)%type))
+    if (is_changed .and. .not. gives_addresses) call add_plain(o_load, ir_type(symbol(d)%type))
   end subroutine pass_arguments
 
 end module fortran_types

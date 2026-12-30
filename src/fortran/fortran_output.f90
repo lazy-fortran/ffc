@@ -68,6 +68,7 @@ module fortran_output
                           lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, &
                           parameter_count, passing_of, result_form, is_internal, has_start, write_start, put_variable, &
                           storage, group, groups, box_bytes, dimension_place, cobound_place, is_text, closure_bytes, d_address, &
+                          d_version, &
                           has_allocatable, d_length, d_lower, d_extent, d_stride, object, h_data, h_local, h_value, h_parameter, &
                           h_indirect, f_none, f_value, f_address, f_text, f_raw, f_raw_text
   use fortran_values, only: statement_record, open_statement, close_statement, close_inside, begin_unit, this_unit, &
@@ -92,7 +93,7 @@ module fortran_output
                           write_text_address, write_length, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, &
                           n_make_result, n_announce_text, n_announce_number
   use fortran_types, only: write_requests
-  use fortran_values, only: request, requests, r_adapter
+  use fortran_values, only: request, requests, r_adapter, r_entry
   use fortran_objects, only: store_declared_bounds, store_length, store_text_bytes, write_bytes_of_box, renew_components
   use a2_lines, only: is_library
   use used_procedures, only: leave_out_unused
@@ -257,6 +258,7 @@ contains
         if (is_shared_adapter(request(i)%subject)) call declare_name('.weak ', spelling, request(i)%name)
         cycle
       end if
+      if (request(i)%kind == r_entry) cycle
       if (is_same_everywhere(request(i)%subject)) call declare_name('.weak ', spelling, request(i)%name)
     end do
     call write_object_calls(a2_text, start, first_values)
@@ -2096,8 +2098,7 @@ contains
       end do
       return
     end if
-    if (is_class) call reject(node(a)%token, 'not supported here')
-    call remap_pointer(to, b, bound, node(pointer)%rank, stride)
+    call remap_pointer(to, b, bound, node(pointer)%rank, is_class, stride)
     if (checks_bounds) call check_remapped(to, b, node(pointer)%rank)
   end subroutine write_pointer_assignment
 
@@ -2128,15 +2129,17 @@ contains
     call close_block()
   end subroutine check_remapped
 
-  recursive subroutine remap_pointer(to, b, first, rank, stride)           ! p(1:2, 1:3) => b
+  recursive subroutine remap_pointer(to, b, first, rank, is_class, stride) ! p(1:2, 1:3) => b
     integer(int64), intent(in) :: to
     integer, intent(in) :: b, first, rank
+    logical, intent(in) :: is_class
     integer(int64), intent(out) :: stride
     integer(int64) :: box
     integer :: k, bound
     call open_address(box)
-    call write_box(b, .false.)
+    call write_box(b, is_class)
     call add_plain(o_store, t_u64)
+    if (is_class) call copy_type(to, box, rank, node(b)%rank)
     call open_address(stride)
     call load_local(box, t_u64)
     call load_box_field(dimension_place(1, d_stride), t_i64)
@@ -2180,6 +2183,20 @@ contains
       bound = node(bound)%next
     end do
   end subroutine remap_pointer
+
+  subroutine copy_type(to, box, rank, given)         ! the table and the type for C, with the rank of the pointer
+    integer(int64), intent(in) :: to, box
+    integer, intent(in) :: rank, given
+    call open_box_field(to, dimension_place(rank + 1, 0))
+    call load_local(box, t_u64)
+    call load_box_field(dimension_place(given + 1, 0), t_u64)
+    call add_plain(o_store, t_u64)
+    call open_box_field(to, d_version)
+    call load_local(box, t_u64)
+    call load_box_field(d_version, t_i64)
+    call add_number(o_add, t_i64, ishft(int(rank - given, int64), 32))
+    call add_plain(o_store, t_i64)
+  end subroutine copy_type
 
   subroutine nullify_pointer(n)
     integer, intent(in) :: n
