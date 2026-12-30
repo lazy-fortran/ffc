@@ -15,7 +15,7 @@ module c_calls
   use references, only: interface_of
   use stored_library, only: forget_stored_unit
   use used_procedures, only: is_reachable, is_needed_by_start
-  use ir, only: t_none, o_data, o_zeros, o_end_data, type_bytes, add_operation
+  use ir, only: t_none, t_f32, t_f64, o_data, o_zeros, o_end_data, type_bytes, add_operation
   use data_image, only: constants
   use fortran_layout, only: has_no_label, is_elsewhere
   use messages, only: makes_objects
@@ -754,7 +754,7 @@ contains
     integer(int64), intent(in) :: place
     integer(int64), intent(out) :: behind
     integer(int64) :: at
-    integer :: i
+    integer :: i, type
     at = place
     behind = place
     if (first == 0) then                             ! it is only an argument itself: six addresses will do
@@ -771,6 +771,18 @@ contains
       call with_number(out, 'load64 t0 t7', at)
       if (shape_text%c(i) == 'p') then
         call give_closure(out)
+      else if (shape_text%c(i) == 'v') then
+        call find_shape_type(i, type)
+        if (type == t_f32 .or. type == t_f64) call give_word(out, c_real)
+        if (type /= t_f32 .and. type /= t_f64) call give_word(out, c_integer)
+      else if (shape_text%c(i) == 'c' .or. shape_text%c(i) == 'z') then              ! the address of a complex value
+        call line(out, 'load64 t0 t0 0')
+        call give_word(out, c_real)
+        if (shape_text%c(i) == 'z') then
+          call with_number(out, 'load64 t0 t7', at)
+          call line(out, 'load64 t0 t0 8')
+          call give_word(out, c_real)
+        end if
       else
         call give_word(out, c_integer)
       end if
@@ -785,11 +797,24 @@ contains
         call with_number(out, 'load32 t0 t7', at)
         call give_word(out, c_integer)
         at = at + 8
+      else if (shape_text%c(i) == 'v') then
+        call find_shape_type(i, type)
       end if
       at = at + 8
       i = i + 1
     end do
   end subroutine give_shape
+
+  subroutine find_shape_type(i, type)                ! i: at the letter v, then at the last digit behind it
+    integer, intent(inout) :: i
+    integer, intent(out) :: type
+    type = 0
+    do
+      if (ichar(shape_text%c(i + 1)) < 48 .or. ichar(shape_text%c(i + 1)) > 57) exit
+      i = i + 1
+      type = 10*type + ichar(shape_text%c(i)) - 48
+    end do
+  end subroutine find_shape_type
 
   subroutine give_arguments(out, p, name, is_c, place)           ! place: behind them
     type(buffer), intent(inout) :: out

@@ -24,7 +24,7 @@ contains
   subroutine find_external_procedures()
     integer :: s, p
     do s = 1, symbols_used
-      if (symbol(s)%kind /= s_variable .or. .not. symbol(s)%is_procedure .or. symbol(s)%is_pointer) cycle
+      if (symbol(s)%kind /= s_variable .or. .not. symbol(s)%is_procedure .or. symbol(s)%is_pointer .or. symbol(s)%address > 0) cycle
       if (symbol(s)%argument > 0 .or. symbol(s)%token == 0) cycle
       p = interface_of(s)
       if (p > 0 .and. p /= s) then

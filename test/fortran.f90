@@ -69,7 +69,7 @@ program test_fortran
     else
       std = "f2018"
       if (len(src) >= 18) then
-        if (src(1:18) == "!$fo language(gnu)") std = "gnu"
+        if (src(1:18) == "!$fo language(gnu)") std = "gnu -fcray-pointer"
       end if
       if (index(src(1:min(len(src), 40)), "structures(dec)") > 0) std = "gnu -fdec-structure"
       checks = ""
