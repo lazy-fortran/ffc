@@ -111,9 +111,9 @@ jump_less t0 t1 no_memory
 add t0 t2
 set t1 1
 subtract t0 t1
-copy t1 t2
-49 f7 d9                                ! neg t1
-4d 21 c8                                ! and t0, t1
+set t1 0
+subtract t1 t2
+and t0 t1
 return
 
 :free_memory                            ! address, bytes
@@ -139,23 +139,4 @@ return
 return
 :start_thread                           ! 1: there are none
 set t0 1
-return
-
-! 2 in rax: loops can use AVX2, see find_vector_state. It is asked once. All other registers stay as they are
-:vector_state
-push t0
-address t0 ffc_memory
-add t0 t6
-41 8b 80 f8 01 00 00                    ! mov eax, [t0 + 1f8]
-pop t0
-85 c0                                   ! test eax, eax
-0f 84 >ask_vector_state                 ! je
-return
-:ask_vector_state
-call find_vector_state
-push t0
-address t0 ffc_memory
-add t0 t6
-41 89 80 f8 01 00 00                    ! mov [t0 + 1f8], eax
-pop t0
 return
