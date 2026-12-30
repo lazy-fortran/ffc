@@ -193,6 +193,10 @@ contains
              'gfortran -w -fallow-invalid-boz -o loose $S && ./loose > loose.expected && '//trim(ffc)// &
              ' -w -fallow-invalid-boz -o loose $S && ./loose > loose.output && diff loose.expected loose.output && ! '// &
              trim(ffc)//' -w -c $S 2> /dev/null')
+    call run('arguments of other types', 'cd '//trim(work)//' && S='//trim(sources)//'/old_arguments.f90 && '// &
+             'for o in "-std=legacy" "-fallow-argument-mismatch"; do gfortran -w $o -o arguments $S && '// &
+             './arguments > arguments.expected && '//trim(ffc)//' -w $o -o arguments $S && ./arguments > arguments.output && '// &
+             'diff arguments.expected arguments.output || exit 1; done && ! '//trim(ffc)//' -w -c $S 2> /dev/null')
   end subroutine check_older_standards
 
   subroutine check_fused()                           ! x*y + z with operands from memory

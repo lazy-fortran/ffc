@@ -295,6 +295,9 @@ contains
       case ('-std=gnu', '-std=legacy')
         options%language = 'gnu'
         if (a == '-std=legacy') options%has_old_formats = .true.
+        if (a == '-std=legacy') call add_kinds('arguments(any)')
+      case ('-fallow-argument-mismatch')
+        call add_kinds('arguments(any)')
       case ('-fallow-invalid-boz')
         call add_kinds('boz(any)')
       case ('-fall-intrinsics')
