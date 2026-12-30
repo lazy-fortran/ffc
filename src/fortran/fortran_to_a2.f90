@@ -15,8 +15,8 @@ program fortran_to_a2
   use defined_transfer, only: open_defined_transfer
   use assigned_parts, only: open_assigned_parts
   use completed_meaning, only: choose_missing_arguments, find_external_procedures
-  use messages, only: is_linked, makes_objects, makes_functions, runs_on_avx2, runs_on_fma
-  use processor, only: has_avx2, has_fma
+  use messages, only: is_linked, makes_objects, makes_functions, runs_on_avx2, runs_on_fma, keeps_sums
+  use processor, only: has_avx2, has_fma, has_free_sums
   use assembly_calls, only: write_assembly_calls
   use c_calls, only: write_c_calls, write_functions
   use fortran_output, only: write_program, has_main
@@ -39,6 +39,7 @@ program fortran_to_a2
   makes_object = makes_objects
   has_avx2 = runs_on_avx2
   has_fma = runs_on_fma
+  has_free_sums = .not. keeps_sums
   call open_a2()
   call write_program(1)
   if (makes_functions) then

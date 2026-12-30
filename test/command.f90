@@ -20,6 +20,7 @@ program command
   call check_fixed_form()
   call check_run_time_checks()
   call check_processors()
+  call check_sums()
   call check_calls_from_c()
   call check_threads()
   call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &
@@ -157,6 +158,12 @@ contains
     call run('processors: an unknown name is taken', '! '//trim(ffc)//' -march=unknown -c -o '//trim(work)//'/none.o '// &
              trim(sources)//'/processors.f90 2> '//trim(work)//'/unknown.txt && grep -q unknown '//trim(work)//'/unknown.txt')
   end subroutine check_processors
+
+  subroutine check_sums()                            ! from the first element to the last only if the option asks for it
+    call run('sums: the order of the elements', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/order_of_sums.f90 && $F -w -O2 -fno-associative-math -o sums $S && test "$(./sums)" = " 15 15 15 15" && '// &
+             'if grep -q "^flags.* avx2 " /proc/cpuinfo; then $F -w -O2 -o sums $S && test "$(./sums)" = " 25 25 25 25"; fi')
+  end subroutine check_sums
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library
     character(len=:), allocatable :: start
