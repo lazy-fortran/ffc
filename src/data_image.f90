@@ -2,10 +2,11 @@
 module data_image
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_byte_to
-  use ir, only: code_list, open_code, add_operation, t_none, t_u8, t_u64, o_data, o_end_data, o_zeros, o_constant
+  use ir, only: code_list, open_code, add_operation, t_none, t_u8, t_u64, o_data, o_end_data, o_zeros, o_constant, &
+                o_fixed
   implicit none
   private
-  public :: constants, open_data, open_image, put_byte_in_image, byte_in_image, put_address_in_image, write_image
+  public :: constants, open_data, open_image, keep_image, put_byte_in_image, byte_in_image, put_address_in_image, write_image
 
   type(code_list) :: constants                       ! data of the present unit, apart from its procedures
   type(buffer) :: image
@@ -16,6 +17,7 @@ module data_image
   end type image_address
   type(image_address), allocatable :: address(:)     ! in the order of their places
   integer :: addresses
+  logical :: is_kept                                 ! no program changes the bytes of the image
 
 contains
 
@@ -29,7 +31,12 @@ contains
   subroutine open_image()
     image%length = 0
     addresses = 0
+    is_kept = .false.
   end subroutine open_image
+
+  subroutine keep_image()                            ! the optimiser may read it
+    is_kept = .true.
+  end subroutine keep_image
 
   subroutine put_byte_in_image(place, byte)          ! place from 0
     integer, intent(in) :: place, byte
@@ -80,6 +87,7 @@ contains
     integer :: at, next, i, zeros
     integer(int64) :: word
     call add_operation(constants, o_data, t_none, name, int(alignment, int64))
+    if (is_kept .and. image%length > 0) call add_operation(constants, o_fixed, t_none, 0, 0_int64)
     at = 0
     next = 1
     do while (at < image%length)
