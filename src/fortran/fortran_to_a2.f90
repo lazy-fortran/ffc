@@ -8,6 +8,7 @@ program fortran_to_a2
   use ir_writer, only: code
   use data_image, only: constants, open_data
   use a2_lines, only: a2_text, makes_object
+  use fixed_data, only: note_fixed_data
   use a2_output, only: open_a2, place_empty_data, write_a2, close_a2
   use stored_library, only: add_stored_data, open_stored_library, read_stored_library, add_stored_procedures
   use fortran_values, only: open_values
@@ -44,6 +45,7 @@ program fortran_to_a2
     a2_text%length = 0
     call write_functions(a2_text)
   else if (makes_objects) then
+    call note_fixed_data(constants, spelling%count)
     call write_a2(code, spelling)
     call write_a2(constants, spelling)
   else
@@ -59,6 +61,7 @@ contains
   subroutine write_program_text()
     call place_empty_data(constants, spelling)         ! not those of the library, whose text is already written
     call add_stored_data(constants)
+    call note_fixed_data(constants, spelling%count)
     call write_a2(code, spelling)
     call add_stored_procedures(a2_text)
     if (is_linked) then

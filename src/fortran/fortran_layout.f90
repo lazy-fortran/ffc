@@ -21,8 +21,9 @@ module fortran_layout
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
                   e_name, e_named, e_structure, e_element, e_substring, e_member, e_intrinsic, e_empty
   use array_sizes, only: part
-  use intrinsics, only: i_achar, i_char
-  use expressions, only: op_subtract, op_power, op_join
+  use intrinsics, only: i_achar, i_char, i_real, i_reshape
+  use expressions, only: op_add, op_subtract, op_multiply, op_divide, op_power, op_join
+  use real_arithmetic, only: calculate_real
   use rule_numbers, only: r_language_binding_spec, r_data_stmt_object
   use fortran_tokens, only: k_text, k_hollerith, k_boz
   use symbols, only: global_scope, is_unsigned, symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, &
@@ -37,8 +38,8 @@ module fortran_layout
   use real_numbers, only: read_decimal, real_of_integer, real_to_single
   use wide_numbers, only: wide_number, unpack_short, pack_wide, read_wide, number_of_integer, integer_of_number
   use ir, only: type_is_signed, type_is_real, t_u64, t_i8, t_i16, t_i32, t_i64, t_f32, t_f64, t_x10, t_x16, t_i128, &
-               o_address, o_procedure_address
-  use data_image, only: open_image, put_byte_in_image, put_address_in_image, write_image
+               o_address, o_procedure_address, o_add, o_subtract, o_multiply, o_divide
+  use data_image, only: open_image, put_byte_in_image, put_address_in_image, write_image, keep_image
   implicit none
   private
   public :: unsigned_of, signed_of
@@ -1366,6 +1367,10 @@ contains
       end do
       answer = .true.
     case default
+      if (converted_behind(n) > 0) then
+        if (same_kind(node(n)%type, type)) call find_simple_numbers(converted_behind(n), answer)
+        return
+      end if
       if (node(n)%rank > 0) return
       select case (base)
       case (b_integer, b_logical)
@@ -1384,6 +1389,64 @@ contains
       end select
     end select
   end subroutine find_simple_start
+
+  ! real(TABLE, kind) of a constant array: the constructor of its values, 0: something else
+  function converted_behind(n) result(value)
+    integer, intent(in) :: n
+    integer :: value
+    value = 0
+    if (node(n)%kind /= e_intrinsic .or. node(n)%rank == 0) return
+    if (node(n)%symbol /= i_real) return
+    value = constant_behind(part(n, 2))
+  end function converted_behind
+
+  recursive function elements_of(n) result(count)    ! of a constructor of single values and constants
+    integer, intent(in) :: n
+    integer(int64) :: count
+    integer :: a
+    count = 0
+    a = first_element(n)
+    do while (a > 0)
+      if (constant_behind(a) > 0) then
+        count = count + elements_of(constant_behind(a))
+      else
+        count = count + 1
+      end if
+      a = node(a)%next
+    end do
+  end function elements_of
+
+  function source_behind(n, elements) result(value)  ! the constructor in reshape(SOURCE, shape) with as many elements, or 0
+    integer, intent(in) :: n
+    integer(int64), intent(in) :: elements
+    integer :: value
+    value = 0
+    if (node(n)%kind /= e_intrinsic) return
+    if (node(n)%symbol /= i_reshape .or. part(n, 4) > 0) return
+    if (node(part(n, 2))%kind == e_named .or. node(part(n, 3))%kind == e_named) return
+    value = part(n, 2)
+    if (node(value)%kind /= e_constructor) value = constant_behind(value)
+    if (value == 0) return
+    if (elements_of(value) /= elements) value = 0
+  end function source_behind
+
+  recursive subroutine find_simple_numbers(n, answer)          ! are all elements of the constructor whole or real numbers?
+    integer, intent(in) :: n
+    logical, intent(out) :: answer
+    integer :: a
+    a = first_element(n)
+    answer = a == node(n)%child
+    do while (a > 0 .and. answer)
+      if (constant_behind(a) > 0) then
+        call find_simple_numbers(constant_behind(a), answer)
+      else
+        answer = node(a)%rank == 0 .and. node(a)%kind /= e_implied_do .and. &
+                 (types(node(a)%type)%base == b_integer .or. types(node(a)%type)%base == b_real)
+        if (answer) call find_plain_real(a, answer)
+      end if
+      a = node(a)%next
+    end do
+  end subroutine find_simple_numbers
 
   function is_character_of_code(n) result(answer)    ! achar(10)
     integer, intent(in) :: n
@@ -1492,10 +1555,14 @@ contains
     logical, intent(out) :: answer
     integer(int64) :: value, base
     integer :: b
+    logical :: is_other
     answer = .false.
     select case (node(n)%kind)
     case (e_unary, e_parentheses)
       call find_plain_real(node(n)%child, answer)
+    case (e_name)
+      b = number_behind(n)
+      if (b > 0) call find_plain_real(b, answer)
     case (e_literal)
       answer = types(node(n)%type)%base == b_real
     case (e_binary)                                  ! 2.0**(-54): a power of a power of 2
@@ -1505,10 +1572,51 @@ contains
         if (answer) call find_value(b, value, answer)
         if (answer) call find_real(node(n)%child, 8, base)
         if (answer) answer = is_power_of_2(base, value)
+      else if (is_calculation(n)) then
+        call find_plain_real(node(n)%child, answer)
+        call find_plain_real(b, is_other)
+        answer = answer .and. is_other
+        if (answer) call find_calculated(n, value, answer)
       end if
     end select
     if (.not. answer .and. types(node(n)%type)%base == b_integer) call find_value(n, value, answer)
   end subroutine find_plain_real
+
+  function number_behind(n) result(value)            ! the value of the constant that n names, 0: something else
+    integer, intent(in) :: n
+    integer :: value
+    value = 0
+    if (node(n)%rank /= 0 .or. symbol(node(n)%symbol)%kind /= s_constant .or. symbol(node(n)%symbol)%rank /= 0) return
+    if (types(node(n)%type)%base /= b_real .or. types(node(n)%type)%kind > 8) return
+    value = symbol(node(n)%symbol)%start
+    if (value == 0) return
+    if (types(node(value)%type)%base /= b_real .and. types(node(value)%type)%base /= b_integer) value = 0
+  end function number_behind
+
+  function is_calculation(n) result(answer)          ! sum, difference, product or quotient with 32 or 64 bits
+    integer, intent(in) :: n
+    logical :: answer
+    answer = types(node(n)%type)%base == b_real .and. types(node(n)%type)%kind <= 8 .and. node(n)%rank == 0 .and. &
+             (node(n)%symbol == op_add .or. node(n)%symbol == op_subtract .or. node(n)%symbol == op_multiply .or. &
+              node(n)%symbol == op_divide)
+  end function is_calculation
+
+  recursive subroutine find_calculated(n, bits, is_known)      ! two plain numbers, as the kind of the result
+    integer, intent(in) :: n
+    integer(int64), intent(out) :: bits
+    logical, intent(out) :: is_known
+    integer(int64) :: x, y
+    integer :: code, type
+    code = o_add
+    if (node(n)%symbol == op_subtract) code = o_subtract
+    if (node(n)%symbol == op_multiply) code = o_multiply
+    if (node(n)%symbol == op_divide) code = o_divide
+    type = t_f64
+    if (types(node(n)%type)%kind == 4) type = t_f32
+    call find_real(node(n)%child, types(node(n)%type)%kind, x)
+    call find_real(node(node(n)%child)%next, types(node(n)%type)%kind, y)
+    call calculate_real(code, type, x, y, bits, is_known)
+  end subroutine find_calculated
 
   ! Of the bits of a real number, and also with this exponent
   function is_power_of_2(bits, exponent) result(answer)
@@ -1537,6 +1645,18 @@ contains
     else if (types(node(n)%type)%base == b_integer) then
       call find_value(n, value, is_known)
       call real_of_integer(value, .false., double)
+    else if (node(n)%kind == e_name) then
+      call find_real(number_behind(n), types(node(n)%type)%kind, double)
+      if (types(node(n)%type)%kind == 4) then
+        value = double
+        call widen(value, double)
+      end if
+    else if (node(n)%kind == e_binary .and. is_calculation(n)) then
+      call find_calculated(n, double, is_known)
+      if (types(node(n)%type)%kind == 4) then
+        value = double
+        call widen(value, double)
+      end if
     else if (node(n)%kind == e_binary) then
       call find_real(node(n)%child, 8, double)
       call find_value(node(node(n)%child)%next, value, is_known)
@@ -1582,6 +1702,7 @@ contains
     call open_image()
     is_complete = .true.
     call put_variable(0, s, symbol(s)%start, is_complete)
+    if (is_complete .and. symbol(s)%kind == s_constant) call keep_image()
     call write_image(int(symbol(s)%place), variable_bytes(s), 8)
   end subroutine write_start
 
@@ -1616,9 +1737,11 @@ contains
       return
     end if
     if (value > 0) then
+      if (source_behind(value, int(symbol(s)%elements, int64)) > 0) value = source_behind(value, int(symbol(s)%elements, int64))
       call find_simple_start(value, symbol(s)%type, is_simple)
       if (.not. is_simple) is_complete = .false.
       if (.not. is_simple) return
+      if (converted_behind(value) > 0) value = converted_behind(value)
       if (node(value)%kind == e_constructor) then
         i = place
         call put_elements(i, symbol(s)%type, value, is_complete)
@@ -1935,7 +2058,7 @@ contains
     else if (types(node(n)%type)%base == b_integer) then
       call find_value(n, value, is_known)
       call number_of_integer(ishft(value, -63)*(-1), value, x)
-    else if (node(n)%kind == e_binary) then
+    else if (node(n)%kind == e_binary .and. node(n)%symbol == op_power) then
       call find_wide(node(n)%child, x)
       call find_value(node(node(n)%child)%next, value, is_known)
       x%exponent = x%exponent*int(value)
