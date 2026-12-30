@@ -39,6 +39,15 @@ program transfers_of_many_bytes
   end do
   close (u)
 
+  ! A short record gives the first elements their values
+  open (newunit=u, status='scratch', form='unformatted')
+  write (u) 1_int64, 2_int64
+  rewind (u)
+  c = 7
+  read (u, iostat=status) c
+  print *, c, status
+  close (u)
+
   ! Behind the last record: only a value or the next record meets the end of the file
   open (newunit=u, status='scratch')
   write (u, '(a)') 'one'

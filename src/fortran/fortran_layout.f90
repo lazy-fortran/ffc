@@ -16,6 +16,7 @@ module fortran_layout
                       unset_text, fills_integers, fills_types
   use format_rules, only: check_format
   use a2_lines, only: is_library
+  use old_structures, only: marks, mark_kind, mark_token, mark_owner, m_union, m_map, m_end_map, m_end_union
   use stored_library, only: is_left_out
   use tree, only: node, nodes, e_literal, e_constructor, e_unary, e_binary, e_parentheses, e_complex, e_implied_do, e_typed, &
                   e_name, e_named, e_structure, e_element, e_substring, e_member, e_intrinsic, e_empty
@@ -73,6 +74,7 @@ module fortran_layout
   integer(int64), parameter :: closure_bytes = 16    ! a procedure as value: its address, variables of the procedure around it
 
   integer, parameter :: limit = 200                  ! components of a type
+  integer, parameter :: union_limit = 20             ! in each other
   character(len=10000) :: format_text                ! for check_format_text
 
   integer, parameter :: h_none = 0
@@ -300,11 +302,21 @@ contains
   recursive subroutine lay_out_type(s, is_done)
     integer, intent(in) :: s
     logical, intent(inout) :: is_done(:)
-    integer :: c, e, alignment, largest
+    integer :: c, e, alignment, largest, depth, m
     integer(int64) :: top
+    integer(int64) :: start(union_limit), highest(union_limit)         ! of the unions around the component
     if (is_done(s)) return
     is_done(s) = .true.
     top = 0
+    depth = 0
+    m = 1
+    do while (m <= marks)
+      if (mark_owner(m) == symbol(s)%token) exit
+      m = m + 1
+    end do
+    if (m > marks .and. symbol(s)%name > 0) then
+      if (is_union(symbol(s)%name)) call reject(symbol(s)%token, 'structure with a union not supported in a module of another file')
+    end if
     largest = 1
     if (symbol(s)%token == 0) then                   ! c_ptr
       top = 8
@@ -314,15 +326,12 @@ contains
     do while (e /= 0)
       c = entry(e)%symbol
       if (symbol(c)%kind == s_component) then
+        call place_unions(s, symbol(c)%token, m, depth, start, highest, top, is_done)
         if (is_automatic(c)) then                    ! its memory belongs to the object, but its size is a matter of the object
           symbol(c)%is_allocatable = .true.
           symbol(c)%is_optional = .true.
         end if
-        alignment = 8
-        if (.not. is_box(c) .and. .not. symbol(c)%is_procedure) then
-          if (types(symbol(c)%type)%base == b_derived) call lay_out_type(types(symbol(c)%type)%symbol, is_done)
-          alignment = alignment_of(symbol(c)%type)
-        end if
+        alignment = component_alignment(c, is_done)
         largest = max(largest, alignment)
         top = alignment*((top + alignment - 1)/alignment)
         symbol(c)%place = top
@@ -330,10 +339,83 @@ contains
       end if
       e = entry(e)%next
     end do
+    call place_unions(s, 2147483647, m, depth, start, highest, top, is_done)
     symbol(s)%lower = largest
     symbol(s)%place = largest*((top + largest - 1)/largest)
     if (symbol(s)%is_fixed) symbol(s)%place = 8      ! the number of an enumerator
   end subroutine lay_out_type
+
+  function is_union(name) result(answer)             ! old_structures names the type of such a structure union$s
+    integer, intent(in) :: name
+    logical :: answer
+    character(len=6), parameter :: start = 'union$'
+    integer :: i, first
+    first = spelling%first(name)
+    answer = spelling%first(name + 1) - first > 6
+    do i = 1, 6
+      if (answer) answer = spelling%text%c(first + i - 1) == start(i:i)
+    end do
+  end function is_union
+
+  recursive function component_alignment(c, is_done) result(alignment)
+    integer, intent(in) :: c
+    logical, intent(inout) :: is_done(:)
+    integer :: alignment
+    alignment = 8
+    if (is_box(c) .or. symbol(c)%is_procedure) return
+    if (types(symbol(c)%type)%base == b_derived) call lay_out_type(types(symbol(c)%type)%symbol, is_done)
+    alignment = alignment_of(symbol(c)%type)
+  end function component_alignment
+
+  !> The parts of a union begin at the same place. m: the first mark that was not reached yet
+  recursive subroutine place_unions(s, next, m, depth, start, highest, top, is_done)
+    integer, intent(in) :: s, next                   ! next: token of the next component of type s
+    integer, intent(inout) :: m, depth
+    integer(int64), intent(inout) :: start(:), highest(:), top
+    logical, intent(inout) :: is_done(:)
+    integer :: alignment
+    do while (m <= marks)
+      if (mark_owner(m) /= symbol(s)%token .or. mark_token(m) >= next) return
+      select case (mark_kind(m))
+      case (m_union)
+        if (depth == union_limit) call reject(symbol(s)%token, 'too many unions in each other')
+        depth = depth + 1
+        alignment = union_alignment(s, m, is_done)
+        top = alignment*((top + alignment - 1)/alignment)
+        start(depth) = top
+        highest(depth) = top
+      case (m_map)
+        top = start(max(depth, 1))
+      case (m_end_map)
+        highest(max(depth, 1)) = max(highest(max(depth, 1)), top)
+      case (m_end_union)
+        top = highest(max(depth, 1))
+        depth = max(depth - 1, 0)
+      end select
+      m = m + 1
+    end do
+  end subroutine place_unions
+
+  recursive function union_alignment(s, m, is_done) result(largest)
+    integer, intent(in) :: s, m                      ! m: of the mark at its beginning
+    logical, intent(inout) :: is_done(:)
+    integer :: largest, last, depth, e, c
+    largest = 1
+    depth = 1
+    last = m
+    do while (depth > 0 .and. last < marks)
+      last = last + 1
+      if (mark_kind(last) == m_union) depth = depth + 1
+      if (mark_kind(last) == m_end_union) depth = depth - 1
+    end do
+    e = scope(symbol(s)%inner)%first
+    do while (e /= 0)
+      c = entry(e)%symbol
+      if (symbol(c)%kind == s_component .and. symbol(c)%token > mark_token(m) .and. symbol(c)%token <= mark_token(last)) &
+        largest = max(largest, component_alignment(c, is_done))
+      e = entry(e)%next
+    end do
+  end function union_alignment
 
   ! The bounds of dimension k of an array that is no box
 
