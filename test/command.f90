@@ -160,10 +160,12 @@ contains
              trim(sources)//'/processors.f90 2> '//trim(work)//'/unknown.txt && grep -q unknown '//trim(work)//'/unknown.txt')
   end subroutine check_processors
 
-  subroutine check_sums()                            ! from the first element to the last only if the option asks for it
+  subroutine check_sums()                            ! from the first element to the last up to -O2 or if an option says so
     call run('sums: the order of the elements', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
-             '/order_of_sums.f90 && $F -w -O2 -fno-associative-math -o sums $S && test "$(./sums)" = " 15 15 15 15" && '// &
-             'if grep -q "^flags.* avx2 " /proc/cpuinfo; then $F -w -O2 -o sums $S && test "$(./sums)" = " 25 25 25 25"; fi')
+             '/order_of_sums.f90 && for o in "" "-O2" "-O3 -fno-associative-math" "-fno-associative-math -O3"; do '// &
+             '$F -w $o -o sums $S && test "$(./sums)" = " 15 15 15 15" || exit 1; done; '// &
+             'if grep -q "^flags.* avx2 " /proc/cpuinfo; then for o in "-O3" "-O2 -fassociative-math"; do '// &
+             '$F -w $o -o sums $S && test "$(./sums)" = " 25 25 25 25" || exit 1; done; fi')
   end subroutine check_sums
 
   subroutine check_functions()                       ! only -O3 takes the ones of libmvec, which are less exact

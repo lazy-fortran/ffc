@@ -20,7 +20,7 @@ module driver_sources
     logical :: has_openmp = .false.
     logical :: has_avx2 = .false., has_fma = .false.             ! the processor of the program
     logical :: has_wide_functions = .false.          ! of C, for several numbers at once
-    logical :: keeps_sums = .false.                  ! in the order of the elements
+    logical :: keeps_sums = .true.                   ! in the order of the elements
     logical :: has_long_includes = .false.           ! include can go on in the next lines
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
     character(len=:), allocatable :: kinds           ! of numbers without a kind, for the first line

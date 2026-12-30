@@ -47,8 +47,9 @@ Libraries whose `.mod` files come from another compiler need a second set compil
 With `-O3`, loops call `exp`, `log`, `sin`, `cos` and `**` for 4 or 8 numbers at once, as gfortran does from `-O2` on. These functions are
 part of glibc (libmvec) and allow 4 units in the last place. Without `-O3`, all numbers come from the more exact functions for one number.
 
-The standard leaves the order open in which `sum`, `dot_product`, `matmul` and `norm2` add. `ffc` adds several elements at once, so the last
-digits can differ from those of a loop. `-fno-associative-math` adds from the first element to the last. A loop always keeps its order.
+The standard leaves the order open in which `sum`, `dot_product`, `matmul` and `norm2` add. `ffc` adds from the first element to
+the last. With `-O3` it adds several elements at once, and the last digits can differ. `-fassociative-math` and `-fno-associative-math`
+choose this without regard to the level. A loop always keeps its order.
 
 ## Errors
 
