@@ -146,7 +146,14 @@ Runs in parallel with the other steps, because FortOS compiles and runs C and Fo
 - [ ] Rows of the table in the design, one test each.
 - [ ] The programs of [fortsuite](https://github.com/lazy-fortran/fortsuite) that are not right yet, in the order of [#1102](https://github.com/lazy-fortran/ffc/issues/1102).
 
-The code generator for AArch64 follows after step 4, RISC-V only for FortOS and at the end.
+### 8. ARM64
+
+- [x] Programs for Linux from the seed on, without C. ffc translates itself there.
+- [ ] Object files, the calls of the C convention and the command `ffc` on Linux.
+- [ ] macOS: Mach-O, calls of its C library, the command `ffc`, fortsuite on a Mac.
+- [ ] NEON, and measurements on the generations of Macs.
+
+RISC-V follows with the same steps.
 
 ## Tests
 

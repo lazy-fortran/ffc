@@ -1,6 +1,7 @@
 !> The Fortran mode. Each program in test/fortran prints the same and ends with the same status as when gfortran translates it, or prints
 !> its .expected, which is for what gfortran cannot translate. The compiler built with F1 and the one built with gfortran write the same
-!> text. The quick test takes the prepared library. The slow one translates the library with each program, and the programs of ffc by
+!> text. The quick test takes the prepared library, and with qemu-aarch64 the
+!> programs do the same on ARM64. The slow one translates the library with each program, and the programs of ffc by
 !> ffc, which includes the Fortran mode itself.
 module fortran_programs
   use test_tools
@@ -10,6 +11,7 @@ module fortran_programs
   public :: test_quickly, test_slowly
   character(len=*), parameter :: own(4) = [character(len=13) :: 'fortran_to_a2', 'store_library', 'c_to_a2', 'ir_to_a2']
   integer, parameter :: random_programs = 24
+  character(len=*), parameter :: arm64 = 'build/compiler/tests/fortran/0/arm64'       ! with what programs for ARM64 need
 
 contains
 
@@ -25,8 +27,10 @@ contains
       call random_number(chance)
       first = int(chance*1e6)
       call save_text(work//'/first', number_text(first))
+      call prepare_arm64()
       call begin_parts()
       print '(a,i0,a,i0,a)', 'Fortran: ', count, ' programs and random ones from ', first, ' on as with gfortran'
+      if (is_there(arm64//'/library')) print '(a)', 'ARM64: the same results'
       return
     end if
     text = content('build/compiler/tests/fortran/0/first')
@@ -56,6 +60,40 @@ contains
     end do
     call compare_all(shared//'/library.f90')
   end subroutine test_slowly
+
+  !> A2 for x86-64 that writes instructions of ARM64, and the library. Only the programs need the emulator
+  subroutine prepare_arm64()
+    if (status_of('command -v qemu-aarch64 > /dev/null') /= 0) then
+      print '(a)', 'ARM64: NOT run, needs qemu-aarch64'
+      return
+    end if
+    call step('chain for ARM64', 'sh $fortseed/bootstrap.sh aarch64 && mkdir -p '//arm64)
+    call step('A2 for ARM64', 'cat $fortseed/a2.a2 $fortseed/aarch64/table.a2 | $chain/starter $chain/a2 > '//arm64//'/a2')
+    call step('start for ARM64', 'cd src/fortran/library && cat ../../program_start.a2 memory.a2 system_call_aarch64.a2 '// &
+              'float_state_aarch64.a2 > $OLDPWD/'//arm64//'/start.a2')
+    call step('library for ARM64', '{ echo ''!$fo language(2023) processor(aarch64)''; cat $library_source; } | '// &
+              '$chain/starter $build/store_library > '//arm64//'/library')
+  end subroutine prepare_arm64
+
+  !> The same status and output as on x86-64. The first line of a program can be about its language
+  subroutine compare_with_arm64(name, path, status)
+    character(len=*), intent(in) :: name, path
+    integer, intent(in) :: status
+    character(len=*), parameter :: ask_for_halting(2) = ['exception_lists.f90', 'ieee_modules.f90   ']  ! x86-64 halts, ARM64 not
+    integer :: status_on_arm64
+    if (.not. is_there(arm64//'/library') .or. any(ask_for_halting == name)) return
+    call step(name//' for ARM64', '{ if head -n 1 '//path//' | grep -q ''^!$fo''; then sed ''1s/$/ processor(aarch64)/'' '//path// &
+              '; else echo ''!$fo language(2023) processor(aarch64)''; cat '//path//'; fi; cat '//arm64//'/library; } | '// &
+              '$build/host-fortran_to_a2 > $work/arm64.a2')
+    call step(name//' in a2 for ARM64', 'cat '//arm64//'/start.a2 $work/arm64.a2 | '// &
+              '$chain/starter '//arm64//'/a2 > $work/program.arm64')
+    status_on_arm64 = status_of('timeout 300 $(cat $fortseed/build/aarch64/run) $work/program.arm64 < /dev/null '// &
+                                '> $work/got.arm64 2> $work/arm64.messages')
+    if (first_difference(work//'/got.arm64', work//'/got') /= '') &
+      call fail(name//' on ARM64: '//first_difference(work//'/got.arm64', work//'/got'))
+    if (status_on_arm64 /= status) &
+      call fail(name//' on ARM64: status '//number_text(status_on_arm64)//' instead of '//number_text(status))
+  end subroutine compare_with_arm64
 
   integer function number_of_programs() result(count)
     character(len=:), allocatable :: names, path
@@ -128,6 +166,7 @@ contains
     end if
     if (first_difference(work//'/got', wanted) /= '') call fail(name//': '//first_difference(work//'/got', wanted))
     if (status /= wanted_status) call fail(name//': status '//number_text(status)//' instead of '//number_text(wanted_status))
+    if (library == '$build/library.x86_64') call compare_with_arm64(name, path, status)
   end subroutine compare
 
   subroutine test_random_program(seed)
@@ -144,6 +183,7 @@ contains
     if (first_difference(work//'/got', work//'/wanted') /= '') &
       call fail(name//': '//first_difference(work//'/got', work//'/wanted'))
     if (status /= 0) call fail(name//': status '//number_text(status))
+    call compare_with_arm64(name, work//'/random.f90', status)
   end subroutine test_random_program
 
 end module fortran_programs

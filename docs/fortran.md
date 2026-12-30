@@ -43,6 +43,10 @@ constant 3 is `x*x*x`. As ffc translates the library without optimisation, they 
 
 ## Programs with C
 
+With `processor(aarch64)` in the first line, for the program and for `store_library`, the output is for ARM64, still without the C convention.
+`PROCESSOR=aarch64 sh bootstrap.sh` builds the whole chain for it, on another processor in `qemu-aarch64`. ARM64 does not stop at a division of
+integers by zero, and most of its processors do not know `ieee_set_halting_mode`.
+
 With `links(c)` in the first line, such as `!$fo language(gnu) links(c)`, the output has the names and calls of the C convention on
 x86-64, and [object_file](https://github.com/lazy-fortran/fortback/blob/main/app/object_file.f90) makes an object file of it. Elementary functions then come from the C library.
 With `exports(NAME,NAME)` in the first line of all, C can call these external procedures without `bind(c)` as `NAME_`, as with gfortran,

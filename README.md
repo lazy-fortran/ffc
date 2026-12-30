@@ -30,7 +30,7 @@ fo test                                                 # compares with gfortran
 fpm 0.14 does the same with `fpm build --profile release && fpm run --profile release make_command` and `fpm test`. On macOS ARM64
 `fo build` works too, but ffc makes no programs for it yet.
 
-From the seed, without another compiler:
+From the seed, without another compiler, on Linux x86-64 or ARM64:
 
 ```sh
 sh bootstrap.sh hello.f90     # builds the chain up to ffc, which translates itself to the same bytes, then translates and runs the program

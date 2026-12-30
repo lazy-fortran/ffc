@@ -1,6 +1,6 @@
 #!/bin/sh
-# ffc from the seed, without another compiler, on Linux x86-64, into build/compiler. It needs a shell with the usual tools, and git unless
-# the sources of the dependencies are here.
+# ffc from the seed, without another compiler, on Linux, into build/compiler. It needs a shell with the usual tools, and git unless the
+# sources of the dependencies are here. PROCESSOR=aarch64 is for the other processor, in qemu-aarch64 and into build/compiler-aarch64.
 #   sh bootstrap.sh              builds what has changed
 #   sh bootstrap.sh hello.f90    then translates a program and runs it
 #   sh bootstrap.sh f1           builds only F1, build/compiler/f1, for the repositories whose programs it translates
@@ -10,7 +10,10 @@ set -eu
 program=
 case ${1:-} in '' | f1 | places | quick) ;; *) program=$(realpath "$1") ;; esac
 cd "$(dirname "$0")"
+processor=${PROCESSOR:-$(uname -m)}
+case $processor in x86_64 | aarch64) ;; *) echo "no code for the processor $processor" >&2; exit 1 ;; esac
 b=build/compiler
+[ "$processor" = "$(uname -m)" ] || b=$b-$processor
 mkdir -p $b
 exec 9> $b/lock                                      # tests that start together build once
 command -v flock > /dev/null && flock 9
@@ -31,8 +34,8 @@ place_of() {
   echo "$folder"
 }
 fortseed=$(place_of fortseed)
-sh "$fortseed/bootstrap.sh" x86_64
-seed=$fortseed/build/x86_64
+sh "$fortseed/bootstrap.sh" $processor
+seed=$fortseed/build/$processor
 run=$(cat "$seed/run")
 
 # In the text of a program its library has other names than fortrt, which can also be a part of the program
@@ -67,11 +70,14 @@ build() {                                             # RESULT FUNCTION FILES
 all_right() { for job in "$@"; do wait "$job" || exit 1; done; }
 
 by_f0() { cat "$2" "$3" | $run "$seed/f0" > "$1.a2"; cat "$1.a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2" | $run "$seed/a2" > "$1"; }
+# What is not for x86-64 says so in its first line
+[ "$processor" = x86_64 ] && header= || header="!\$fo language(2023) processor($processor)"
+text() { [ -z "$header" ] || echo "$header"; cat "$@"; }
 by_f1() { $run $b/f1 < "$2" > "$1.a2"; cp "$1.a2" "${1%.new}.a2"; cat "$1.a2" chain/f1_runtime.a2 "$fortseed/runtime.a2" | $run "$seed/a2" > "$1"; }
-by_ffc() { cat "$2" "$3" | $run $b/fortran_to_a2 > "$1.a2"; cat $b/start.a2 "$1.a2" | $run "$seed/a2" > "$1"; mv "$1.a2" "${1%.new}.a2"; }
-library() { $run $b/store_library < "$2" > "$1"; }
+by_ffc() { text "$2" "$3" | $run $b/fortran_to_a2 > "$1.a2"; cat $b/start.a2 "$1.a2" | $run "$seed/a2" > "$1"; mv "$1.a2" "${1%.new}.a2"; }
+library() { text "$2" | $run $b/store_library > "$1"; }
 # ffc, which F1 has built, builds itself. The result does so again and writes the same
-by_itself() { by_ffc "$@"; cat "$2" "$3" | $run "$1" | cmp - "${1%.new}.a2"; }
+by_itself() { by_ffc "$@"; text "$2" "$3" | $run "$1" | cmp - "${1%.new}.a2"; }
 
 build f1 by_f0 "$fortseed/first_stage.f90" chain/f1.f90 "$seed/f0" "$seed/a2" "$fortseed/f0_runtime.a2" "$fortseed/runtime.a2"
 if [ "${1:-}" = f1 ]; then
@@ -94,23 +100,27 @@ for name in ir_to_a2 object_file; do joined "$fortback/app/$name.f90" | keep $b/
 parts=$(cat src/fortran/library/files.txt)
 own_names $(for part in $parts; do echo "$fortrt/src/$part"; done) | keep $b/library_source.f90
 own_names $(for part in $parts; do [ "$part" = fortrt_system.f90 ] && echo "$fortrt/fortos/$part" || echo "$fortrt/src/$part"; done) | keep $b/library_fortos.f90
-cat src/program_start.a2 src/fortran/library/memory.a2 src/fortran/library/system_call_x86_64.a2 src/fortran/library/float_state_x86_64.a2 | keep $b/start.a2
+parts=src/fortran/library
+vectors=
+[ $processor = aarch64 ] || vectors=$parts/vector_state_$processor.a2
+# shellcheck disable=SC2086
+cat src/program_start.a2 $parts/memory.a2 $parts/system_call_$processor.a2 $parts/float_state_$processor.a2 $vectors | keep $b/start.a2
 
 build fortran_to_a2 by_f1 $b/fortran_to_a2.f90 $b/f1 chain/f1_runtime.a2
 build store_library by_ffc $b/store_library.f90 $b/library_source.f90 $b/fortran_to_a2 $b/start.a2
 jobs=
-build library.x86_64 library $b/library_source.f90 $b/store_library & jobs="$jobs $!"
-build library_fortos.x86_64 library $b/library_fortos.f90 $b/store_library & jobs="$jobs $!"
+build library.$processor library $b/library_source.f90 $b/store_library & jobs="$jobs $!"
+build library_fortos.$processor library $b/library_fortos.f90 $b/store_library & jobs="$jobs $!"
 all_right $jobs
 jobs=
 for name in describe_file c_to_a2 ir_to_module ir_to_a2 object_file; do
-  build $name by_ffc $b/$name.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
+  build $name by_ffc $b/$name.f90 $b/library.$processor $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
 done
-[ "${1:-}" = quick ] || { build ffc by_itself $b/fortran_to_a2.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"; }
+[ "${1:-}" = quick ] || { build ffc by_itself $b/fortran_to_a2.f90 $b/library.$processor $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"; }
 all_right $jobs
 
 [ -n "$program" ] || exit 0
-cat "$program" $b/library.x86_64 | $run $b/ffc > $b/program.a2
+text "$program" $b/library.$processor | $run $b/ffc > $b/program.a2
 cat $b/start.a2 $b/program.a2 | $run "$seed/a2" > $b/program
 exec 9>&-
 exec $run $b/program

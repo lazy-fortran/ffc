@@ -1,0 +1,56 @@
+! The registers of the processor with the flags, the rounding and the halting of real arithmetic, in the form of the register MXCSR of
+! x86-64, which the library expects. Parameter from +8: the address of 8 bytes. t0 is x19. Many processors with ARM64 never halt, so
+! that what set_float_state asks for is not there afterwards.
+:get_float_state
+stack_to t0
+load64 t0 t0 8
+2f 44 3b d5                             ! mrs x15, fpsr
+10 44 3b d5                             ! mrs x16, fpcr
+11 20 80 d2                             ! mov x17, #256   small numbers without all digits do not halt
+f1 01 40 b3                             ! bfi x17, x15, #0, #1   invalid
+e9 11 41 d3                             ! ubfx x9, x15, #1, #4   division by zero, overflow, underflow, inexact
+31 0d 7e b3                             ! bfi x17, x9, #2, #4
+ef 03 30 aa                             ! mvn x15, x16   1: does not halt
+e9 21 48 d3                             ! ubfx x9, x15, #8, #1
+31 01 79 b3                             ! bfi x17, x9, #7, #1
+e9 31 49 d3                             ! ubfx x9, x15, #9, #4
+31 0d 77 b3                             ! bfi x17, x9, #9, #4
+09 5a 56 d3                             ! ubfx x9, x16, #22, #1   rounding: the two bits stand the other way round
+31 01 72 b3                             ! bfi x17, x9, #14, #1
+09 5e 57 d3                             ! ubfx x9, x16, #23, #1
+31 01 73 b3                             ! bfi x17, x9, #13, #1
+09 62 58 d3                             ! ubfx x9, x16, #24, #1   small numbers become zero
+31 01 71 b3                             ! bfi x17, x9, #15, #1
+69 02 40 b9                             ! ldr w9, [x19]
+e9 00 80 36                             ! tbz w9, #16, #28   nobody asks if the processor never halts
+09 02 78 b2                             ! orr x9, x16, #256
+09 44 1b d5                             ! msr fpcr, x9
+09 44 3b d5                             ! mrs x9, fpcr
+10 44 1b d5                             ! msr fpcr, x16
+49 00 40 37                             ! tbnz w9, #8, #8
+31 02 70 b2                             ! orr x17, x17, #65536
+71 02 00 b9                             ! str w17, [x19]
+return
+:set_float_state
+stack_to t0
+load64 t0 t0 8
+71 02 40 b9                             ! ldr w17, [x19]
+2f 44 3b d5                             ! mrs x15, fpsr
+10 44 3b d5                             ! mrs x16, fpcr
+2f 02 40 b3                             ! bfi x15, x17, #0, #1
+29 16 42 d3                             ! ubfx x9, x17, #2, #4
+2f 0d 7f b3                             ! bfi x15, x9, #1, #4
+f3 03 31 aa                             ! mvn x19, x17
+69 1e 47 d3                             ! ubfx x9, x19, #7, #1
+30 01 78 b3                             ! bfi x16, x9, #8, #1
+69 32 49 d3                             ! ubfx x9, x19, #9, #4
+30 0d 77 b3                             ! bfi x16, x9, #9, #4
+29 3a 4e d3                             ! ubfx x9, x17, #14, #1
+30 01 6a b3                             ! bfi x16, x9, #22, #1
+29 36 4d d3                             ! ubfx x9, x17, #13, #1
+30 01 69 b3                             ! bfi x16, x9, #23, #1
+29 3e 4f d3                             ! ubfx x9, x17, #15, #1
+30 01 68 b3                             ! bfi x16, x9, #24, #1
+10 44 1b d5                             ! msr fpcr, x16
+2f 44 1b d5                             ! msr fpsr, x15
+return

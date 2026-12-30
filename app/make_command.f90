@@ -60,8 +60,8 @@ contains
   subroutine make_library()
     call write_library('$fortrt/src/fortrt_system.f90', 'library.x86_64')
     call write_library('$fortrt/fortos/fortrt_system.f90', 'library_fortos.x86_64')
-    call step('cat src/program_start.a2 $library/memory.a2 $library/system_call_fortos.a2 $library/float_state_x86_64.a2 > '// &
-              '$folder/fortos_start.a2')
+    call step('cat src/program_start.a2 $library/memory.a2 $library/system_call_fortos.a2 '// &
+              '$library/float_state_x86_64.a2 $library/vector_state_x86_64.a2 > $folder/fortos_start.a2')
     call step('$programs/make_library_parts $folder/library.x86_64 $folder/library.parts')
   end subroutine make_library
 

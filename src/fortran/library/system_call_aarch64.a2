@@ -1,0 +1,141 @@
+! A call of Linux on ARM64 from a Fortran program: number, six arguments, result in t0. Parameters from +8. The numbers are those of
+! Linux on x86-64, as in system_call_x86_64.a2. The table says which call that is here and where its arguments come from. A2 has no
+! instruction for the call itself, so it stands here as bytes. t0 is x19, t3 x22. Linux changes x0 only.
+:linux
+stack_to t0
+load64 t1 t0 8
+address t2 linux_calls
+:next_call
+load32 t3 t2 0
+jump_equal t3 t1 known_call
+jump_is t3 ffffffff no_call
+add_number t2 10
+jump next_call
+:no_call
+set t0 ffffffffffffffda                 ! there is no such call
+return
+:known_call
+push t1
+set t3 0
+:next_argument
+copy t4 t2
+add t4 t3
+load8 t4 t4 8
+set t5 3
+jump_outside_number t4 7 constant_argument
+shift_left t4 t5
+add t4 t0
+load64 t4 t4 8
+jump argument_known
+:constant_argument
+shift_left t4 t5
+address t5 linux_constants
+add t4 t5
+load64 t4 t4 ffffffc8
+:argument_known
+push t4
+add_number t3 1
+jump_is_not t3 6 next_argument
+load32 t3 t2 4
+e8 03 16 aa                             ! mov x8, x22
+85 87 40 f8                             ! ldr x5, [x28], #8
+84 87 40 f8                             ! ldr x4, [x28], #8
+83 87 40 f8                             ! ldr x3, [x28], #8
+82 87 40 f8                             ! ldr x2, [x28], #8
+81 87 40 f8                             ! ldr x1, [x28], #8
+80 87 40 f8                             ! ldr x0, [x28], #8
+01 00 00 d4                             ! svc #0
+f3 03 00 aa                             ! mov x19, x0
+pop t1
+jump_is_not t0 0 call_done
+add_number t1 fffffffc
+jump_outside_number t1 3 call_done
+stack_to t2                             ! stat, fstat and lstat: the parts between 10 and 30 in the order of x86-64
+load64 t2 t2 18
+load32 t1 t2 10                         ! mode
+load32 t3 t2 14                         ! number of names
+load64 t4 t2 18                         ! user and group
+load64 t5 t2 20                         ! device of a special file
+store64 t3 t2 10
+store32 t1 t2 18
+store64 t4 t2 1c
+store32 t0 t2 24
+store64 t5 t2 28
+:call_done
+return
+! For each call its number on x86-64, its number here, and six arguments: 1 to 6 those of x86-64, 7 to b the constants below
+:linux_calls
+01 00 00 00  40 00 00 00  01 02 03 08 08 08 00 00   ! write
+00 00 00 00  3f 00 00 00  01 02 03 08 08 08 00 00   ! read
+08 00 00 00  3e 00 00 00  01 02 03 08 08 08 00 00   ! lseek
+ca 00 00 00  62 00 00 00  01 02 03 04 05 06 00 00   ! futex
+e4 00 00 00  71 00 00 00  01 02 08 08 08 08 00 00   ! clock_gettime
+18 00 00 00  7c 00 00 00  08 08 08 08 08 08 00 00   ! sched_yield
+02 00 00 00  38 00 00 00  07 01 02 03 08 08 00 00   ! open: openat
+03 00 00 00  39 00 00 00  01 08 08 08 08 08 00 00   ! close
+04 00 00 00  4f 00 00 00  07 01 02 08 08 08 00 00   ! stat: newfstatat
+05 00 00 00  50 00 00 00  01 02 08 08 08 08 00 00   ! fstat
+06 00 00 00  4f 00 00 00  07 01 02 09 08 08 00 00   ! lstat: newfstatat
+09 00 00 00  de 00 00 00  01 02 03 04 05 06 00 00   ! mmap
+0b 00 00 00  d7 00 00 00  01 02 08 08 08 08 00 00   ! munmap
+0d 00 00 00  86 00 00 00  01 02 03 04 08 08 00 00   ! rt_sigaction
+0e 00 00 00  87 00 00 00  01 02 03 04 08 08 00 00   ! rt_sigprocmask
+10 00 00 00  1d 00 00 00  01 02 03 08 08 08 00 00   ! ioctl
+15 00 00 00  30 00 00 00  07 01 02 08 08 08 00 00   ! access: faccessat
+23 00 00 00  65 00 00 00  01 02 08 08 08 08 00 00   ! nanosleep
+27 00 00 00  ac 00 00 00  08 08 08 08 08 08 00 00   ! getpid
+39 00 00 00  dc 00 00 00  0b 08 08 08 08 08 00 00   ! fork: clone
+3b 00 00 00  dd 00 00 00  01 02 03 08 08 08 00 00   ! execve
+3c 00 00 00  5d 00 00 00  01 08 08 08 08 08 00 00   ! exit
+3d 00 00 00  04 01 00 00  01 02 03 04 08 08 00 00   ! wait4
+3e 00 00 00  81 00 00 00  01 02 08 08 08 08 00 00   ! kill
+3f 00 00 00  a0 00 00 00  01 08 08 08 08 08 00 00   ! uname
+4d 00 00 00  2e 00 00 00  01 02 08 08 08 08 00 00   ! ftruncate
+4f 00 00 00  11 00 00 00  01 02 08 08 08 08 00 00   ! getcwd
+50 00 00 00  31 00 00 00  01 08 08 08 08 08 00 00   ! chdir
+52 00 00 00  26 00 00 00  07 01 07 02 08 08 00 00   ! rename: renameat
+53 00 00 00  22 00 00 00  07 01 02 08 08 08 00 00   ! mkdir: mkdirat
+54 00 00 00  23 00 00 00  07 01 0a 08 08 08 00 00   ! rmdir: unlinkat
+56 00 00 00  25 00 00 00  07 01 07 02 08 08 00 00   ! link: linkat
+57 00 00 00  23 00 00 00  07 01 08 08 08 08 00 00   ! unlink: unlinkat
+58 00 00 00  24 00 00 00  01 07 02 08 08 08 00 00   ! symlink: symlinkat
+59 00 00 00  4e 00 00 00  07 01 02 03 08 08 00 00   ! readlink: readlinkat
+5a 00 00 00  35 00 00 00  07 01 02 08 08 08 00 00   ! chmod: fchmodat
+5f 00 00 00  a6 00 00 00  01 08 08 08 08 08 00 00   ! umask
+62 00 00 00  a5 00 00 00  01 02 08 08 08 08 00 00   ! getrusage
+66 00 00 00  ae 00 00 00  08 08 08 08 08 08 00 00   ! getuid
+68 00 00 00  b0 00 00 00  08 08 08 08 08 08 00 00   ! getgid
+ba 00 00 00  b2 00 00 00  08 08 08 08 08 08 00 00   ! gettid
+cc 00 00 00  7b 00 00 00  01 02 03 08 08 08 00 00   ! sched_getaffinity
+e7 00 00 00  5e 00 00 00  01 08 08 08 08 08 00 00   ! exit_group
+ff ff ff ff
+:linux_constants
+9c ff ff ff ff ff ff ff                 ! 7: names count from the current folder
+00 00 00 00 00 00 00 00                 ! 8
+00 01 00 00 00 00 00 00                 ! 9: the link itself, not what it points to
+00 02 00 00 00 00 00 00                 ! a: a folder
+11 00 00 00 00 00 00 00                 ! b: the parent gets SIGCHLD
+
+! What several threads can do with one place in memory. The values stand on the stack from +8, the result is what stood there before
+:exchange_if                            ! address, old, new: 4 bytes become new if they are old
+stack_to t0
+load64 t1 t0 8
+load32 t2 t0 10
+load32 t3 t0 18
+89 fe 5f 88                             ! ldaxr w9, [x20]
+3f 01 15 6b                             ! cmp w9, w21
+61 00 00 54                             ! b.ne #12
+96 fe 10 88                             ! stlxr w16, w22, [x20]
+90 ff ff 35                             ! cbnz w16, #-16
+33 7d 40 93                             ! sxtw x19, w9
+return
+:add_to                                 ! address, amount: 8 bytes
+stack_to t0
+load64 t1 t0 8
+load64 t0 t0 10
+89 fe 5f c8                             ! ldaxr x9, [x20]
+30 01 13 8b                             ! add x16, x9, x19
+90 fe 11 c8                             ! stlxr w17, x16, [x20]
+b1 ff ff 35                             ! cbnz w17, #-12
+f3 03 09 aa                             ! mov x19, x9
+return

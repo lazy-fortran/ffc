@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-node@v4        # exceptions of WebAssembly 3.0
         with: {node-version: 24}
       - run: git config --global --add safe.directory '*'
+      - run: apt-get update -qq && apt-get install -qq -y --no-install-recommends qemu-user > /dev/null   # programs for ARM64
+        if: startsWith(matrix.tests, 'fortran') || startsWith(matrix.tests, 'ir')
       - run: fpm build --profile release && fpm run --profile release make_command
         if: contains(matrix.tests, 'command')
       - run: fpm test ${{ matrix.tests }}
