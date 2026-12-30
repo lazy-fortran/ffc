@@ -1,4 +1,3 @@
-!$fo language(2008)
 ! Constructs whose rules have other names in Fortran 2008: FORALL, DO CONCURRENT with a type, implied shapes, assumed size
 program older_standard
   implicit none

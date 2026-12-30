@@ -21,6 +21,7 @@ program command
   call check_run_time_checks()
   call check_processors()
   call check_sums()
+  call check_older_standards()
   call check_functions()
   call check_calls_from_c()
   call check_threads()
@@ -167,6 +168,12 @@ contains
              'if grep -q "^flags.* avx2 " /proc/cpuinfo; then for o in "-O3" "-O2 -fassociative-math"; do '// &
              '$F -w $o -o sums $S && test "$(./sums)" = " 25 25 25 25" || exit 1; done; fi')
   end subroutine check_sums
+
+  subroutine check_older_standards()                 ! their rules have other names
+    call run('older standards: other output than with gfortran', 'cd '//trim(work)//' && S='//trim(sources)// &
+             '/older_standard.f90 && for o in f2008 f2018; do gfortran -w -std=$o -o older $S && ./older > older.expected && '// &
+             trim(ffc)//' -w -std=$o -o older $S && ./older > older.output && diff older.expected older.output || exit 1; done')
+  end subroutine check_older_standards
 
   subroutine check_functions()                       ! only -O3 takes the ones of libmvec, which are less exact
     call run('functions: in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
