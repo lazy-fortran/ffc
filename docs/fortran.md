@@ -33,7 +33,7 @@ ffc translates Fortran 2023 except for the parts below. The results for the test
 | Area | Limit |
 |---|---|
 | OpenMP | with `-fopenmp` or `directives(openmp)` in the first line. A task runs at once, teams run one after the other and `target` on the host. `metadirective`, `scan` and `error` are rejected |
-| Parallel | one image. Directives of OpenACC are comments |
+| Parallel | one image. Directives of OpenACC are checked with `-fopenacc` and change nothing in the program |
 | Speed | the code is not optimised |
 | Checks | an index outside of its array is not noticed |
 | Input and output | asynchronous transfer happens at once |
