@@ -5,6 +5,7 @@ module fortran_output
   use names, only: enter_text
   use expressions, only: is_symbol
   use messages, only: makes_objects, rule_elsewhere
+  use fortran_layout, only: f_box
   use fortran_layout, only: is_fixed_result
   use fortran_layout, only: group_limit, is_elsewhere, is_in_module, is_same_everywhere, put_owner_name, is_shared_adapter
   use c_calls, only: note_root, root, roots, write_object_calls
@@ -594,6 +595,15 @@ contains
         this_procedure = s
         form = result_form(s)
         call place_arguments(s, form, .false.)
+        if (form == f_box) then                      ! a text, whose memory lives until the statement with the call ends
+          if (types(symbol(s)%type)%length < 0) call reject(node(f)%token, 'statement function not supported here')
+          call open_statement(statement)
+          call open_address(place)
+          call add(o_constant, t_i64, 0, bytes_of(symbol(s)%type))
+          call take_for_caller()
+          call add_plain(o_store, t_u64)
+          call close_kept(statement)
+        end if
         call open_statement(statement)
         if (form == f_value) then
           call open_value(place, ir_type(symbol(s)%type))
@@ -602,15 +612,20 @@ contains
           call close_statement(statement)
           call load_local(place, ir_type(symbol(s)%type))
           call add_plain(o_return, ir_type(symbol(s)%type))
-        else if (form == f_address) then
-          call open_address(place)
-          call load_parameter(0_int64)
-          call add_plain(o_store, t_u64)
+        else
+          if (form /= f_box) then
+            call open_address(place)
+            call load_parameter(0_int64)
+            call add_plain(o_store, t_u64)
+          end if
           call store_value(place, symbol(s)%type, constant_length(symbol(s)%type), value, .true.)
+          if (form == f_box) then
+            call load_parameter(0_int64)
+            call load_local(place, t_u64)
+            call add_plain(o_store, t_u64)
+          end if
           call close_statement(statement)
           call add_plain(o_return, t_none)
-        else
-          call reject(node(f)%token, 'statement function not supported here')
         end if
         call close_procedure()
       end if
@@ -681,6 +696,13 @@ contains
 
   subroutine place_missing_arguments(base, s)        ! those that only other entries of the procedure have
     integer, intent(in) :: base, s
+    call place_missing(base, s, .false.)
+    call place_missing(base, s, .true.)
+  end subroutine place_missing_arguments
+
+  subroutine place_missing(base, s, opens_arrays)    ! the arrays last: their bounds can be missing arguments, too
+    integer, intent(in) :: base, s
+    logical, intent(in) :: opens_arrays
     integer :: e, d, i, k, way
     integer(int64) :: zero
     logical :: is_given
@@ -698,6 +720,16 @@ contains
       end do
       if (is_given) cycle
       way = passing_of(d, .not. takes_addresses(base))
+      if (opens_arrays) then
+        if (way /= f_raw .and. way /= f_raw_text) cycle
+        call add(o_constant, t_i32, 0, 0_int64)      ! never: the bounds can need other arguments
+        call open_block(o_if)
+        call open_statement(statement)
+        call open_raw_array(d)
+        call close_kept(statement)
+        call close_block()
+        cycle
+      end if
       object(d)%is_open = .true.
       call reserve_local(16_int64, 8, zero)
       call clear(zero, 16_int64)
@@ -708,15 +740,8 @@ contains
       object(d)%home = h_indirect
       if (way == f_value) object(d)%home = h_local
       object(d)%place = zero
-      if (way /= f_raw .and. way /= f_raw_text) cycle
-      call add(o_constant, t_i32, 0, 0_int64)        ! never: the bounds can need other arguments
-      call open_block(o_if)
-      call open_statement(statement)
-      call open_raw_array(d)
-      call close_kept(statement)
-      call close_block()
     end do
-  end subroutine place_missing_arguments
+  end subroutine place_missing
 
   subroutine share_results(base, s)                  ! the results of all entries have the same memory
     integer, intent(in) :: base, s
