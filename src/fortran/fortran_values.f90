@@ -1340,6 +1340,16 @@ contains
     integer :: slot(2)
     b = node(a)%next
     step = type_bytes(type)
+    if (node(n)%symbol == op_multiply .or. node(n)%symbol == op_divide) then
+      if (types(node(b)%type)%base /= b_complex) then
+        call write_scaled(a, b, node(n)%symbol == op_divide, type, place)
+        return
+      end if
+      if (types(node(a)%type)%base /= b_complex .and. node(n)%symbol == op_multiply) then
+        call write_scaled(b, a, .false., type, place)
+        return
+      end if
+    end if
     select case (node(n)%symbol)
     case (op_add, op_subtract, op_multiply)
       call reserve_local(32_int64, 8, x)
@@ -1383,6 +1393,27 @@ contains
       call reject(node(n)%token, 'operator not supported here')
     end select
   end subroutine write_complex_binary
+
+  recursive subroutine write_scaled(z, r, is_quotient, type, place)      ! z*r or z/r with a real number r: both parts of z alone
+    integer, intent(in) :: z, r, type
+    logical, intent(in) :: is_quotient
+    integer(int64), intent(in) :: place
+    integer(int64) :: x, y, part
+    integer :: i
+    call reserve_local(32_int64, 8, x)
+    call reserve_local(16_int64, 8, y)
+    call write_complex(z, type, x)
+    call store_as(r, type, y)
+    do i = 0, 1
+      part = i*type_bytes(type)
+      call add(o_local, t_none, 0, place + part)
+      call load_local(x + part, type)
+      call load_local(y, type)
+      if (is_quotient) call add_plain(o_divide, type)
+      if (.not. is_quotient) call add_plain(o_multiply, type)
+      call add_plain(o_store, type)
+    end do
+  end subroutine write_scaled
 
   subroutine write_products(place, a, b, c, d, operation, type)  ! a*b + c*d or a*b - c*d
     integer(int64), intent(in) :: place, a, b, c, d
