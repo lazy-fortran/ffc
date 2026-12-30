@@ -54,7 +54,7 @@ joined() {
 build() {                                             # RESULT FUNCTION FILES
   result=$1 function=$2
   shift 2
-  state=$(cat "$@" | cksum)
+  state=$({ grep "^$function() " bootstrap.sh; cat "$@"; } | cksum)
   [ -e "$b/$result" ] && [ "$(cat "$b/$result.state" 2> /dev/null)" = "$state" ] && return
   rm -f "$b/$result"
   $function "$b/$result.new" "$@"
