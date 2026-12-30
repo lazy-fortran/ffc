@@ -1,6 +1,6 @@
 !> The intermediate representation: every operation with every type, with values computed here, random expressions, and the programs in
-!> test/ir. The compiler from the chain and the one from gfortran write the same, and a program does the same as machine code and as
-!> WebAssembly module, which Node runs. SEED in the environment chooses the random values.
+!> test/ir. The compiler from the chain and the one from gfortran write the same, and a program does the same as machine code for x86-64
+!> and ARM64 (in qemu-aarch64) and as WebAssembly module, which Node runs. SEED in the environment chooses the random values.
 program test_ir
   use, intrinsic :: iso_fortran_env, only: int32, int64, real32, real64
   use test_tools
@@ -16,9 +16,16 @@ program test_ir
   character(len=80), allocatable :: labels(:)
   character(len=:), allocatable :: names, name
   integer :: seed, code, data, checks, tables
+  logical :: has_arm64
   call begin('ir')
   call build_hosts('ir_to_a2 ir_to_module')
   call choose_seed()
+  has_arm64 = status_of('command -v qemu-aarch64 > /dev/null') == 0
+  if (has_arm64) then
+    call step('chain for ARM64', 'sh $fortseed/bootstrap.sh aarch64')
+  else
+    print '(a)', 'ARM64: only translated, NOT run, needs qemu-aarch64'
+  end if
   call write_operations()
   call check_values('operations')
   call write_expressions()
@@ -66,7 +73,25 @@ contains
     if (status /= status_of_module .or. first_difference(work//'/module.messages', work//'/got.messages') /= '') &
       call fail(path//', SEED='//number_text(seed)//', as module: status '//number_text(status_of_module)//' instead of '// &
                 number_text(status)//newline//content(work//'/module.messages'))
+    call compare_with_arm64(path, status)
   end function execute
+
+  !> The same program for ARM64, in qemu-user, has the same status and output. Without qemu-aarch64 it is only translated
+  subroutine compare_with_arm64(path, status)
+    character(len=*), intent(in) :: path
+    integer, intent(in) :: status
+    integer :: status_on_arm64
+    call step(path//' for ARM64', '{ echo target aarch64; cat '//path//'; } > $work/arm64.ir')
+    call translate(work//'/arm64.ir', 'ir_to_a2', '$work/arm64.a2')
+    if (.not. has_arm64) return
+    call step(path//' in a2 for ARM64', 'cat src/program_start.a2 $work/arm64.a2 | '// &
+              '$(cat $fortseed/build/aarch64/run) $fortseed/build/aarch64/a2 > $work/program.arm64')
+    status_on_arm64 = status_of('timeout 60 $(cat $fortseed/build/aarch64/run) $work/program.arm64 < /dev/null '// &
+                                '> $work/got.arm64 2> $work/arm64.messages')
+    if (status_on_arm64 /= status .or. first_difference(work//'/got.arm64', work//'/got') /= '') &
+      call fail(path//', SEED='//number_text(seed)//', on ARM64: status '//number_text(status_on_arm64)//' instead of '// &
+                number_text(status)//', '//first_difference(work//'/got.arm64', work//'/got'))
+  end subroutine compare_with_arm64
 
   subroutine translate(path, translator, output)
     character(len=*), intent(in) :: path, translator, output
