@@ -136,7 +136,7 @@ DRIVER := $(addprefix src/driver/,driver_files.f90 driver_system.f90 driver_word
 # fortcheck finds what -Wall warns about. It needs fpm 0.14, and without it there are no warnings
 command: $(addprefix $(H)/,fortran_to_a2 describe_file libffc.a library.parts library_fortos.x86_64 fortos_start.a2 a2 starter ffc)
 	$(if $(shell command -v fpm),-+$(MAKE) $(H)/fortcheck)
-FORTCHECK_COMMIT := dc7e3c551ac1a1073af3f10f4977278abbbe8093
+FORTCHECK_COMMIT := 353e956d0a8122a88040a8b467f32f17cdbd3189
 build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml:
 	$(call fetch,fortcheck,$(FORTCHECK_COMMIT))
 $(H)/fortcheck: build/fortcheck-$(FORTCHECK_COMMIT)/fpm.toml
