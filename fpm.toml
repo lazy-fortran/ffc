@@ -12,7 +12,7 @@ auto-examples = false
 implicit-external = true
 
 [dependencies]
-fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "39a721655118febaf9327f261be1ed7fe3c46e0b" }
+fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "221ebdccdc044ab5324fd0456a11ba7e4aadec9d" }
 fortrt = { git = "https://github.com/lazy-fortran/fortrt", rev = "9b6de9b3e7b360a695cd523cc8ee134cb2085930" }
 fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "d4641051f6084fb6b2e831ed53ed31361def4bf6" }
 fortseed = { git = "https://github.com/lazy-fortran/fortseed", rev = "2ca309ebeeba155009046c670e1250a2ba8a67a1" }
