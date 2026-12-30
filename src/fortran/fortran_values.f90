@@ -6189,7 +6189,7 @@ contains
     integer(int64), intent(in) :: place
     integer(int64) :: back_place(20)
     integer :: back_node(20), back_type(20)
-    integer :: parameters, backs, form, type, name, lanes
+    integer :: parameters, backs, form, type, single, name, lanes
     integer(int64) :: number
     parameters = 0
     backs = 0
@@ -6212,7 +6212,8 @@ contains
       call add_plain(o_store, t_f64)
       call write_rounding(int(symbol(s)%name), number)
     else
-      call find_wide_form(int(symbol(s)%place), name, lanes)
+      call find_wide_form(int(symbol(s)%place), single, name, lanes)
+      if (single > 0) call add(o_pure, t_none, single, 1_int64)
       if (name > 0) call add(o_pure, t_none, name, int(lanes, int64))
       call add(o_call, type, int(symbol(s)%place), int(parameters, int64))
     end if
