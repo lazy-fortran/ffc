@@ -5,7 +5,7 @@ module fortran_transfer
   use fortran_tokens, only: spelling, token, k_integer, k_name, k_text
   use names, only: enter_text
   use messages, only: reject, has_old_formats, has_unsigned_zeros, turns_bytes
-  use fortran_values, only: write_own_box
+  use fortran_values, only: write_own_box, write_table_place
   use tree, only: node, nodes, e_name, e_literal, e_implied_do, e_element
   use constant_values, only: is_control, get_character
   use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer
@@ -43,7 +43,10 @@ module fortran_transfer
   integer :: defined_name(4), n_set_format, n_wants_defined, n_open_defined, n_close_defined
   integer :: n_begin, n_set_number, n_set_text, n_set_wide_internal, n_set_internal, n_begin_items, n_item, n_items, &
                n_get_number, n_get_text, n_end
-  integer :: n_part, n_group
+  integer :: n_part, n_group, n_next_object
+  integer, parameter :: group_limit = 200, b_defined = 1000
+  integer :: group_objects, group_type(group_limit)  ! of the present namelist: what procedures of the program read and write
+  integer(int64) :: group_box(group_limit)           ! of a class object, -1: no class
 
   ! Labels of the last statement for an error, the end of the file and of the record. 0: none
   integer :: transfer_label(3)
@@ -131,6 +134,7 @@ contains
     call enter_text(spelling, 'fortrt_transfer.finish', n_end)
     call enter_text(spelling, 'fortrt_namelist.add_part', n_part)
     call enter_text(spelling, 'fortrt_namelist.transfer_group', n_group)
+    call enter_text(spelling, 'fortrt_namelist.next_object', n_next_object)
   end subroutine open_transfer_output
 
   function operation_of(kind) result(operation)
@@ -648,6 +652,8 @@ contains
     integer :: n, child, name
     integer(int64) :: length
     logical :: is_here
+    group_objects = 0
+    has_format = .true.
     do n = 1, nodes
       if (node(n)%kind /= r_namelist_stmt .or. node(n)%symbol == 0) cycle
       is_here = .false.
@@ -662,20 +668,83 @@ contains
       end do
     end do
     call write_spelling(symbol(s)%name, name, length)
+    if (group_objects > 0) then
+      call write_group_objects(name, length)
+      return
+    end if
     call add(o_address, t_none, name, 0_int64)
     call add(o_constant, t_i32, 0, length)
     call add(o_call, t_none, n_group, 2_int64)
   end subroutine write_group
 
+  !> The library gives one object after the other: its address, and one more than its place in group_type. 0: there is no other
+  subroutine write_group_objects(name, length)
+    integer, intent(in) :: name
+    integer(int64), intent(in) :: length
+    integer(int64) :: number, place, box
+    integer :: i, s, c
+    call reserve_local(8_int64, 8, number)
+    call open_address(place)
+    call open_address(box)
+    call set_local(number, t_i64, 1_int64)
+    call open_counted_loop(number)
+    call add(o_local, t_none, 0, number)
+    call add(o_local, t_none, 0, place)
+    call add(o_address, t_none, name, 0_int64)
+    call add(o_constant, t_i32, 0, length)
+    call add(o_call, t_i64, n_next_object, 3_int64)
+    call add_plain(o_store, t_i64)
+    do i = 1, group_objects
+      call load_local(number, t_i64)
+      call add_number(o_equal, t_i64, i + 1_int64)
+      call open_block(o_if)
+      call find_defined(group_type(i), s, c)
+      if (group_box(i) < 0) then
+        call name_object_at(place, group_type(i))
+      else
+        call add(o_local, t_none, 0, group_box(i))
+        call load_local(place, t_u64)
+        call add_plain(o_store, t_u64)
+        call add(o_local, t_none, 0, box)
+        call add(o_local, t_none, 0, group_box(i))
+        call add_plain(o_store, t_u64)
+        call name_object_at(box, group_type(i))
+      end if
+      call write_defined_call(c, s, group_type(i), n_open_defined, n_close_defined)
+      call close_block()
+    end do
+    call close_counted_loop(number)
+  end subroutine write_group_objects
+
+  function group_object(type) result(base)           ! 0: no procedure of the program for this type
+    integer, intent(in) :: type
+    integer :: base, s, c
+    base = 0
+    s = 0
+    if (types(type)%base == b_derived) call find_defined(type, s, c)
+    if (s == 0) return
+    if (group_objects == group_limit) call reject(0, 'too many objects with procedures in a namelist')
+    group_objects = group_objects + 1
+    group_type(group_objects) = type
+    group_box(group_objects) = -1
+    base = b_defined + group_objects
+  end function group_object
+
   subroutine write_group_variable(n)
     integer, intent(in) :: n
     integer(int64) :: box, place
-    integer :: type
+    integer :: type, base
     type = node(n)%type
-    if (types(type)%is_class) call reject(node(n)%token, 'class not supported here')
+    base = group_object(type)
+    if (types(type)%is_class .and. base == 0) call reject(node(n)%token, 'class needs a procedure for input and output')
     call open_address(box)
     call write_own_box(n, .false.)
     call add_plain(o_store, t_u64)
+    if (base > 0) then
+      call write_part((token(node(n)%token)%value), box, base, 1)
+      if (types(type)%is_class) call make_class_box(n, box)
+      return
+    end if
     call write_part((token(node(n)%token)%value), box, base_number(type), 1)
     if (types(type)%base /= b_derived) return
     call open_address(place)
@@ -684,6 +753,24 @@ contains
     call add_plain(o_store, t_u64)
     call write_parts(types(type)%symbol, place, 2)
   end subroutine write_group_variable
+
+  subroutine make_class_box(n, box)                  ! for one element
+    integer, intent(in) :: n
+    integer(int64), intent(in) :: box                ! place of the address of the box of all
+    integer(int64) :: one
+    call reserve_local(box_bytes(0, .true.), 8, one)
+    call store_kind_of_box(one, 0, (node(n)%type))
+    call add(o_local, t_none, 0, one + d_length)
+    call load_local(box, t_u64)
+    call add_offset(int(d_length, int64))
+    call add_plain(o_load, t_i64)
+    call add_plain(o_store, t_i64)
+    call add(o_local, t_none, 0, one + dimension_place(1, 0))
+    call write_table_place(box, (node(n)%rank))
+    call add_plain(o_load, t_u64)
+    call add_plain(o_store, t_u64)
+    group_box(group_objects) = one
+  end subroutine make_class_box
 
   subroutine write_part(word, box, base, level)      ! box: place of its address
     integer, intent(in) :: word, base, level
@@ -703,7 +790,7 @@ contains
     integer, intent(in) :: type, level
     integer(int64), intent(in) :: place
     integer(int64) :: box, address
-    integer :: e, c
+    integer :: e, c, base
     e = scope(symbol(type)%inner)%first
     do while (e > 0)
       c = entry(e)%symbol
@@ -721,6 +808,11 @@ contains
       call add_offset(symbol(c)%place)
       call add_plain(o_store, t_u64)
       call make_constant_box(c, address, box)
+      base = group_object(symbol(c)%type)
+      if (base > 0) then
+        call write_part(symbol(c)%name, box, base, level)
+        cycle
+      end if
       call write_part(symbol(c)%name, box, base_number(symbol(c)%type), level)
       if (types(symbol(c)%type)%base == b_derived) call write_parts(types(symbol(c)%type)%symbol, address, level + 1)
     end do

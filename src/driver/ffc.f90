@@ -295,6 +295,10 @@ contains
       case ('-std=gnu', '-std=legacy')
         options%language = 'gnu'
         if (a == '-std=legacy') options%has_old_formats = .true.
+      case ('-fallow-invalid-boz')
+        call add_kinds('boz(any)')
+      case ('-fall-intrinsics')
+        call add_kinds('intrinsics(all)')
       case ('-fdec', '-fdec-format-defaults', '-fdec-blank-format-item')
         options%has_old_formats = .true.
         if (a == '-fdec' .and. options%debug_lines == 0) options%debug_lines = 1
@@ -413,6 +417,8 @@ contains
             call choose_processor(a(8:))
           else if (index(a, '-Wl,') == 1) then
             call append(for_linker, a)
+          else if (index(a, '-ffree-line-length-') == 1 .and. verify(a(20:), '0123456789') == 0) then
+            read (a(20:), *, iostat=status) options%free_width
           else if (index(a, '-ffixed-line-length-') == 1) then
             read (a(21:), *, iostat=status) options%width
             if (status /= 0) call stop_with('a number is expected in '//a)

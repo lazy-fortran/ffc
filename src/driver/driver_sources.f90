@@ -25,6 +25,7 @@ module driver_sources
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
     character(len=:), allocatable :: kinds           ! of numbers without a kind, for the first line
     integer :: debug_lines = 0                       ! those with D in column 1. 1: comments, 2: statements
+    integer :: free_width = 0                        ! in free form, 0: as long as it is
     integer :: width = 72                            ! of a line in fixed form, 0: as long as it is
     character(len=:), allocatable :: work            ! folder for passing files
   end type source_options
@@ -217,6 +218,7 @@ contains
         if (is_fixed .and. options%width > 0 .and. len(line) > options%width) then
           if (index(line(:7), achar(9)) == 0) line = line(:options%width)
         end if
+        if (.not. is_fixed .and. options%free_width > 0) line = line(:min(options%free_width, len(line)))
         if (is_fixed .and. options%width > 72 .and. scan(line(1:1), 'cC*!') == 0) then       ! a text can go on in the next line
           if (index(line, achar(9)) == 0) line = line//repeat(' ', options%width - len(line))
         end if
