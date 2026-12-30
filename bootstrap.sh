@@ -4,9 +4,11 @@
 #   sh bootstrap.sh              builds what has changed
 #   sh bootstrap.sh hello.f90    then translates a program and runs it
 #   sh bootstrap.sh f1           builds only F1, build/compiler/f1, for the repositories whose programs it translates
+#   sh bootstrap.sh places       also writes build/compiler/places, the folders of the dependencies
+#   sh bootstrap.sh quick        builds all but ffc by itself, which takes longest. The tests do so
 set -eu
 program=
-[ "${1:-f1}" = f1 ] || program=$(realpath "$1")
+case ${1:-} in '' | f1 | places | quick) ;; *) program=$(realpath "$1") ;; esac
 cd "$(dirname "$0")"
 b=build/compiler
 mkdir -p $b
@@ -80,6 +82,11 @@ fi
 fortfront=$(place_of fortfront) fortrt=$(place_of fortrt) fortback=$(place_of fortback)
 # Writes a file only if its content is new, since another test may be reading it
 keep() { cat > "$1.new"; if cmp -s "$1.new" "$1"; then rm "$1.new"; else mv "$1.new" "$1"; fi; }
+{
+  for name in fortseed fortfront fortrt fortback; do eval "echo \"export $name='\$(realpath \"\$$name\")'\""; done
+  echo "export build='$PWD/$b' chain='$(realpath "$seed")'"
+} | keep $b/places
+[ "${1:-}" != places ] || exit 0
 sed 's/fortrt_wide_numbers/wide_numbers/' "$fortrt/src/fortrt_wide_numbers.f90" | keep $b/wide_numbers.f90
 sed 's/fortrt_format_rules/format_rules/' "$fortrt/src/fortrt_format_rules.f90" | keep $b/format_rules.f90
 for name in store_library fortran_to_a2 describe_file c_to_a2 ir_to_module; do joined app/$name.f90 | keep $b/$name.f90; done
@@ -99,13 +106,9 @@ jobs=
 for name in describe_file c_to_a2 ir_to_module ir_to_a2 object_file; do
   build $name by_ffc $b/$name.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
 done
-build ffc by_itself $b/fortran_to_a2.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"
+[ "${1:-}" = quick ] || { build ffc by_itself $b/fortran_to_a2.f90 $b/library.x86_64 $b/fortran_to_a2 $b/start.a2 & jobs="$jobs $!"; }
 all_right $jobs
 
-{
-  for name in fortseed fortfront fortrt fortback; do eval "echo \"export $name='\$(realpath \"\$$name\")'\""; done
-  echo "export build='$PWD/$b' chain='$(realpath "$seed")'"
-} | keep $b/places
 [ -n "$program" ] || exit 0
 cat "$program" $b/library.x86_64 | $run $b/ffc > $b/program.a2
 cat $b/start.a2 $b/program.a2 | $run "$seed/a2" > $b/program

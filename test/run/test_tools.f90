@@ -30,7 +30,7 @@ contains
     if (argument /= '') read (argument, *) parts
     work = 'build/compiler/tests/'//test//'/'//number_text(part)
     if (part == 0) then
-      call shell('sh bootstrap.sh')
+      call shell('sh bootstrap.sh quick')
       call shell('rm -rf build/compiler/tests/'//test)
     end if
     call shell('mkdir -p '//work)

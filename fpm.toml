@@ -28,6 +28,12 @@ name = "fortran"
 source-dir = "test/run"
 main = "fortran.f90"
 
+# Only with fo test --all fortran_slow
+[[test]]
+name = "fortran_slow"
+source-dir = "test/run"
+main = "fortran_slow.f90"
+
 [[test]]
 name = "c"
 source-dir = "test/run"
@@ -59,8 +65,7 @@ source-dir = "test/run"
 main = "command.f90"
 
 [extra.fo]
-test-timeout = 120
-test-wall-timeout = 900      # the Fortran test takes three minutes with 32 processors
+test-timeout = 600           # the first test also waits for the compilers from the seed
 
 # A program beside ffc, not a part of it: make_command builds it
 [extra.ffc]
@@ -86,4 +91,14 @@ role = "test-fixture"
 [[extra.fo.inputs]]
 path = "src"
 kind = "directory"
+role = "test-fixture"
+
+[[extra.fo.inputs]]
+path = "app"
+kind = "directory"
+role = "test-fixture"
+
+[[extra.fo.inputs]]
+path = "fpm.toml"
+kind = "file"
 role = "test-fixture"

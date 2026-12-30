@@ -11,7 +11,7 @@ program test_c
   call begin('c')
   call build_hosts('c_to_a2')
   call step('list of the programs', 'ls test/c > $work/names; mkdir $work/files; ln -s $fortrt/c $work/files/library')
-  call step('names of the library', '(cd $work/files && find -L library -type f) > $work/library.names')
+  call step('names of the library', 'cd $work/files && find -L library -type f > ../library.names')
   names = content(work//'/names')
   count = 0
   do while (len(names) > 0)
