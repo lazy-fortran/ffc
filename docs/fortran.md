@@ -17,7 +17,7 @@ the repository. ffc built from the seed and ffc built by gfortran write the same
 | File | Content |
 |---|---|
 | [fortran_layout](../src/fortran/fortran_layout.f90) | sizes, places of components, names in the output, initial values |
-| [assembly_calls](../src/fortran/assembly_calls.f90) | procedures that are not in the program: assembly of FortOS |
+| [assembly_calls](../src/fortran/assembly_calls.f90) | procedures that are not in the program: assembly |
 | [fortran_values](../src/fortran/fortran_values.f90) | expressions, addresses, calls |
 | [fortran_types](../src/fortran/fortran_types.f90) | tables of types, copies and release of their components |
 | [fortran_transfer](../src/fortran/fortran_transfer.f90) | input and output: calls of the runtime library |
@@ -71,8 +71,8 @@ object file. The [command ffc](command.md) works like this for the usual build t
 | table of a type | bytes, table of the parent, procedures for copy and release, initial value, procedures bound to the type |
 | procedure as argument or pointer | its address and the address of the variables of the procedure around it |
 
-A procedure that is called and not in the program is assembly of FortOS with the label `x_NAME`. For each one the output has a procedure that passes the arguments in the
-[form of F1](f1.md#procedures-in-assembly). `make test-kernel` translates the kernel of FortOS like this. The kernel then
+A procedure that is called and not in the program is assembly with the label `x_NAME`. For each one the output has a procedure that passes the arguments in the
+[form of F1](f1.md#procedures-in-assembly). The kernel of FortOS is translated like this. It then
 builds the whole chain and itself from the seed with the same bytes as on Linux.
 
 [fortsuite](https://github.com/lazy-fortran/fortsuite) runs the test suites of gfortran and LFortran and well-known projects with ffc. `make test-programs` compares the collection of FortFront with gfortran and fails for a wrong result. `make test-fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and

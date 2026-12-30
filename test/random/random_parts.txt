@@ -1,0 +1,144 @@
+= f1_start
+module records
+  use, intrinsic :: iso_fortran_env, only: int64
+  implicit none
+  type :: record
+    character(len=5) :: name
+    integer(int64) :: weight
+    integer :: n(3)
+  end type record
+contains
+  subroutine clear(x)
+    type(record), intent(inout) :: x
+    x%name = 'start'
+    x%weight = -4_int64
+    x%n(1) = 1
+    x%n(2) = 2
+    x%n(3) = 3
+  end subroutine clear
+  subroutine change(x, t, w)
+    type(record), intent(inout) :: x
+    character(len=*), intent(in) :: t
+    integer(int64), intent(in) :: w
+    type(record) :: y
+    call clear(y)
+    y%n(2) = len(t)
+    if (len(t) > 2) y%name = t(2:len(t))
+    y%weight = w/3 + x%n(2)
+    x = y
+  end subroutine change
+  subroutine grow(a, n)
+    integer, allocatable, intent(inout) :: a(:)
+    integer, intent(in) :: n
+    integer, allocatable :: b(:)
+    integer :: i
+    allocate (b(mod(size(a), 50) + n))
+    do i = 1, size(b)
+      b(i) = i*n
+      if (i <= size(a)) b(i) = a(i) + 1
+    end do
+    call move_alloc(b, a)
+  end subroutine grow
+end module records
+program p
+  use, intrinsic :: iso_fortran_env, only: int64
+  use records, only: record, clear, change, grow
+= f1_variables
+  type(record) :: e(4)
+  character(len=8) :: t
+  character(len=7) :: u
+  character(len=1) :: letters(4)
+  character(len=6), parameter :: constant = 'fort42'
+  integer(int64) :: v, w
+  integer, allocatable :: more(:)
+  logical :: l
+  integer :: j
+  allocate (more(2))
+  more(1) = 5
+  more(2) = 6
+  do j = 1, 4
+    call clear(e(j))
+  end do
+  j = 2
+  l = .true.
+  v = 99
+  w = -5000000000_int64
+  t = 'fort'
+  u = 'x'
+  letters(1) = 'x'
+  letters(2) = ' '
+  letters(3) = 'f'
+  letters(4) = '4'
+= start
+  implicit none
+  external :: put_byte
+  integer :: a, b, c, i1, i2, x(7), k
+= values
+  do k = 1, 7
+    x(k) = k*k - 9
+  end do
+  a = 5
+  b = -17
+  c = 1234
+= show
+  call show(a)
+  call show(b)
+  call show(c)
+  call show(x(2))
+= f1_show
+  call show_text(t)
+  call show_text(u)
+  call show_text(e(j)%name)
+  call show(int(mod(v, 1000000007_int64)))
+  call show(int(mod(ieor(w, e(j)%weight), 1000000007_int64)))
+  call show(e(j)%n(2) + size(more))
+  if (l) call show(1)
+= procedures
+contains
+  function abs1(n) result(r)
+    integer, intent(in) :: n
+    integer :: r
+    r = mod(n, 1000000)
+    if (r < 0) r = -r
+  end function abs1
+  function f(p, q) result(r)
+    integer, intent(in) :: p, q
+    integer :: r
+    r = mod(p, 100) - mod(q, 100)*3
+  end function f
+  subroutine s(n, m, t)
+    integer, intent(inout) :: n
+    integer, intent(in) :: m
+    character(len=*), intent(in) :: t
+    integer :: i, k(3)
+    k(2) = n
+    do i = 1, len(t)
+      k(3) = mod(k(2), 1000) + ichar(t(i:i))*i
+      k(2) = k(3)
+    end do
+    n = k(2) - m
+  end subroutine s
+  recursive subroutine digits(n)
+    integer, intent(in) :: n
+    if (n < -9) call digits(n/10)
+    call put_byte(ichar('0') - mod(n, 10))
+  end subroutine digits
+  subroutine show(n)
+    integer, intent(in) :: n
+    if (n < 0) then
+      call put_byte(ichar('-'))
+      call digits(n)
+    else
+      call digits(-n)
+    end if
+    call put_byte(10)
+  end subroutine show
+= f1_procedures
+  subroutine show_text(t)
+    character(len=*), intent(in) :: t
+    integer :: i
+    do i = 1, len(t)
+      call put_byte(ichar(t(i:i)))
+    end do
+    call put_byte(10)
+  end subroutine show_text
