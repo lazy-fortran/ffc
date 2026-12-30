@@ -23,8 +23,8 @@ The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfro
 With gfortran and [fo](https://github.com/lazy-fortran/fo), on Linux x86-64:
 
 ```sh
-fo build --release && fo exec --release make_command     # the command ffc in build/ffc/bin, in the place of gfortran
-fo test                                                  # compares with gfortran and gcc, needs Node too
+fo build --release && fo run --release make_command     # the command ffc in build/ffc/bin, in the place of gfortran
+fo test                                                 # compares with gfortran and gcc, needs Node too
 ```
 
 fpm 0.14 does the same with `fpm build --profile release && fpm run --profile release make_command` and `fpm test`. On macOS ARM64

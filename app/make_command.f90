@@ -23,8 +23,7 @@ program make_command
   call step('for name in ffc fortran_to_a2 describe_file; do cp $programs/$name $folder/$name.new && '// &
             'mv $folder/$name.new $folder/$name || exit 1; done')
   call step('for name in ffc gfortran cc gcc c++ g++; do ln -sf ../ffc $folder/bin/$name; done')
-  call step('sh $fortseed/bootstrap.sh x86_64 && for name in a2 starter; do '// &
-            'cp $fortseed/build/x86_64/$name $folder/$name.new && '// &
+  call step('for name in a2 starter; do cp $chain/$name $folder/$name.new && '// &
             'mv $folder/$name.new $folder/$name || exit 1; done')
   call make_library()
   call make_archive()
@@ -51,11 +50,10 @@ contains
     if (length > 0) call get_command_argument(number, word)
   end function argument
 
-  !> fo and fpm keep them in build/dependencies
+  !> bootstrap.sh knows where they are, or fetches them. It builds A2 and the starter, too
   subroutine find_dependencies()
-    places = places//'fortseed=build/dependencies/fortseed; fortrt=build/dependencies/fortrt; '
-    call step('test -d $fortseed && test -d $fortrt || { '// &
-              'echo "first build ffc with fo or fpm, and start this in its folder" >&2; exit 1; }')
+    call step('sh bootstrap.sh places')
+    places = places//'. ./build/compiler/places; '
   end subroutine find_dependencies
 
   !> The library as ffc reads it behind a program, and what a file needs of it: the interfaces of the modules that it uses
