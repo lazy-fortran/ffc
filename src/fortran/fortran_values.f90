@@ -4414,6 +4414,7 @@ contains
       call add_plain(o_store, character_type(n))
       call add(o_local, t_none, 0, place)
     case default
+      if (types(node(n)%type)%base /= b_character) call reject(node(n)%token, 'text not supported here')          ! as of a missing module
       call fix_text(n)
       if (is_prepared(n)) then
         call load_local(prepared_place(n), t_u64)
