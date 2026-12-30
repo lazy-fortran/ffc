@@ -41,6 +41,8 @@ module driver_sources
   character(len=*), parameter :: preprocessor(*) = [character(len=16) :: 'cc', '-E', '-traditional-cpp', '-undef', '-nostdinc', &
     '-x', 'c']
 
+  character(len=:), allocatable :: main_name         ! the source that is not included
+
 contains
 
   function is_fortran_name(name) result(answer)
@@ -154,6 +156,7 @@ contains
     if (options%has_structures) header = header//' structures(dec)'
     if (options%has_escapes) header = header//' escapes(backslash)'
     content = header//end_of_line//place_line(1, name)
+    main_name = name
     call add_lines(name, source, is_fixed, options, 0, content)
   end subroutine read_source
 
@@ -400,6 +403,11 @@ contains
       end if
       call read_file(path, content, is_there)
       if (is_there) return
+      call read_file(folder_of(main_name)//path, content, is_there)
+      if (is_there) then
+        path = folder_of(main_name)//path
+        return
+      end if
       if (allocated(options%includes)) then
         do i = 1, size(options%includes)
           call read_file(options%includes(i)%s//'/'//path, content, is_there)

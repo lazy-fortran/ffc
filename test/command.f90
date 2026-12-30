@@ -26,6 +26,7 @@ program command
   call check_fused()
   call check_calls_from_c()
   call check_threads()
+  call check_files()
   call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &
            ' --system=fortos -o native_system_call '//trim(sources)//'/native_system_call.f90')
   call run('missing FortOS module interface is diagnosed', 'cd '//trim(work)//' && ! '//trim(ffc)// &
@@ -225,6 +226,8 @@ contains
     call run('threads: gfortran', start//'gfortran'//command//'gfortran -fopenmp -o threads *.o && ./threads > expected')
     call run('threads: ffc', start//trim(ffc)//command//trim(ffc)//' -fopenmp -o threads *.o && ./threads > output')
     call run('threads: other output than with gfortran', start//'diff expected output')
+    call run('threads: first and last values of the same variable', start//trim(ffc)//' -w -fopenmp -o first_and_last '// &
+             '$S/first_and_last.f90 && test "$(timeout 60 ./first_and_last | tr -d '' '')" = 0')
     ! It checks itself, as metadirectives are new in gfortran 15
     call run('threads: directives that are chosen', start//trim(ffc)//' -w -fopenmp -o chosen $S/chosen_directives.f90 && '// &
              'test "$(./chosen)" = right')
@@ -232,6 +235,16 @@ contains
              '"use shared_state" "!$omp parallel num_threads(3)" "!$omp critical" "print *, own" "!$omp end critical" '// &
              '"!$omp end parallel" end > one.f90 && '//trim(ffc)//' -o one one.f90 shared_state.o && test "$(./one | wc -l)" = 1')
   end subroutine check_threads
+
+  subroutine check_files()
+    character(len=:), allocatable :: start
+    start = 'cd '//trim(work)//' && rm -rf files && mkdir -p files/inner && cd files && F='//trim(ffc)//'; S='//trim(sources)//'; '
+    call run('named pipe: flush', start//'mkfifo pipe && $F -w -o named_pipe $S/named_pipe.f90 && timeout 10 ./named_pipe')
+    ! An included file includes one beside the main source. The module function has no interface body
+    call run('module function and included files', start//'cp $S/use_module_function.f90 main.f90 && '// &
+             'echo "include ''second.inc''" > inner/first.inc && echo "print *, 1" > second.inc && cd inner && '// &
+             '$F -w -c $S/module_function.f90 && $F -w -c ../main.f90 && $F -o main *.o && test "$(./main | wc -l)" = 1')
+  end subroutine check_files
 
   subroutine compare(title, link)
     character(len=*), intent(in) :: title, link
