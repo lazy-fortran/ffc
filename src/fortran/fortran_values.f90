@@ -39,7 +39,7 @@ module fortran_values
                         i_dot_product, i_present, i_associated, i_not, i_shiftl, i_shiftr, i_shifta, i_char, i_iachar, &
                         i_ibset, i_ibclr, i_btest, i_merge, i_logical, i_trim, i_real, i_reduce, i_sum, i_product, i_maxval, &
                         i_minval, i_count, i_any, i_all, i_new_line, i_rank, i_c_sizeof, i_storage, i_huge, i_repeat
-  use intrinsics, only: i_pack, i_unpack, i_cshift, i_eoshift
+  use intrinsics, only: i_pack, i_unpack, i_cshift, i_eoshift, i_reshape, i_spread, i_transpose
   use constant_values, only: is_control, find_value, next_character
   use array_sizes, only: find_bounds_of, part
   use references, only: first_binding
@@ -123,7 +123,7 @@ module fortran_values
             add_library_name
   public :: n_fill, n_form_team, n_change_team, n_end_team, write_derived
   public :: scale_length, character_type, call_comparison, n_assign, n_fail, n_allocate, n_free, n_stop, n_start, n_memory, &
-               n_make, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number
+               n_make, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
 
   ! Procedures of fortrt, of library/memory.a2 and of program_start.a2
   integer :: n_end_later, n_count_ends, n_object_to_end, n_procedure_to_end, n_drop_ends
@@ -134,6 +134,7 @@ module fortran_values
              n_write_error_byte, n_stop, n_start, n_memory, n_take, n_mark, n_release, n_system, n_gather, n_scatter, &
                  n_close_up, n_narrow, n_element, n_for_c, &
              n_is_same, n_keep_text, n_refit, n_make, n_make_result, n_finish, n_end_text, n_announce_text, n_announce_number, &
+             n_pause_text, n_pause_number, &
              n_count, n_bound, n_bounds
   integer :: w_public_system_call
   integer :: w_get_byte, w_put_byte, w_put_error_byte, w_take_memory, w_give_memory, w_copy_memory, w_system_call, w_box, w_dim
@@ -336,6 +337,8 @@ contains
     call enter_text(spelling, 'fortrt_stop.end_text', n_end_text)
     call enter_text(spelling, 'fortrt_stop.announce_text', n_announce_text)
     call enter_text(spelling, 'fortrt_stop.announce_number', n_announce_number)
+    call enter_text(spelling, 'fortrt_gnu.pause_text', n_pause_text)
+    call enter_text(spelling, 'fortrt_gnu.pause_number', n_pause_number)
     call enter_text(spelling, 'fortrt_wide.operate', wide_name(1))
     call enter_text(spelling, 'fortrt_wide.compare', wide_name(2))
     call enter_text(spelling, 'fortrt_wide.change_sign', wide_name(3))
@@ -2550,6 +2553,10 @@ contains
     else if (node(n)%kind == e_element .or. node(n)%kind == e_part .or. node(n)%kind == e_images .or. &
              node(n)%kind == e_parentheses) then
       call write_source_box(node(n)%child)
+    else if (is_transfer(n) .and. node(n)%rank == 0) then
+      call reserve_local(box_bytes(0, .true.), 8, box)
+      call store_transferred_object(n, box)
+      call add(o_local, t_none, 0, box)
     else if (node(n)%kind == e_intrinsic) then       ! the elements are those of the first argument
       call write_source_box(first_argument(n))
     else if (node(n)%kind == e_call .and. node(n)%rank == 0) then
@@ -2560,6 +2567,36 @@ contains
       call reject(node(n)%token, 'class not supported here')
     end if
   end subroutine write_source_box
+
+  function is_transfer(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    answer = node(n)%kind == e_intrinsic
+    if (answer) answer = intrinsic(node(n)%symbol)%rule == i_transfer
+  end function is_transfer
+
+  recursive subroutine store_transferred_object(n, box)          ! transfer(a, m) has the type that m has when the program runs
+    integer, intent(in) :: n
+    integer(int64), intent(in) :: box
+    integer(int64) :: address, count
+    integer :: slot(12)
+    call fill_intrinsic_slots(n, slot)
+    call reserve_local(8_int64, 8, address)
+    call reserve_local(8_int64, 8, count)
+    call store_bytes_of(slot(1), address, count)
+    call store_kind_of_box(box, 0, (node(n)%type))
+    call open_field(box, d_length)
+    call write_element_bytes(slot(2))
+    call add_plain(o_store, t_i64)
+    call open_field(box, dimension_place(1, 0))
+    call write_table(slot(2))
+    call add_plain(o_store, t_u64)
+    call open_field(box, d_address)
+    call load_local(box + d_length, t_i64)
+    call take()
+    call add_plain(o_store, t_u64)
+    call copy_cut(box + d_address, box + d_length, address, count)
+  end subroutine store_transferred_object
 
   recursive subroutine write_table(n)                ! the address of the table of the type
     integer, intent(in) :: n
@@ -2583,7 +2620,12 @@ contains
       case (e_element, e_part, e_images, e_parentheses)
         a = node(a)%child
       case (e_intrinsic)
-        a = first_argument(a)
+        if (is_transfer(a)) then
+          a = part(a, 3)
+          if (node(a)%kind == e_named) a = node(a)%child
+        else
+          a = first_argument(a)
+        end if
         if (.not. types(node(a)%type)%is_class) then
           call write_table(a)
           return
@@ -2785,6 +2827,10 @@ contains
     integer(int64), intent(in) :: box
     logical, intent(in) :: as_class
     integer :: before
+    if (is_transfer(n) .and. types(node(n)%type)%is_class) then
+      call store_transferred_object(n, box)
+      return
+    end if
     before = prepared_count
     call fix_text(n)
     call open_field(box, d_address)
@@ -4266,11 +4312,26 @@ contains
         call load_local(prepared_place(n) + 8, t_i32)
       end if
     case default
-      call fix_text(n)
-      if (.not. is_prepared(n)) call reject(node(n)%token, 'length not supported here')
-      call load_local(prepared_place(n) + 8, t_i32)
+      if (keeps_length(n)) then
+        call write_length(first_argument(n))
+      else
+        call fix_text(n)
+        if (.not. is_prepared(n)) call reject(node(n)%token, 'length not supported here')
+        call load_local(prepared_place(n) + 8, t_i32)
+      end if
     end select
   end subroutine write_length
+
+  function keeps_length(n) result(answer)            ! a function whose texts are as long as those of its first argument
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (node(n)%kind /= e_intrinsic) return
+    select case (intrinsic(node(n)%symbol)%rule)
+    case (i_reshape, i_spread, i_pack, i_unpack, i_transpose, i_cshift, i_eoshift)
+      answer = .true.
+    end select
+  end function keeps_length
 
   subroutine write_symbol_length(s)                  ! i32
     integer, intent(in) :: s
@@ -4396,6 +4457,10 @@ contains
       call store_text(a, place)
       i = node(node(node(n)%child)%next)%next
       do while (i > 0)
+        if (node(i)%kind == e_empty) then
+          i = node(i)%next
+          cycle
+        end if
         call reserve_local(32_int64, 8, other)
         call store_text(i, other)
         call load_local(place, t_u64)
@@ -4458,6 +4523,10 @@ contains
     is_equal = types(node(first)%type)%length >= 0
     a = node(first)%next
     do while (a > 0)
+      if (node(a)%kind == e_empty) then              ! an absent argument
+        a = node(a)%next
+        cycle
+      end if
       if (types(node(a)%type)%length /= types(node(first)%type)%length) is_equal = .false.
       a = node(a)%next
     end do
@@ -4467,6 +4536,10 @@ contains
     a = node(first)%next
     call add_plain(o_store, t_i32)
     do while (a > 0)
+      if (node(a)%kind == e_empty) then
+        a = node(a)%next
+        cycle
+      end if
       call load_local(longest, t_i32)
       call write_length(a)
       call add_plain(o_less, t_i32)
@@ -5013,7 +5086,7 @@ contains
     integer :: p
     p = interface_of(s)
     if (p == 0) p = s
-    if (p /= s .and. symbol(p)%kind == s_intrinsic) call find_specific(p)      ! procedure(iabs), pointer :: p
+    if (symbol(p)%kind == s_intrinsic) call find_specific(p)       ! procedure(iabs), pointer :: p, or as a specific of a generic
   end function interface_or
 
   ! The actual argument for each dummy argument, 0: missing. object: of a%b(...), 0: none
@@ -5101,7 +5174,7 @@ contains
       if (is_member) call write_component_address(head)
       if (.not. is_member) call write_home(s)
       call add_plain(o_store, t_u64)
-    else
+    else if (symbol(s)%kind /= s_intrinsic) then
       p = s
     end if
     if (symbol(p)%kind == s_intrinsic) call reject(node(n)%token, 'not supported here')
@@ -5681,6 +5754,13 @@ contains
       call reserve_local(box_bytes(rank, .true.), 8, box)
       call clear(box, box_bytes(rank, .true.))
       call store_kind_of_box(box, rank, (symbol(d)%type))
+      if (types(symbol(d)%type)%base == b_character .and. first_argument(a) > 0) then
+        call open_field(box, d_length)
+        call write_element_bytes(first_argument(a))
+        call add_plain(o_store, t_i64)
+      else
+        call store_field(box, d_length, max(bytes_of(symbol(d)%type), 0_int64))
+      end if
       call add(o_local, t_none, 0, box)
     else if ((node(a)%rank > 0 .and. symbol(d)%rank == 0) .or. (as_class .and. symbol(d)%rank == 0 .and. &
              .not. symbol(d)%is_pointer .and. .not. symbol(d)%is_allocatable .and. is_scalar_pointer(a))) then
