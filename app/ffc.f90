@@ -12,7 +12,7 @@ program ffc
   use driver_objects, only: sources_in
   use library_parts, only: choose_library
   use whole_program, only: add_units, add_unit, write_program, own_modules
-  use object_writer, only: assemble
+  use object_writer, only: assemble, choose_target
   use driver_sources, only: source_options, read_source, preprocess, is_fortran_name, directives_of
   use mistake_list, only: list_mistakes
   implicit none
@@ -22,12 +22,14 @@ program ffc
   type(text), allocatable :: noted_folders(:)       ! where the modules of the modules were found, for commands without their -I
   type(source_options) :: options
   character(len=:), allocatable :: home, output, module_folder, compiler, modules, linker, system_target
+  character(len=:), allocatable :: machine          ! of the programs, see object_writer.f90
   logical :: only_compile, only_preprocess, only_check, is_shared
   logical :: has_warnings = .false., are_errors = .false.
   logical :: is_silent = .false., lists_unproven = .false.
   integer :: i
 
   home = own_folder()
+  call find_machine()
   call clean_path()
   call find_linker()
   call read_environment('FFC_MODULES', modules)      ! libraries of others compiled by ffc: NAME.mod and library.a
@@ -67,6 +69,20 @@ program ffc
   end if
 
 contains
+
+  subroutine find_machine()                          ! make_command writes it
+    integer :: at, first, last
+    logical :: is_there
+    call read_file(home//'/target', machine, is_there)
+    if (.not. is_there) machine = 'x86_64-linux'
+    at = 1
+    call next_line(machine, at, first, last)
+    machine = machine(first:last)
+    call choose_target(machine)
+    options%processor_words = ''
+    if (index(machine, 'aarch64') == 1) options%processor_words = ' processor(aarch64)'
+    if (machine == 'aarch64-macos') options%processor_words = options%processor_words//' system(macos)'
+  end subroutine find_machine
 
   subroutine read_environment(name, value)
     character(len=*), intent(in) :: name
@@ -242,7 +258,14 @@ contains
         write (output_unit, '(a)') '16.1.0'
         stop
       case ('-dumpmachine')
-        write (output_unit, '(a)') 'x86_64-pc-linux-gnu'
+        select case (machine)
+        case ('x86_64-linux')
+          write (output_unit, '(a)') 'x86_64-pc-linux-gnu'
+        case ('aarch64-linux')
+          write (output_unit, '(a)') 'aarch64-unknown-linux-gnu'
+        case default
+          write (output_unit, '(a)') 'aarch64-apple-darwin'
+        end select
         stop
       case ('-v', '-###')
         write (error_unit, '(a)') 'ffc version 16.1.0'
@@ -344,7 +367,7 @@ contains
       case ('-fopenmp')
         options%has_openmp = .true.                  ! directives become threads
         call add_kinds('calls(recursive)')
-        call append(for_linker, a)                   ! for C
+        if (machine /= 'aarch64-macos') call append(for_linker, a)       ! for C. The clang of macOS has no OpenMP
       case ('-fopenacc')
         options%has_openacc = .true.
         call append(for_linker, a)
@@ -496,6 +519,11 @@ contains
       ' cannonlake icelake-client icelake-server tigerlake rocketlake sapphirerapids emeraldrapids graniterapids '
     character(len=8192) :: flags
     integer :: unit, status
+    if (index(machine, 'aarch64') == 1) then         ! one code for all of them until now
+      if (name /= 'native' .and. index(name, 'armv') /= 1 .and. index(name, 'apple-') /= 1) &
+        call stop_with('unknown processor in -march='//name)
+      return
+    end if
     if (name == 'native') then
       open (newunit=unit, file='/proc/cpuinfo', status='old', action='read', iostat=status)
       if (status /= 0) return
@@ -659,8 +687,10 @@ contains
       if (index(arguments(i)%s, '-std=c') == 1 .or. index(arguments(i)%s, '-std=gnu') == 1 .and. len(arguments(i)%s) > 8) &
         call append(command, arguments(i)%s)
       if (index(arguments(i)%s, '-I') == 1 .or. index(arguments(i)%s, '-D') == 1 .or. index(arguments(i)%s, '-O') == 1 .or. &
-          arguments(i)%s == '-fPIC' .or. arguments(i)%s == '-fopenmp') call append(command, arguments(i)%s)
+          arguments(i)%s == '-fPIC' .or. arguments(i)%s == '-fopenmp' .and. machine /= 'aarch64-macos') call append(command, arguments(i)%s)
     end do
+    call append(command, '-idirafter')               ! ISO_Fortran_binding.h, if the C compiler has none
+    call append(command, home//'/include')
     if (object /= '') call append(command, '-o')
     if (object /= '') call append(command, object)
     call append(command, name)
@@ -710,14 +740,14 @@ contains
     integer :: ignored_status
     logical :: is_there
     message = options%work//'/message'
-    call run("sed '/^STOP 1$/d' "//quoted(message)//' > '//quoted(message//'s'), ignored_status)
+    call run("LC_ALL=C sed '/^STOP 1$/d' "//quoted(message)//' > '//quoted(message//'s'), ignored_status)
     call read_file(message//'s', first, is_there)
     if (.not. is_there) first = ''
     first = first(:index(first//end_of_line, end_of_line) - 1)
     found = ''
     if (input /= '') call list_mistakes(tool('fortran_to_a2'), input, options%work, first, found)
     if (found == '') then                            ! in the same form
-      call run("sed -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "// &
+      call run("LC_ALL=C sed -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "// &
                "-e 's/^x_[a-z_0-9]*$/ffc: error: the runtime library has no &/' "//quoted(message//'s')//' > '// &
                quoted(message), ignored_status)
       call read_file(message, found, is_there)
@@ -1136,7 +1166,7 @@ contains
     name = options%work//'/program.f90'
     call write_program(name)
     ! ffc has read the program, so what fortcheck cannot read needs an option that it does not know
-    call run(checker(name)//" 2> /dev/null | sed -n '/: error: unexpected (/d; /: error: /{s//: warning: /;N;N;p;}' > "// &
+    call run(checker(name)//" 2> /dev/null | LC_ALL=C sed -n '/: error: unexpected (/d; /: error: /{s//: warning: /;N;N;p;}' > "// &
              quoted(options%work//'/warnings'), ignored_status)
     call read_file(options%work//'/warnings', found, is_there)
     if (.not. is_there) return

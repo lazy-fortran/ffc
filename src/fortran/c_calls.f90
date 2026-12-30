@@ -1,9 +1,10 @@
-! Calls between the program and libraries, by the C calling convention of Linux on x86-64, if the first line has links(c).
+! Calls between the program and libraries, by the C calling convention of Linux on x86-64 or that of ARM64, if the first line has links(c).
 !
 ! A bridge is called like a procedure of ffc and calls a C function: an external procedure, or a pointer whose address stands where an
 ! internal procedure gets the local memory around it. A twin of a procedure is what C calls. A procedure without bind(c) gets
 ! its arguments as from gfortran: addresses, and behind all arguments the lengths of the texts.
 ! t7 = frame. Below it stand the values for the registers of C, and in a bridge t5 = the values that C expects on the stack.
+! On ARM64 only object files can be linked, and object_writer.f90 finds what c_address needs.
 module c_calls
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_text, put_byte_to, put_decimal, put_hexadecimal, put_buffer
@@ -25,6 +26,9 @@ module c_calls
                             f_none, f_value, f_box, f_text, f_raw_text, f_closure, f_address, name_of_text, ir_type
   use a2_lines, only: foreign_rows
   use c_data, only: write_commons, write_c_data, data_count
+  use messages, only: runs_on_arm64, runs_on_macos, makes_functions
+  use arm64_calls, only: arm64_access, open_for_c, close_for_c, before_c, behind_c, write_arm64_power, write_arm64_function, &
+                         write_arm64_complex_function, extend_from_c
   use assembly_calls, only: line, with_number, end_line, outside, calls, is_inside
   implicit none
   private
@@ -51,10 +55,18 @@ module c_calls
 
   integer, parameter :: c_integer = 1, c_real = 2    ! classes of 8 bytes
   integer :: jumps = 0                               ! labels c_missing_N
-  integer :: parts, part_class(2)                    ! of a value, 0: in memory
-  integer :: integers, reals, words                  ! registers and words of the stack that are in use
+  integer :: parts, part_class(4)                    ! of a value, 0: in memory
+  integer(int64) :: part_bytes                       ! of each part
+  integer :: integers, reals                         ! registers that are in use
+  integer(int64) :: stacked                          ! bytes of the stack that are in use
+  integer(int64) :: word_bytes = 8                   ! of the next argument, if the stack is packed
+  logical :: is_packed                               ! arguments on the stack take only their own bytes
+  integer :: integer_registers = 6
+  integer(int64) :: real_count, real_bytes           ! of a value on ARM64 that has only reals of one kind
   integer(int64) :: extra                            ! lowest memory of the frame that is in use
-  integer(int64), parameter :: integer_area = -48, real_area = -112, result_area = -128
+  integer(int64) :: integer_area = -48, real_area = -112, result_area = -128
+  logical :: has_address_for_result = .false.        ! in x8 of ARM64
+  integer(int64) :: first_on_stack = 40              ! from C, seen from t7: behind four registers and the address for the return
   type(buffer) :: long_name
   type(buffer) :: rows                               ! names for the object file
 
@@ -134,7 +146,7 @@ contains
     single = 0
     name = 0
     lanes = 0
-    if (.not. is_linked) return
+    if (.not. is_linked .or. runs_on_arm64) return
     if (.not. has_names) then
       has_names = .true.
       do i = 1, functions
@@ -256,6 +268,10 @@ contains
       is_short = i <= 5
       has_two = i == 5 .or. i == 10 .or. i == 15 .or. i == 23
       call write_name(out, ':', function_name(i), '')
+      if (runs_on_arm64) then
+        call write_arm64_function(out, c_function(i)(1:len_trim(c_function(i))))
+        cycle
+      end if
       call line(out, 'push t7')
       call line(out, 'stack_to t7')
       call line(out, '48 83 e4 f0')                  ! and rsp, -16
@@ -296,6 +312,10 @@ contains
         if (.not. is_reachable(complex_name(i))) cycle
       end if
       call write_name(out, ':', complex_name(i), '')
+      if (runs_on_arm64) then
+        call write_arm64_complex_function(out, complex_in_c(i)(1:len_trim(complex_in_c(i))))
+        cycle
+      end if
       call line(out, 'push t7')
       call line(out, 'stack_to t7')
       call line(out, '48 83 e4 f0')                  ! and rsp, -16
@@ -320,6 +340,10 @@ contains
     integer, intent(in) :: name
     logical, intent(in) :: is_short
     call write_name(out, ':', name, '')
+    if (runs_on_arm64) then
+      call write_arm64_power(out, is_short)
+      return
+    end if
     call line(out, '48 8b 44 24 10')                 ! rax and rcx: n
     call line(out, '48 89 c1')
     if (is_short) then
@@ -397,6 +421,15 @@ contains
     call read_names(' exports(', wanted_name, wanted)
     call read_names(' data(', given_name, given)
     if (makes_objects) wanted = -1
+    is_packed = runs_on_macos
+    if (runs_on_arm64) then
+      if (is_linked .and. .not. (makes_objects .or. makes_functions)) call reject(0, 'on ARM64 only object files can have links(c)')
+      integer_registers = 8
+      integer_area = -72                             ! behind the eight values stands the address of a result in memory
+      real_area = -136
+      result_area = -168
+      first_on_stack = 160
+    end if
     call open_buffer(shape_text, 10000)
     call open_buffer(rows, 10000)
   end subroutine open_c_calls
@@ -553,6 +586,11 @@ contains
     integer(int64) :: bytes
     bytes = bytes_of(type)
     parts = 0
+    part_bytes = 8
+    if (runs_on_arm64) then
+      call find_arm64_parts(type)
+      return
+    end if
     part_class(1) = c_real
     part_class(2) = c_real
     if (bytes <= 0 .or. bytes > 16) return
@@ -562,10 +600,67 @@ contains
     call mark_parts(type, 0_int64)
   end subroutine find_parts
 
+  ! One to four reals of one kind have a register each. Others with up to 16 bytes come in registers for integers
+  subroutine find_arm64_parts(type)
+    integer, intent(in) :: type
+    integer(int64) :: bytes
+    integer :: i
+    bytes = bytes_of(type)
+    if (is_wide(type) .and. types(type)%kind /= 10) &
+      call reject(0, 'a number with 16 bytes as a value for C is not supported')
+    real_count = 0
+    real_bytes = 0
+    call count_reals(type, 1_int64)
+    if (real_count > 0 .and. real_count <= 4) then
+      parts = int(real_count)
+      part_bytes = real_bytes
+      do i = 1, parts
+        part_class(i) = c_real
+      end do
+    else if (bytes > 0 .and. bytes <= 16) then
+      parts = int((bytes + 7)/8)
+      part_class(1) = c_integer
+      part_class(2) = c_integer
+    end if
+  end subroutine find_arm64_parts
+
+  recursive subroutine count_reals(type, times)      ! real_count becomes too large if there is anything else
+    integer, intent(in) :: type
+    integer(int64), intent(in) :: times
+    integer(int64), parameter :: too_many = 1000
+    integer :: e, c, base
+    integer(int64) :: bytes
+    base = types(type)%base
+    if ((base == b_real .or. base == b_complex) .and. (types(type)%kind == 4 .or. types(type)%kind == 8)) then
+      bytes = types(type)%kind
+      if (real_count == 0) real_bytes = bytes
+      if (real_bytes /= bytes) real_count = too_many
+      real_count = real_count + times
+      if (base == b_complex) real_count = real_count + times
+      return
+    end if
+    if (base /= b_derived) real_count = too_many
+    if (base /= b_derived) return
+    if (symbol(types(type)%symbol)%token == 0) real_count = too_many
+    e = scope(symbol(types(type)%symbol)%inner)%first
+    do while (e > 0 .and. real_count < too_many)
+      c = entry(e)%symbol
+      e = entry(e)%next
+      if (symbol(c)%kind /= s_component) cycle
+      if (is_box(c) .or. symbol(c)%is_procedure) then
+        real_count = too_many
+      else if (symbol(c)%elements > 0) then
+        call count_reals(symbol(c)%type, times*symbol(c)%elements)
+      end if
+    end do
+  end subroutine count_reals
+
   recursive function is_long(type) result(answer)     ! has a long double of C: in memory at 16 bytes, as a result in st0 and st1
     integer, intent(in) :: type
     logical :: answer
     integer :: e, c
+    answer = .false.
+    if (runs_on_arm64) return                        ! none of its systems has such numbers in C
     answer = types(type)%kind == 10 .and. (types(type)%base == b_real .or. types(type)%base == b_complex)
     if (types(type)%base /= b_derived) return
     e = scope(symbol(types(type)%symbol)%inner)%first
@@ -622,7 +717,7 @@ contains
       if (part_class(i) == c_integer) more_integers = more_integers + 1
       if (part_class(i) == c_real) more_reals = more_reals + 1
     end do
-    answer = parts > 0 .and. integers + more_integers <= 6 .and. reals + more_reals <= 8
+    answer = parts > 0 .and. integers + more_integers <= integer_registers .and. reals + more_reals <= 8
   end function fits
 
   ! Whether C and gfortran can call s, or s stands for a procedure of them. An array or object with a descriptor has another one there
@@ -694,6 +789,16 @@ contains
   subroutine load_registers(out)                     ! of C, from the frame
     type(buffer), intent(inout) :: out
     integer :: i
+    if (runs_on_arm64) then
+      do i = 1, reals
+        call arm64_access(out, .true., .true., i - 1, real_area + 8*(i - 1))
+      end do
+      do i = 1, integers
+        call arm64_access(out, .true., .false., i - 1, integer_area + 8*(i - 1))
+      end do
+      if (has_address_for_result) call arm64_access(out, .true., .false., 8, integer_area + 64)
+      return
+    end if
     do i = 1, reals
       call with_real_register(out, 'f2 41 0f 10', 135 + 8*(i - 1), '', real_area + 8*(i - 1))          ! movsd xmm, [t7 + n]
     end do
@@ -708,6 +813,15 @@ contains
   subroutine store_registers(out)
     type(buffer), intent(inout) :: out
     integer :: i
+    if (runs_on_arm64) then
+      do i = 0, 7
+        call arm64_access(out, .false., .true., i, real_area + 8*i)
+      end do
+      do i = 0, 8
+        call arm64_access(out, .false., .false., i, integer_area + 8*i)
+      end do
+      return
+    end if
     call with_bytes(out, '49 89 bf', integer_area)
     call with_bytes(out, '49 89 b7', integer_area + 8)
     call with_bytes(out, '49 89 97', integer_area + 16)
@@ -758,40 +872,74 @@ contains
 
   ! ------ Bridges: from ffc to C
 
+  subroutine align_stacked()                         ! word_bytes: of the argument that comes there
+    if (is_packed) stacked = word_bytes*((stacked + word_bytes - 1)/word_bytes)
+  end subroutine align_stacked
+
+  subroutine add_stacked()
+    if (is_packed) stacked = stacked + word_bytes
+    if (.not. is_packed) stacked = stacked + 8
+  end subroutine add_stacked
+
+  subroutine place_on_stack(type, place)             ! of a value that has no registers. find_parts knows it
+    integer, intent(in) :: type
+    integer(int64), intent(out) :: place
+    if (is_long(type)) stacked = 16*((stacked + 15)/16)
+    if (runs_on_arm64) then                          ! no later argument gets the registers that were too few
+      if (part_class(1) == c_real) reals = 8
+      if (part_class(1) == c_integer) integers = integer_registers
+    end if
+    word_bytes = part_bytes
+    call align_stacked()
+    place = stacked
+    stacked = stacked + bytes_of(type)
+    if (is_packed .and. part_bytes < 8) stacked = 4*((stacked + 3)/4)
+    if (.not. is_packed .or. part_bytes == 8) stacked = 8*((stacked + 7)/8)
+    word_bytes = 8
+  end subroutine place_on_stack
+
   subroutine give_word(out, class)                   ! t0 is the next argument
     type(buffer), intent(inout) :: out
     integer, intent(in) :: class
-    if (class == c_integer .and. integers < 6) then
+    if (class == c_integer .and. integers < integer_registers) then
       call with_number(out, 'store64 t0 t7', integer_area + 8*integers)
       integers = integers + 1
     else if (class == c_real .and. reals < 8) then
       call with_number(out, 'store64 t0 t7', real_area + 8*reals)
       reals = reals + 1
     else
-      call with_number(out, 'store64 t0 t5', 8_int64*words)
-      words = words + 1
+      call align_stacked()
+      call with_number(out, 'store64 t0 t5', stacked)                    ! the next one replaces the bytes that are too many
+      call add_stacked()
     end if
+    word_bytes = 8
   end subroutine give_word
 
   subroutine give_value(out, type)                   ! t1 is its address
     type(buffer), intent(inout) :: out
     integer, intent(in) :: type
-    integer(int64) :: bytes
+    integer(int64) :: bytes, place
     integer :: i, class
     call find_parts(type)
     bytes = bytes_of(type)
-    if (fits()) then
-      call take_extra(16_int64)
+    if (runs_on_arm64 .and. parts == 0) then         ! C gets the address of a copy
+      call take_extra(8*((bytes + 7)/8))
+      call copy_bytes(out, 't7', extra, 't1', 0_int64, bytes)
+      call frame_address(out, extra)
+      call give_word(out, c_integer)
+    else if (fits()) then
+      call take_extra(8*((bytes + 7)/8))
+      if (.not. runs_on_arm64 .and. bytes <= 8) call take_extra(8_int64)
       call copy_bytes(out, 't7', extra, 't1', 0_int64, bytes)
       do i = 1, parts
         class = part_class(i)
-        call with_number(out, 'load64 t0 t7', extra + 8*(i - 1))
+        if (part_bytes == 8) call with_number(out, 'load64 t0 t7', extra + 8*(i - 1))
+        if (part_bytes == 4) call with_number(out, 'load32 t0 t7', extra + 4*(i - 1))
         call give_word(out, class)
       end do
     else
-      if (is_long(type)) words = words + iand(words, 1)
-      call copy_bytes(out, 't5', 8_int64*words, 't1', 0_int64, bytes)
-      words = words + int((bytes + 7)/8)
+      call place_on_stack(type, place)
+      call copy_bytes(out, 't5', place, 't1', 0_int64, bytes)
     end if
   end subroutine give_value
 
@@ -820,7 +968,8 @@ contains
     call jump_if_missing(out)
     call with_number(out, 'store64 t0 t7', extra)
     call with_number(out, 'load32 t0 t7', place)
-    if (kind == 4) call line(out, '49 c1 e0 02')     ! shl t0, 2
+    if (kind == 4 .and. .not. runs_on_arm64) call line(out, '49 c1 e0 02')                 ! shl t0, 2
+    if (kind == 4 .and. runs_on_arm64) call line(out, '73 f6 7e d3')
     call with_number(out, 'store64 t0 t7', extra + 8)
     call with_number(out, 'set t0', 1_int64)         ! version 1 and rank 0, attribute 2 and type
     call with_number(out, 'store32 t0 t7', extra + 16)
@@ -861,11 +1010,13 @@ contains
     else if (form == f_closure) then
       call give_closure(out)
     else if (form == f_value) then
+      word_bytes = type_bytes(ir_type(symbol(d)%type))
       call give_word(out, value_class(symbol(d)%type))
     else if (symbol(d)%is_value) then
       call line(out, 'copy t1 t0')
       if (types(symbol(d)%type)%base == b_character) then
         call line(out, 'load8 t0 t1 0')
+        word_bytes = 1
         call give_word(out, c_integer)
       else
         call give_value(out, symbol(d)%type)
@@ -991,6 +1142,7 @@ contains
         call give_closure(out)
       else if (shape_text%c(i) == 'v') then
         call find_shape_type(i, type)
+        word_bytes = type_bytes(type)
         if (type == t_f32 .or. type == t_f64) call give_word(out, c_real)
         if (type /= t_f32 .and. type /= t_f64) call give_word(out, c_integer)
       else if (shape_text%c(i) == 'c' .or. shape_text%c(i) == 'z') then              ! the address of a complex value
@@ -1043,8 +1195,9 @@ contains
     integer :: e, i, shape
     integers = 0
     reals = 0
-    words = 0
+    stacked = 0
     extra = result_area
+    has_address_for_result = .false.
     first = 16
     if (p > 0) then
       if (result_form(p) > f_value) then
@@ -1053,7 +1206,9 @@ contains
         if (.not. is_letter_result(p)) call find_parts(symbol(p)%type)
         if (parts == 0 .and. .not. is_c_long(p)) then
           call line(out, 'load64 t0 t7 10')
-          call give_word(out, c_integer)
+          has_address_for_result = runs_on_arm64
+          if (runs_on_arm64) call with_number(out, 'store64 t0 t7', integer_area + 64)
+          if (.not. runs_on_arm64) call give_word(out, c_integer)
         end if
       end if
     end if
@@ -1095,13 +1250,14 @@ contains
       is_c = c_name(p) /= 0
       if (makes_objects .and. is_pointer .and. .not. has_plain_arguments(p)) then
         call begin_label(out, name)                  ! C cannot give such a procedure
-        call line(out, '0f 0b')                      ! ud2
+        if (.not. runs_on_arm64) call line(out, '0f 0b')                 ! ud2
+        if (runs_on_arm64) call line(out, '00 00 20 d4')                 ! brk 0
         return
       end if
       if (makes_objects .and. .not. is_pointer) then
         call write_direct_jump(out, p, name)
         if (.not. has_plain_arguments(p)) return     ! C cannot have it
-      else if (.not. has_plain_arguments(p)) then         ! the linker shows this name, if the procedure is needed
+      else if (.not. has_plain_arguments(p)) then    ! the linker shows this name, if the procedure is needed
         call write_name(out, ':', name, '')
         call line(out, 'ff 15')
         call write_name(out, ':', name, '.place')
@@ -1117,12 +1273,28 @@ contains
     start = out%length                               ! the first time only counts
     call give_arguments(out, p, name, is_c, place)
     out%length = start
-    call with_number(out, 'reserve', 8_int64*words + 16 - extra)
-    call line(out, '48 83 e4 f0')                    ! and rsp, -16
+    call with_number(out, 'reserve', 8*((stacked + 7)/8) + 16 - extra)
+    if (.not. runs_on_arm64) call line(out, '48 83 e4 f0')               ! and rsp, -16
+    if (runs_on_arm64) call line(out, '9c ef 7c 92')
     call line(out, 'stack_to t5')
     call give_arguments(out, p, name, is_c, place)
     if (is_pointer) call with_number(out, 'load64 t3 t7', place)
     call load_registers(out)
+    if (runs_on_arm64) then
+      call before_c(out)
+      if (is_pointer) call line(out, 'c0 02 3f d6')  ! blr t3
+      if (.not. is_pointer) call write_c_name(out, 'call_c "', p)
+      call behind_c(out)
+      if (p > 0) call take_result(out, p)
+      call line(out, 'stack_from t7')
+      call line(out, 'pop t7')
+      call line(out, 'return')
+      if (is_pointer) return
+      call write_name(out, ':', name, '.place')      ! for c_address
+      call write_c_name(out, 'address_c t0 "', p)
+      call line(out, 'return')
+      return
+    end if
     call line(out, 'b8 08 00 00 00')                 ! mov eax, 8: real registers for a function with any number of arguments
     if (is_pointer) then
       call line(out, 'call_address t3')
@@ -1140,6 +1312,17 @@ contains
     call line(out, 'return')
   end subroutine write_bridge
 
+  subroutine write_c_name(out, start, p)
+    type(buffer), intent(inout) :: out
+    character(len=*), intent(in) :: start
+    integer, intent(in) :: p
+    call put_text(out, start)
+    if (c_name(p) /= 0) call put_name(out, spelling, c_name(p))
+    if (c_name(p) == 0) call put_name(out, spelling, symbol(p)%name)
+    if (c_name(p) == 0) call put_text(out, '_')
+    call line(out, '"')
+  end subroutine write_c_name
+
   subroutine begin_label(out, name)
     type(buffer), intent(inout) :: out
     integer, intent(in) :: name
@@ -1156,6 +1339,17 @@ contains
     integer :: shape
     is_plain = has_plain_arguments(p)
     call begin_label(out, name)
+    if (runs_on_arm64) then
+      shape = 1
+      if (symbol(p)%arguments < 0) shape = find_shape(name)
+      if (is_plain) call put_text(out, 'address_if t0 ')
+      if (.not. is_plain) call put_text(out, 'address_c t0 ')
+      call write_direct_name(out, p, name, shape > 0)
+      call end_line(out)
+      if (is_plain) call line(out, '53 00 00 b4')    ! cbz t0, behind the jump
+      call line(out, 'jump_address t0')
+      return
+    end if
     call line(out, '4c 8b 05')                       ! mov t0, [rip + n]
     call write_name(out, ':', name, '.direct')
     call line(out, '00 00 00 00')
@@ -1165,30 +1359,32 @@ contains
     if (.not. is_plain) call write_name(rows, '01 >', name, '.direct')
     shape = 1                                        ! an argument itself, of which nothing is known
     if (symbol(p)%arguments < 0) shape = find_shape(name)
-    call write_direct_name(p, name, shape > 0)
+    call write_direct_name(rows, p, name, shape > 0)
+    call line(rows, ' 00')
   end subroutine write_direct_jump
 
-  subroutine write_direct_name(s, name, has_shape)   ! name_.ffc.n.ap: no result, gets an address and a procedure
+  subroutine write_direct_name(out, s, name, has_shape)        ! name_.ffc.n.ap: no result, gets an address and a procedure
+    type(buffer), intent(inout) :: out
     integer, intent(in) :: s, name
     logical, intent(in) :: has_shape
     integer :: e, d, i, shape, form
-    call put_byte_to(rows, 34)
-    if (c_name(s) /= 0) call put_name(rows, spelling, c_name(s))
-    if (c_name(s) == 0) call put_name(rows, spelling, symbol(s)%name)
-    if (c_name(s) == 0) call put_text(rows, '_')
-    call put_text(rows, '.ffc')
+    call put_byte_to(out, 34)
+    if (c_name(s) /= 0) call put_name(out, spelling, c_name(s))
+    if (c_name(s) == 0) call put_name(out, spelling, symbol(s)%name)
+    if (c_name(s) == 0) call put_text(out, '_')
+    call put_text(out, '.ffc')
     if (.not. has_shape) then
-      call line(rows, '" 00')
+      call put_byte_to(out, 34)
       return
     end if
-    call put_text(rows, '.')
-    call put_form(result_form(s), symbol(s)%type)
-    call put_text(rows, '.')
+    call put_text(out, '.')
+    call put_form(out, result_form(s), symbol(s)%type)
+    call put_text(out, '.')
     if (symbol(s)%arguments < 0) then
       shape = find_shape(name)
       if (shape > 0) then
         do while (shape_text%c(shape) /= ' ')
-          call put_byte_to(rows, ichar(shape_text%c(shape)))
+          call put_byte_to(out, ichar(shape_text%c(shape)))
           shape = shape + 1
         end do
       end if
@@ -1198,30 +1394,30 @@ contains
         d = entry(e)%symbol
         form = passing_of(d, .false.)
         if (symbol(d)%is_star) form = f_address      ! callers pass a value without a meaning
-        if (form /= f_none) call put_form(form, symbol(d)%type)
+        if (form /= f_none) call put_form(out, form, symbol(d)%type)
         e = entry(e)%next
       end do
     end if
-    call put_byte_to(rows, 34)
-    call line(rows, ' 00')
+    call put_byte_to(out, 34)
   end subroutine write_direct_name
 
-  subroutine put_form(form, type)                    ! the letters are those of the shapes
+  subroutine put_form(out, form, type)               ! the letters are those of the shapes
+    type(buffer), intent(inout) :: out
     integer, intent(in) :: form, type
     select case (form)
     case (f_none)
-      call put_text(rows, 'n')
+      call put_text(out, 'n')
     case (f_value)
-      call put_text(rows, 'v')
-      call put_decimal(rows, int(ir_type(type), int64))
+      call put_text(out, 'v')
+      call put_decimal(out, int(ir_type(type), int64))
     case (f_text, f_raw_text)
-      call put_text(rows, 't')
+      call put_text(out, 't')
     case (f_box)
-      call put_text(rows, 'b')
+      call put_text(out, 'b')
     case (f_closure)
-      call put_text(rows, 'p')
+      call put_text(out, 'p')
     case default
-      call put_text(rows, 'a')
+      call put_text(out, 'a')
     end select
   end subroutine put_form
 
@@ -1243,7 +1439,8 @@ contains
     if (form == f_none) return
     if (is_letter_result(p)) then                    ! the letter stands in the box itself, in the place of the version
       call line(out, 'load64 t1 t7 10')
-      call line(out, '41 88 41 10')                  ! mov [t1 + 16], al
+      if (.not. runs_on_arm64) call line(out, '41 88 41 10')             ! mov [t1 + 16], al
+      if (runs_on_arm64) call line(out, '80 42 00 39')
       call line(out, 'set t0 0')
       call line(out, 'store32 t0 t1 14')
       call line(out, 'set t0 1')
@@ -1255,7 +1452,12 @@ contains
     end if
     if (form == f_value) then
       if (value_class(symbol(p)%type) == c_real) then
-        call line(out, '66 49 0f 7e c0')             ! movq r8, xmm0
+        if (.not. runs_on_arm64) call line(out, '66 49 0f 7e c0')        ! movq r8, xmm0
+        if (runs_on_arm64) call line(out, '13 00 66 9e')
+        return
+      end if
+      if (runs_on_arm64) then
+        call extend_from_c(out, type_bytes(ir_type(symbol(p)%type)), .true.)
         return
       end if
       select case (type_bytes(ir_type(symbol(p)%type)))
@@ -1278,6 +1480,18 @@ contains
     end if
     call find_parts(symbol(p)%type)
     if (parts == 0) return
+    if (runs_on_arm64) then
+      do i = 1, parts
+        call arm64_access(out, .false., part_class(1) == c_real, i - 1, result_area + 8*(i - 1))
+      end do
+      call line(out, 'load64 t1 t7 10')
+      do i = 1, parts
+        if (part_bytes == 8) call copy_bytes(out, 't1', 8_int64*(i - 1), 't7', result_area + 8*(i - 1), &
+                                             min(8_int64, bytes_of(symbol(p)%type) - 8*(i - 1)))
+        if (part_bytes == 4) call copy_bytes(out, 't1', 4_int64*(i - 1), 't7', result_area + 8*(i - 1), 4_int64)
+      end do
+      return
+    end if
     first = 0                                        ! results of this class before the present one
     do i = 1, parts
       if (i == 2 .and. part_class(1) == part_class(2)) first = 1
@@ -1294,16 +1508,18 @@ contains
   subroutine get_word(out, class)                    ! the next argument to t0
     type(buffer), intent(inout) :: out
     integer, intent(in) :: class
-    if (class == c_integer .and. integers < 6) then
+    if (class == c_integer .and. integers < integer_registers) then
       call with_number(out, 'load64 t0 t7', integer_area + 8*integers)
       integers = integers + 1
     else if (class == c_real .and. reals < 8) then
       call with_number(out, 'load64 t0 t7', real_area + 8*reals)
       reals = reals + 1
     else
-      call with_number(out, 'load64 t0 t7', 40 + 8_int64*words)
-      words = words + 1
+      call align_stacked()
+      call with_number(out, 'load64 t0 t7', first_on_stack + stacked)
+      call add_stacked()
     end if
+    word_bytes = 8
   end subroutine get_word
 
   subroutine put_parameter(out, place)               ! t0
@@ -1324,19 +1540,23 @@ contains
     type(buffer), intent(inout) :: out
     integer, intent(in) :: type
     integer :: i, class
+    integer(int64) :: place
     call find_parts(type)
-    if (fits()) then
+    if (runs_on_arm64 .and. parts == 0) then         ! C gives the address
+      call get_word(out, c_integer)
+    else if (fits()) then
       call take_extra(16_int64)
+      if (parts > 2) call take_extra(16_int64)
       do i = 1, parts
         class = part_class(i)
         call get_word(out, class)
-        call with_number(out, 'store64 t0 t7', extra + 8*(i - 1))
+        if (part_bytes == 8) call with_number(out, 'store64 t0 t7', extra + 8*(i - 1))
+        if (part_bytes == 4) call with_number(out, 'store32 t0 t7', extra + 4*(i - 1))
       end do
       call frame_address(out, extra)
     else
-      if (is_long(type)) words = words + iand(words, 1)
-      call frame_address(out, 40 + 8_int64*words)
-      words = words + int((bytes_of(type) + 7)/8)
+      call place_on_stack(type, place)
+      call frame_address(out, first_on_stack + place)
     end if
   end subroutine get_value
 
@@ -1352,7 +1572,8 @@ contains
     call line(out, 'load64 t1 t0 0')
     call with_number(out, 'store64 t1 t7', place + 8)
     call line(out, 'load64 t1 t0 8')
-    if (kind == 4) call line(out, '49 c1 e9 02')     ! shr t1, 2
+    if (kind == 4 .and. .not. runs_on_arm64) call line(out, '49 c1 e9 02')                 ! shr t1, 2
+    if (kind == 4 .and. runs_on_arm64) call line(out, '94 fe 42 d3')
     call with_number(out, 'store64 t1 t7', place)
     call end_of_jump(out)
     place = place + 16
@@ -1395,14 +1616,18 @@ contains
       call with_number(out, 'store64 t0 t7', extra)
       call frame_address(out, extra)
     else if (form == f_value) then
+      word_bytes = type_bytes(ir_type(symbol(d)%type))
       call get_word(out, value_class(symbol(d)%type))
-      if (value_class(symbol(d)%type) == c_integer) then       ! C leaves anything in the other bits
+      if (value_class(symbol(d)%type) == c_integer .and. runs_on_arm64) then
+        call extend_from_c(out, int(bytes_of(symbol(d)%type)), .false.)
+      else if (value_class(symbol(d)%type) == c_integer) then            ! C leaves anything in the other bits
         if (bytes_of(symbol(d)%type) == 1) call line(out, '4d 0f be c0')           ! movsx r8, r8b
         if (bytes_of(symbol(d)%type) == 2) call line(out, '4d 0f bf c0')           ! movsx r8, r8w
       end if
     else if (symbol(d)%is_value) then
       if (types(symbol(d)%type)%base == b_character) then
         call take_extra(16_int64)
+        word_bytes = 1
         call get_word(out, c_integer)
         call with_number(out, 'store64 t0 t7', extra)
         call frame_address(out, extra)
@@ -1448,7 +1673,7 @@ contains
     is_c = c_name(s) /= 0
     integers = 0
     reals = 0
-    words = 0
+    stacked = 0
     extra = result_area
     behind = first
     if (is_letter_result(s)) then
@@ -1462,7 +1687,8 @@ contains
     else if (result_form(s) > f_value) then
       call find_parts(symbol(s)%type)
       if (parts == 0) then
-        call get_word(out, c_integer)
+        if (runs_on_arm64) call with_number(out, 'load64 t0 t7', integer_area + 64)
+        if (.not. runs_on_arm64) call get_word(out, c_integer)
         call with_number(out, 'store64 t0 t7', result_area)
       else
         call frame_address(out, result_area)
@@ -1505,11 +1731,15 @@ contains
     integer :: start, i, form
     integer(int64) :: behind, bytes, lowest
     call write_name(out, ':', name, '.twin')
-    call line(out, 'push t4')
-    call line(out, 'push t5')
-    call line(out, 'push t6')
-    call line(out, 'push t7')
-    call line(out, 'stack_to t7')
+    if (runs_on_arm64) then
+      call open_for_c(out)
+    else
+      call line(out, 'push t4')
+      call line(out, 'push t5')
+      call line(out, 'push t6')
+      call line(out, 'push t7')
+      call line(out, 'stack_to t7')
+    end if
     start = out%length
     call get_arguments(out, s, link, 0_int64, behind)
     out%length = start
@@ -1535,15 +1765,23 @@ contains
     form = result_form(s)
     if (is_letter_result(s)) then
       call with_number(out, 'load64 t0 t7', result_area - 32)
-      call line(out, '41 0f b6 00')                  ! movzx eax, byte [t0]
+      if (.not. runs_on_arm64) call line(out, '41 0f b6 00')             ! movzx eax, byte [t0]
+      if (runs_on_arm64) call line(out, '60 02 40 39')
     else if (is_c_long(s)) then
       if (types(symbol(s)%type)%base == b_complex) call with_bytes(out, '41 db af', result_area - 16)
       call with_bytes(out, '41 db af', result_area - 32)                                       ! fld tbyte [t7 + n]
+    else if (form == f_value .and. runs_on_arm64) then
+      call line(out, 'e0 03 13 aa')                  ! mov x0, t0
+      if (value_class(symbol(s)%type) == c_real) call line(out, '60 02 67 9e')                 ! fmov d0, t0
     else if (form == f_value) then
       call line(out, '4c 89 c0')                     ! mov rax, r8
       if (value_class(symbol(s)%type) == c_real) call line(out, '66 49 0f 6e c0')              ! movq xmm0, r8
     else if (form > f_value) then
       call give_result(out, symbol(s)%type)
+    end if
+    if (runs_on_arm64) then
+      call close_for_c(out)
+      return
     end if
     call line(out, 'stack_from t7')
     call line(out, 'pop t7')
@@ -1553,11 +1791,26 @@ contains
     call line(out, 'return')
   end subroutine write_twin
 
+  subroutine with_real_bits(out, r)                  ! fmov d, t0
+    type(buffer), intent(inout) :: out
+    integer, intent(in) :: r
+    call put_hexadecimal(out, 96_int64 + r, 2)
+    call line(out, ' 02 67 9e')
+  end subroutine with_real_bits
+
   subroutine give_result(out, type)
     type(buffer), intent(inout) :: out
     integer, intent(in) :: type
     integer :: i, first
     call find_parts(type)
+    if (runs_on_arm64) then
+      do i = 1, parts
+        if (part_bytes == 4) call with_number(out, 'load32 t0 t7', result_area + 4*(i - 1))
+        if (part_bytes == 4) call with_real_bits(out, i - 1)
+        if (part_bytes == 8) call arm64_access(out, .true., part_class(1) == c_real, i - 1, result_area + 8*(i - 1))
+      end do
+      return
+    end if
     if (parts == 0) call with_bytes(out, '49 8b 87', result_area)          ! mov rax, [t7 + n]: the address that C gave
     first = 0
     do i = 1, parts
@@ -1601,17 +1854,25 @@ contains
     call write_all_calls(out)
     if (first_values > 0) then
       call line(out, ':ffc_first_values')            ! called by C before main
-      call line(out, 'push t4')
-      call line(out, 'push t5')
-      call line(out, 'push t6')
-      call line(out, 'push t7')
+      if (runs_on_arm64) then
+        call open_for_c(out)
+      else
+        call line(out, 'push t4')
+        call line(out, 'push t5')
+        call line(out, 'push t6')
+        call line(out, 'push t7')
+      end if
       call line(out, 'set t6 0')
       call write_name(out, 'call ', first_values, '')
-      call line(out, 'pop t7')
-      call line(out, 'pop t6')
-      call line(out, 'pop t5')
-      call line(out, 'pop t4')
-      call line(out, 'return')
+      if (runs_on_arm64) then
+        call close_for_c(out)
+      else
+        call line(out, 'pop t7')
+        call line(out, 'pop t6')
+        call line(out, 'pop t5')
+        call line(out, 'pop t4')
+        call line(out, 'return')
+      end if
       call line(out, '.init ffc_first_values')
     end if
     do i = 1, exports
@@ -1622,9 +1883,11 @@ contains
     do i = 1, directs
       s = direct_of(i)
       call write_name(rows, '03 >', int(symbol(s)%place), '')
-      call write_direct_name(s, int(symbol(s)%place), .true.)
+      call write_direct_name(rows, s, int(symbol(s)%place), .true.)
+      call line(rows, ' 00')
       call write_name(rows, '03 >', int(symbol(s)%place), '')
-      call write_direct_name(s, int(symbol(s)%place), .false.)
+      call write_direct_name(rows, s, int(symbol(s)%place), .false.)
+      call line(rows, ' 00')
     end do
     if (start > 0) then
       call write_name(rows, '03 >', start, '')

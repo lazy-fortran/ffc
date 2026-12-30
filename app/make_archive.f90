@@ -1,16 +1,16 @@
 !> Makes the runtime library as an archive from texts for object_writer: make_archive ARCHIVE TEXT ... A line .member begins an
 !> object file. A member is left out if a former one has one of its names. TEXT can also be -without=FILE,
-!> whose lines are names that no member in the archive defines.
+!> whose lines are names that no member in the archive defines, or -target=aarch64-macos and so on, see object_writer.f90.
 program make_archive
   use, intrinsic :: iso_fortran_env, only: int64
   use driver_files, only: read_file, write_file, stop_with
-  use object_writer, only: assemble, defined_names
+  use object_writer, only: assemble, defined_names, choose_target
   implicit none
   character(len=*), parameter :: border = '.member'//new_line('a')
   character(len=:), allocatable :: content, members, names, numbers, table, unwanted, file
   integer, allocatable :: place(:)                   ! of the member with a name, from the first one
   integer :: i, at, next
-  logical :: is_there
+  logical :: is_there, is_macos = .false.
 
   members = ''
   names = ''
@@ -21,6 +21,11 @@ program make_archive
     if (index(file, '-without=') == 1) then
       call read_file(file(10:), unwanted, is_there)
       unwanted = new_line('a')//unwanted
+      cycle
+    end if
+    if (index(file, '-target=') == 1) then
+      call choose_target(file(9:))
+      is_macos = index(file, '-macos') > 0
       cycle
     end if
     call read_file(file, content, is_there)
@@ -37,6 +42,10 @@ program make_archive
       at = at + next + 1
     end do
   end do
+  if (is_macos) then                                 ! ranlib writes the table
+    call write_file(argument(1), '!<arch>'//new_line('a')//members)
+    stop
+  end if
   numbers = high_first(size(place))
   do i = 1, size(place)
     numbers = numbers//high_first(8 + 60 + 4 + 4*size(place) + len(names) + modulo(len(names), 2) + place(i))
@@ -71,6 +80,11 @@ contains
     end do
     names = names//own
     place = [place, spread(len(members), 1, number)]
+    if (is_macos) then                               ! the name behind the header lets each file begin at a multiple of 8
+      object = 'ffc'//achar(0)//object//repeat(achar(0), modulo(-len(object), 8))
+      members = members//header('#1/4', len(object))//object
+      return
+    end if
     members = members//header('ffc.o/', len(object))//object//repeat(new_line('a'), modulo(len(object), 2))
   end subroutine add_member
 

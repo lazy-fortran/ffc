@@ -41,6 +41,8 @@ Libraries whose `.mod` files come from another compiler need a second set compil
 | `-march=native` | what the processor of this computer has |
 | `-march=haswell`, `znver3` and other names of gfortran | v3 or the base, whichever the processor has |
 
+On macOS ARM64, `-march=` and `-mcpu=` accept the names of gfortran and all give the same code, which runs on every Mac from M1 on.
+
 `x86-64-v4` gives the code for v3. With FMA, `x*y + z` is rounded once, as with gfortran. `-ffp-contract=off` rounds twice. C files that
 `ffc` translates itself get the code of the base.
 
@@ -99,6 +101,7 @@ With fpm in place of fo: `fpm build --profile release && fpm run --profile relea
 - `-fcheck=all` and its parts `bounds`, `do`, `pointer` and `recursion` stop the program at a mistake with the messages of gfortran:
   indices, sections, parts of texts, shapes and lengths that do not fit, loops with step 0 or a changed variable, arguments without
   memory and recursion that is not declared. `mem`, `bits` and `array-temps` have no effect.
-- Runs on Linux x86-64 only.
+- Runs on Linux x86-64 and macOS ARM64.
+- `real(10)` has its 80 bits on every processor, also where gfortran has no such kind. On ARM64 no C type is the same.
 
 `fo test command` builds a program from Fortran and C in three ways, and compares its output with that of gfortran.
