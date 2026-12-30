@@ -13,7 +13,7 @@ program ffc
   use library_parts, only: choose_library
   use whole_program, only: add_units, add_unit, write_program, own_modules
   use object_writer, only: assemble
-  use driver_sources, only: source_options, read_source, preprocess, is_fortran_name
+  use driver_sources, only: source_options, read_source, preprocess, is_fortran_name, directives_of
   implicit none
   character(len=*), parameter :: end_of_line = new_line('a')
   type(text), allocatable :: arguments(:), inputs(:), folders(:), library_folders(:), for_linker(:)
@@ -332,6 +332,11 @@ contains
       case ('-fopenmp')
         options%has_openmp = .true.                  ! directives become threads
         call append(for_linker, a)                   ! for C
+      case ('-fopenacc')
+        options%has_openacc = .true.
+        call append(for_linker, a)
+      case ('-fno-openacc')
+        options%has_openacc = .false.
       case ('-fno-openmp')
         options%has_openmp = .false.
       case ('-fdefault-integer-8')
@@ -367,7 +372,7 @@ contains
         is_shared = .true.
         call append(for_linker, a)
       case ('-static', '-static-libgcc', '-static-libstdc++', '-pthread', '-rdynamic', '-pie', '-no-pie', '-s', '-nostdlib', &
-            '-nodefaultlibs', '-nostartfiles', '-fopenacc')
+            '-nodefaultlibs', '-nostartfiles')
         call append(for_linker, a)
       case ('-static-libgfortran', '-lgfortran', '-lquadmath', '-lcaf_single', '-static-libquadmath')
       case ('-Xlinker', '-T', '-u', '-z', '-framework')
@@ -909,7 +914,7 @@ contains
     at = 1
     call next_line(source, at, first, last)
     header = '!$fo language(gnu) links(c)'
-    if (options%has_openmp) header = header//' directives(openmp)'
+    header = header//directives_of(options)
     header = header//end_of_line
     start = 1
     do while (start <= len(interfaces))              ! interface NAME, then its text

@@ -84,7 +84,7 @@ main.f90:6:20: warning: the call reads a%s%flux, which has no value here: a
 ## Differences from gfortran
 
 - With `-fopenmp` a program has threads, but a task runs at once in the thread that meets it and `target` runs on the host. Without it a
-  program runs in one thread. Directives of OpenACC are comments.
+  program runs in one thread. With `-fopenacc` the directives of OpenACC are checked and the program runs on the host without them.
 - The code is always optimised, `-O0` to `-O3` make no difference.
 - Errors in the types of a file are found when it is compiled. Between files `-Wall` finds them at the link.
 - `sin`, `exp`, `x**n` and other elementary functions have the bits of gfortran, because they come from the C library, or multiply in

@@ -6,7 +6,7 @@ module driver_sources
   use driver_system, only: start
   implicit none
   private
-  public :: source_options, read_source, preprocess, is_fortran_name
+  public :: source_options, read_source, preprocess, is_fortran_name, directives_of
 
   type :: source_options
     type(text), allocatable :: includes(:)           ! folders
@@ -17,7 +17,7 @@ module driver_sources
     logical :: is_free = .false.
     logical :: has_escapes = .false.
     logical :: has_old_formats = .false., has_structures = .false.
-    logical :: has_openmp = .false.
+    logical :: has_openmp = .false., has_openacc = .false.
     logical :: has_avx2 = .false., has_fma = .false.             ! the processor of the program
     logical :: has_wide_functions = .false.          ! of C, for several numbers at once
     logical :: keeps_sums = .true.                   ! in the order of the elements
@@ -93,6 +93,7 @@ contains
       call append(command, '-D'//trim(known(i)))
     end do
     if (options%has_openmp) call append(command, '-D_OPENMP=202111')
+    if (options%has_openacc) call append(command, '-D_OPENACC=201711')
     if (allocated(options%defines)) then
       do i = 1, size(options%defines)
         call append(command, options%defines(i)%s)
@@ -117,6 +118,16 @@ contains
     if (status /= 0) stop 1, quiet=.true.
     call read_file(options%work//'/cpp', content, is_there)
   end subroutine preprocess
+
+  function directives_of(options) result(words)      ! which directives are statements, for the first line of a source
+    type(source_options), intent(in) :: options
+    character(len=:), allocatable :: words
+    words = ''
+    if (options%has_openmp) words = 'openmp'
+    if (options%has_openacc) words = 'openacc'
+    if (options%has_openmp .and. options%has_openacc) words = 'openmp,openacc'
+    if (words /= '') words = ' directives('//words//')'
+  end function directives_of
 
   subroutine read_source(name, options, content)     ! with a first line and an end of the last one
     character(len=*), intent(in) :: name
@@ -149,7 +160,7 @@ contains
         end if
       end if
     end if
-    if (options%has_openmp) header = header//' directives(openmp)'
+    header = header//directives_of(options)
     if (allocated(options%kinds)) header = header//options%kinds
     if (options%has_avx2) header = header//' has(avx2)'
     if (options%has_fma) header = header//' has(fma)'
