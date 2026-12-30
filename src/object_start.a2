@@ -32,6 +32,7 @@ call stop_program
 .global write_byte
 .global c_address
 .global allocate_memory
+.global allocate_aligned
 .global free_memory
 .global thread_memory
 .global lock_library
@@ -187,6 +188,21 @@ stack_from t4
 49 89 c0                                ! mov t0, rax
 return
 
+:allocate_aligned                       ! bytes, alignment
+stack_to t0
+load64 t1 t0 8
+load64 t0 t0 10
+4c 89 c7                                ! mov rdi, t0
+4c 89 ce                                ! mov rsi, t1
+stack_to t4
+48 83 e4 f0                             ! and rsp, -16
+ff 15                                   ! call [rip + n]
+:c_aligned_alloc.place
+00 00 00 00
+stack_from t4
+49 89 c0                                ! mov t0, rax
+return
+
 :free_memory                            ! address, bytes
 stack_to t0
 load64 t0 t0 8
@@ -277,6 +293,7 @@ return
 01 >c_pthread_create.place "pthread_create" 00
 01 >c_exit.place "exit" 00
 01 >c_malloc.place "malloc" 00
+01 >c_aligned_alloc.place "aligned_alloc" 00
 01 >c_free.place "free" 00
 04 >c_thread.place 00
 01 >c_environ.place "environ" 00

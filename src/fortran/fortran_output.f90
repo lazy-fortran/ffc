@@ -94,6 +94,7 @@ module fortran_output
                           write_derived, n_form_team, n_change_team, n_end_team, &
                           write_text_address, write_length, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, &
                           n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
+  use fortran_values, only: open_array, write_array_start, write_size, n_allocate
   use fortran_types, only: write_requests
   use fortran_values, only: request, requests, r_adapter, r_entry, write_symbol_length
   use fortran_objects, only: store_declared_bounds, store_length, store_text_bytes, write_bytes_of_box, renew_components
@@ -111,7 +112,8 @@ module fortran_output
   use directive_constructs, only: clause_of, d_parallel, d_do, d_sections, d_section, d_single, d_master, d_critical, &
                           d_atomic, d_ordered, d_workshare, d_loop, d_scope, d_barrier, k_threads, k_if, k_ordered, &
                           k_nowait, k_filter, k_depend, k_linear, k_grain, k_tasks, k_at, k_severity, k_message, &
-                          d_error, d_task, d_taskloop, d_target, d_teams, d_distribute, k_final, k_limit, k_detach
+                          d_error, d_task, d_taskloop, d_target, d_teams, d_distribute, k_final, k_limit, k_detach, &
+                          d_other, k_placement
   use directive_meaning, only: f_copyin, f_copyprivate, f_first, f_last, f_reduction, f_linear
   use directive_output, only: open_threads, open_own, open_alias, call_threads, write_region_closure, loop_nest, find_loop, &
                           open_shares, close_shares, set_loop_variables, set_last_variables, write_first_of_all, is_within, &
@@ -124,6 +126,7 @@ module fortran_output
                           n_end_exclusive, n_run_team, n_thread_number
   use fortran_values, only: find_modes, open_modes, close_modes, open_kept, keeps_order
   use fortran_values, only: write_first_copy, find_regions, set_link, has_region, write_as, writes_first_values
+  use fortran_values, only: open_placement, n_place_box
   use rule_numbers, only: r_directive_construct, r_directive_private, r_directive_declaration_stmt
   use symbols, only: unit_scope
   use fortran_layout, only: write_spelling
@@ -136,6 +139,7 @@ module fortran_output
 
   ! Open constructs that exit and cycle can leave. A block with variables gives back their memory
   integer, parameter :: loop_limit = 200
+  integer :: placements = 0, placement(20)           ! clauses of directives allocate that wait for their statement
   integer :: loops
   integer :: loop_name(loop_limit), loop_exit(loop_limit), &
              loop_cycle(loop_limit)    ! depth of the block. cycle: 0 if it is no loop
@@ -2393,7 +2397,29 @@ contains
     end do
     call close_block()
     call forget(before)
+    placements = 0
   end subroutine write_allocations
+
+  subroutine place_allocated(a, to)                  ! as the directives allocate in front of the statement say
+    integer, intent(in) :: a
+    integer(int64), intent(in) :: to
+    integer :: i, item, alignment, allocator
+    logical :: is_meant
+    do i = 1, placements
+      alignment = node(placement(i))%child
+      allocator = node(alignment)%next
+      item = node(allocator)%next
+      is_meant = item == 0
+      do while (item > 0)
+        if (node(item)%symbol == node(a)%symbol) is_meant = .true.
+        item = node(item)%next
+      end do
+      if (.not. is_meant) cycle
+      call open_placement(alignment, allocator)
+      call load_local(to, t_u64)
+      call add(o_call, t_none, n_place_box, 3_int64)
+    end do
+  end subroutine place_allocated
 
   ! If the value on the stack is 1. status: variable for stat, text: for errmsg, 0: none
   subroutine store_source_bounds(a, bounds)           ! bounds: place of the one for the first dimension
@@ -2522,6 +2548,7 @@ contains
     call add_number(o_equal, t_u64, 0_int64)
     if (status == 0) call fail_if('Allocation would exceed memory limit')
     if (status > 0) call fail_or_set(status, text, 5020_int64, 'Insufficient virtual memory')
+    call place_allocated(a, to)
     if (is_class) then
       call open_box_field(to, dimension_place(rank + 1, 0))
       if (spec == 0 .and. shape > 0) then
@@ -3785,6 +3812,13 @@ contains
     integer :: c
     if (node(n)%type == d_barrier) call call_threads(n_barrier)
     if (node(n)%type == d_error) call write_error_directive(n)
+    if (node(n)%type == d_other) then
+      c = clause_of(n, k_placement)
+      if (c > 0 .and. placements < size(placement)) then
+        placements = placements + 1
+        placement(placements) = c
+      end if
+    end if
     if (node(n)%type >= d_barrier) return
     call open_statement(around)
     if (node(n)%type == d_parallel) then
@@ -3978,6 +4012,7 @@ contains
     call close_block()
     call load_local(before, t_i64)
     call add(o_call, t_none, n_leave_task, 1_int64)
+    call free_linear_arrays(n, nest)
     do i = links, 1, -1
       call close_privates(chain(i), nest%is_last)
     end do
@@ -4365,6 +4400,7 @@ contains
     call add_plain(o_store, t_i64)
     call set_linear_variables(n, nest)
     call close_block()
+    call free_linear_arrays(n, nest)
     do i = links, 1, -1
       call close_privates(chain(i), nest%is_last)
     end do
@@ -4379,59 +4415,150 @@ contains
     call open_privates(n)
   end subroutine open_privates_of_part
 
-  subroutine set_linear_variables(n, nest)           ! the first value and the steps so far
+  recursive subroutine set_linear_variables(n, nest) ! the first value and the steps so far
     integer, intent(in) :: n
     type(loop_nest), intent(in) :: nest
     integer :: p, own, type, count
+    integer(int64) :: offset
     count = 0
     p = node(n)%child
     do while (p > 0)
       if (node(p)%kind == r_directive_private .and. node(p)%type == f_linear) then
         count = count + 1
         own = node(p)%symbol
-        if (.not. is_loop_variable(nest, own)) then
-          type = ir_type(symbol(own)%type)
-          call write_home(own)
+        type = ir_type(symbol(own)%type)
+        if (symbol(own)%rank > 0) then
+          call reserve_local(8_int64, 8, offset)
+          call set_local(offset, t_i64, 0_int64)
+          call open_block(o_block)
+          call open_block(o_loop)
+          call load_local(offset, t_i64)
+          call load_local(nest%linear_bytes(count), t_i64)
+          call add_plain(o_greater_equal, t_i64)
+          call branch(depth - 1, .true.)
+          call load_local(nest%linear_place(count), t_u64)
+          call load_local(offset, t_u64)
+          call add_plain(o_add, t_u64)
+          call load_local(nest%linear_first(count), t_u64)
+          call load_local(offset, t_u64)
+          call add_plain(o_add, t_u64)
+          call add_plain(o_load, type)
+          call convert(type, t_i64)
+          call write_linear_value(nest, count, type)
+          call change_local(offset, t_i64, o_add, bytes_of(symbol(own)%type))
+          call branch(depth, .false.)
+          call close_block()
+          call close_block()
+        else if (.not. is_loop_variable(nest, own)) then
+          call write_address(own_name(p))
           call load_local(nest%linear_first(count), t_i64)
-          call load_local(nest%at, t_i64)
-          call load_local(nest%linear_step(count), t_i64)
-          call add_plain(o_multiply, t_i64)
-          call add_plain(o_add, t_i64)
-          call convert(t_i64, type)
-          call add_plain(o_store, type)
+          call write_linear_value(nest, count, type)
         end if
       end if
       p = node(p)%next
     end do
   end subroutine set_linear_variables
 
+  subroutine write_linear_value(nest, count, type)   ! the address and the first value stand on the stack
+    type(loop_nest), intent(in) :: nest
+    integer, intent(in) :: count, type
+    call load_local(nest%at, t_i64)
+    call load_local(nest%linear_step(count), t_i64)
+    call add_plain(o_multiply, t_i64)
+    call add_plain(o_add, t_i64)
+    call convert(t_i64, type)
+    call add_plain(o_store, type)
+  end subroutine write_linear_value
+
+  function own_name(p) result(name)                  ! node of the private variable in the statement for the last value
+    integer, intent(in) :: p
+    integer :: name
+    name = node(node(last_part(p))%child)%next
+  end function own_name
+
   recursive subroutine find_linear_steps(n, nest)
     integer, intent(in) :: n
     type(loop_nest), intent(inout) :: nest
-    integer :: p, c, own, count
+    integer :: p, c, own, count, type
     count = 0
     p = node(n)%child
     do while (p > 0)
       if (node(p)%kind == r_directive_private .and. node(p)%type == f_linear) then
         c = linear_clause(n, token(node(p)%token)%value)
         own = node(p)%symbol
-        if (symbol(own)%rank > 0 .or. types(symbol(own)%type)%base /= b_integer) &
-          call reject(node(p)%token, 'linear needs an integer')
+        type = ir_type(symbol(own)%type)
+        if (types(symbol(own)%type)%base /= b_integer) call reject(node(p)%token, 'linear needs an integer')
         if (count == linear_limit) call reject(node(p)%token, 'too many variables')
         count = count + 1
         call open_address(nest%linear_step(count))
         if (c > 0) call write_as(c, t_i64)
         if (c == 0) call add(o_constant, t_i64, 0, 1_int64)
         call add_plain(o_store, t_i64)
-        call open_address(nest%linear_first(count))
-        call write_home(own)
-        call add_plain(o_load, ir_type(symbol(own)%type))
-        call convert(ir_type(symbol(own)%type), t_i64)
-        call add_plain(o_store, t_i64)
+        if (symbol(own)%rank > 0) then
+          call save_linear_array(own_name(p), nest, count)
+        else
+          call open_address(nest%linear_first(count))
+          call write_address(own_name(p))
+          call add_plain(o_load, type)
+          call convert(type, t_i64)
+          call add_plain(o_store, t_i64)
+        end if
       end if
       p = node(p)%next
     end do
   end subroutine find_linear_steps
+
+  recursive subroutine save_linear_array(own, nest, count)       ! own: node with the name. It has no gaps
+    integer, intent(in) :: own, count
+    type(loop_nest), intent(inout) :: nest
+    integer(int64) :: box
+    call reserve_local(8_int64, 8, nest%linear_bytes(count))
+    call reserve_local(8_int64, 8, nest%linear_first(count))
+    call set_local(nest%linear_bytes(count), t_i64, 0_int64)
+    call open_address(nest%linear_place(count))
+    call open_array(own, box)
+    call write_array_start(own, box)
+    call add_plain(o_store, t_u64)
+    call load_local(nest%linear_place(count), t_u64)
+    call add_number(o_not_equal, t_u64, 0_int64)
+    call open_block(o_if)
+    call add(o_local, t_none, 0, nest%linear_bytes(count))
+    call write_size(own, 0)
+    call add_number(o_multiply, t_i64, bytes_of(node(own)%type))
+    call add_plain(o_store, t_i64)
+    call add(o_local, t_none, 0, nest%linear_first(count))
+    call load_local(nest%linear_bytes(count), t_i64)
+    call add(o_call, t_i64, n_allocate, 1_int64)
+    call add_plain(o_store, t_i64)
+    call load_local(nest%linear_first(count), t_u64)
+    call load_local(nest%linear_place(count), t_u64)
+    call load_local(nest%linear_bytes(count), t_u64)
+    call add_plain(o_copy_memory, t_none)
+    call close_block()
+  end subroutine save_linear_array
+
+  subroutine free_linear_arrays(n, nest)
+    integer, intent(in) :: n
+    type(loop_nest), intent(in) :: nest
+    integer :: p, count
+    count = 0
+    p = node(n)%child
+    do while (p > 0)
+      if (node(p)%kind == r_directive_private .and. node(p)%type == f_linear) then
+        count = count + 1
+        if (symbol(node(p)%symbol)%rank > 0) then
+          call load_local(nest%linear_bytes(count), t_i64)
+          call add_number(o_greater, t_i64, 0_int64)
+          call open_block(o_if)
+          call load_local(nest%linear_bytes(count), t_i64)
+          call load_local(nest%linear_first(count), t_u64)
+          call add(o_call, t_none, n_free, 2_int64)
+          call close_block()
+        end if
+      end if
+      p = node(p)%next
+    end do
+  end subroutine free_linear_arrays
 
   function linear_clause(n, name) result(step)       ! node, 0: the step is 1
     integer, intent(in) :: n, name

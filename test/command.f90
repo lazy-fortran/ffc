@@ -243,6 +243,8 @@ contains
              '$S/first_and_last.f90 && test "$(timeout 60 ./first_and_last | tr -d '' '')" = 0')
     call run('threads: tasks of loops, procedures without the module', start//trim(ffc)//' -w -fopenmp -o task_loops '// &
              '$S/task_loops.f90 && test "$(OMP_NUM_THREADS=4 timeout 60 ./task_loops)" = right')
+    call run('threads: memory of the directives allocate, conditional last values', start//trim(ffc)//' -w -fopenmp -o placed '// &
+             '$S/placed_memory.f90 && test "$(OMP_NUM_THREADS=4 timeout 60 ./placed)" = right')
     call run('threads: a tab behind the sentinel, #include "omp_lib.h"', start//trim(ffc)//' -w -fopenmp -o tabs '// &
              '$S/tabs_and_header.F && OMP_NUM_THREADS=4 ./tabs > /dev/null')
     call run('threads: the directive error', start//'for c in gfortran '//trim(ffc)//'; do $c -w -fopenmp -o stops '// &
@@ -251,6 +253,10 @@ contains
     ! It checks itself, as metadirectives are new in gfortran 15
     call run('threads: directives that are chosen', start//trim(ffc)//' -w -fopenmp -o chosen $S/chosen_directives.f90 && '// &
              'test "$(./chosen)" = right')
+    call run('threads: variants of a procedure', start//trim(ffc)//' -w -fopenmp -o variants $S/chosen_variants.f90 && '// &
+             'test "$(./variants)" = right')
+    call run('threads: own variables of a construct', start//trim(ffc)//' -w -fopenmp -o own $S/own_variables.f90 && '// &
+             'test "$(./own)" = right')
     call run('threads: without -fopenmp there is one', start//trim(ffc)//' -w -c $S/shared_state.f90 && printf ''%s\n'' '// &
              '"use shared_state" "!$omp parallel num_threads(3)" "!$omp critical" "print *, own" "!$omp end critical" '// &
              '"!$omp end parallel" end > one.f90 && '//trim(ffc)//' -o one one.f90 shared_state.o && test "$(./one | wc -l)" = 1')

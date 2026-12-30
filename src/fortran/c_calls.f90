@@ -1684,6 +1684,8 @@ contains
     call line(out, '"exit" 00')
     call line(out, '01 >c_malloc.place')
     call line(out, '"malloc" 00')
+    call line(out, '01 >c_aligned_alloc.place')
+    call line(out, '"aligned_alloc" 00')
     call line(out, '01 >c_free.place')
     call line(out, '"free" 00')
     call line(out, '04 >c_thread.place')

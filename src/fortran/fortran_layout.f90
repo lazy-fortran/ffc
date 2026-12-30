@@ -1732,8 +1732,19 @@ contains
     is_complete = .true.
     call put_variable(0, s, symbol(s)%start, is_complete)
     if (is_complete .and. symbol(s)%kind == s_constant) call keep_image()
-    call write_image(int(symbol(s)%place), variable_bytes(s), 8)
+    call write_image(int(symbol(s)%place), variable_bytes(s), alignment_of_data(s))
   end subroutine write_start
+
+  function alignment_of_data(s) result(alignment)    ! 8, or more with the directive allocate
+    integer, intent(in) :: s
+    integer :: alignment
+    integer(int64) :: value
+    logical :: is_known
+    alignment = 8
+    if (symbol(s)%alignment == 0) return
+    call find_value(symbol(s)%alignment, value, is_known)
+    if (is_known) alignment = max(alignment, int(value))
+  end function alignment_of_data
 
   recursive subroutine put_variable(place, s, start, is_complete)          ! start: its value, 0: none
     integer, intent(in) :: place, s, start

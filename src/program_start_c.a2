@@ -258,6 +258,21 @@ stack_from t4
 49 89 c0                                ! mov t0, rax
 return
 
+:allocate_aligned                       ! bytes, alignment
+stack_to t0
+load64 t1 t0 8
+load64 t0 t0 10
+4c 89 c7                                ! mov rdi, t0
+4c 89 ce                                ! mov rsi, t1
+stack_to t4
+48 83 e4 f0                             ! and rsp, -16
+ff 15                                   ! call [rip + n]
+:c_aligned_alloc.place
+00 00 00 00
+stack_from t4
+49 89 c0                                ! mov t0, rax
+return
+
 :free_memory                            ! address, bytes
 stack_to t0
 load64 t0 t0 8
