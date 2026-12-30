@@ -23,6 +23,7 @@ program command
   call check_sums()
   call check_older_standards()
   call check_functions()
+  call check_fused()
   call check_calls_from_c()
   call check_threads()
   call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &
@@ -174,6 +175,12 @@ contains
              '/older_standard.f90 && for o in f2008 f2018; do gfortran -w -std=$o -o older $S && ./older > older.expected && '// &
              trim(ffc)//' -w -std=$o -o older $S && ./older > older.output && diff older.expected older.output || exit 1; done')
   end subroutine check_older_standards
+
+  subroutine check_fused()                           ! x*y + z with operands from memory
+    call run('fused operations: from memory', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/fused_from_memory.f90 && for o in "-O2" "-O2 -march=native" "-O3 -march=native"; do $F -w $o -o fused $S && '// &
+             'test "$(./fused)" = "fused operations are right" || exit 1; done')
+  end subroutine check_fused
 
   subroutine check_functions()                       ! only -O3 takes the ones of libmvec, which are less exact
     call run('functions: in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
