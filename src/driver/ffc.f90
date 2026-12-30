@@ -311,6 +311,10 @@ contains
       case ('-mfma', '-mno-fma')
         options%has_fma = a == '-mfma'
         if (options%has_fma) options%has_avx2 = .true.
+      case ('-O3', '-Ofast')
+        options%has_wide_functions = has_libmvec()
+      case ('-O', '-O0', '-O1', '-O2', '-Os', '-Og')
+        options%has_wide_functions = .false.
       case ('-fno-associative-math')
         options%keeps_sums = .true.
       case ('-ffp-contract=off')
@@ -438,6 +442,17 @@ contains
       if (arguments(i)%s == opposite) answer = .true.
     end do
   end function is_undone
+
+  function has_libmvec() result(answer)              ! glibc has it since 2.22, and links it with libm if a program needs it
+    logical :: answer
+    character(len=*), parameter :: folders_of_c(4) = [character(len=26) :: '/usr/lib/', '/usr/lib64/', &
+      '/usr/lib/x86_64-linux-gnu/', '/lib/x86_64-linux-gnu/']
+    integer :: i
+    answer = .false.
+    do i = 1, size(folders_of_c)
+      if (.not. answer) inquire (file=trim(folders_of_c(i))//'libmvec.so.1', exist=answer)
+    end do
+  end function has_libmvec
 
   subroutine choose_processor(name)                  ! as gfortran names them. Those of v4 get the code for v3
     character(len=*), intent(in) :: name
