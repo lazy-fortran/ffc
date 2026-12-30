@@ -20,15 +20,15 @@ The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfro
 
 ## Build and test
 
-FortFront, fortrt and fortback stand beside ffc. gfortran builds the compiler with [fo](https://github.com/lazy-fortran/fo) or fpm,
+gfortran builds the compiler with [fo](https://github.com/lazy-fortran/fo) or fpm,
 on Linux and on macOS ARM64, where it translates but does not make programs yet:
 
 ```sh
 fo build
 ```
 
-`make` builds it from the seed, without another compiler, and the command `ffc` with its library, on Linux x86-64. `FORTFRONT`, `FORTRT` and
-`FORTBACK` may give other places. fortseed and fortback are downloaded at fixed commits if they are not there.
+`make` builds it from the seed, without another compiler, and the command `ffc` with its library, on Linux x86-64. FortFront and fortrt stand
+beside ffc for it, or `FORTFRONT`, `FORTRT` and `FORTBACK` give their places.
 
 ```sh
 make -j all command                                 # the command ffc in build/ffc/bin, in the place of gfortran

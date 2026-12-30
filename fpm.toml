@@ -47,6 +47,10 @@ name = "command"
 source-dir = "test/run"
 main = "command.f90"
 
+[extra.fo]
+test-timeout = 120
+test-wall-timeout = 900      # the Fortran test takes three minutes with 32 processors
+
 # What the tests read: fo reuses a passed test only while it stays the same
 [[extra.fo.inputs]]
 path = "build/compiler/places"
