@@ -217,10 +217,11 @@ contains
   end subroutine read_link_options
 
   subroutine read_options()
-    character(len=:), allocatable :: a, value, language
+    character(len=:), allocatable :: a, value, language, most_elements
     logical :: keeps_products, names_order          ! names_order: an option for sums counts more than the level
     integer :: i, status
     language = ''
+    most_elements = '65535'
     keeps_products = .false.
     names_order = .false.
     i = 0
@@ -427,6 +428,8 @@ contains
             call add_kinds('unset_logicals('//lower(a(16:))//')')
           else if (index(a, '-finit-real=') == 1) then
             call add_kinds('unset_reals('//lower(a(13:))//')')
+          else if (index(a, '-fmax-array-constructor=') == 1 .and. verify(a(25:), '0123456789') == 0) then
+            most_elements = a(25:)
           else if (index(a, '-march=') == 1) then
             call choose_processor(a(8:))
           else if (index(a, '-Wl,') == 1) then
@@ -446,6 +449,7 @@ contains
         end select
       end select
     end do
+    call add_kinds('elements('//most_elements//')')  ! of constant arrays, as gfortran
     if (keeps_products) options%has_fma = .false.
     if (module_folder /= '') call append(options%includes, module_folder)
     do i = 1, size(folders)
