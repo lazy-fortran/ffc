@@ -10,11 +10,13 @@ module fortran_layout
   use references, only: find_component, n_assignment
   use array_sizes, only: find_bounds_of
   use fortran_tokens, only: spelling, token, source_text, statement_of, skip_continuation
-  use messages, only: makes_objects, rule_elsewhere
+  use messages, only: makes_objects, rule_elsewhere, need_standard, need_extension
   use messages, only: reject, is_linked, has_old_formats, has_escapes, has_rule, rule_unset, &
                       unset_integer, unset_real, unset_logical, &
                       unset_text, fills_integers, fills_types
-  use format_rules, only: check_format
+  use format_rules, only: check_format, found, form_width, form_exponent, form_empty, form_count, form_comma, form_dollar, &
+                          form_hollerith, form_defined, form_mode, form_general, form_general_exponent, form_general_digits, &
+                          form_real, form_logical, form_text
   use a2_lines, only: is_library
   use old_structures, only: marks, mark_kind, mark_token, mark_owner, m_union, m_map, m_end_map, m_end_union
   use stored_library, only: is_left_out
@@ -23,7 +25,6 @@ module fortran_layout
   use array_sizes, only: part
   use intrinsics, only: i_achar, i_char, i_real, i_reshape
   use expressions, only: op_add, op_subtract, op_multiply, op_divide, op_power, op_join
-  use real_arithmetic, only: calculate_real
   use rule_numbers, only: r_language_binding_spec, r_data_stmt_object
   use fortran_tokens, only: k_text, k_hollerith, k_boz
   use symbols, only: global_scope, is_unsigned, symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, &
@@ -32,11 +33,14 @@ module fortran_layout
                b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
                      s_component, s_program, s_generic, intent_in, a_explicit, a_assumed_size, is_procedure_kind
-  use constant_values, only: filled_length, find_character
+  use constant_values, only: find_number_behind
+  use constant_values, only: filled_length, find_character, find_number, find_known_number
   use constant_values, only: find_value, next_character, get_long_bits, read_escape
   use expression_types, only: list_components
-  use real_numbers, only: read_decimal, real_of_integer, real_to_single
-  use wide_numbers, only: wide_number, unpack_short, pack_wide, read_wide, number_of_integer, integer_of_number
+  use real_numbers, only: read_decimal, real_to_single
+  use wide_numbers, only: wide_number, read_wide, integer_of_number
+  use exact_numbers, only: exact_number
+  use real_functions, only: pack_number
   use ir, only: type_is_signed, type_is_real, t_u64, t_i8, t_i16, t_i32, t_i64, t_f32, t_f64, t_x10, t_x16, t_i128, &
                o_address, o_procedure_address, o_add, o_subtract, o_multiply, o_divide
   use data_image, only: open_image, put_byte_in_image, put_address_in_image, write_image, keep_image
@@ -125,6 +129,8 @@ module fortran_layout
   end type group_record
   integer, parameter :: group_limit = 5000
   type(group_record) :: group(group_limit)
+  type(exact_number) :: last_x, last_y               ! the value that find_plain_real has found, of the node last_number
+  integer :: last_number = 0
   integer :: groups
 
   integer, parameter :: wanted_limit = 1000          ! procedures whose adapter stands in initial values
@@ -673,11 +679,10 @@ contains
     end do
   end function needs_adapter
 
-  function is_kind_list(s) result(answer)            ! integer_kinds of the module iso_fortran_env
+  function is_kind_list(s) result(answer)            ! integer_kinds of the module iso_fortran_env, ieee_all of ieee_exceptions
     integer, intent(in) :: s
     logical :: answer
-    answer = symbol(s)%token == 0 .and. symbol(s)%kind == s_constant .and. symbol(s)%rank == 1 .and. &
-             types(max(symbol(s)%type, 1))%base == b_integer
+    answer = symbol(s)%token == 0 .and. symbol(s)%kind == s_constant .and. symbol(s)%rank == 1
   end function is_kind_list
 
   function is_interface(s) result(answer)            ! of an external procedure
@@ -1408,8 +1413,14 @@ contains
       case (b_real)
         call find_plain_real(n, answer)
       case (b_complex)
-        if (node(n)%kind == e_complex) call find_plain_real(node(n)%child, answer)
-        if (answer) call find_plain_real(node(node(n)%child)%next, answer)
+        if (node(n)%kind == e_complex) then
+          call find_plain_real(node(n)%child, answer)
+          if (answer) call find_plain_real(node(node(n)%child)%next, answer)
+        else if (types(node(n)%type)%base == b_complex .or. types(node(n)%type)%base == b_real .or. &
+                 types(node(n)%type)%base == b_integer) then
+          call find_known_number(n, last_x, last_y, answer)
+          last_number = 0
+        end if
       case (b_character)
         answer = is_plain_text(n) .and. types(type)%length >= 0
         if (answer) answer = types(node(n)%type)%base == b_character .and. types(node(n)%type)%kind == types(type)%kind
@@ -1579,128 +1590,52 @@ contains
     end do
   end function value_of_component
 
-  recursive subroutine find_plain_real(n, answer)
+  subroutine find_plain_real(n, answer)              ! is the value of a real or integer expression known here?
     integer, intent(in) :: n
     logical, intent(out) :: answer
-    integer(int64) :: value, base
-    integer :: b
-    logical :: is_other
-    answer = .false.
-    select case (node(n)%kind)
-    case (e_unary, e_parentheses)
-      call find_plain_real(node(n)%child, answer)
-    case (e_name)
-      b = number_behind(n)
-      if (b > 0) call find_plain_real(b, answer)
-    case (e_literal)
-      answer = types(node(n)%type)%base == b_real
-    case (e_binary)                                  ! 2.0**(-54): a power of a power of 2
-      b = node(node(n)%child)%next
-      if (node(n)%symbol == op_power .and. types(node(n)%type)%base == b_real .and. types(node(b)%type)%base == b_integer) then
-        call find_plain_real(node(n)%child, answer)
-        if (answer) call find_value(b, value, answer)
-        if (answer) call find_real(node(n)%child, 8, base)
-        if (answer) answer = is_power_of_2(base, value)
-      else if (is_calculation(n)) then
-        call find_plain_real(node(n)%child, answer)
-        call find_plain_real(b, is_other)
-        answer = answer .and. is_other
-        if (answer) call find_calculated(n, value, answer)
-      end if
-    end select
-    if (.not. answer .and. types(node(n)%type)%base == b_integer) call find_value(n, value, answer)
+    integer(int64) :: value
+    if (types(node(n)%type)%base == b_integer) then
+      call find_value(n, value, answer)
+      return
+    end if
+    answer = node(n)%kind == e_literal .and. types(node(n)%type)%base == b_real
+    if (answer .or. types(node(n)%type)%base /= b_real) return
+    call find_known_number(n, last_x, last_y, answer)
+    last_number = 0
+    if (answer) last_number = n
   end subroutine find_plain_real
 
-  function number_behind(n) result(value)            ! the value of the constant that n names, 0: something else
+  subroutine find_exact(n, x)                        ! the value of a plain one
     integer, intent(in) :: n
-    integer :: value
-    value = 0
-    if (node(n)%rank /= 0 .or. symbol(node(n)%symbol)%kind /= s_constant .or. symbol(node(n)%symbol)%rank /= 0) return
-    if (types(node(n)%type)%base /= b_real .or. types(node(n)%type)%kind > 8) return
-    value = symbol(node(n)%symbol)%start
-    if (value == 0) return
-    if (types(node(value)%type)%base /= b_real .and. types(node(value)%type)%base /= b_integer) value = 0
-  end function number_behind
+    type(exact_number), intent(out) :: x
+    type(exact_number) :: y
+    logical :: is_known
+    if (n == last_number) then                       ! find_plain_real has just been asked
+      x = last_x
+      last_number = 0
+      return
+    end if
+    call find_number(n, x, y, is_known)
+  end subroutine find_exact
 
-  function is_calculation(n) result(answer)          ! sum, difference, product or quotient with 32 or 64 bits
-    integer, intent(in) :: n
-    logical :: answer
-    answer = types(node(n)%type)%base == b_real .and. types(node(n)%type)%kind <= 8 .and. node(n)%rank == 0 .and. &
-             (node(n)%symbol == op_add .or. node(n)%symbol == op_subtract .or. node(n)%symbol == op_multiply .or. &
-              node(n)%symbol == op_divide)
-  end function is_calculation
-
-  recursive subroutine find_calculated(n, bits, is_known)      ! two plain numbers, as the kind of the result
-    integer, intent(in) :: n
-    integer(int64), intent(out) :: bits
-    logical, intent(out) :: is_known
-    integer(int64) :: x, y
-    integer :: code, type
-    code = o_add
-    if (node(n)%symbol == op_subtract) code = o_subtract
-    if (node(n)%symbol == op_multiply) code = o_multiply
-    if (node(n)%symbol == op_divide) code = o_divide
-    type = t_f64
-    if (types(node(n)%type)%kind == 4) type = t_f32
-    call find_real(node(n)%child, types(node(n)%type)%kind, x)
-    call find_real(node(node(n)%child)%next, types(node(n)%type)%kind, y)
-    call calculate_real(code, type, x, y, bits, is_known)
-  end subroutine find_calculated
-
-  ! Of the bits of a real number, and also with this exponent
-  function is_power_of_2(bits, exponent) result(answer)
-    integer(int64), intent(in) :: bits, exponent
-    logical :: answer
-    integer(int64) :: own
-    own = ishft(bits, -52) - 1023                    ! above 1024 for negative numbers
-    answer = iand(bits, ishft(1_int64, 52) - 1) == 0 .and. own >= -1022 .and. own <= 1023 .and. abs(exponent) <= 1100
-    if (answer) answer = abs(own*exponent) <= 1022
-  end function is_power_of_2
-
-  recursive subroutine find_real(n, kind, bits)      ! of a plain one, as the kind of the variable
+  subroutine find_real(n, kind, bits)                ! of a plain one, as the kind of the variable
     integer, intent(in) :: n, kind
     integer(int64), intent(out) :: bits
-    integer(int64) :: value, double
+    type(exact_number) :: x
+    integer(int64) :: double, rest
     integer :: first, last, behind
-    logical :: is_known
-    double = 0
-    if (node(n)%kind == e_unary) then
-      call find_real(node(n)%child, kind, bits)
-      if (node(n)%symbol == op_subtract) bits = ieor(bits, ishft(1_int64, 8*kind - 1))
-      return
-    else if (node(n)%kind == e_parentheses) then
-      call find_real(node(n)%child, kind, bits)
-      return
-    else if (types(node(n)%type)%base == b_integer) then
-      call find_value(n, value, is_known)
-      call real_of_integer(value, .false., double)
-    else if (node(n)%kind == e_name) then
-      call find_real(number_behind(n), types(node(n)%type)%kind, double)
-      if (types(node(n)%type)%kind == 4) then
-        value = double
-        call widen(value, double)
-      end if
-    else if (node(n)%kind == e_binary .and. is_calculation(n)) then
-      call find_calculated(n, double, is_known)
-      if (types(node(n)%type)%kind == 4) then
-        value = double
-        call widen(value, double)
-      end if
-    else if (node(n)%kind == e_binary) then
-      call find_real(node(n)%child, 8, double)
-      call find_value(node(node(n)%child)%next, value, is_known)
-      double = ishft((ishft(double, -52) - 1023)*value + 1023, 52)
-    else
+    if (node(n)%kind == e_literal .and. types(node(n)%type)%base == b_real .and. types(node(n)%type)%kind == kind) then
       first = token(node(n)%token)%place
       last = first + token(node(n)%token)%length - 1
       call read_decimal(source_text%c, first, last, double, behind)
-      if (types(node(n)%type)%kind == 4 .and. kind == 8) then    ! x = 0.1 has the digits of the shorter number
-        call real_to_single(double, value)
-        call widen(value, double)
-      end if
+      bits = double
+      if (kind == 8) return
+      rest = iand(double, 536870911_int64)
+      call real_to_single(double, bits)
+      if (rest /= 268435456 .and. ishft(double, -52) > 896) return           ! not rounded twice from the middle
     end if
-    bits = double
-    if (kind == 4) call real_to_single(double, bits)
+    call find_exact(n, x)
+    call pack_number(x, kind, bits, rest)
   end subroutine find_real
 
   subroutine widen(single, double)                   ! bits of a real number with 32 bits to those with 64
@@ -1756,7 +1691,7 @@ contains
     if (is_kind_list(s)) then                        ! two digits for each element
       bytes = symbol(s)%value
       do i = 0, symbol(s)%elements - 1
-        call put_number(place + 4*int(i), 4, mod(bytes, 100_int64))
+        call put_number(place + int(i*bytes_of(symbol(s)%type)), int(bytes_of(symbol(s)%type)), mod(bytes, 100_int64))
         bytes = bytes/100
       end do
       return
@@ -1779,8 +1714,10 @@ contains
     if (value > 0) then
       if (source_behind(value, int(symbol(s)%elements, int64)) > 0) value = source_behind(value, int(symbol(s)%elements, int64))
       call find_simple_start(value, symbol(s)%type, is_simple)
-      if (.not. is_simple) is_complete = .false.
-      if (.not. is_simple) return
+      if (.not. is_simple) then
+        call put_calculated(place, s, value, is_complete)
+        return
+      end if
       if (converted_behind(value) > 0) value = converted_behind(value)
       if (node(value)%kind == e_constructor) then
         i = place
@@ -1807,6 +1744,33 @@ contains
       end if
     end do
   end subroutine put_variable
+
+  ! sin(x) of a constant array x and the like, element by element. For a long array the program does it when it starts, because
+  ! here the time grows with the square of the length
+  recursive subroutine put_calculated(place, s, n, is_complete)
+    integer, intent(in) :: place, s, n
+    logical, intent(inout) :: is_complete
+    integer, parameter :: longest = 2000
+    type(exact_number) :: x, y
+    integer(int64) :: i
+    integer :: kind, bytes, at
+    logical :: is_known
+    is_known = (types(symbol(s)%type)%base == b_real .or. types(symbol(s)%type)%base == b_complex) .and. node(n)%rank > 0 .and. &
+               symbol(s)%elements <= longest
+    kind = types(symbol(s)%type)%kind
+    bytes = bytes_of_kind(kind)
+    at = place
+    do i = 0, symbol(s)%elements - 1
+      if (is_known) call find_number_behind(n, i, x, y, is_known)
+      if (.not. is_known) exit
+      call put_exact(at, kind, x)
+      at = at + bytes
+      if (types(symbol(s)%type)%base == b_real) cycle
+      call put_exact(at, kind, y)
+      at = at + bytes
+    end do
+    if (.not. is_known) is_complete = .false.
+  end subroutine put_calculated
 
   function is_null(n) result(answer)                 ! null(). The name of a procedure has no type
     integer, intent(in) :: n
@@ -2003,6 +1967,7 @@ contains
     integer :: k
     integer(int64) :: value
     type(wide_number) :: x
+    type(exact_number) :: real_part, imaginary_part
     integer(int64) :: high
     logical :: is_known
     integer :: i, at
@@ -2023,8 +1988,14 @@ contains
     case (b_real)
       call put_real(place, types(type)%kind, n)
     case (b_complex)
-      call put_real(place, types(type)%kind, node(n)%child)
-      call put_real(place + bytes_of_kind(types(type)%kind), types(type)%kind, node(node(n)%child)%next)
+      if (node(n)%kind == e_complex) then
+        call put_real(place, types(type)%kind, node(n)%child)
+        call put_real(place + bytes_of_kind(types(type)%kind), types(type)%kind, node(node(n)%child)%next)
+      else
+        call find_number(n, real_part, imaginary_part, is_known)
+        call put_exact(place, types(type)%kind, real_part)
+        call put_exact(place + bytes_of_kind(types(type)%kind), types(type)%kind, imaginary_part)
+      end if
     case (b_derived)
       call put_structure(place, structure_of(n), is_complete)
     case default
@@ -2072,43 +2043,27 @@ contains
              token(node(n)%token)%kind == k_boz
   end function is_text_pattern
 
-  recursive subroutine put_real(place, kind, n)
+  subroutine put_real(place, kind, n)
     integer, intent(in) :: place, kind, n
-    integer(int64) :: first, second
-    type(wide_number) :: x
+    integer(int64) :: first
+    type(exact_number) :: x
     if (kind <= 8) then
       call find_real(n, kind, first)
       call put_number(place, kind, first)
     else
-      call find_wide(n, x)
-      call pack_wide(kind, x, first, second)
-      call put_number(place, 8, first)
-      call put_number(place + 8, 8, second)
+      call find_exact(n, x)
+      call put_exact(place, kind, x)
     end if
   end subroutine put_real
 
-  recursive subroutine find_wide(n, x)               ! the same as find_real with all digits
-    integer, intent(in) :: n
-    type(wide_number), intent(out) :: x
-    integer(int64) :: value
-    logical :: is_known
-    if (node(n)%kind == e_unary .or. node(n)%kind == e_parentheses) then
-      call find_wide(node(n)%child, x)
-      if (node(n)%kind == e_unary .and. node(n)%symbol == op_subtract) x%is_negative = .not. x%is_negative
-    else if (types(node(n)%type)%base == b_integer) then
-      call find_value(n, value, is_known)
-      call number_of_integer(ishft(value, -63)*(-1), value, x)
-    else if (node(n)%kind == e_binary .and. node(n)%symbol == op_power) then
-      call find_wide(node(n)%child, x)
-      call find_value(node(node(n)%child)%next, value, is_known)
-      x%exponent = x%exponent*int(value)
-    else if (types(node(n)%type)%kind > 8) then
-      call read_digits(n, x)
-    else
-      call find_real(n, types(node(n)%type)%kind, value)
-      call unpack_short(types(node(n)%type)%kind, value, x)
-    end if
-  end subroutine find_wide
+  subroutine put_exact(place, kind, x)
+    integer, intent(in) :: place, kind
+    type(exact_number), intent(in) :: x
+    integer(int64) :: first, second
+    call pack_number(x, kind, first, second)
+    call put_number(place, min(kind, 8), first)
+    if (kind > 8) call put_number(place + 8, 8, second)
+  end subroutine put_exact
 
   subroutine read_digits(n, x)                       ! of a literal number
     integer, intent(in) :: n
@@ -2254,16 +2209,30 @@ contains
     end do
     length = count
     call write_image(name, length, 1)
-    call check_format_text(t, count)
+    call check_format_text(t, count, .false.)
   end subroutine write_format
 
-  subroutine check_format_text(t, count)
+  subroutine check_format_text(t, count, is_input)
     integer, intent(in) :: t, count                  ! characters in format_text
+    logical, intent(in) :: is_input
     integer :: place
     character(len=60) :: message
     if (count > len(format_text)) return
     call check_format(format_text(1:count), .true., has_old_formats, place, message)
     if (place > 0) call reject(t, message(1:len_trim(message)))
+    if (is_input .and. (found(form_width) .or. found(form_general))) call reject(t, 'a width of zero is only possible for output')
+    if (found(form_text)) call reject(t, 'the width of a text cannot be zero')
+    if (found(form_empty)) call reject(t, 'nothing between two parentheses of the format')
+    if (found(form_general_exponent)) call reject(t, 'g0 cannot have an exponent')
+    if (found(form_general_digits) .and. .not. has_old_formats) call reject(t, 'g needs the number of digits')
+    if (found(form_defined) .or. found(form_mode)) call need_standard(t, 2003, 'dt, dc and dp in formats')
+    if (found(form_general)) call need_standard(t, 2008, 'g0 in formats')
+    if (found(form_real) .or. found(form_exponent)) call need_standard(t, 2018, 'widths of zero for e and d in formats')
+    if (found(form_logical)) call need_extension(t, 'a width of zero for logical values')
+    if (found(form_count)) call need_extension(t, 'x without a number in front')
+    if (found(form_comma)) call need_extension(t, 'a comma is missing in the format')
+    if (found(form_dollar)) call need_extension(t, '$ in formats')
+    if (found(form_hollerith)) call need_extension(t, 'h in formats, deleted in Fortran 95')
   end subroutine check_format_text
 
 end module fortran_layout

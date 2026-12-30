@@ -241,7 +241,7 @@ contains
   open (10, status='scratch')
   write (10, '(a, t1, a)', advance='no') 'xxxxxxxxx', 'abc'
   write (10, '(a)') 'def'
-  write (10, '(i2, $)') 1, 2, 3
+  write (10, trim('(i2, $)')) 1, 2, 3
   write (10, '(i2)') 4
   rewind (10)
   read (10, '(a)') c

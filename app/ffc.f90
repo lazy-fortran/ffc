@@ -300,6 +300,8 @@ contains
         if (a == '-std=legacy') call add_kinds('arguments(any)')
       case ('-fallow-argument-mismatch')
         call add_kinds('arguments(any)')
+      case ('-fmodule-private')
+        call add_kinds('names(private)')
       case ('-fallow-invalid-boz')
         call add_kinds('boz(any)')
       case ('-fall-intrinsics')
