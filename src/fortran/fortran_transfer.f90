@@ -2,12 +2,12 @@
 ! value, finish. Then the variables that the statement sets, and the labels for errors.
 module fortran_transfer
   use, intrinsic :: iso_fortran_env, only: int64
-  use fortran_tokens, only: spelling, token, k_integer, k_name, k_text
+  use fortran_tokens, only: spelling, token, k_integer, k_name
   use names, only: enter_text
   use messages, only: reject, has_old_formats, has_unsigned_zeros, turns_bytes
   use fortran_values, only: write_own_box, write_table_place
-  use tree, only: node, nodes, e_name, e_literal, e_implied_do, e_element
-  use constant_values, only: is_control, get_character
+  use tree, only: node, nodes, e_name, e_literal, e_implied_do, e_element, e_intrinsic, e_binary, e_parentheses
+  use constant_values, only: is_control, filled_length, find_character
   use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer, b_logical
   use rule_numbers, only: r_input_item, r_output_item, r_io_unit, r_format, r_file_unit_number, r_inquire_stmt, &
                           r_read_stmt, r_open_stmt, r_close_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, &
@@ -385,8 +385,8 @@ contains
         return
       end if
     end if
-    if (node(child)%kind == e_literal) then
-      if (token(node(child)%token)%kind == k_text) call check_literal_format(node(child)%token)
+    if (node(child)%rank == 0 .and. types(node(child)%type)%base == b_character) then
+      if (.not. has_function(child)) call check_constant_format(child)
     end if
     if (node(child)%rank > 0) then
       call write_box(child, .false.)
@@ -422,19 +422,27 @@ contains
     call add(o_call, t_none, n_set_text, 3_int64)
   end subroutine write_format_of
 
-  subroutine check_literal_format(t)
-    integer, intent(in) :: t
-    integer :: at, byte, count
-    at = 0
-    count = 0
-    do
-      call get_character(t, at, byte)
-      if (at == 0) exit
-      count = count + 1
-      if (count <= len(format_text)) format_text(count:count) = achar(byte)
+  recursive function has_function(n) result(answer)  ! trim('(i0)'), which gfortran checks only when the program runs
+    integer, intent(in) :: n
+    logical :: answer
+    answer = node(n)%kind == e_intrinsic
+    if (node(n)%kind /= e_binary .and. node(n)%kind /= e_parentheses) return
+    answer = has_function(node(n)%child)
+    if (.not. answer .and. node(n)%kind == e_binary) answer = has_function(node(node(n)%child)%next)
+  end function has_function
+
+  subroutine check_constant_format(n)
+    integer, intent(in) :: n
+    integer :: at, code, count
+    count = filled_length(n)
+    if (count < 0 .or. count > len(format_text)) return
+    do at = 1, count
+      call find_character(n, at, code)
+      if (code < 0 .or. code > 255) return
+      format_text(at:at) = achar(code)
     end do
-    call check_format_text(t, count)
-  end subroutine check_literal_format
+    call check_format_text(node(n)%token, count, this_operation == o_read)
+  end subroutine check_constant_format
 
   subroutine write_assigned_format(value)            ! print i, behind i the labels that it can have
     integer, intent(in) :: value

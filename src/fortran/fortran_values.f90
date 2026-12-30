@@ -886,22 +886,13 @@ contains
     integer, intent(in) :: n, kind
     integer(int64), intent(out) :: bits
     logical, intent(out) :: is_known
-    integer :: value
     bits = 0
     is_known = .false.
     if (node(n)%rank /= 0 .or. is_prepared(n)) return
-    value = n
-    if (node(n)%kind == e_name) then
-      if (symbol(node(n)%symbol)%kind /= s_constant) return
-      if (symbol(node(n)%symbol)%rank /= 0) return
-      value = symbol(node(n)%symbol)%start
-      if (value == 0) return
-      if (types(node(value)%type)%base /= b_real) return
-      if (types(node(value)%type)%kind /= kind) return
-    end if
-    if (is_text_pattern(value)) return
-    call find_plain_real(value, is_known)
-    if (is_known) call find_real(value, kind, bits)
+    if (types(node(n)%type)%base /= b_real .or. types(node(n)%type)%kind /= kind) return
+    if (is_text_pattern(n)) return
+    call find_plain_real(n, is_known)
+    if (is_known) call find_real(n, kind, bits)
   end subroutine find_real_number
 
   subroutine convert(from, to)
@@ -952,6 +943,14 @@ contains
       call find_value(n, value, is_known)
       if (is_known) then
         call add(o_constant, type, 0, value)
+        return
+      end if
+    else if (types(node(n)%type)%base == b_real .and. (node(n)%kind == e_binary .or. node(n)%kind == e_intrinsic)) then
+      call find_plain_real(n, is_known)
+      if (is_known) then                             ! with 80 or 128 bits
+        call write_literal(n, name)
+        call add(o_address, t_none, name, 0_int64)
+        call add_plain(o_load, type)
         return
       end if
     end if
