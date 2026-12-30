@@ -6420,7 +6420,12 @@ contains
       if (.not. type_is_real(type)) call write_two(a, b, type, o_remainder)
     case (i_modulo)
       if (is_unsigned(node(a)%type)) call write_two(a, b, type, o_remainder)
-      if (.not. is_unsigned(node(a)%type)) call write_from_library(n, slot, type)
+      if (is_unsigned(node(a)%type)) return
+      if (type_is_real(type) .or. type_bytes(type) > 8) then
+        call write_from_library(n, slot, type)
+      else
+        call write_modulo(a, b, type)
+      end if
     case (i_min)
       call write_smallest(node(node(n)%child)%next, type, o_less)
     case (i_max)
@@ -6794,6 +6799,51 @@ contains
     call load_local(from, type)
     call add_plain(o_store, type)
   end subroutine copy_local
+
+  recursive subroutine write_modulo(a, b, type)      ! the remainder, and b more if it has the other sign
+    integer, intent(in) :: a, b, type
+    integer(int64) :: rest, by, value
+    integer :: wide
+    logical :: is_known
+    wide = type
+    if (type_bytes(type) < 4) wide = t_i32
+    call find_value(b, value, is_known)
+    call open_value(rest, wide)
+    call write_as(a, wide)
+    if (is_known .and. value > 0) then
+      call add_number(o_remainder, wide, value)
+      call add_plain(o_store, wide)
+      call load_local(rest, wide)
+      call add(o_constant, t_i32, 0, int(8*type_bytes(wide) - 1, int64))
+      call add_plain(o_shift_right, wide)            ! all bits of a rest below 0
+      call add_number(o_and, wide, value)
+    else
+      call add_plain(o_store, wide)
+      call open_value(by, wide)
+      call write_as(b, wide)
+      call add_plain(o_store, wide)
+      call add(o_local, t_none, 0, rest)
+      call load_local(rest, wide)
+      call load_local(by, wide)
+      call add_plain(o_remainder, wide)
+      call add_plain(o_store, wide)
+      call load_local(rest, wide)
+      call load_local(by, wide)
+      call add_plain(o_xor, wide)
+      call load_local(rest, wide)
+      call load_local(rest, wide)
+      call add_plain(o_negate, wide)
+      call add_plain(o_or, wide)                     ! the sign bit is that of a rest other than 0
+      call add_plain(o_and, wide)
+      call add(o_constant, t_i32, 0, int(8*type_bytes(wide) - 1, int64))
+      call add_plain(o_shift_right, wide)
+      call load_local(by, wide)
+      call add_plain(o_and, wide)
+    end if
+    call load_local(rest, wide)
+    call add_plain(o_add, wide)
+    call convert(wide, type)
+  end subroutine write_modulo
 
   recursive subroutine write_absolute(a, type)
     integer, intent(in) :: a, type
