@@ -20,13 +20,23 @@ The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfro
 
 ## Build and test
 
-On Linux x86-64 with gfortran, gcc and Python for the tests. FortFront, fortrt and fortback stand beside ffc, or `FORTFRONT`,
-`FORTRT` and `FORTBACK` give their places. The build downloads fortseed and fortback at fixed commits.
+FortFront, fortrt and fortback stand beside ffc. gfortran builds the compiler with [fo](https://github.com/lazy-fortran/fo) or fpm,
+on Linux and on macOS ARM64, where it translates but does not make programs yet:
 
 ```sh
-make -j -O test
-make command                                        # the command ffc in build/ffc/bin, in the place of gfortran
+fo build
 ```
+
+`make` builds it from the seed, without another compiler, and the command `ffc` with its library, on Linux x86-64. `FORTFRONT`, `FORTRT` and
+`FORTBACK` may give other places. fortseed and fortback are downloaded at fixed commits if they are not there.
+
+```sh
+make -j all command                                 # the command ffc in build/ffc/bin, in the place of gfortran
+fo test                                             # compares it with gfortran and gcc
+make -j -O test                                     # the same and the chain from the seed
+```
+
+The tests need gfortran, gcc and Node.
 
 The compiler used until December 2026, with LIRIC as code generator, is in [ffc-archive](https://github.com/lazy-fortran/ffc-archive).
 

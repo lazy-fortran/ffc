@@ -113,7 +113,7 @@ archive: $(FORTSEED)/f0.a2
 		--owner=0 --group=0 --numeric-owner --mtime='2026-12-28 00:00Z' --transform='s,^$(FORTSEED),fortseed,;s,^,ffc-$(RELEASE)/,' \
 		-cf build/ffc-$(RELEASE).tar $$(git ls-files) $(FORTSEED) -C $(abspath $(FORTFRONT)/../..) fortfront/src fortfront/LICENSE \
 		-C $(abspath $(FORTRT)/../..) fortrt/src fortrt/LICENSE \
-		-C $(abspath $(FORTBACK)/../..) fortback/src fortback/LICENSE
+		-C $(abspath $(FORTBACK)/../..) fortback/src fortback/app fortback/LICENSE
 	gzip -n9 < build/ffc-$(RELEASE).tar > build/ffc-$(RELEASE).tar.gz
 	cd build && sha256sum ffc-$(RELEASE).tar.gz | tee ffc-$(RELEASE).tar.gz.sha256
 
@@ -232,33 +232,20 @@ test-random: $(B)/f1 $(SEED)/a2 $(B)/random_programs
 	RUN=$(SEED)/starter FORTSEED=$(abspath $(FORTSEED)) RUNTIME="chain/f1_runtime.a2 $(FORTSEED)/runtime.a2" $(B)/random_programs $(B)/random
 test-compilers: all
 	sh test/compilers.sh $(B)
-test-ir: all
-	python3 test/ir.py $(B) $(SEED)
-test-c: all
-	python3 test/c.py $(B) $(SEED) $(FORTRT)
-test-fortran: all $(B)/random_programs
-	python3 test/fortran.py $(B) $(FORTSEED) $(FORTRT)
-# Programs that ffc cannot translate end with status 1 and the message in .expected
-test-rejected: $(B)/host-fortran_to_a2 $(B)/library.x86_64
-	@mkdir -p $(B)/rejected
-	@for file in test/rejected/*.f90; do name=$$(basename $$file .f90); \
-	  cat $$file $(B)/library.x86_64 | $(B)/host-fortran_to_a2 > /dev/null 2> $(B)/rejected/$$name; status=$$?; \
-	  test $$status = 1 && grep -qF "$$(cat test/rejected/$$name.expected)" $(B)/rejected/$$name || \
-	    { echo "$$name: status $$status"; cat $(B)/rejected/$$name; exit 1; }; done
-	@echo "rejected programs get their message"
-test-fortran-core: all $(B)/test-fortran
-	@parts=; for part in 1 2 3 4 5 6 7 8; do mkdir -p $(B)/test-work/fortran/$$part; \
-	  $(B)/test-fortran $(B) $(FORTSEED) $(FORTRT) $(CURDIR)/src $$part 8 $(FILTER) & parts="$$parts $$!"; done; \
-	failed=0; for part in $$parts; do wait $$part || failed=1; done; exit $$failed
-$(B)/test-fortran: test/harness.f90 test/fortran.f90
-	@mkdir -p $(B)/test-work/modules
-	gfortran -std=f2018 -Wall -Werror -O1 -J $(B)/test-work/modules -o $@ test/harness.f90 test/fortran.f90
+# The tests in Fortran, which fo test and fpm test run too. They find what was built in $(B)/places
+$(B)/places: Makefile | $(B)/f1
+	printf '%s\n' 'export build=$(B)' 'export chain=$(SEED)' 'export seed=$(FORTSEED)' 'export fortrt=$(FORTRT)/..' \
+	  'export collection=$(FORTFRONT)/../test/programs' 'export library_source="$(LIBRARY)"' 'export start="$(START)"' > $@
+$(B)/run/%: test/run/test_tools.f90 test/run/%.f90
+	@mkdir -p $@-files
+	gfortran -std=f2018 -Wall -Werror -O1 -J $@-files -o $@ $^
+test-ir test-c test-fortran test-programs: test-%: $(B)/run/% $(B)/places all
+	$<
+test-fortran: $(B)/random_programs
+test-rejected: $(B)/run/rejected $(B)/places $(B)/host-fortran_to_a2 $(B)/library.x86_64
+	$<
 # The command ffc builds a program as fpm, CMake and Make do
-test-command: command $(H)/fortcheck
-	@mkdir -p $(B)/command
-	gfortran -std=f2018 -Wall -Werror -o $(B)/command/test test/command.f90
-	$(B)/command/test $(abspath $(H)/bin/gfortran) $(B)/command $(abspath test/command)
-test-programs: all
-	python3 test/programs.py $(B) $(SEED) $(FORTFRONT)/../test/programs
+test-command: $(B)/run/command $(B)/places command $(H)/fortcheck
+	$<
 
 .PHONY: all command test test-f1 test-random test-compilers test-ir test-c test-fortran test-rejected test-programs test-command

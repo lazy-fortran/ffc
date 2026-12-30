@@ -15,3 +15,34 @@ implicit-external = true
 fortfront = { path = "../fortfront" }
 fortrt = { path = "../fortrt" }
 fortback = { path = "../fortback" }
+
+# They compare what make has built from the seed, on Linux x86-64
+[[test]]
+name = "fortran"
+source-dir = "test/run"
+main = "fortran.f90"
+
+[[test]]
+name = "c"
+source-dir = "test/run"
+main = "c.f90"
+
+[[test]]
+name = "ir"
+source-dir = "test/run"
+main = "ir.f90"
+
+[[test]]
+name = "programs"
+source-dir = "test/run"
+main = "programs.f90"
+
+[[test]]
+name = "rejected"
+source-dir = "test/run"
+main = "rejected.f90"
+
+[[test]]
+name = "command"
+source-dir = "test/run"
+main = "command.f90"
