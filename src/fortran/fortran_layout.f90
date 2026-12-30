@@ -31,7 +31,8 @@ module fortran_layout
                b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
                      s_component, s_program, s_generic, intent_in, a_explicit, a_assumed_size, is_procedure_kind
-  use constant_values, only: find_value, get_character, next_character, get_long_bits, read_escape
+  use constant_values, only: filled_length, find_character
+  use constant_values, only: find_value, next_character, get_long_bits, read_escape
   use expression_types, only: list_components
   use real_numbers, only: read_decimal, real_of_integer, real_to_single
   use wide_numbers, only: wide_number, unpack_short, pack_wide, read_wide, number_of_integer, integer_of_number
@@ -44,7 +45,8 @@ module fortran_layout
   public :: has_assigned_part, has_pointer_part, &
             lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, &
                is_wide, is_internal, &
-            find_unset, passing_of, result_form, parameter_count, has_allocatable, needs_free, has_final, final_of, &
+            find_unset, passing_of, result_form, is_length_given, parameter_count, has_allocatable, needs_free, &
+            has_final, final_of, &
             has_start, has_given_start, &
                 needs_start_code, &
                 has_simple_start, has_given_length, write_start, &
@@ -102,6 +104,7 @@ module fortran_layout
     integer :: selector                              ! node that an associate name stands for, 0: none
     logical :: is_open                               ! what it needs in the present procedure is calculated
     logical :: is_alias                              ! another name for memory that also has a different one
+    integer :: shares                                ! result of another entry of the procedure that has this memory, 0: none
     integer :: same_as                               ! variable around a loop that has this memory, in shared and reduce, 0: none
   end type object_record
   type(object_record), allocatable :: object(:)      ! for each symbol
@@ -149,6 +152,7 @@ contains
       object(s)%selector = 0
       object(s)%is_alias = .false.
       object(s)%same_as = 0
+      object(s)%shares = 0
     end do
   end subroutine open_objects
 
@@ -483,6 +487,17 @@ contains
     if (is_value_type(symbol(s)%type) .and. .not. is_wide(symbol(s)%type)) form = f_value
   end function result_form
 
+  function is_length_given(p) result(answer)         ! a function of character(*): its callers declare the length
+    integer, intent(in) :: p
+    logical :: answer
+    integer :: r
+    answer = .false.
+    r = symbol(p)%result
+    if (r == 0) return
+    if (types(symbol(r)%type)%base /= b_character .or. symbol(r)%is_allocatable .or. symbol(r)%is_pointer) return
+    answer = types(symbol(r)%type)%length < 0 .and. symbol(r)%length == 0
+  end function is_length_given
+
   function is_fixed_result(s) result(answer)         ! of a function: an array of known size, for which the caller has memory
     integer, intent(in) :: s
     logical :: answer
@@ -768,15 +783,13 @@ contains
   subroutine find_label(n, name, label)              ! n: bind(c, name = 'x') for something with this name
     integer, intent(in) :: n, name
     integer, intent(out) :: label
-    integer :: at, byte
+    integer :: i, byte
     label = name
     if (node(n)%child == 0) return
-    if (node(node(n)%child)%kind /= e_literal) call reject(node(n)%token, 'name for C not supported here')
     long_name%length = 0
-    at = 0
-    do
-      call get_character(node(node(n)%child)%token, at, byte)
-      if (at == 0) exit
+    do i = 1, filled_length(node(n)%child)
+      call find_character(node(n)%child, i, byte)
+      if (byte < 0) call reject(node(n)%token, 'name for C not supported here')
       if (byte == 32 .and. long_name%length == 0) cycle          ! blanks around the name do not count
       call put_byte_to(long_name, byte)
     end do

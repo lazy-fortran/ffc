@@ -71,7 +71,7 @@ module fortran_values
                                 is_null, name_of_text, is_internal, &
                                 passing_of, &
                             find_plain_real, find_real, widen, &
-                            result_form, parameter_count, d_address, d_length, d_version, d_rank, &
+                            result_form, is_length_given, parameter_count, d_address, d_length, d_version, d_rank, &
                             d_lower, d_extent, &
                             d_stride, object, h_none, h_data, h_local, h_value, h_parameter, h_indirect, f_none, &
                             f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure, closure_bytes, &
@@ -556,6 +556,40 @@ contains
       bytes = bytes*extent
     end do
   end subroutine give_memory
+
+  ! A function without a known interface can have a result of character(*)
+  recursive subroutine give_length(p, closure, box)
+    integer, intent(in) :: p
+    integer(int64), intent(in) :: closure, box
+    if (types(symbol(p)%type)%base /= b_character) return
+    call add(o_local, t_none, 0, box + d_length)
+    if (types(symbol(p)%type)%length < 0 .and. symbol(p)%length == 0) then
+      if (closure < 0) call reject(symbol(p)%token, 'length not supported here')
+      call load_local(closure, t_u64)                ! behind the procedure that is an argument
+      call load_box_field(int(closure_bytes), t_i64)
+    else
+      call write_external_length(p)
+    end if
+    call add_plain(o_store, t_i64)
+  end subroutine give_length
+
+  recursive subroutine write_external_length(p)      ! i64, from the declaration of a function, not below 0
+    integer, intent(in) :: p
+    integer(int64) :: place
+    if (types(symbol(p)%type)%length >= 0) then
+      call add(o_constant, t_i64, 0, bytes_of(symbol(p)%type))
+      return
+    end if
+    call open_address(place)
+    call write_as(symbol(p)%length, t_i64)
+    call scale_length(symbol(p)%type, t_i64)
+    call add_plain(o_store, t_i64)
+    call load_local(place, t_i64)
+    call load_local(place, t_i64)
+    call add_number(o_greater, t_i64, 0_int64)
+    call convert(t_i32, t_i64)
+    call add_plain(o_multiply, t_i64)
+  end subroutine write_external_length
 
   subroutine pass_result(p, form, place)             ! the last argument of a call: memory for the result
     integer, intent(in) :: p, form
@@ -5028,6 +5062,9 @@ contains
     result = place
     if (form > f_value .and. place < 0) call reserve_local(result_bytes(n), 8, result)
     if (form == f_box) call give_memory(p, result)
+    if (form == f_box) then
+      if (symbol(p)%result == 0 .or. is_length_given(p)) call give_length(p, closure, result)
+    end if
     first_pack = packs
     count = 0
     if (closure >= 0) then
@@ -5835,7 +5872,7 @@ contains
     integer, intent(in) :: n
     integer(int64) :: place
     integer :: s, name, link, twin
-    call reserve_local(closure_bytes, 8, place)
+    call reserve_local(closure_bytes + 8, 8, place)  ! and the length of its result
     twin = 0
     s = node(n)%symbol
     if (is_null(n)) then
@@ -5897,6 +5934,13 @@ contains
       call add(o_constant, t_u64, 0, 0_int64)
     end if
     call add_plain(o_store, t_u64)
+    if (symbol(s)%type > 0) then
+      if (types(symbol(s)%type)%base == b_character .and. (types(symbol(s)%type)%length >= 0 .or. symbol(s)%length > 0)) then
+        call add(o_local, t_none, 0, place + closure_bytes)
+        call write_external_length(s)
+        call add_plain(o_store, t_i64)
+      end if
+    end if
     call add(o_local, t_none, 0, place)
   end subroutine write_closure
 
@@ -8853,6 +8897,9 @@ contains
       s = node(n)%symbol
       if (s > 0) then
         if (object(s)%selector > 0) s = variable_of(object(s)%selector)
+      end if
+      if (s > 0) then
+        if (object(s)%shares > 0) s = object(s)%shares
       end if
     case (e_member, e_element, e_part, e_substring, e_images)
       s = variable_of(node(n)%child)
