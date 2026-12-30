@@ -48,6 +48,7 @@ typedef struct CFI_cdesc_t { CFI_MEMBERS_ CFI_dim_t dim[]; } CFI_cdesc_t;
 #define CFI_type_Complex 4
 #define CFI_type_Character 5
 #define CFI_type_of_(type, bytes) ((type) + ((int)(bytes) << 8))
+#define CFI_type_fixed_(type, bytes) ((type) + ((bytes) << 8)) /* for #if */
 #define CFI_type_signed_char CFI_type_of_(1, sizeof(signed char))
 #define CFI_type_short CFI_type_of_(1, sizeof(short))
 #define CFI_type_int CFI_type_of_(1, sizeof(int))
@@ -69,23 +70,30 @@ typedef struct CFI_cdesc_t { CFI_MEMBERS_ CFI_dim_t dim[]; } CFI_cdesc_t;
 #define CFI_type_intmax_t CFI_type_of_(1, sizeof(intmax_t))
 #define CFI_type_intptr_t CFI_type_of_(1, sizeof(intptr_t))
 #define CFI_type_ptrdiff_t CFI_type_of_(1, sizeof(ptrdiff_t))
-#define CFI_type_int128_t CFI_type_of_(1, 16)
-#define CFI_type_Bool CFI_type_of_(2, 1)
+#define CFI_type_int128_t CFI_type_fixed_(1, 16)
+#define CFI_type_int_least128_t CFI_type_int128_t
+#define CFI_type_int_fast128_t CFI_type_int128_t
+#define CFI_type_Bool CFI_type_fixed_(2, 1)
 #define CFI_type_float CFI_type_of_(3, sizeof(float))
 #define CFI_type_double CFI_type_of_(3, sizeof(double))
 #define CFI_type_float_Complex CFI_type_of_(4, sizeof(float))
 #define CFI_type_double_Complex CFI_type_of_(4, sizeof(double))
 #if defined(__LDBL_MANT_DIG__) && __LDBL_MANT_DIG__ == 64
-#define CFI_type_long_double CFI_type_of_(3, 10)
-#define CFI_type_long_double_Complex CFI_type_of_(4, 10)
+#define CFI_type_long_double CFI_type_fixed_(3, 10)
+#define CFI_type_long_double_Complex CFI_type_fixed_(4, 10)
 #else
 #define CFI_type_long_double CFI_type_of_(3, sizeof(long double))
 #define CFI_type_long_double_Complex CFI_type_of_(4, sizeof(long double))
 #endif
-#define CFI_type_float128 CFI_type_of_(3, 16)
-#define CFI_type_float128_Complex CFI_type_of_(4, 16)
-#define CFI_type_char CFI_type_of_(5, 1)
-#define CFI_type_ucs4_char CFI_type_of_(5, 4)
+#ifdef __FLT128_MANT_DIG__
+#define CFI_type_float128 CFI_type_fixed_(3, 16)
+#define CFI_type_float128_Complex CFI_type_fixed_(4, 16)
+#else /* C has no such type */
+#define CFI_type_float128 (-2)
+#define CFI_type_float128_Complex (-2)
+#endif
+#define CFI_type_char CFI_type_fixed_(5, 1)
+#define CFI_type_ucs4_char CFI_type_fixed_(5, 4)
 #define CFI_type_struct 6
 #define CFI_type_cptr 7
 #define CFI_type_cfunptr 8
