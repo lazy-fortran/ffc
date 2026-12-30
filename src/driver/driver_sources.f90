@@ -1,7 +1,7 @@
 ! From a file on disk to the text that the compiler reads: preprocessed, with its include files, and with the first line that names
 ! its form. Lines that say where a text comes from (# 12 "file") keep the places for messages.
 module driver_sources
-  use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, stop_with, &
+  use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, stop_with, stop_at, &
                           next_line, number_text, lower
   use driver_system, only: start
   implicit none
@@ -131,6 +131,7 @@ contains
     else
       call read_file(name, source, is_there)
       if (.not. is_there) call stop_with('cannot read '//name)
+      call make_utf8(source)
     end if
     is_fixed = (has_fixed_name(name) .or. options%is_fixed) .and. .not. options%is_free
     header = '!$fo language(gnu) links(c)'
@@ -163,6 +164,71 @@ contains
     main_name = name
     call add_lines(name, source, is_fixed, options, 0, content)
   end subroutine read_source
+
+  ! A file in UTF-16 or UTF-32, which its first bytes show
+  subroutine make_utf8(source)
+    character(len=:), allocatable, intent(inout) :: source
+    character(len=:), allocatable :: new
+    character(len=4) :: head
+    integer :: size, i, k, code, second, used
+    logical :: is_low_first
+    head = source(:min(4, len(source)))
+    if (head == achar(0)//achar(0)//char(254)//char(255) .or. head == char(255)//char(254)//achar(0)//achar(0)) then
+      size = 4
+    else if (head(:2) == char(254)//char(255) .or. head(:2) == char(255)//char(254)) then
+      size = 2
+    else
+      return
+    end if
+    is_low_first = head(1:1) == char(255)
+    allocate (character(len=2*len(source)) :: new)
+    used = 0
+    i = size + 1
+    do while (i + size - 1 <= len(source))
+      code = unit_at(i)
+      i = i + size
+      if (size == 2 .and. code >= 55296 .and. code < 56320 .and. i < len(source)) then        ! two units for one letter
+        second = unit_at(i)
+        i = i + size
+        code = 65536 + 1024*(code - 55296) + second - 56320
+      end if
+      if (code < 128) then
+        k = 0
+        call put(code)
+      else if (code < 2048) then
+        k = 1
+        call put(192 + code/64)
+      else if (code < 65536) then
+        k = 2
+        call put(224 + code/4096)
+      else
+        k = 3
+        call put(240 + code/262144)
+      end if
+      do k = k - 1, 0, -1
+        call put(128 + mod(code/64**k, 64))
+      end do
+    end do
+    source = new(:used)
+
+  contains
+
+    integer function unit_at(at)
+      integer, intent(in) :: at
+      integer :: j
+      unit_at = 0
+      do j = 0, size - 1
+        if (is_low_first) unit_at = 256*unit_at + ichar(source(at + size - 1 - j:at + size - 1 - j))
+        if (.not. is_low_first) unit_at = 256*unit_at + ichar(source(at + j:at + j))
+      end do
+    end function unit_at
+
+    subroutine put(byte)
+      integer, intent(in) :: byte
+      used = used + 1
+      new(used:used) = char(byte)
+    end subroutine put
+  end subroutine make_utf8
 
   function place_line(line, name) result(s)
     integer, intent(in) :: line
@@ -215,7 +281,7 @@ contains
         end if
         if (path /= '') then
           if (depth > 30) call stop_with(name//': too many include files inside of each other')
-          call find_file(path, name, now, options, included)
+          call find_file(path, now, number, options, included)
           call add(place_line(1, path))
           call flush_text()
           call add_lines(path, included, is_fixed, options, depth + 1, content)
@@ -392,9 +458,10 @@ contains
     path = line(first + 1:last - 1)
   end subroutine find_include
 
-  subroutine find_file(path, name, now, options, content)
+  subroutine find_file(path, now, number, options, content)
     character(len=:), allocatable, intent(inout) :: path
-    character(len=*), intent(in) :: name, now
+    character(len=*), intent(in) :: now
+    integer, intent(in) :: number                    ! of the line
     type(source_options), intent(in) :: options
     character(len=:), allocatable, intent(out) :: content
     logical :: is_there
@@ -424,7 +491,7 @@ contains
         end do
       end if
     end if
-    call stop_with(name//': cannot open the include file '//path)
+    call stop_at(now, number, 'cannot open the include file '//path)
   end subroutine find_file
 
 end module driver_sources

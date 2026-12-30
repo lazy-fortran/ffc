@@ -296,7 +296,11 @@ contains
     call add_plain(o_store, t_i64)
     call open_counted_loop(count)
     if (symbol(s)%is_optional) call write_new_object(symbol(s)%type, address, symbol(s)%length)
-    if (.not. symbol(s)%is_optional) call start_object(symbol(s)%type, address, symbol(s)%length)
+    if (symbol(s)%parent > 0 .and. symbol(scope(symbol(s)%scope)%owner)%result > 0) then
+      call start_object(symbol(s)%type, address, -1)
+    else if (.not. symbol(s)%is_optional) then
+      call start_object(symbol(s)%type, address, symbol(s)%length)
+    end if
     call change_local(address, t_u64, o_add, bytes_of(symbol(s)%type))
     call close_counted_loop(count)
   end subroutine start_parts

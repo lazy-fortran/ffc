@@ -10018,7 +10018,7 @@ contains
   end subroutine store_new_components
 
   ! The first value of an object. address: place of its address. spec: where the values of len parameters stand, a
-  ! derived-type-spec or the first one of a list, 0: nowhere
+  ! derived-type-spec or the first one of a list, 0: nowhere, -1: the object that extends this one has them already
   recursive subroutine write_new_object(type, address, spec)
     integer, intent(in) :: type, spec
     integer(int64), intent(in) :: address
@@ -10036,7 +10036,7 @@ contains
     integer(int64), intent(in) :: address
     integer :: name
     if (.not. needs_start_code(type)) return
-    if (symbol(types(type)%symbol)%result > 0) call store_lengths(type, address, spec)
+    if (symbol(types(type)%symbol)%result > 0 .and. spec >= 0) call store_lengths(type, address, spec)
     call request_type(r_start, type, name)
     call load_local(address, t_u64)
     call add(o_call, t_none, name, 1_int64)

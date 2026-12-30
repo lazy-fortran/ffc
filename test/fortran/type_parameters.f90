@@ -80,7 +80,7 @@ program type_parameters
   allocate (d, source=b)
   call check(d, 5, 15.0, 'abcde', 13)
   allocate (nest(1, 2) :: e(3))
-  if (any(e%a /= 1) .or. any(e%b /= 2) .or. size(e(3)%q) /= 4 .or. len(e(2)%inner%name) /= 2) error stop 14
+  if (e(1)%a /= 1 .or. e(3)%b /= 2 .or. size(e(3)%q) /= 4 .or. len(e(2)%inner%name) /= 2) error stop 14
   b = vector(5)([5, 4, 3, 2, 1], 'xy')
   call check(b, 5, 15.0, 'xy', 15)
   many(1)%x = [1, 2, 3]
