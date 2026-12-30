@@ -10,6 +10,13 @@ contains
     character(len=n) :: text
     print *, text
   end subroutine take_text
+  subroutine take_length(n, text)
+    integer, intent(in) :: n
+    character(len=*), intent(in) :: text
+    character(len=n), allocatable :: copy
+    allocate (copy, source=text)
+    print *, copy
+  end subroutine take_length
   subroutine take_number(x)
     real, intent(in) :: x(*)
     print *, x(1)
@@ -119,5 +126,11 @@ program planted_mistakes
     table(1:3, 1:k) => row(::2)
   case (22)
     print *, repeat(word, k - 5)
+  case (23)
+    nothing = 1
+  case (24)
+    allocate (nothing(k), source=y)
+  case (25)
+    call take_length(k, word(1:3))
   end select
 end program planted_mistakes

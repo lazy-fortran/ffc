@@ -500,6 +500,7 @@ contains
     character(len=*), intent(in) :: list
     character(len=9), parameter :: names(4) = [character(len=9) :: 'bounds', 'do', 'pointer', 'recursion']
     integer :: i
+    if (index(','//list//',', ',mem,') > 0 .and. index(','//list//',', 'pointer') == 0) call add_kinds('checks(pointer)')
     do i = 1, size(names)
       if (index(','//list//',', ',no-'//trim(names(i))//',') > 0) cycle
       if (names(i) == 'recursion' .and. (has(arguments, '-fopenmp') .or. has(arguments, '-frecursive'))) cycle

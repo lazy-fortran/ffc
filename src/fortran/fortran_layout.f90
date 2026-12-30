@@ -446,6 +446,9 @@ contains
     else if (symbol(s)%rank > 0 .and. is_plain .and. .not. types(symbol(s)%type)%is_class) then
       form = f_raw
       if (is_text(s)) form = f_raw_text
+      if (form == f_raw_text .and. symbol(s)%length == 0) then
+        if (types(symbol(s)%type)%length < 0 .and. c_name(max(scope(symbol(s)%scope)%owner, 1)) /= 0) form = f_box ! 18.3.7
+      end if
     else if (is_box(s)) then
       form = f_box
     else if (is_text(s)) then

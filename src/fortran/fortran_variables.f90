@@ -6,7 +6,8 @@ module fortran_variables
   use run_time_checks, only: is_checked_for
   use fortran_values, only: check_argument_length, n_fill
   use tree, only: node, e_name
-  use symbols, only: symbol, types, scope, entry, s_program, s_variable, intent_out, a_assumed, a_explicit, a_assumed_size
+  use symbols, only: symbol, types, scope, entry, s_program, s_variable, intent_in, intent_out, a_assumed, a_explicit, &
+                     a_assumed_size
   use array_sizes, only: part
   use rule_numbers, only: r_execution_part, r_entry_stmt, r_implicit_part, r_specification_part
   use ir, only: t_none, t_i32, t_i64, t_u64, o_constant, o_local, o_parameter, o_load, o_store, o_add, o_subtract, &
@@ -27,11 +28,13 @@ module fortran_variables
                           request_type, r_free, r_free_parts, add_box_end, n_element, n_allocate, n_free
   use fortran_objects, only: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
                           write_bytes_of_box, renew_components
+  use fortran_values, only: expect_taken, needs_no_gaps, n_gather, n_scatter, n_close_up
+  use fortran_layout, only: c_name, d_version
   use ir, only: o_copy_memory, o_call_address
   use fortran_values, only: table_start, table_template
   implicit none
   private
-  public :: start_by_table
+  public :: start_by_table, gather_arguments, scatter_arguments
   public :: is_result_of_entry, find_entry_results, load_parameter, open_arguments, open_needed, open_raw_array, &
             open_variables, open_new_box, free_variables, open_first_element, group_unit, this_procedure, entry_result, &
             entry_results, is_far, open_variable, write_variable_bytes
@@ -40,6 +43,8 @@ module fortran_variables
   integer :: this_procedure                          ! 0: the main program
   integer(int64), parameter :: large = 65536         ! larger local variables are no part of the stack
   integer :: entry_result(100), entry_results = 0
+  integer :: copy_of(100), copies = 0                ! arguments without gaps of a procedure with bind(c), their boxes and copies
+  integer(int64) :: copy_box(100), copy_address(100)
 
 contains
 
@@ -161,6 +166,78 @@ contains
     end if
     call fail_if('the text given for an argument is too short')
   end subroutine check_length
+
+  ! A procedure with bind(c) closes the gaps of contiguous arguments itself, since C does not (18.3.6). before: the memory
+  ! of the copies ends with the procedure
+  subroutine gather_arguments(s, before)
+    integer, intent(in) :: s
+    type(statement_record), intent(out) :: before
+    integer :: e, d, i
+    integer(int64) :: new, own
+    call open_statement(before)
+    copies = 0
+    if (c_name(s) == 0 .or. symbol(s)%arguments <= 0) return
+    e = scope(symbol(s)%inner)%first
+    do i = 1, symbol(s)%arguments
+      d = entry(e)%symbol
+      e = entry(e)%next
+      if (passing_of(d, .false.) /= f_box .or. .not. needs_no_gaps(d)) cycle
+      if (copies == size(copy_box)) call reject(symbol(d)%token, 'too many arguments')
+      copies = copies + 1
+      copy_of(copies) = d
+      call open_address(copy_box(copies))
+      call write_home(d)
+      call add_plain(o_store, t_u64)
+      call open_address(own)
+      call load_local(copy_box(copies), t_u64)
+      call add_plain(o_store, t_u64)
+      call reserve_local(box_bytes(15, .true.), 8, new)
+      call open_address(copy_address(copies))
+      call load_local(own, t_u64)
+      call add_number(o_not_equal, t_u64, 0_int64)
+      call open_block(o_if)
+      call expect_taken()
+      call add(o_local, t_none, 0, copy_address(copies))
+      call load_local(own, t_u64)
+      call add(o_call, t_i64, n_gather, 1_int64)
+      call add_plain(o_store, t_i64)
+      call load_local(copy_address(copies), t_u64)
+      call load_local(own, t_u64)
+      call load_box_field(d_address, t_u64)
+      call add_plain(o_not_equal, t_u64)
+      call open_block(o_if)
+      call add(o_constant, t_i32, 0, 0_int64)
+      call load_local(copy_address(copies), t_u64)
+      call add(o_local, t_none, 0, new)
+      call load_local(own, t_u64)
+      call add(o_call, t_none, n_close_up, 4_int64)
+      call copy_box_field(new, own, d_version)
+      call add(o_local, t_none, 0, own)
+      call add(o_local, t_none, 0, new)
+      call add_plain(o_store, t_u64)
+      call close_block()
+      call close_block()
+      object(d)%home = h_indirect
+      object(d)%place = own
+    end do
+  end subroutine gather_arguments
+
+  subroutine scatter_arguments(before)
+    type(statement_record), intent(in) :: before
+    integer :: i
+    do i = 1, copies
+      if (symbol(copy_of(i))%intent == intent_in) cycle
+      call load_local(copy_box(i), t_u64)
+      call add_number(o_not_equal, t_u64, 0_int64)
+      call open_block(o_if)
+      call load_local(copy_address(i), t_u64)
+      call load_local(copy_box(i), t_u64)
+      call add(o_call, t_none, n_scatter, 2_int64)
+      call close_block()
+    end do
+    copies = 0
+    call close_statement(before)
+  end subroutine scatter_arguments
 
   subroutine open_arguments(s)                       ! bounds of arrays, and new values for intent(out)
     integer, intent(in) :: s
