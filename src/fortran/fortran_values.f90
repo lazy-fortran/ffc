@@ -6,7 +6,7 @@
 ! the results of functions and single values. Then the same procedures as for single values write one element in a loop.
 module fortran_values
   use, intrinsic :: iso_fortran_env, only: int64
-  use fortran_tokens, only: spelling, token, tokens, k_name
+  use fortran_tokens, only: spelling, token, tokens, k_name, k_hollerith
   use names, only: enter_text
   use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
@@ -42,7 +42,7 @@ module fortran_values
   use intrinsics, only: i_pack, i_unpack, i_cshift, i_eoshift, i_reshape, i_spread, i_transpose
   use constant_values, only: is_control, find_value, next_character
   use array_sizes, only: find_bounds_of, part
-  use references, only: first_binding
+  use references, only: first_binding, types_fit, next_choice
   use symbols, only: is_procedure_kind
   use references, only: interface_of, find_component, dummy_number, n_kind, n_len, n_re, n_im, is_procedure_value, &
                         is_extension
@@ -222,6 +222,8 @@ module fortran_values
   integer, parameter :: pack_limit = 300
   integer :: packs
   integer(int64) :: pack_box(pack_limit), pack_address(pack_limit)
+  integer(int64) :: pack_chosen(pack_limit)          ! place of the number of the variable in (c ? x : y), 0: none
+  integer :: pack_number(pack_limit)                 ! which one of them it is
   integer :: pack_of(pack_limit)                     ! node of an array that can be absent, 0: another one
 
   ! Procedures and data for a type, written at the end
@@ -4927,9 +4929,7 @@ contains
     answer = .false.
     if (types(node(value)%type)%base /= b_derived) return
     own = types(node(value)%type)%symbol
-    if (types(first)%base == b_derived) then
-      if (types(first)%symbol == own) return
-    end if
+    if (types_fit(node(value)%type, first)) return
     if (symbol(type)%parent > 0) answer = is_extension(symbol(type)%parent, own)
   end function is_parent_value
 
@@ -5354,6 +5354,11 @@ contains
   subroutine copy_back(first)                        ! arrays that were packed for a call
     integer, intent(in) :: first
     do while (packs > first)
+      if (pack_chosen(packs) > 0) then
+        call load_local(pack_chosen(packs), t_i32)
+        call add_number(o_equal, t_i32, int(pack_number(packs), int64))
+        call open_block(o_if)
+      end if
       if (pack_of(packs) > 0) then
         call write_argument_presence(pack_of(packs), 0)
         call open_block(o_if)
@@ -5362,6 +5367,7 @@ contains
       call load_local(pack_box(packs), t_u64)
       call add(o_call, t_none, n_scatter, 2_int64)
       if (pack_of(packs) > 0) call close_block()
+      if (pack_chosen(packs) > 0) call close_block()
       packs = packs - 1
     end do
   end subroutine copy_back
@@ -5482,6 +5488,13 @@ contains
     form = passing_of(d, is_direct)
     is_missing = a == 0
     if (.not. is_missing) then
+      is_missing = node(a)%kind == e_empty
+      if (form /= f_value .and. is_conditional_argument(a)) then
+        call write_conditional_argument(a, d, is_direct)
+        return
+      end if
+    end if
+    if (.not. is_missing) then
       if (node(a)%kind == e_alternate) then
         call add(o_local, t_none, 0, alternate_place)
         return
@@ -5523,7 +5536,9 @@ contains
         if (is_checked_for(node(a)%token, rule_pointers) .and. may_be_empty(a, d)) call check_actual(a)
       end if
     end if
-    if (form == f_text .and. .not. symbol(d)%is_value .and. types(node(a)%type)%base == b_character) then
+    if ((form == f_text .or. form == f_raw_text) .and. is_hollerith(a)) then
+      call write_hollerith_argument(a)
+    else if (form == f_text .and. .not. symbol(d)%is_value .and. types(node(a)%type)%base == b_character) then
       call copy_text(a)
       call write_text(a)
     else
@@ -5531,6 +5546,86 @@ contains
       if (parameter_count(d) == 2) call write_passed(a, d, form, 2)
     end if
   end subroutine write_argument
+
+  function is_conditional_argument(a) result(answer) ! (c ? x : y), where one of the variables is the argument
+    integer, intent(in) :: a
+    logical :: answer
+    integer :: value
+    logical :: has_variable
+    answer = .false.
+    if (node(a)%kind /= e_choice .or. is_prepared(a)) return
+    has_variable = .false.
+    answer = .true.
+    value = node(node(a)%child)%next
+    do while (value > 0)
+      if (is_designator(value) .or. node(value)%kind == e_empty) then
+        has_variable = .true.
+      else if (has_own_memory(value) .or. types(node(value)%type)%is_class) then
+        answer = .false.                             ! which is given back behind the call
+      end if
+      value = next_choice(value)
+    end do
+    answer = answer .and. has_variable
+  end function is_conditional_argument
+
+  recursive subroutine write_conditional_argument(a, d, is_direct)
+    integer, intent(in) :: a, d
+    logical, intent(in) :: is_direct
+    integer(int64) :: chosen
+    integer :: first, i
+    call reserve_local(8_int64, 8, chosen)
+    call store_chosen_number(node(a)%child, chosen, 1)
+    first = packs
+    call write_chosen_argument(node(node(a)%child)%next, d, is_direct, chosen, 1, 1)
+    if (parameter_count(d) == 2) call write_chosen_argument(node(node(a)%child)%next, d, is_direct, chosen, 1, 2)
+    do i = first + 1, packs
+      if (pack_chosen(i) == 0) pack_chosen(i) = chosen
+    end do
+  end subroutine write_conditional_argument
+
+  recursive subroutine store_chosen_number(condition, chosen, number)
+    integer, intent(in) :: condition, number
+    integer(int64), intent(in) :: chosen
+    integer :: next
+    call write_condition(condition)
+    call open_block(o_if)
+    call set_local(chosen, t_i32, int(number, int64))
+    call add_plain(o_else, t_none)
+    next = node(node(condition)%next)%next
+    if (node(next)%next > 0) call store_chosen_number(next, chosen, number + 1)
+    if (node(next)%next == 0) call set_local(chosen, t_i32, number + 1_int64)
+    call close_block()
+  end subroutine store_chosen_number
+
+  recursive subroutine write_chosen_argument(value, d, is_direct, chosen, number, part)
+    integer, intent(in) :: value, d, number, part    ! part = 2: the length behind the address
+    logical, intent(in) :: is_direct
+    integer(int64), intent(in) :: chosen
+    integer :: next, type, first, i
+    type = t_u64
+    if (part == 2) type = t_i32
+    next = next_choice(value)
+    if (next > 0) then
+      call load_local(chosen, t_i32)
+      call add_number(o_equal, t_i32, int(number, int64))
+      call add_plain(o_if, type)
+    end if
+    first = packs
+    if (node(value)%kind == e_empty) then
+      call add(o_constant, type, 0, 0_int64)
+    else if (parameter_count(d) == 1) then
+      call write_argument(value, d, is_direct)
+    else
+      call write_passed(value, d, passing_of(d, is_direct), part)
+    end if
+    do i = first + 1, packs
+      if (pack_number(i) == 0) pack_number(i) = number
+    end do
+    if (next == 0) return
+    call add_plain(o_else, t_none)
+    call write_chosen_argument(next, d, is_direct, chosen, number + 1, part)
+    call add_plain(o_end, t_none)
+  end subroutine write_chosen_argument
 
   recursive subroutine write_present_value(a, d, form)           ! allocatable and optional, for a value
     integer, intent(in) :: a, d, form
@@ -5704,11 +5799,11 @@ contains
       call write_raw(a, symbol(d)%intent /= intent_in)
     case (f_closure)
       if (.not. symbol(d)%is_optional .or. symbol(d)%is_pointer .or. is_null(a)) then
-        call write_closure(a)
+        call write_target_closure(a, d)
         return
       end if
       call open_address(address)                     ! without a target it is missing
-      call write_closure(a)
+      call write_target_closure(a, d)
       call add_plain(o_store, t_u64)
       call load_local(address, t_u64)
       call add_number(o_equal, t_u64, 0_int64)
@@ -5752,6 +5847,25 @@ contains
       end if
     end select
   end subroutine write_passed
+
+  recursive subroutine write_target_closure(a, d)    ! the target now, which stays when the procedure changes the pointer
+    integer, intent(in) :: a, d
+    integer(int64) :: copy
+    logical :: is_pointer
+    is_pointer = node(a)%kind == e_name .or. node(a)%kind == e_member
+    if (is_pointer) is_pointer = node(a)%symbol > 0
+    if (is_pointer) is_pointer = symbol(node(a)%symbol)%is_pointer
+    if (symbol(d)%is_pointer .or. .not. is_pointer) then
+      call write_closure(a)
+      return
+    end if
+    call reserve_local(closure_bytes + 8, 8, copy)
+    call add(o_local, t_none, 0, copy)
+    call write_closure(a)
+    call add(o_constant, t_u64, 0, closure_bytes)
+    call add_plain(o_copy_memory, t_none)
+    call add(o_local, t_none, 0, copy)
+  end subroutine write_target_closure
 
   recursive subroutine write_text_for_numbers(a)     ! the address of a text for a dummy argument that is none
     integer, intent(in) :: a
@@ -5972,6 +6086,8 @@ contains
     pack_box(packs) = box
     pack_address(packs) = address
     pack_of(packs) = 0
+    pack_chosen(packs) = 0
+    pack_number(packs) = 0
     if (node(a)%kind /= e_name .and. node(a)%kind /= e_member) return
     if (node(a)%symbol == 0) return
     if (may_be_missing(a) .or. symbol(node(a)%symbol)%is_pointer) pack_of(packs) = a
@@ -6086,6 +6202,28 @@ contains
     answer = .true.
   end function is_row
 
+  function is_part_of_elements(n) result(answer)     ! a%x with an array a
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (n == 0) return
+    answer = node(n)%kind == e_member
+    if (answer) answer = node(node(n)%child)%rank > 0
+  end function is_part_of_elements
+
+  function is_hollerith(n) result(answer)            ! 3habc
+    integer, intent(in) :: n
+    logical :: answer
+    answer = node(n)%kind == e_literal .and. types(node(n)%type)%base == b_character
+    if (answer) answer = token(node(n)%token)%kind == k_hollerith
+  end function is_hollerith
+
+  subroutine write_hollerith_argument(n)             ! the variable can be longer, and blanks fill it
+    integer, intent(in) :: n
+    call write_text_for_numbers(n)
+    call add(o_constant, t_i32, 0, 8*((bytes_of(node(n)%type) + 7)/8))
+  end subroutine write_hollerith_argument
+
   recursive subroutine write_references(actual, count)           ! for a procedure of which only the name is known
     integer, intent(in) :: actual
     integer, intent(inout) :: count
@@ -6119,6 +6257,9 @@ contains
       end if
       if (types(node(actual)%type)%base == b_character) call write_length(actual)
       if (types(node(actual)%type)%base == b_character) count = count + 1
+    else if (is_hollerith(actual)) then
+      call write_hollerith_argument(actual)
+      count = count + 1
     else if (types(node(actual)%type)%base == b_character) then
       call write_text(actual)
       count = count + 1
@@ -6415,8 +6556,16 @@ contains
       if (base == b_real) kind = types(node(last)%type)%kind
     end if
     s = 0
+    if (is_named(n, 'tokenize')) then
+      if (is_position(n)) base = 0
+      if (base == 0 .and. kind == 4) call reject(node(node(n)%child)%token, 'positions in a text of kind 4')
+    end if
     select case (base)
     case (b_real)
+      if (node(n)%type > 0) then
+        if (is_wide(node(n)%type) .and. types(node(n)%type)%base == b_integer) call find_procedure(name, '_long', s)
+      end if
+      if (s > 0) return
       if (kind == 4) call find_procedure(name, '_r4', s)
       if (kind == 10) call find_procedure(name, '_r10', s)
       if (s == 0 .and. kind > 8) call find_procedure(name, '_r16', s)
@@ -6446,6 +6595,15 @@ contains
     if (s == 0) call find_procedure(name, '_any', s)
     if (s == 0) call reject(node(node(n)%child)%token, 'not supported here')
   end subroutine find_library
+
+  function is_position(n) result(answer)             ! tokenize gives numbers
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: slot(12)
+    call fill_intrinsic_slots(n, slot)
+    answer = .false.
+    if (slot(3) > 0) answer = types(node(slot(3))%type)%base == b_integer
+  end function is_position
 
   subroutine add_library_name(n, s)                  ! the same without arguments
     integer, intent(in) :: n
@@ -6788,7 +6946,9 @@ contains
       if (type_bytes(type) == 16) call write_wide_extreme(type, 1)
       if (type_bytes(type) < 16) call add(o_constant, type, 0, largest(type))
     case default
-      if (is_named(n, 'loc')) then
+      if (is_named(n, 'is_contiguous') .and. is_part_of_elements(a)) then
+        call add(o_constant, type, 0, 0_int64)       ! also if the type has no other component, as with gfortran
+      else if (is_named(n, 'loc')) then
         call write_place(a)
         call convert(t_u64, type)
       else if (is_named(n, 'sqrt')) then
@@ -8957,6 +9117,10 @@ contains
     integer(int64) :: to, length
     integer :: s
     logical :: keeps_shape
+    if (node(b)%kind == e_choice .and. types(node(b)%type)%is_class) then
+      call assign_chosen(a, node(b)%child)
+      return
+    end if
     s = node(a)%symbol
     if ((node(a)%kind == e_name .or. node(a)%kind == e_member) .and. s > 0) then
       keeps_shape = node(b)%rank == 0
@@ -8988,6 +9152,20 @@ contains
     call open_length(a, length)
     call store_value(to, node(a)%type, length, b, .false.)
   end subroutine write_assignment
+
+  recursive subroutine assign_chosen(a, condition)   ! a = (c ? x : y) of a class: each value has its own type
+    integer, intent(in) :: a, condition
+    integer :: value
+    value = node(condition)%next
+    call write_condition(condition)
+    call open_block(o_if)
+    call write_assignment(a, value)
+    call add_plain(o_else, t_none)
+    value = node(value)%next
+    if (node(value)%next > 0) call assign_chosen(a, value)
+    if (node(value)%next == 0) call write_assignment(a, value)
+    call close_block()
+  end subroutine assign_chosen
 
   recursive subroutine open_length(n, length)        ! of a text, for store_value
     integer, intent(in) :: n
@@ -9304,8 +9482,12 @@ contains
     integer, intent(in) :: a, b
     integer(int64) :: x, place
     if (node(b)%rank > 0 .or. is_prepared(b)) return
-    if (types(node(b)%type)%base /= b_derived .or. types(node(b)%type)%is_class) return
+    if (types(node(b)%type)%base /= b_derived) return
     if (.not. is_designator(b) .or. variable_of(a) /= variable_of(b)) return
+    if (types(node(b)%type)%is_class) then
+      if (node(a)%rank > 0) call save_class_object(b)
+      return
+    end if
     call reserve_local(bytes_of(node(b)%type), 8, x)
     call add(o_local, t_none, 0, x)
     call write_derived(b)
@@ -9316,6 +9498,37 @@ contains
     call add_plain(o_store, t_u64)
     call set_prepared(b, p_address, place)
   end subroutine save_changed_object
+
+  recursive subroutine save_class_object(n)          ! as many bytes as its type at run time has
+    integer, intent(in) :: n
+    integer(int64) :: box, bytes, memory, place
+    call reserve_local(box_bytes(0, .true.), 8, box)
+    call open_address(bytes)
+    call write_element_bytes(n)
+    call convert(t_i64, t_u64)
+    call add_plain(o_store, t_u64)
+    call open_address(memory)
+    call load_local(bytes, t_u64)
+    call take()
+    call add_plain(o_store, t_u64)
+    call load_local(memory, t_u64)
+    call write_address(n)
+    call load_local(bytes, t_u64)
+    call add_plain(o_copy_memory, t_none)
+    call open_field(box, d_address)
+    call load_local(memory, t_u64)
+    call add_plain(o_store, t_u64)
+    call open_field(box, d_length)
+    call load_local(bytes, t_u64)
+    call add_plain(o_store, t_u64)
+    call open_field(box, dimension_place(1, 0))
+    call write_table(n)
+    call add_plain(o_store, t_u64)
+    call open_address(place)
+    call add(o_local, t_none, 0, box)
+    call add_plain(o_store, t_u64)
+    call set_prepared(n, p_box, place)
+  end subroutine save_class_object
 
   recursive function variable_of(n) result(s)        ! to which a part belongs, 0: none
     integer, intent(in) :: n

@@ -53,6 +53,7 @@ module directive_output
     integer(int64) :: first(nest_limit), step(nest_limit), rounds(nest_limit)        ! places of i64
     integer(int64) :: total
     integer(int64) :: linear_step(linear_limit)      ! of the variables with linear, in their order
+    integer(int64) :: linear_first(linear_limit)     ! their values outside, which the last thread changes
     integer(int64) :: share_first, share_last        ! the iterations for this thread at the moment
     integer(int64) :: at                             ! the present one
     integer :: rest                                  ! loops that ordered counts
@@ -293,15 +294,24 @@ contains
     call copy_length(own, s)
   end subroutine open_alias
 
-  function has_both(n) result(answer)                ! the last value has to wait until all threads have the first one
+  ! A first value comes from the variable outside, which also gets a last one or a sum: this has to wait until all threads
+  ! have the first value
+  function has_both(n) result(answer)
     integer, intent(in) :: n
     logical :: answer
-    integer :: p
+    integer :: p, part, outer
     answer = .false.
     p = node(n)%child
     do while (p > 0)
-      if (node(p)%kind == r_directive_private) then
-        if (node(p)%type == f_first + f_last .or. node(p)%type == f_linear) answer = .true.
+      if (node(p)%kind == r_directive_private .and. node(p)%type /= f_copyin .and. node(p)%type /= f_copyprivate) then
+        if (node(last_part(p))%kind /= e_empty) then
+          outer = node(node(p)%child)%symbol
+          part = node(node(p)%child)%next
+          do while (node(part)%next > 0)
+            if (uses_symbol(part, outer)) answer = .true.
+            part = node(part)%next
+          end do
+        end if
       end if
       p = node(p)%next
     end do

@@ -5,6 +5,7 @@ fortrt_shapes.f90
 fortrt_strings.f90
 fortrt_wide_texts.f90
 fortrt_split.f90
+fortrt_tokenize.f90
 fortrt_intrinsics.f90
 fortrt_constants.f90
 fortrt_many_digits.f90

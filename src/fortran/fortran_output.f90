@@ -18,7 +18,7 @@ module fortran_output
   use fortran_values, only: check_lengths, check_shapes, mark_shared_variables
   use ir, only: type_bytes
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
-  use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, &
+  use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_typed, &
                           e_parentheses, e_member, e_call, e_images, e_constructor, new_node, e_alternate, &
                           e_structure, e_binary, e_unary
   use symbols, only: intent_in, is_procedure_kind, symbol, symbols_used, types, scope, entry, find_outward, b_character, b_any, &
@@ -86,7 +86,7 @@ module fortran_output
                           copy_local, clear, fail_if, take, convert, store_kind_of_box, prepare, prepare_all, forget, &
                           set_prepared, prepared_count, p_address, p_box, p_text, index_place, nest_record, open_nest, &
                           open_extents, &
-                          open_loops, close_nest, constant_length, local_length, request_type, r_table, n_element, &
+                          open_loops, close_nest, constant_length, local_length, request_type, r_table, n_element, n_free, &
                           table_template, table_start, object_address, write_new_object, interface_or, &
                           fill_intrinsic_slots, is_named, is_library_box, find_library, add_library_name, &
                           write_character, write_library_call, take_box, write_box_element, copy_class, &
@@ -1212,6 +1212,7 @@ contains
     integer(int64) :: i, first, last, step, rounds, count, address, keep
     logical :: is_known, is_single
     type(statement_record) :: around
+    if (node(n)%kind == e_typed) return              ! integer :: i = 1, 3
     if (node(n)%kind == e_implied_do) then
       control = node(n)%child
       do while (.not. is_control(control))
@@ -1220,9 +1221,10 @@ contains
       s = node(control)%symbol
       a = node(control)%next
       call find_value(a, first, is_known)
-      call find_value(node(a)%next, last, is_known)
+      if (is_known) call find_value(node(a)%next, last, is_known)
       step = 1
-      if (node(node(a)%next)%next > 0) call find_value(node(node(a)%next)%next, step, is_known)
+      if (is_known .and. node(node(a)%next)%next > 0) call find_value(node(node(a)%next)%next, step, is_known)
+      if (.not. is_known) call reject(node(a)%token, 'has to be constant')
       kind = symbol(s)%kind
       a = node(n)%child
       is_single = node(a)%next == control .and. node(a)%rank == 0 .and. node(a)%kind /= e_implied_do
@@ -2995,6 +2997,7 @@ contains
     if (mask > 0) call open_block(o_if)
     call write_loop_body(first, exit_depth)
     if (mask > 0) call close_block()
+    call close_localities(control)
     call close_header(header, rest, step)
     call close_block()
   end subroutine write_concurrent
@@ -3014,7 +3017,13 @@ contains
           object(s) = object(outside)
           if (object(s)%same_as == 0) object(s)%same_as = outside
           if (token(node(locality)%token)%value == w_local .or. token(node(locality)%token)%value == w_local_init) then
-            if (object(s)%is_box .and. .not. symbol(s)%is_pointer) call reject(node(child)%token, 'array not supported here')
+            if (object(s)%is_box .and. .not. symbol(s)%is_pointer) then
+              if (token(node(locality)%token)%value == w_local_init .or. has_allocatable(symbol(s)%type)) &
+                call reject(node(child)%token, 'array not supported here')
+              call open_local_array(s, outside, node(child)%token)
+              child = node(child)%next
+              cycle
+            end if
             call reserve_local(variable_bytes(s), 8, place)
             if (object(s)%is_box .or. token(node(locality)%token)%value == w_local_init) then
               call add(o_local, t_none, 0, place)
@@ -3036,6 +3045,42 @@ contains
       locality = node(locality)%next
     end do
   end subroutine open_localities
+
+  subroutine open_local_array(s, outside, t)         ! whose size only the run knows
+    integer, intent(in) :: s, outside, t
+    integer :: private, name
+    call new_node(r_directive_private, t, private)
+    call new_node(e_name, t, name)
+    node(name)%symbol = outside
+    node(name)%type = symbol(outside)%type
+    node(name)%rank = symbol(outside)%rank
+    node(private)%symbol = s
+    node(private)%child = name
+    call open_own(private)
+  end subroutine open_local_array
+
+  subroutine close_localities(control)               ! what open_local_array took
+    integer, intent(in) :: control
+    integer :: locality, child, s
+    if (child_of_kind(control, r_concurrent_locality) == 0) return
+    locality = node(child_of_kind(control, r_concurrent_locality))%child
+    do while (locality > 0)
+      child = node(locality)%child
+      do while (child > 0 .and. token(node(locality)%token)%value == w_local)
+        s = 0
+        if (node(child)%kind == 0) s = node(child)%symbol
+        if (s > 0) then
+          if (object(s)%is_box .and. .not. symbol(s)%is_pointer) then
+            call write_bytes_of_box(object(s)%place, symbol(s)%rank)
+            call load_local(object(s)%place, t_u64)
+            call add(o_call, t_none, n_free, 2_int64)
+          end if
+        end if
+        child = node(child)%next
+      end do
+      locality = node(locality)%next
+    end do
+  end subroutine close_localities
 
   subroutine open_header(header, rest, step, mask)   ! the loops of (i = 1:n, j = 1:m:2, mask)
     integer, intent(in) :: header
@@ -3718,6 +3763,7 @@ contains
     call open_kept()
     call open_block(o_block)
     call open_privates(n)
+    if (has_both(n)) call call_threads(n_barrier)
     call write_body(n)
     call close_privates(n, -1_int64)
     call close_block()
@@ -3787,6 +3833,9 @@ contains
           end if
         end if
         call open_privates(n)
+        if (node(n)%type == d_scope) then
+          if (has_both(n)) call call_threads(n_barrier)
+        end if
         call write_body(n)
         call close_privates(n, -1_int64)
         if (node(n)%type == d_scope) call end_together(n)
@@ -4063,7 +4112,7 @@ contains
       if (node(p)%kind == r_directive_private .and. node(p)%type /= f_copyprivate) call write_first_values(p)
       p = node(p)%next
     end do
-    if (is_copied .or. has_both(n)) call call_threads(n_barrier)
+    if (is_copied) call call_threads(n_barrier)
   end subroutine open_privates
 
   subroutine free_other_copy(p, place)               ! the allocatable variable of this thread, unless it is the one that is copied
@@ -4140,9 +4189,13 @@ contains
     integer :: chain(10), links, loop, i, c, kind
     type(loop_nest) :: nest, outside
     integer(int64) :: is_first
+    logical :: is_together
     call open_privates(n)
+    is_together = has_both(n)
+    if (node(n)%type == d_distribute) is_together = .false.        ! one thread for all teams
     call find_loop(n, chain, links, loop)
     if (loop == 0) then                              ! do while, do concurrent: one thread
+      if (is_together) call call_threads(n_barrier)
       call open_address(is_first)
       call write_first_of_all(n_begin_single)
       call add_plain(o_store, t_i32)
@@ -4159,6 +4212,7 @@ contains
     end do
     call begin_shares(n, loop, nest)
     call find_linear_steps(n, nest)
+    if (is_together) call call_threads(n_barrier)
     c = clause_of(n, k_ordered)
     nest%rest = nest%count
     if (c > 0) then
@@ -4201,7 +4255,7 @@ contains
     call open_privates(n)
   end subroutine open_privates_of_part
 
-  recursive subroutine set_linear_variables(n, nest) ! the value outside and the steps so far
+  subroutine set_linear_variables(n, nest)           ! the first value and the steps so far
     integer, intent(in) :: n
     type(loop_nest), intent(in) :: nest
     integer :: p, own, type, count
@@ -4214,9 +4268,7 @@ contains
         if (.not. is_loop_variable(nest, own)) then
           type = ir_type(symbol(own)%type)
           call write_home(own)
-          call write_home(node(node(p)%child)%symbol)
-          call add_plain(o_load, type)
-          call convert(type, t_i64)
+          call load_local(nest%linear_first(count), t_i64)
           call load_local(nest%at, t_i64)
           call load_local(nest%linear_step(count), t_i64)
           call add_plain(o_multiply, t_i64)
@@ -4247,6 +4299,11 @@ contains
         if (c > 0) call write_as(c, t_i64)
         if (c == 0) call add(o_constant, t_i64, 0, 1_int64)
         call add_plain(o_store, t_i64)
+        call open_address(nest%linear_first(count))
+        call write_home(own)
+        call add_plain(o_load, ir_type(symbol(own)%type))
+        call convert(ir_type(symbol(own)%type), t_i64)
+        call add_plain(o_store, t_i64)
       end if
       p = node(p)%next
     end do
@@ -4272,15 +4329,18 @@ contains
   recursive subroutine write_sections(n)
     integer, intent(in) :: n
     type(loop_nest) :: nest
-    integer :: section, k
+    integer :: section, k, number
     call open_privates(n)
+    if (has_both(n)) call call_threads(n_barrier)
     nest%count = 0
     section = 0
     k = child_of_kind(n, r_block)
     if (k > 0) section = node(k)%child
     k = section
+    number = 0
     do while (k > 0)
-      nest%count = nest%count + 1
+      number = number + 1
+      if (has_statements(k)) nest%count = number     ! an empty one at the end is none, as with gfortran
       k = node(k)%next
     end do
     call reserve_local(8_int64, 8, nest%total)
@@ -4301,6 +4361,15 @@ contains
     call call_threads(n_end_loop)
     call end_together(n)
   end subroutine write_sections
+
+  function has_statements(section) result(answer)
+    integer, intent(in) :: section
+    logical :: answer
+    integer :: block
+    block = child_of_kind(section, r_block)
+    answer = .false.
+    if (block > 0) answer = node(block)%child > 0
+  end function has_statements
 
   ! ------ Images: there is one, so no statement waits
 
@@ -4694,7 +4763,9 @@ contains
     value = behind_name(first)
     call open_statement(statement)
     is_text = types(node(value)%type)%base == b_character
-    if (is_text) is_text = .not. is_one_character(value) .or. has_long_case(first)
+    if (is_text) is_text = .not. is_one_character(value)
+    if (.not. is_text) is_text = has_long_case(first)
+    if (is_wide(node(value)%type)) is_text = .true.  ! also compared one after the other
     call reserve_local(16_int64, 8, place)
     call store_selector(value, is_text, place)
     if (.not. is_text) call close_inside(statement)      ! a text can need its memory for the comparisons
@@ -4718,7 +4789,7 @@ contains
     do while (n > 0)
       if (node(n)%kind == r_case_stmt) then
         label = label + 1
-        call compare_cases(node(node(n)%child)%child, is_text, place, label)
+        call compare_cases(node(node(n)%child)%child, is_text, place, node(value)%type, label)
       end if
       n = node(n)%next
     end do
@@ -4743,7 +4814,8 @@ contains
     loops = loops - 1
   end subroutine write_selection
 
-  function has_long_case(first) result(answer)       ! a text of several characters, which can be greater than one character
+  ! A text of several characters, which can be greater than one character, or a number like transfer(1.0, 1)
+  function has_long_case(first) result(answer)
     integer, intent(in) :: first
     logical :: answer
     integer :: n, range, a, b
@@ -4755,10 +4827,10 @@ contains
         do while (range > 0)
           call find_limits(range, a, b)
           if (a > 0) then
-            if (types(node(a)%type)%length > 1) answer = .true.
+            if (is_long_case(a)) answer = .true.
           end if
           if (b > 0) then
-            if (types(node(b)%type)%length > 1) answer = .true.
+            if (is_long_case(b)) answer = .true.
           end if
           range = node(range)%next
         end do
@@ -4767,11 +4839,31 @@ contains
     end do
   end function has_long_case
 
+  function is_long_case(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    logical :: is_known
+    integer(int64) :: value
+    answer = .false.
+    if (types(node(n)%type)%base == b_character) then
+      answer = types(node(n)%type)%length > 1
+    else if (types(node(n)%type)%base == b_integer) then
+      call find_value(n, value, is_known)
+      answer = .not. is_known
+    end if
+  end function is_long_case
+
   subroutine store_selector(value, is_text, place)
     integer, intent(in) :: value
     logical, intent(in) :: is_text
     integer(int64), intent(in) :: place
-    if (is_text) then
+    if (is_wide(node(value)%type)) then
+      call add(o_local, t_none, 0, place)
+      call write_as(value, ir_type(node(value)%type))
+      call add_plain(o_store, ir_type(node(value)%type))
+      return
+    end if
+    if (is_text .and. types(node(value)%type)%base == b_character) then
       call store_text(value, place)
       return
     end if
@@ -4889,8 +4981,8 @@ contains
     end do
   end subroutine list_cases
 
-  subroutine compare_cases(first, is_text, place, label)
-    integer, intent(in) :: first, label
+  subroutine compare_cases(first, is_text, place, type, label)
+    integer, intent(in) :: first, type, label        ! type: of the value
     logical, intent(in) :: is_text
     integer(int64), intent(in) :: place
     integer(int64) :: low, high
@@ -4899,7 +4991,7 @@ contains
     range = first
     do while (range > 0)
       if (is_text) then
-        call compare_text_case(range, place)
+        call compare_text_case(range, place, type)
       else
         call find_bounds(range, low, high, has_low, has_high)
         if (has_low .and. has_high .and. high - low < range_limit) then
@@ -4925,29 +5017,38 @@ contains
     call add_plain(o_and, t_i32)
   end subroutine compare_number
 
-  subroutine compare_text_case(range, place)
-    integer, intent(in) :: range
+  subroutine compare_text_case(range, place, type)
+    integer, intent(in) :: range, type
     integer(int64), intent(in) :: place
     integer :: a, b
     call find_limits(range, a, b)
     if (a == b) then
-      call compare_text(a, place, o_equal)
+      call compare_text(a, place, type, o_equal)
       return
     end if
     call add(o_constant, t_i32, 0, 1_int64)
     if (a > 0) then
-      call compare_text(a, place, o_greater_equal)
+      call compare_text(a, place, type, o_greater_equal)
       call add_plain(o_and, t_i32)
     end if
     if (b > 0) then
-      call compare_text(b, place, o_less_equal)
+      call compare_text(b, place, type, o_less_equal)
       call add_plain(o_and, t_i32)
     end if
   end subroutine compare_text_case
 
-  subroutine compare_text(n, place, operation)
-    integer, intent(in) :: n, operation
+  subroutine compare_text(n, place, type, operation) ! or a number
+    integer, intent(in) :: n, type, operation
     integer(int64), intent(in) :: place
+    integer :: number
+    if (types(type)%base /= b_character) then
+      number = t_i64
+      if (is_wide(type)) number = ir_type(type)
+      call load_local(place, number)
+      call write_as(n, number)
+      call add_plain(operation, number)
+      return
+    end if
     call write_text(n)
     call load_local(place, t_u64)
     call load_local(place + 8, t_i32)

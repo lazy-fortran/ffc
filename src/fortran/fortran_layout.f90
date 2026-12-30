@@ -786,6 +786,13 @@ contains
       call find_declaration(s, n)
       if (n > 0) c_name(s) = c_name(n)
     end do
+    do s = 1, symbols_used                           ! procedure(p) :: s has bind(c) if p has it (15.4.3.6)
+      if (c_name(s) /= 0 .or. .not. is_procedure_kind(s) .or. .not. symbol(s)%is_external) cycle
+      if (symbol(s)%inner == 0 .or. symbol(s)%argument > 0 .or. symbol(s)%is_pointer) cycle
+      n = scope(symbol(s)%inner)%owner
+      if (n == 0 .or. n == s) cycle
+      if (c_name(n) /= 0) c_name(s) = symbol(s)%name
+    end do
   end subroutine find_c_names
 
   subroutine find_label(n, name, label)              ! n: bind(c, name = 'x') for something with this name
