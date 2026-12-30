@@ -1,6 +1,6 @@
 !> make_command [FOLDER]: puts the command ffc together, in build/ffc if no other folder is named, for Linux on x86-64. bin has it also
 !> under the name gfortran and the names of C compilers, for build systems. It uses the programs that fo or fpm has built with this one, and
-!> A2 from fortseed. Build with a release profile, because these programs then translate everything else.
+!> A2 from fortseed. Build all with a release profile first, because these programs then translate everything else.
 program make_command
   use, intrinsic :: iso_fortran_env, only: error_unit
   implicit none

@@ -41,8 +41,8 @@ contains
     character(len=*), intent(in) :: name
     call step(name//' by gfortran', 'exec 9> $build/host-'//name//'.lock; flock 9; state=$(cat $build/'//name//'.f90 | cksum); '// &
               'test -x $build/host-'//name//' && test "$(cat $build/host-'//name//'.state)" = "$state" || { '// &
-              'mkdir -p $build/host-'//name//'-files && gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all -fsanitize=undefined '// &
-              '-fno-sanitize-recover -J $build/host-'//name//'-files '// &
+              'mkdir -p $build/host-'//name//'-files && gfortran -std=f2018 -Wall -Werror -O1 -g -fcheck=all '// &
+              '-fsanitize=undefined -fno-sanitize-recover -J $build/host-'//name//'-files '// &
               '-o $build/host-'//name//' $build/'//name//'.f90 '// &
               '$fortseed/tests/bytes.f90 && echo "$state" > $build/host-'//name//'.state; }')
   end subroutine build_host
