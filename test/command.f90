@@ -228,6 +228,13 @@ contains
     call run('threads: other output than with gfortran', start//'diff expected output')
     call run('threads: first and last values of the same variable', start//trim(ffc)//' -w -fopenmp -o first_and_last '// &
              '$S/first_and_last.f90 && test "$(timeout 60 ./first_and_last | tr -d '' '')" = 0')
+    call run('threads: tasks of loops, procedures without the module', start//trim(ffc)//' -w -fopenmp -o task_loops '// &
+             '$S/task_loops.f90 && test "$(OMP_NUM_THREADS=4 timeout 60 ./task_loops)" = right')
+    call run('threads: a tab behind the sentinel, #include "omp_lib.h"', start//trim(ffc)//' -w -fopenmp -o tabs '// &
+             '$S/tabs_and_header.F && OMP_NUM_THREADS=4 ./tabs > /dev/null')
+    call run('threads: the directive error', start//'for c in gfortran '//trim(ffc)//'; do $c -w -fopenmp -o stops '// &
+             '$S/stop_with_error.f90 && { ./stops > /dev/null 2> stops.$(basename $c); test $? = 1; } || exit 1; done; '// &
+             'cmp stops.gfortran stops.$(basename '//trim(ffc)//')')
     ! It checks itself, as metadirectives are new in gfortran 15
     call run('threads: directives that are chosen', start//trim(ffc)//' -w -fopenmp -o chosen $S/chosen_directives.f90 && '// &
              'test "$(./chosen)" = right')

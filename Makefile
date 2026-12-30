@@ -195,9 +195,10 @@ $(H)/a2: $(SEED)/a2
 $(H)/starter: $(SEED)/starter
 	@mkdir -p $(H)
 	cp $< $@
-$(H)/descriptors.f90: $(FORTRT)/fortrt_descriptors.f90
+# Procedures of the library that C and programs without its modules call. The library stands behind them, as behind a program
+$(H)/descriptors.f90: $(FORTRT)/fortrt_descriptors.f90 $(FORTRT)/fortrt_omp_external.f90
 	@mkdir -p $(H)
-	$(OWN_NAMES) $< > $@
+	sed "s/use fortrt_omp_lib/use omp_lib/" $^ | $(OWN_NAMES) > $@
 
 $(CHAIN)/a2 $(CHAIN)/starter: | fortos ;
 
