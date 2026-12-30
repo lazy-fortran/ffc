@@ -33,7 +33,7 @@ program intrinsic_functions
   call system_clock(i)
   call system_clock(count_rate=i)
   print *, i > 0
-  call system_clock(big, n)
+  call system_clock(big)
   call cpu_time(x)
   print *, x >= 0, command_argument_count()
   call date_and_time(values=v)
