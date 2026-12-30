@@ -122,17 +122,37 @@ What one stage knows, the next one receives. A fact is a row in a table: about w
 **Safe by default.** A mistake stops the program with its place. The facts make this cheap: a proven check disappears, and one check in front of a loop replaces one
 in each iteration. A check may stop the program earlier only if nothing visible happens in between.
 
+### Polymorphism
+
+A table of procedures is one way to store an open choice and not a rule of the language. ffc uses it only where nothing better is known:
+
+| Known before the program runs | Code |
+|---|---|
+| the exact type: `type(t)`, just allocated, inside `type is` | direct call, copied to its place if small |
+| the whole program, one type implements the procedure | direct call |
+| the whole program or file, up to 4 implementations | comparison with each, direct calls. The table serves unknown types |
+| the object does not change in the loop | the comparison moves in front of the loop, with one loop for each type |
+| array of `class`, one type for all elements | one comparison for the array |
+| array of objects with a type each | comparison for each element. The branch predictor learns patterns that repeat |
+| many implementations, or code that is loaded later | table |
+
+The same holds for procedure arguments, for `if (option)` and for checks. All become conditions, and one pass moves conditions that are fixed during a loop in front of it.
+
+One billion calls that halve a number in an object, Ryzen 9 5950X, December 2026:
+
+| Compiler | Seconds | Loop |
+|---|---:|---|
+| g++ 16 | 0.71 | comparison with 3 types, body copied, value in a register |
+| .NET 11 | 3.8 | type observed while running, comparison in front of the loop, value written in each iteration |
+| clang 23, flang 23, gfortran 16, rustc 1.100, ffc | 2.8 to 3.1 | call through the table |
+| Julia 1.13, Numba 0.68 | 1.4, 1.2 | version for the type, value in a register |
+
+So the gain of a factor of 4 comes from the register, and the copied body makes it possible. Neither needs translation at run time.
+
 ### Specialised versions
 
-Julia is fast because its compiler makes a version of a procedure
-[for the types of the arguments](https://docs.julialang.org/en/v1/manual/performance-tips/), so the inner calls are direct and can be copied to their place.
-Fortran declares its types, so most of this is known before the program starts. The rest follows the same rule:
-
-- `class` arguments, procedure arguments, templates, kinds, constant sizes and options such as `if (inverse)` are parameters of a version. In it, a call
-  through a table becomes a direct call, which can then be copied to its place, and loops over it can use vectors.
-- For the whole program fo knows all extensions of a type. With one, the call is direct. With few, a comparison chooses between direct calls. With
-  many, the table stays.
-- An array of `class` objects of one type needs one choice in front of the loop.
+- `class` arguments, procedure arguments, templates, kinds, constant sizes and options such as `if (inverse)` can be parameters of a version, as Julia makes one
+  [for the types of the arguments](https://docs.julialang.org/en/v1/manual/performance-tips/).
 - Equal versions exist once, under the hash of tree, facts and processor. A version is made only where the estimated gain in cycles exceeds a limit, and the
   size of all versions is limited, because every version costs time to translate and cache.
 

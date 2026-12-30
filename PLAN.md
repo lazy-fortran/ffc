@@ -83,7 +83,8 @@ The [design](DESIGN.md#one-library-three-ways-in) replaces the chain of processe
 - [ ] **L9 Facts:** the table and its three origins. First ranges and shared memory, which the vector pass now finds again for itself.
 - [ ] **L10 Safe by default.** At present an index outside its array is not noticed without `-fcheck=bounds`. First the cost is measured on the 32 programs of the speed test,
       then checks move in front of loops, then they become the default. The speed test names both numbers.
-- [ ] **L11 Versions:** direct calls for `class` and procedure arguments where the types are known, first within a file, then for the whole program through fo.
+- [ ] **L11 Versions**, in this order: conditions fixed during a loop move in front of it (fortback), `class` calls become comparisons with the known types,
+      the bodies are copied, then the whole program through fo.
 - [ ] **L12 Translation to memory:** `prepare` and `exchange`, the interpreter mode without a file, then versions for values known only at run time.
 
 ### 4. Language by area
