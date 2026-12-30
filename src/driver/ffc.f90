@@ -615,6 +615,8 @@ contains
     call append(command, 'cc')
     call append(command, '-c')
     do i = 1, size(arguments)
+      if (index(arguments(i)%s, '-std=c') == 1 .or. index(arguments(i)%s, '-std=gnu') == 1 .and. len(arguments(i)%s) > 8) &
+        call append(command, arguments(i)%s)
       if (index(arguments(i)%s, '-I') == 1 .or. index(arguments(i)%s, '-D') == 1 .or. index(arguments(i)%s, '-O') == 1 .or. &
           arguments(i)%s == '-fPIC' .or. arguments(i)%s == '-fopenmp') call append(command, arguments(i)%s)
     end do

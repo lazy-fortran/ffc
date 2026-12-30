@@ -29,6 +29,8 @@ void back(void) { CFI_CDESC_T(0) s; CFI_CDESC_T(1) a; int v[6] = {1,2,3,4,5,6}; 
   printf("%d", CFI_establish(e, NULL, CFI_attribute_other, CFI_type_double, 0, 2, extent));
   printf(" %d", CFI_section(e, d, NULL, NULL, step)); printf(" %d", CFI_is_contiguous(e)); show(e);
   printf("%d", CFI_deallocate(d)); printf(" %d\n", d->base_addr == NULL);
+  printf("length 0: %d", CFI_establish(e, NULL, CFI_attribute_allocatable, CFI_type_char, 0, 0, NULL));
+  printf(" %d", CFI_allocate(e, NULL, NULL, 4)); printf(" %d", (int)e->elem_len); printf(" %d\n", CFI_deallocate(e));
   struct {int i; double x;} pairs[3]; CFI_CDESC_T(1) all, some; CFI_index_t three[1] = {3}, low[1] = {7};
   CFI_establish((CFI_cdesc_t *)&all, pairs, CFI_attribute_other, CFI_type_struct, sizeof pairs[0], 1, three);
   CFI_establish((CFI_cdesc_t *)&some, NULL, CFI_attribute_pointer, CFI_type_double, 0, 1, three);

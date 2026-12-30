@@ -462,10 +462,33 @@ contains
     part_class(1) = c_real
     part_class(2) = c_real
     if (bytes <= 0 .or. bytes > 16) return
+    if (is_long(type)) return
     if (is_wide(type)) call reject(0, 'a number with 16 bytes as a value for C is not supported')
     parts = int((bytes + 7)/8)
     call mark_parts(type, 0_int64)
   end subroutine find_parts
+
+  recursive function is_long(type) result(answer)     ! has a long double of C: in memory at 16 bytes, as a result in st0 and st1
+    integer, intent(in) :: type
+    logical :: answer
+    integer :: e, c
+    answer = types(type)%kind == 10 .and. (types(type)%base == b_real .or. types(type)%base == b_complex)
+    if (types(type)%base /= b_derived) return
+    e = scope(symbol(types(type)%symbol)%inner)%first
+    do while (e > 0 .and. .not. answer)
+      c = entry(e)%symbol
+      e = entry(e)%next
+      if (symbol(c)%kind /= s_component) cycle
+      if (.not. is_box(c) .and. .not. symbol(c)%is_procedure) answer = is_long(symbol(c)%type)
+    end do
+  end function is_long
+
+  function is_long_result(type) result(answer)
+    integer, intent(in) :: type
+    logical :: answer
+    answer = .false.
+    if (is_long(type)) answer = bytes_of(type) == 16 .or. types(type)%base == b_complex
+  end function is_long_result
 
   subroutine mark_part(place)
     integer(int64), intent(in) :: place
@@ -672,6 +695,7 @@ contains
         call give_word(out, class)
       end do
     else
+      if (is_long(type)) words = words + iand(words, 1)
       call copy_bytes(out, 't5', 8_int64*words, 't1', 0_int64, bytes)
       words = words + int((bytes + 7)/8)
     end if
@@ -923,7 +947,7 @@ contains
         first = 24
         parts = 1
         if (.not. is_letter_result(p)) call find_parts(symbol(p)%type)
-        if (parts == 0) then
+        if (parts == 0 .and. .not. is_c_long(p)) then
           call line(out, 'load64 t0 t7 10')
           call give_word(out, c_integer)
         end if
@@ -1142,6 +1166,12 @@ contains
       end select
       return
     end if
+    if (is_c_long(p)) then
+      call line(out, 'load64 t1 t7 10')
+      call line(out, '41 db 39')                     ! fstp tbyte [t1]
+      if (types(symbol(p)%type)%base == b_complex) call line(out, '41 db 79 10')                 ! [t1 + 16]
+      return
+    end if
     call find_parts(symbol(p)%type)
     if (parts == 0) return
     first = 0                                        ! results of this class before the present one
@@ -1200,6 +1230,7 @@ contains
       end do
       call frame_address(out, extra)
     else
+      if (is_long(type)) words = words + iand(words, 1)
       call frame_address(out, 40 + 8_int64*words)
       words = words + int((bytes_of(type) + 7)/8)
     end if
@@ -1261,6 +1292,10 @@ contains
       call frame_address(out, extra)
     else if (form == f_value) then
       call get_word(out, value_class(symbol(d)%type))
+      if (value_class(symbol(d)%type) == c_integer) then       ! C leaves anything in the other bits
+        if (bytes_of(symbol(d)%type) == 1) call line(out, '4d 0f be c0')           ! movsx r8, r8b
+        if (bytes_of(symbol(d)%type) == 2) call line(out, '4d 0f bf c0')           ! movsx r8, r8w
+      end if
     else if (symbol(d)%is_value) then
       if (types(symbol(d)%type)%base == b_character) then
         call take_extra(16_int64)
@@ -1316,6 +1351,10 @@ contains
       call take_extra(32_int64)                      ! a box, directly below the area for results
       call frame_address(out, extra)
       call put_parameter(out, behind)
+    else if (is_c_long(s)) then
+      call take_extra(32_int64)                      ! at the same place
+      call frame_address(out, extra)
+      call put_parameter(out, behind)
     else if (result_form(s) > f_value) then
       call find_parts(symbol(s)%type)
       if (parts == 0) then
@@ -1348,6 +1387,13 @@ contains
       call put_parameter(out, behind)
     end if
   end subroutine get_arguments
+
+  function is_c_long(s) result(answer)               ! the function s gives a long double or two
+    integer, intent(in) :: s
+    logical :: answer
+    answer = .false.
+    if (result_form(s) == f_address) answer = is_long_result(symbol(s)%type)
+  end function is_c_long
 
   subroutine write_twin(out, s, name, link)
     type(buffer), intent(inout) :: out
@@ -1386,6 +1432,9 @@ contains
     if (is_letter_result(s)) then
       call with_number(out, 'load64 t0 t7', result_area - 32)
       call line(out, '41 0f b6 00')                  ! movzx eax, byte [t0]
+    else if (is_c_long(s)) then
+      if (types(symbol(s)%type)%base == b_complex) call with_bytes(out, '41 db af', result_area - 16)
+      call with_bytes(out, '41 db af', result_area - 32)                                       ! fld tbyte [t7 + n]
     else if (form == f_value) then
       call line(out, '4c 89 c0')                     ! mov rax, r8
       if (value_class(symbol(s)%type) == c_real) call line(out, '66 49 0f 6e c0')              ! movq xmm0, r8
