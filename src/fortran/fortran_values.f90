@@ -69,7 +69,7 @@ module fortran_values
                is_box, box_bytes, cobound_place, &
                dimension_place, &
                             write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, &
-                            write_message, &
+                            write_message, constant_text, write_letter_set, &
                                 find_procedure, needs_adapter, &
                                 is_null, name_of_text, is_internal, &
                                 passing_of, &
@@ -6800,6 +6800,9 @@ contains
         call write_absolute(a, type)
       else if (is_named(n, 'sign')) then
         call write_sign(a, b, type)
+      else if (is_letter_test(n, slot)) then
+        call write_letter_test(a, b, is_named(n, 'verify'))
+        call convert(t_i32, type)
       else if (is_named(n, 'tiny') .and. type_bytes(type) == 16) then
         call write_wide_extreme(type, 3)
       else if (is_named(n, 'tiny')) then
@@ -6959,6 +6962,41 @@ contains
     if (.not. is_named(n, 'ishftc')) call find_procedure(intrinsic_name(n), '_i16', s)
     answer = s > 0
   end function is_bit_function
+
+  function is_letter_test(n, slot) result(answer)    ! scan and verify of one letter and a set that is known here
+    integer, intent(in) :: n, slot(:)
+    logical :: answer
+    answer = .false.
+    if (.not. is_named(n, 'scan') .and. .not. is_named(n, 'verify')) return
+    if (slot(3) > 0 .or. .not. is_one_character(slot(1))) return
+    if (types(node(slot(1))%type)%kind /= 1 .or. types(node(slot(2))%type)%kind /= 1) return
+    answer = constant_text(slot(2)) > 0
+  end function is_letter_test
+
+  recursive subroutine write_letter_test(a, b, is_other)         ! i32: 1 if the letter is in the set, is_other: if it is not
+    integer, intent(in) :: a, b
+    logical, intent(in) :: is_other
+    integer(int64) :: place
+    integer :: name
+    call write_letter_set(constant_text(b), name)
+    call reserve_local(8_int64, 8, place)
+    call add(o_local, t_none, 0, place)
+    call write_character(a)
+    call convert(t_u8, t_i32)
+    call add_plain(o_store, t_i32)
+    call add(o_address, t_none, name, 0_int64)
+    call load_local(place, t_i32)
+    call add_number(o_shift_right, t_i32, 3_int64)
+    call convert(t_i32, t_u64)
+    call add_plain(o_add, t_u64)
+    call add_plain(o_load, t_u8)
+    call convert(t_u8, t_i32)
+    call load_local(place, t_i32)
+    call add_number(o_and, t_i32, 7_int64)
+    call add_plain(o_shift_right, t_i32)
+    call add_number(o_and, t_i32, 1_int64)
+    if (is_other) call add_number(o_xor, t_i32, 1_int64)
+  end subroutine write_letter_test
 
   recursive subroutine write_from_library(n, slot, type)
     integer, intent(in) :: n, type

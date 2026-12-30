@@ -54,7 +54,7 @@ module fortran_layout
                 write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, write_message, &
             write_format, format_text, check_format_text, write_spelling, new_name, name_of_text, find_plain_real, find_real, &
             widen, &
-            put_components_image, find_procedure
+            put_components_image, constant_text, write_letter_set, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place, &
             cobound_place, alignment_of
   public :: is_fixed_result, object_number, box_number, part_number, existing_bytes
@@ -2124,6 +2124,42 @@ contains
     call put_pattern(0, 16, n)
     call write_image(name, 16_int64, 8)
   end subroutine write_long_pattern
+
+  function constant_text(n) result(value)            ! the literal behind a text that is known here, 0: something else
+    integer, intent(in) :: n
+    integer :: value, steps
+    value = n
+    do steps = 1, 10                                 ! names of names
+      if (node(value)%kind == e_literal) return
+      if (node(value)%kind /= e_name .or. node(value)%rank > 0) exit
+      if (symbol(node(value)%symbol)%kind /= s_constant .or. symbol(node(value)%symbol)%start == 0) exit
+      if (types(node(symbol(node(value)%symbol)%start)%type)%length /= types(node(value)%type)%length) exit
+      value = symbol(node(value)%symbol)%start
+    end do
+    value = 0
+  end function constant_text
+
+  subroutine write_letter_set(n, name)               ! data with one bit for each letter that is in a literal of kind 1
+    integer, intent(in) :: n
+    integer, intent(out) :: name
+    integer :: at, letter, i, set(32)
+    do i = 1, 32
+      set(i) = 0
+    end do
+    at = 0
+    do
+      call next_character(node(n)%token, 1, at, letter)
+      if (at == 0) exit
+      i = 1 + letter/8
+      set(i) = ior(set(i), ishft(1, iand(letter, 7)))
+    end do
+    call new_name(name)
+    call open_image()
+    do i = 1, 32
+      call put_byte_in_image(i - 1, (set(i)))
+    end do
+    call write_image(name, 32_int64, 8)
+  end subroutine write_letter_set
 
   subroutine write_message(text, name)               ! data with a text of the compiler
     character(len=*), intent(in) :: text
