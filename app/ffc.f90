@@ -972,6 +972,9 @@ contains
     at = 1
     call next_line(source, at, first, last)
     header = '!$fo language(gnu) links(c)'
+    if (allocated(options%language)) then            ! templates stay in the interface
+      if (options%language == 'lfortran') header = '!$fo language(lfortran) links(c)'
+    end if
     header = header//directives_of(options)
     header = header//end_of_line
     start = 1

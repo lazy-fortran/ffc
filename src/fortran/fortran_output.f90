@@ -7,7 +7,8 @@ module fortran_output
   use messages, only: makes_objects, rule_elsewhere
   use fortran_layout, only: object_record, f_box
   use fortran_layout, only: is_fixed_result
-  use fortran_layout, only: group_limit, is_elsewhere, is_in_module, is_same_everywhere, put_owner_name, is_shared_adapter
+  use fortran_layout, only: group_limit, is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, put_owner_name, &
+                            is_shared_adapter
   use c_calls, only: note_root, root, roots, write_object_calls
   use a2_lines, only: a2_text
   use a2_output, only: declare_name
@@ -464,7 +465,10 @@ contains
 
   recursive subroutine write_unit(n, program)
     integer, intent(in) :: n, program
-    if (is_text_elsewhere(n)) return
+    if (is_text_elsewhere(n)) then
+      if (node(n)%kind == r_module) call write_instances(child_of_kind(n, r_module_subprogram_part), program)
+      return
+    end if
     if (node(n)%kind == r_main_program) has_main = .true.
     if (node(n)%kind == r_main_program) call write_procedure(n, n_start, program, 0)
     if (node(n)%kind == r_function_subprogram .or. node(n)%kind == r_subroutine_subprogram .or. &
@@ -472,6 +476,19 @@ contains
       call write_all_entries(n)
     call write_inner(n, program)
   end subroutine write_unit
+
+  recursive subroutine write_instances(part, program)           ! of the templates in a module of another file
+    integer, intent(in) :: part, program
+    integer :: child
+    if (part == 0) return
+    child = node(part)%child
+    do while (child > 0)
+      if (node(child)%kind == r_function_subprogram .or. node(child)%kind == r_subroutine_subprogram) then
+        if (.not. is_text_elsewhere(child)) call write_unit(child, program)
+      end if
+      child = node(child)%next
+    end do
+  end subroutine write_instances
 
   ! Short procedures of modules in other object files: the optimiser reads them in place of their calls and writes no code for them.
   ! Those that nothing here calls are not translated
@@ -498,7 +515,7 @@ contains
       child = 0
       if (part > 0) child = node(part)%child
       do while (child > 0)
-        if (is_short_body(child)) body(int(symbol(node(child)%symbol)%place)) = child
+        if (is_short_body(child) .and. is_text_elsewhere(child)) body(int(symbol(node(child)%symbol)%place)) = child
         child = node(child)%next
       end do
       n = node(n)%next
@@ -550,6 +567,10 @@ contains
     logical :: answer
     answer = .false.
     if (makes_objects .and. node(n)%token > 0) answer = is_checked_for(node(n)%token, rule_elsewhere)
+    if (node(n)%kind == r_internal_subprogram_part) answer = .false.         ! its procedures decide
+    if (.not. answer) return
+    if (node(n)%kind /= r_function_subprogram .and. node(n)%kind /= r_subroutine_subprogram) return
+    if (node(n)%symbol > 0) answer = .not. is_in_instance(node(n)%symbol)
   end function is_text_elsewhere
 
   recursive subroutine write_inner(n, program)       ! the procedures in a unit
