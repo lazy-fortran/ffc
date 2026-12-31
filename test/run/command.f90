@@ -317,6 +317,8 @@ contains
     character(len=:), allocatable :: start
     start = 'cd '//trim(work)//' && rm -rf files && mkdir -p files/inner && cd files && F='//trim(ffc)//'; S='//trim(sources)//'; '
     call run('named pipe: flush', start//'mkfifo pipe && $F -w -o named_pipe $S/named_pipe.f90 && timeout 10 ./named_pipe')
+    call run('standard units: long lines', start//'$F -w -o standard_units $S/standard_units.f90 && '// &
+             './standard_units write > written && ./standard_units < written && cat written | ./standard_units')
     ! An included file includes one beside the main source. The module function has no interface body
     call run('module function and included files', start//'cp $S/use_module_function.f90 main.f90 && '// &
              'echo "include ''second.inc''" > inner/first.inc && echo "print *, 1" > second.inc && cd inner && '// &
