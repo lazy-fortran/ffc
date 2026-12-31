@@ -64,7 +64,7 @@ module fortran_layout
   public :: is_fixed_result, object_number, box_number, part_number, existing_bytes
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   public :: lower_is_one, c_name, has_no_label, find_label
-  public :: is_elsewhere, is_in_module, is_same_everywhere, name_of_type, put_owner_name
+  public :: is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, name_of_type, put_owner_name
   public :: name_adapter, is_shared_adapter
   public :: is_null, put_variable, storage, group, groups, group_limit, open_storage, find_place, needs_adapter, &
                takes_addresses, wanted, &
@@ -976,7 +976,21 @@ contains
     answer = .false.
     if (.not. makes_objects .or. symbol(s)%token == 0) return
     answer = has_rule((token(symbol(s)%token)%place), rule_elsewhere)
+    if (answer) answer = .not. is_in_instance(s)
   end function is_elsewhere
+
+  !> Of a template. Each object file has its own instances, also of templates in modules of other files
+  function is_in_instance(s) result(answer)
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: place
+    answer = .false.
+    place = symbol(s)%scope
+    do while (place > 0 .and. .not. answer)
+      answer = scope(place)%is_instance
+      place = scope(place)%outer
+    end do
+  end function is_in_instance
 
   function is_in_module(s) result(answer)            ! other object files can use it
     integer, intent(in) :: s

@@ -30,6 +30,7 @@ program command
   call check_equal_operations()
   call check_sums()
   call check_older_standards()
+  call check_templates()
   call check_functions()
   call check_fused()
   call check_calls_from_c()
@@ -107,6 +108,13 @@ contains
              trim(sources)//'/undeclared.f90 && ! '//trim(ffc)//' -c -fimplicit-none '//trim(sources)//'/undeclared.f90 2> all && '// &
              'grep -q "undeclared.f90:3:3: error: " all')
   end subroutine check_errors
+
+  ! Each object file has its own instances of the templates in a module of another file
+  subroutine check_templates()
+    call run('templates of a module in another file', 'cd '//trim(work)//' && mkdir -p templates && cd templates && '// &
+             'for s in pairs fill; do '//trim(ffc)//' -std=lfortran -c '//trim(sources)//'/templates/$s.f90 || exit 1; done && '// &
+             trim(ffc)//' -o fill fill.o pairs.o && ./fill')
+  end subroutine check_templates
 
   subroutine check_kinds()
     character(len=:), allocatable :: programs
