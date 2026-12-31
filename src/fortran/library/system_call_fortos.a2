@@ -18,6 +18,22 @@ pop t5
 pop t4
 return
 
+! The t3 bytes from t1 on are not needed. Whole pages of them that nobody writes to again become free for other programs
+:give_back
+set t0 0
+push t0
+push t0
+push t0
+push t3
+push t1
+set t0 4
+push t0
+set t0 3e
+push t0
+call linux
+drop 38
+return
+
 ! Atomic operations on memory, identical to system_call_x86_64.a2
 :exchange_if                            ! address, old, new: 4 bytes become new if they are old
 stack_to t0

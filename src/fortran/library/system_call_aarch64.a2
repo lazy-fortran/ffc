@@ -115,3 +115,5 @@ ff ff ff ff
 00 01 00 00 00 00 00 00                 ! 9: the link itself, not what it points to
 00 02 00 00 00 00 00 00                 ! a: a folder
 11 00 00 00 00 00 00 00                 ! b: the parent gets SIGCHLD
+:give_back                              ! see system_call_fortos.a2. Here the memory stays with the program
+return

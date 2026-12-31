@@ -125,6 +125,11 @@ call block_size
 load64 t2 t4 0
 store64 t2 t1 0
 store64 t1 t4 0
+set t2 400000                           ! for less, the call would cost more than it saves
+jump_less t3 t2 free_done
+add_number t1 8                         ! the system may have all pages but the first one, which leads to the next free block
+add_number t3 fffffff8
+jump give_back
 :free_done
 return
 
