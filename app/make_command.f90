@@ -108,13 +108,19 @@ contains
     if (.not. for_x86_64) others = '_$processor'
     call step('{ '//first_line(' links(c) output(functions)')//'cat $folder/library.$processor; } | $programs/fortran_to_a2 '// &
               '> $parts/functions')
+    if (for_x86_64) call step('{ cat src/closure_stubs.a2; echo :stubs; i=16; while [ $i -le 4096 ]; do '// &
+        'printf ''41 bb %02x %02x 00 00 e9 >enter_closure 0f 1f 44 00 00\n'' $((i % 256)) $((i / 256)); i=$((i + 16)); done; } '// &
+        '> $parts/stubs')                            ! mov r11d, i. jmp
+    if (.not. for_x86_64) call step('{ cat src/closure_stubs.a2; echo :stubs; i=16; while [ $i -le 4096 ]; do '// &
+        'w=$((1384120320 + 32*i + 16)); printf ''%02x %02x %02x %02x\njump enter_closure\n1f 20 03 d5 1f 20 03 d5\n'' '// &
+        '$((w % 256)) $((w / 256 % 256)) $((w / 65536 % 256)) $((w / 16777216)); i=$((i + 16)); done; } > $parts/stubs')  ! movz w16, i
     if (for_macos) then
-      call step('cat src/object_start_aarch64.a2 src/object_system_macos.a2 $library/atomic_aarch64.a2 '// &
+      call step('cat src/object_start_aarch64.a2 $parts/stubs src/object_system_macos.a2 $library/atomic_aarch64.a2 '// &
                 '$library/float_state_aarch64.a2 > $parts/start')
     else if (for_x86_64) then
-      call step('cat src/object_start.a2 $library/system_call_x86_64.a2 $library/float_state_x86_64.a2 > $parts/start')
+      call step('cat src/object_start.a2 $parts/stubs $library/system_call_x86_64.a2 $library/float_state_x86_64.a2 > $parts/start')
     else
-      call step('cat src/object_start_aarch64.a2 src/object_system_aarch64.a2 $library/system_call_aarch64.a2 '// &
+      call step('cat src/object_start_aarch64.a2 $parts/stubs src/object_system_aarch64.a2 $library/system_call_aarch64.a2 '// &
                 '$library/atomic_aarch64.a2 $library/float_state_aarch64.a2 > $parts/start')
     end if
     call step('{ '//first_line(' output(object)')//'cat $parts/library.$processor.f90; } | $programs/store_library | '// &

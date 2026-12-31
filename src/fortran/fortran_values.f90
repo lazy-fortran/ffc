@@ -127,7 +127,7 @@ module fortran_values
              find_library, &
             write_library_call, write_result_call, &
             add_library_name
-  public :: n_fill, n_form_team, n_change_team, n_end_team, write_derived
+  public :: n_fill, n_form_team, n_change_team, n_end_team, n_team_status, n_number_status, write_derived
   public :: open_placement, take_placed, n_place_box, check_source, expect_taken, needs_no_gaps, n_gather, n_scatter, n_close_up
   public :: is_scattered, store_scattered
   public :: open_array, write_array_start, write_size
@@ -141,7 +141,7 @@ module fortran_values
   integer :: n_end_later, n_count_ends, n_object_to_end, n_procedure_to_end, n_drop_ends
   integer :: n_fill_highest, n_assign_wide, n_compare_wide, n_trimmed_wide, n_widen, n_narrow_text
   integer :: n_floor, n_ceiling, n_nint
-  integer :: n_fill, n_get_team, n_form_team, n_change_team, n_end_team
+  integer :: n_fill, n_get_team, n_form_team, n_change_team, n_end_team, n_team_status, n_number_status
   integer :: n_assign, n_compare, n_find, n_trimmed, n_fail, n_allocate, n_free, n_read_byte, n_write_byte, &
              n_write_error_byte, n_stop, n_start, n_memory, n_take, n_mark, n_release, n_system, n_gather, n_scatter, &
                  n_close_up, n_narrow, n_element, n_for_c, &
@@ -349,6 +349,8 @@ contains
     call enter_text(spelling, 'ffc_rt_images.ffc_rt_form_team', n_form_team)
     call enter_text(spelling, 'ffc_rt_images.ffc_rt_change_team', n_change_team)
     call enter_text(spelling, 'ffc_rt_images.ffc_rt_end_team', n_end_team)
+    call enter_text(spelling, 'ffc_rt_images.ffc_rt_team_status', n_team_status)
+    call enter_text(spelling, 'ffc_rt_images.ffc_rt_number_status', n_number_status)
     call enter_text(spelling, 'ffc_rt_boxes.is_same', n_is_same)
     call enter_text(spelling, 'ffc_rt_boxes.keep_text', n_keep_text)
     call enter_text(spelling, 'ffc_rt_boxes.refit', n_refit)
@@ -5573,7 +5575,7 @@ contains
     integer :: slot(argument_limit)
     integer(int64) :: result, closure
     integer :: p, object, form, count, type, first_pack, table_number, name
-    logical :: is_direct, is_member, is_array_element
+    logical :: is_direct, is_member, is_array_element, gives_length
     if (symbol(s)%kind == s_unknown) call reject(node(n)%token, 'module interface is missing for this name')
     if (symbol(s)%is_external .and. is_system_call(symbol(s)%name)) then
       call write_system_call(symbol(s)%name, first)
@@ -5626,7 +5628,9 @@ contains
     if (form > f_value .and. place < 0) call reserve_local(result_bytes(n), 8, result)
     if (form == f_box) call give_memory(p, result)
     if (form == f_box) then
-      if (symbol(p)%result == 0 .or. is_length_given(p)) call give_length(p, closure, result)
+      gives_length = symbol(p)%result == 0 .or. is_length_given(p)
+      if (symbol(p)%is_external .and. types(symbol(p)%type)%length >= 0) gives_length = .true. ! its result can be character(*)
+      if (gives_length) call give_length(p, closure, result)
     end if
     first_pack = packs
     count = 0
@@ -6908,7 +6912,7 @@ contains
       ! C has an external procedure with bind(c) itself, or note_export has noted it
       link = 0
       if (.not. symbol(s)%is_external .or. c_name(s) == 0) call note_twin(s, name, link)
-      if (link > 0) then
+      if (link > 0 .and. .not. makes_objects) then   ! objects have stubs, see closure_stubs.a2
         call add(o_address, t_none, link, 0_int64)
         call write_link(s)
         call add_plain(o_store, t_u64)
@@ -7150,6 +7154,9 @@ contains
     type = symbol(d)%type
     if (form == f_text) then                         ! a name
       call write_text_address(a)
+    else if (types(node(a)%type)%base == b_procedure) then       ! for signal
+      call write_place(a)
+      call convert(t_u64, ir_type(type))
     else if (form == f_value) then
       call write_as(a, ir_type(type))
     else if (is_library_box(type)) then

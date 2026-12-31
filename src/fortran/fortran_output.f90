@@ -53,7 +53,7 @@ module fortran_output
                           r_read_stmt, r_open_stmt, r_close_stmt, r_inquire_stmt, r_backspace_stmt, r_endfile_stmt, &
                           r_rewind_stmt, r_flush_stmt, r_wait_stmt, r_entry_stmt, r_include_stmt, r_namelist_stmt, &
                           r_implicit_part, r_stmt_function_stmt, r_specification_part, r_equivalence_stmt
-  use ir, only: o_fence, o_end, o_procedure_address, t_none, t_i32, t_i64, t_u64, o_data, o_end_data, o_zeros, o_constant, &
+  use ir, only: o_fence, o_end, o_procedure_address, t_none, t_i32, t_i64, t_i8, t_u64, o_data, o_end_data, o_zeros, o_constant, &
                 o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, &
                 o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, &
                 o_return, o_block, o_loop, o_if, o_else, o_label, o_jump, o_switch, o_case, o_copy_memory, add_operation
@@ -72,11 +72,11 @@ module fortran_output
                           lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, &
                           parameter_count, passing_of, result_form, is_internal, has_start, write_start, put_variable, &
                           storage, group, groups, box_bytes, dimension_place, cobound_place, is_text, closure_bytes, d_address, &
-                          d_version, &
+                          d_version, d_rank, &
                           has_allocatable, d_length, d_lower, d_extent, d_stride, object, h_data, h_local, h_value, h_parameter, &
                           h_indirect, f_none, f_value, f_address, f_text, f_raw, f_raw_text
   use fortran_values, only: statement_record, open_statement, close_statement, close_inside, begin_unit, this_unit, &
-                          open_box_field, &
+                          open_box_field, add_box_end, &
                           link_place, write_value, write_as, write_condition, write_address, write_text, &
                           is_one_character, open_field, gives_pointer_array, &
                           write_home, write_box, write_box_address, write_reference, write_call_of, &
@@ -95,7 +95,7 @@ module fortran_output
                           fill_intrinsic_slots, is_named, is_library_box, find_library, add_library_name, &
                           write_character, write_library_call, take_box, write_box_element, copy_class, &
                           copy_class_object, call_comparison, scale_length, character_type, n_assign, &
-                          write_derived, n_form_team, n_change_team, n_end_team, &
+                          write_derived, n_form_team, n_change_team, n_end_team, n_team_status, n_number_status, &
                           write_text_address, write_length, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, &
                           n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
   use fortran_values, only: is_scattered, store_scattered, open_array, write_array_start, write_size, n_allocate
@@ -165,9 +165,11 @@ module fortran_output
 
   logical :: has_main                                ! otherwise it is a library for C
   logical :: has_transfer                            ! the program reads or writes
-  integer :: w_stat, w_source, w_mold, w_errmsg, w_class, w_local, w_local_init, w_default
+  integer :: w_stat, w_team, w_team_number, w_source, w_mold, w_errmsg, w_class, w_local, w_local_init, w_default
 
   integer :: image_status(1000), image_statuses = 0  ! variables in x[1, stat=s] whose statement has not been written
+  integer :: image_team(1000)                        ! what stands behind team= or team_number= there, 0: nothing
+  logical :: is_team_number(1000)
 
   ! Parallel constructs become procedures behind the one that they stand in, and the threads call them
   integer, parameter :: region_limit = 1000
@@ -201,6 +203,8 @@ contains
     integer, intent(in) :: program
     integer :: n
     call enter_text(spelling, 'stat', w_stat)
+    call enter_text(spelling, 'team', w_team)
+    call enter_text(spelling, 'team_number', w_team_number)
     call enter_text(spelling, 'source', w_source)
     call enter_text(spelling, 'mold', w_mold)
     call enter_text(spelling, 'errmsg', w_errmsg)
@@ -344,12 +348,25 @@ contains
   end subroutine refuse_unsupported
 
   subroutine leave_out_images()                      ! a program has one image, so a[1] is a
-    integer :: n, a, next
+    integer :: n, a, next, team
+    logical :: has_number
     do n = 1, nodes
       if (node(n)%kind /= e_images) cycle
       a = node(n)%child
       if (a == 0) cycle
       if (last_is_star(a)) cycle                     ! allocate (a[2:*])
+      next = node(a)%next
+      team = 0
+      has_number = .false.
+      do while (next > 0)
+        if (node(next)%kind == e_named) then
+          if (token(node(next)%token)%value == w_team .or. token(node(next)%token)%value == w_team_number) then
+            team = node(next)%child
+            has_number = token(node(next)%token)%value == w_team_number
+          end if
+        end if
+        next = node(next)%next
+      end do
       next = node(a)%next
       do while (next > 0)
         if (node(next)%kind == e_named) then
@@ -357,6 +374,8 @@ contains
             if (image_statuses == size(image_status)) call reject(node(next)%token, 'too many stat= of images')
             image_statuses = image_statuses + 1
             image_status(image_statuses) = node(next)%child
+            image_team(image_statuses) = team
+            is_team_number(image_statuses) = has_number
           end if
         end if
         next = node(next)%next
@@ -387,7 +406,11 @@ contains
       if (image_status(i) == 0) cycle
       t = node(image_status(i))%token
       if (t < node(n)%token .or. t >= node(n)%behind) cycle
-      call set_status(image_status(i))
+      if (image_team(i) == 0) then
+        call set_status(image_status(i))
+      else
+        call set_team_status(image_status(i), image_team(i), is_team_number(i))
+      end if
       image_status(i) = 0
     end do
   end subroutine clear_image_statuses
@@ -2195,6 +2218,26 @@ contains
     if (is_open) call close_block()
   end subroutine set_status
 
+  subroutine set_team_status(n, team, is_number)     ! 1: no team that a reference to an image can name here
+    integer, intent(in) :: n, team
+    logical, intent(in) :: is_number
+    integer(int64) :: place
+    call open_address(place)
+    if (is_number) then
+      call write_as(team, t_i64)
+      call add(o_call, t_i64, n_number_status, 1_int64)
+    else
+      call write_derived(team)
+      call add_plain(o_load, t_i64)
+      call add(o_call, t_i64, n_team_status, 1_int64)
+    end if
+    call add_plain(o_store, t_i64)
+    call write_address(n)
+    call load_local(place, t_i64)
+    call convert(t_i64, ir_type(node(n)%type))
+    call add_plain(o_store, ir_type(node(n)%type))
+  end subroutine set_team_status
+
   subroutine write_move(from, to)                    ! move_alloc
     integer, intent(in) :: from, to
     integer(int64) :: place, source, origin
@@ -2580,13 +2623,23 @@ contains
     integer, intent(in) :: rank, given
     call open_box_field(to, dimension_place(rank + 1, 0))
     call load_local(box, t_u64)
-    call load_box_field(dimension_place(given + 1, 0), t_u64)
+    if (given < 0) then                              ! only the box knows its rank
+      call load_local(box, t_u64)
+      call add_box_end()
+      call add_plain(o_load, t_u64)
+    else
+      call load_box_field(dimension_place(given + 1, 0), t_u64)
+    end if
     call add_plain(o_store, t_u64)
     call open_box_field(to, d_version)
     call load_local(box, t_u64)
     call load_box_field(d_version, t_i64)
-    call add_number(o_add, t_i64, ishft(int(rank - given, int64), 32))
+    if (given >= 0) call add_number(o_add, t_i64, ishft(int(rank - given, int64), 32))
     call add_plain(o_store, t_i64)
+    if (given >= 0) return
+    call open_box_field(to, d_rank)
+    call add(o_constant, t_i8, 0, int(rank, int64))
+    call add_plain(o_store, t_i8)
   end subroutine copy_type
 
   subroutine nullify_pointer(n)
@@ -4363,15 +4416,41 @@ contains
     end if
   end subroutine name_object
 
+  subroutine name_remapped(s, selector, first)       ! associate (a(1:n) => b). first: the first pair of bounds
+    integer, intent(in) :: s, selector, first
+    integer(int64) :: box, stride
+    logical :: is_class
+    is_class = types(symbol(s)%type)%is_class .or. types(symbol(s)%type)%base == b_any
+    object(s)%unit = this_unit
+    object(s)%home = h_indirect
+    object(s)%selector = selector
+    object(s)%is_alias = .true.
+    object(s)%length = -1
+    object(s)%lower = -1
+    object(s)%is_box = .true.
+    call reserve_local(16_int64, 8, object(s)%place)
+    call reserve_local(box_bytes(symbol(s)%rank, is_class), 8, box)
+    call add(o_local, t_none, 0, object(s)%place)
+    call add(o_local, t_none, 0, box)
+    call add_plain(o_store, t_u64)
+    call remap_pointer(object(s)%place, selector, first, symbol(s)%rank, is_class, stride)
+  end subroutine name_remapped
+
   recursive subroutine write_associate(n)
     integer, intent(in) :: n
-    integer :: association, child
+    integer :: association, child, selector
     type(statement_record) :: around
     call open_statement(around)
     association = node(node(n)%child)%child
     do while (association > 0)
-      if (node(association)%kind == r_association) &
-        call name_object(node(association)%symbol, node(node(node(association)%child)%next)%child)
+      if (node(association)%kind == r_association) then
+        selector = child_of_kind(association, r_selector)
+        if (node(node(association)%child)%next == selector) then
+          call name_object(node(association)%symbol, node(selector)%child)
+        else
+          call name_remapped(node(association)%symbol, node(selector)%child, node(node(association)%child)%next)
+        end if
+      end if
       association = node(association)%next
     end do
     call open_block(o_block)
@@ -5284,8 +5363,7 @@ contains
     child = node(node(n)%child)%child
     do while (child > 0)
       if (node(child)%kind == r_coarray_association) then
-        if (node(child)%symbol == 0) call reject(node(child)%token, 'another name for a coarray not supported here')
-        call name_object(node(child)%symbol, node(node(child)%child)%next)
+        call name_object(node(child)%symbol, node(node(node(child)%child)%next)%child)
       end if
       child = node(child)%next
     end do

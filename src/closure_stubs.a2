@@ -1,0 +1,57 @@
+! What C calls for an internal procedure: a stub that knows the memory of the procedure around it. Each activation of that procedure
+! gets a stub of its own, and the same one each time. The data hold the bytes in use, the place that is used again when all are, and
+! then for each stub its procedure and that memory. Stubs have 16 bytes too.
+.data stub_data 10
+zeros 1010
+.end
+:closure_stub                           ! procedure, memory
+stack_to t0
+load64 t2 t0 8
+load64 t3 t0 10
+push t2
+push t3
+call lock_library
+pop t3
+pop t2
+address t4 stub_data
+load64 t1 t4 0
+copy t0 t4
+add t0 t1
+:look_for_stub
+jump_equal t0 t4 no_stub
+load64 t1 t0 0
+jump_not_equal t1 t2 other_stub
+load64 t1 t0 8
+jump_equal t1 t3 stub_known
+:other_stub
+set t1 10
+subtract t0 t1
+jump look_for_stub
+:no_stub
+load64 t1 t4 0
+jump_is t1 1000 no_free_stub
+add_number t1 10
+store64 t1 t4 0
+:place_stub
+add t0 t1
+store64 t2 t0 0
+store64 t3 t0 8
+:stub_known
+subtract t0 t4
+address t1 stubs
+add t0 t1
+set t1 10
+subtract t0 t1
+push t0
+call unlock_library
+pop t0
+return
+:no_free_stub                           ! the oldest one: 256 activations at once are not expected
+load64 t1 t4 8
+jump_is_not t1 1000 stub_to_replace
+set t1 0
+:stub_to_replace
+add_number t1 10
+store64 t1 t4 8
+jump place_stub
+
