@@ -10,7 +10,7 @@ module c_data
   use rule_numbers, only: r_language_binding_spec, r_bind_entity
   use symbols, only: symbol, symbols_used, s_variable
   use fortran_layout, only: storage, group, find_label
-  use shared_storage, only: blocks, block_name, block_first
+  use shared_storage, only: blocks, block_name, block_first, block_binding, is_same_binding
   use ir, only: code_list, o_data, o_zeros, o_end_data
   use a2_output, only: leave_out_data
   use a2_lines, only: distance_behind_data, add_foreign_data, foreign_limit
@@ -53,7 +53,8 @@ contains
       do while (entity > 0)                          ! bind(c) :: x, /b/
         if (token(node(entity)%token)%value == symbol_code('/', ' ')) then
           do b = 1, blocks
-            if (block_name(b) /= token(node(entity)%token + 1)%value) cycle
+            if (block_name(b) /= token(node(entity)%token + 1)%value .or. block_binding(b) == 0) cycle
+            if (.not. is_same_binding(n, block_binding(b), block_name(b))) cycle
             call find_label(n, block_name(b), label)
             call add_data(block_first(b), label, .false.)
           end do
@@ -68,6 +69,7 @@ contains
       end do
     end do
     do b = 1, blocks
+      if (block_binding(b) > 0) cycle
       label = block_name(b)
       if (label == 0) label = w_blank
       call find_plain_name(label, i)
@@ -112,7 +114,7 @@ contains
     integer :: i, known, name
     integer(int64) :: offset
     do i = 1, data_count
-      if (data_label(i) == label) return             ! the same common block, or bind(c) in both statements
+      if (data_label(i) == label .and. (is_plain(i) .eqv. has_underscore)) return    ! the same common block, or bind(c) in both statements
     end do
     do i = 1, foreigners
       if (foreign(i) == label) return

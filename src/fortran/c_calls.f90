@@ -54,7 +54,7 @@ module c_calls
   logical :: has_all_functions = .false.
   type(buffer) :: shape_text                         ! for each argument a: address, t: text, p: procedure. Then a blank
 
-  integer, parameter :: c_integer = 1, c_real = 2    ! classes of 8 bytes
+  integer, parameter :: c_integer = 1, c_real = 2, c_upper = 3          ! classes of 8 bytes. c_upper: of the register before it
   integer :: jumps = 0                               ! labels c_missing_N
   integer :: parts, part_class(4)                    ! of a value, 0: in memory
   integer(int64) :: part_bytes                       ! of each part
@@ -67,6 +67,7 @@ module c_calls
   integer(int64) :: extra                            ! lowest memory of the frame that is in use
   integer(int64) :: integer_area = -48, real_area = -112, result_area = -128
   logical :: has_address_for_result = .false.        ! in x8 of ARM64
+  logical :: has_upper(8)                            ! the register for reals has a number with 16 bytes
   integer(int64) :: first_on_stack = 40              ! from C, seen from t7: behind four registers and the address for the return
   type(buffer) :: long_name
   type(buffer) :: rows                               ! names for the object file
@@ -100,13 +101,13 @@ module c_calls
     'fortrt.y1.single    ']
   integer :: function_name(functions)
   ! Those with short formulas from real functions stay with fortrt, since the optimiser calls the same real function only once
-  integer, parameter :: complex_functions = 10       ! the last one has two arguments
+  integer, parameter :: complex_functions = 9
   character(len=27), parameter :: complex_label(complex_functions) = [ &
     'ffc_rt_complex.log_c8      ', 'ffc_rt_complex.tan_c8      ', 'ffc_rt_complex.tanh_c8     ', 'ffc_rt_complex.asin_c8     ', &
     'ffc_rt_complex.acos_c8     ', 'ffc_rt_complex.atan_c8     ', 'ffc_rt_complex.asinh_c8    ', 'ffc_rt_complex.acosh_c8    ', &
-    'ffc_rt_complex.atanh_c8    ', 'ffc_rt_complex.power_c8_c8 ']
+    'ffc_rt_complex.atanh_c8    ']
   character(len=6), parameter :: complex_in_c(complex_functions) = ['clog  ', 'ctan  ', 'ctanh ', 'casin ', 'cacos ', 'catan ', &
-    'casinh', 'cacosh', 'catanh', 'cpow  ']
+    'casinh', 'cacosh', 'catanh']
   integer :: complex_name(complex_functions)
   character(len=19), parameter :: pair_label(2) = ['fortrt.sincosf.pair', 'fortrt.sincos.pair ']
   integer :: pair_name(2)                            ! sine and cosine at once, for reals of 4 and 8 bytes
@@ -130,6 +131,11 @@ module c_calls
   integer :: power_name(2)                           ! x**n for reals of 4 and 8 bytes
 
 contains
+
+  function upper_area() result(place)                ! for the upper halves of the registers: below a box or two for a result
+    integer(int64) :: place
+    place = result_area - 96
+  end function upper_area
 
   subroutine take_functions_of_c()                   ! before the unused procedures are left out
     integer :: i
@@ -358,7 +364,6 @@ contains
       call line(out, 'stack_to t7')
       call line(out, '48 83 e4 f0')                  ! and rsp, -16
       call line(out, '49 8b 47 18 f2 0f 10 00 f2 0f 10 48 08')           ! xmm0 and xmm1: the first number
-      if (i == complex_functions) call line(out, '49 8b 47 20 f2 0f 10 10 f2 0f 10 58 08')         ! xmm2 and xmm3
       call line(out, 'ff 15')
       call write_name(out, ':', complex_name(i), '.place')
       call line(out, '00 00 00 00')
@@ -633,8 +638,11 @@ contains
     part_class(2) = c_real
     if (bytes <= 0 .or. bytes > 16) return
     if (is_long(type)) return
-    if (is_wide(type)) call reject(0, 'a number with 16 bytes as a value for C is not supported')
     parts = int((bytes + 7)/8)
+    if (is_wide(type) .and. types(type)%base == b_real) then
+      part_class(2) = c_upper
+      return
+    end if
     call mark_parts(type, 0_int64)
   end subroutine find_parts
 
@@ -644,8 +652,20 @@ contains
     integer(int64) :: bytes
     integer :: i
     bytes = bytes_of(type)
-    if (is_wide(type) .and. types(type)%kind /= 10) &
-      call reject(0, 'a number with 16 bytes as a value for C is not supported')
+    if (is_wide(type) .and. types(type)%kind == 16 .and. types(type)%base == b_real) then
+      parts = 2
+      part_class(1) = c_real
+      part_class(2) = c_upper
+      return
+    end if
+    if (types(type)%kind == 16 .and. types(type)%base == b_complex) then
+      parts = 4
+      do i = 1, 3, 2
+        part_class(i) = c_real
+        part_class(i + 1) = c_upper
+      end do
+      return
+    end if
     real_count = 0
     real_bytes = 0
     call count_reals(type, 1_int64)
@@ -830,6 +850,8 @@ contains
     if (runs_on_arm64) then
       do i = 1, reals
         call arm64_access(out, .true., .true., i - 1, real_area + 8*(i - 1))
+        if (has_upper(i)) call with_number(out, 'load64 t0 t7', upper_area() + 8*(i - 1))
+        if (has_upper(i)) call upper_to_register(out, i - 1)
       end do
       do i = 1, integers
         call arm64_access(out, .true., .false., i - 1, integer_area + 8*(i - 1))
@@ -839,6 +861,7 @@ contains
     end if
     do i = 1, reals
       call with_real_register(out, 'f2 41 0f 10', 135 + 8*(i - 1), '', real_area + 8*(i - 1))          ! movsd xmm, [t7 + n]
+      if (has_upper(i)) call with_real_register(out, '41 0f 16', 135 + 8*(i - 1), '', upper_area() + 8*(i - 1))          ! movhps
     end do
     if (integers > 0) call with_bytes(out, '49 8b bf', integer_area)       ! mov rdi, [t7 + n]
     if (integers > 1) call with_bytes(out, '49 8b b7', integer_area + 8)   ! rsi
@@ -854,6 +877,8 @@ contains
     if (runs_on_arm64) then
       do i = 0, 7
         call arm64_access(out, .false., .true., i, real_area + 8*i)
+        if (has_upper(i + 1)) call upper_from_register(out, i)
+        if (has_upper(i + 1)) call with_number(out, 'store64 t0 t7', upper_area() + 8*i)
       end do
       do i = 0, 8
         call arm64_access(out, .false., .false., i, integer_area + 8*i)
@@ -868,8 +893,32 @@ contains
     call with_bytes(out, '4d 89 8f', integer_area + 40)
     do i = 1, 8
       call with_real_register(out, 'f2 41 0f 11', 135 + 8*(i - 1), '', real_area + 8*(i - 1))
+      if (has_upper(i)) call with_real_register(out, '41 0f 17', 135 + 8*(i - 1), '', upper_area() + 8*(i - 1))
     end do
   end subroutine store_registers
+
+  subroutine upper_to_register(out, r)               ! fmov v.d[1], t0
+    type(buffer), intent(inout) :: out
+    integer, intent(in) :: r
+    call put_hexadecimal(out, 96_int64 + r, 2)
+    call line(out, ' 02 af 9e')
+  end subroutine upper_to_register
+
+  subroutine upper_from_register(out, r)             ! fmov t0, v.d[1]
+    type(buffer), intent(inout) :: out
+    integer, intent(in) :: r
+    call put_hexadecimal(out, 19_int64 + 32*r, 2)
+    call line(out, ' 00 ae 9e')
+  end subroutine upper_from_register
+
+  function real_register(i) result(r)                ! of part i, from 0
+    integer, intent(in) :: i
+    integer :: r, k
+    r = -1
+    do k = 1, i
+      if (part_class(k) == c_real) r = r + 1
+    end do
+  end function real_register
 
   subroutine copy_bytes(out, to, place, from, first, bytes)      ! by t0
     type(buffer), intent(inout) :: out
@@ -922,7 +971,7 @@ contains
   subroutine place_on_stack(type, place)             ! of a value that has no registers. find_parts knows it
     integer, intent(in) :: type
     integer(int64), intent(out) :: place
-    if (is_long(type)) stacked = 16*((stacked + 15)/16)
+    if (is_long(type) .or. is_wide(type)) stacked = 16*((stacked + 15)/16)
     if (runs_on_arm64) then                          ! no later argument gets the registers that were too few
       if (part_class(1) == c_real) reals = 8
       if (part_class(1) == c_integer) integers = integer_registers
@@ -945,6 +994,9 @@ contains
     else if (class == c_real .and. reals < 8) then
       call with_number(out, 'store64 t0 t7', real_area + 8*reals)
       reals = reals + 1
+    else if (class == c_upper) then
+      call with_number(out, 'store64 t0 t7', upper_area() + 8*(reals - 1))
+      has_upper(reals) = .true.
     else
       call align_stacked()
       call with_number(out, 'store64 t0 t5', stacked)                    ! the next one replaces the bytes that are too many
@@ -1234,7 +1286,10 @@ contains
     integers = 0
     reals = 0
     stacked = 0
-    extra = result_area
+    extra = upper_area()
+    do i = 1, 8
+      has_upper(i) = .false.
+    end do
     has_address_for_result = .false.
     first = 16
     if (p > 0) then
@@ -1520,7 +1575,14 @@ contains
     if (parts == 0) return
     if (runs_on_arm64) then
       do i = 1, parts
-        call arm64_access(out, .false., part_class(1) == c_real, i - 1, result_area + 8*(i - 1))
+        if (part_class(i) == c_upper) then
+          call upper_from_register(out, real_register(i))
+          call with_number(out, 'store64 t0 t7', result_area + 8*(i - 1))
+        else if (part_class(i) == c_real) then
+          call arm64_access(out, .false., .true., real_register(i), result_area + 8*(i - 1))
+        else
+          call arm64_access(out, .false., .false., i - 1, result_area + 8*(i - 1))
+        end if
       end do
       call line(out, 'load64 t1 t7 10')
       do i = 1, parts
@@ -1534,6 +1596,7 @@ contains
     do i = 1, parts
       if (i == 2 .and. part_class(1) == part_class(2)) first = 1
       if (part_class(i) == c_real) call with_real_register(out, 'f2 41 0f 11', 135 + 8*first, '', result_area + 8*(i - 1))
+      if (part_class(i) == c_upper) call with_real_register(out, '41 0f 17', 135, '', result_area + 8*(i - 1))      ! movhps
       if (part_class(i) == c_integer .and. first == 0) call with_bytes(out, '49 89 87', result_area + 8*(i - 1))       ! rax
       if (part_class(i) == c_integer .and. first == 1) call with_bytes(out, '49 89 97', result_area + 8*(i - 1))       ! rdx
     end do
@@ -1552,6 +1615,9 @@ contains
     else if (class == c_real .and. reals < 8) then
       call with_number(out, 'load64 t0 t7', real_area + 8*reals)
       reals = reals + 1
+    else if (class == c_upper) then
+      call with_number(out, 'load64 t0 t7', upper_area() + 8*(reals - 1))
+      has_upper(reals) = .true.
     else
       call align_stacked()
       call with_number(out, 'load64 t0 t7', first_on_stack + stacked)
@@ -1713,6 +1779,9 @@ contains
     reals = 0
     stacked = 0
     extra = result_area
+    do i = 1, 8
+      has_upper(i) = .false.
+    end do
     behind = first
     if (is_letter_result(s)) then
       call take_extra(32_int64)                      ! a box, directly below the area for results
@@ -1733,6 +1802,7 @@ contains
       end if
       call put_parameter(out, behind)
     end if
+    extra = upper_area()
     place = behind
     if (symbol(s)%arguments > 0) then
       e = scope(symbol(s)%inner)%first
@@ -1845,7 +1915,14 @@ contains
       do i = 1, parts
         if (part_bytes == 4) call with_number(out, 'load32 t0 t7', result_area + 4*(i - 1))
         if (part_bytes == 4) call with_real_bits(out, i - 1)
-        if (part_bytes == 8) call arm64_access(out, .true., part_class(1) == c_real, i - 1, result_area + 8*(i - 1))
+        if (part_class(i) == c_upper) then
+          call with_number(out, 'load64 t0 t7', result_area + 8*(i - 1))
+          call upper_to_register(out, real_register(i))
+        else if (part_bytes == 8 .and. part_class(i) == c_real) then
+          call arm64_access(out, .true., .true., real_register(i), result_area + 8*(i - 1))
+        else if (part_bytes == 8) then
+          call arm64_access(out, .true., .false., i - 1, result_area + 8*(i - 1))
+        end if
       end do
       return
     end if
@@ -1854,6 +1931,7 @@ contains
     do i = 1, parts
       if (i == 2 .and. part_class(1) == part_class(2)) first = 1
       if (part_class(i) == c_real) call with_real_register(out, 'f2 41 0f 10', 135 + 8*first, '', result_area + 8*(i - 1))
+      if (part_class(i) == c_upper) call with_real_register(out, '41 0f 16', 135, '', result_area + 8*(i - 1))
       if (part_class(i) == c_integer .and. first == 0) call with_bytes(out, '49 8b 87', result_area + 8*(i - 1))
       if (part_class(i) == c_integer .and. first == 1) call with_bytes(out, '49 8b 97', result_area + 8*(i - 1))
     end do

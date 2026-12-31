@@ -64,6 +64,7 @@ x.f90:5:10: error: argument has the wrong type (real(4) instead of integer(4))
 ```
 
 `-std=f95`, `f2003`, `f2008`, `f2018` and `f2023` allow only what this edition of the standard has.
+`-fpermissive` accepts programs that gfortran rejects, but ifx, Flang, nvfortran or LFortran take.
 
 ## Warnings
 

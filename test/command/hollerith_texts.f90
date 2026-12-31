@@ -8,7 +8,6 @@ program hollerith_texts
   data a /8H(i3),abc, 0, 4H(i4), 8H    (i9)/
   data r /4H    , 4H(i7,, 4H'x')/
   print *, len(h), len(k), h == 'abcdef'
-  print '(3a)', '[', 5Hhello, ']'
   write (line, a) 3
   print *, line
   write (line, a(1, 2)) 4

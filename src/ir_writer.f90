@@ -4,8 +4,9 @@ module ir_writer
   use ir, only: code_list, operation, add_operation, o_constant, o_end_procedure, o_load, o_store, o_local, o_procedure, &
                 o_vectors, o_elsewhere, t_none, t_i64, o_end, o_variable, o_branch, o_branch_if, o_block, o_loop, &
                 o_less_equal, o_subtract, &
-                o_negate, o_square_root, o_equal, o_greater_equal, o_convert, o_call, o_copy_memory, o_shift_left, &
-                o_shift_right, o_if, t_i32, t_u64, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128
+                o_negate, o_square_root, o_equal, o_greater_equal, o_convert, o_call, o_call_address, o_return, o_copy_memory, &
+                o_shift_left, &
+                o_shift_right, o_if, t_i32, t_u16, t_u64, t_f16, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128
   use wide_numbers, only: wide_number, unpack_short, pack_wide
   implicit none
   private
@@ -14,11 +15,12 @@ module ir_writer
   public :: depth, open_block, close_block, branch, set_local, change_local, open_counted_loop, close_counted_loop, make_room
 
   ! Names of the procedures for numbers with 16 bytes, see ffc_rt_wide
-  integer, parameter :: wide_names = 18
+  integer, parameter :: wide_names = 22
   integer, parameter :: w_operate = 1, w_compare = 2, w_negate = 3, w_root = 4, w_from_real = 5, w_to_real = 6, &
                         w_from_integer = 7, w_to_integer = 8, w_change_kind = 9, w_operate_long = 10, w_negate_long = 11, &
                         w_shift_long = 12, w_compare_long = 13, w_long_from_real = 14, w_long_to_real = 15, &
-                        w_long_from_wide = 16, w_long_to_wide = 17, w_long_from_integer = 18
+                        w_long_from_wide = 16, w_long_to_wide = 17, w_long_from_integer = 18, &
+                        w_half_bits = 19, w_half_number = 20, w_round_to_half = 21, w_half_of_double = 22
   integer :: wide_name(wide_names)
   public :: wide_name
 
@@ -39,7 +41,9 @@ contains
   recursive subroutine add(operation, type, a, n)
     integer, intent(in) :: operation, type, a
     integer(int64), intent(in) :: n
-    if (type > t_f64 .or. (operation == o_convert .and. a > t_f64)) then
+    if (type == t_f16) then
+      call add_half(operation, a, n)
+    else if (type > t_f64 .or. (operation == o_convert .and. a > t_f64)) then
       call add_wide(operation, type, a, n)
     else
       call add_operation(code, operation, type, a, n)
@@ -50,6 +54,39 @@ contains
     integer, intent(in) :: operation, type
     call add(operation, type, 0, 0_int64)
   end subroutine add_plain
+
+  ! ------ Real numbers with 2 bytes. On the stack stands the same number with 4 bytes
+
+  recursive subroutine add_half(operation, a, n)
+    integer, intent(in) :: operation, a
+    integer(int64), intent(in) :: n
+    select case (operation)
+    case (o_load)
+      call add_operation(code, o_load, t_u16, 0, 0_int64)
+      call add_operation(code, o_convert, t_i32, t_u16, 0_int64)
+      call call_wide(w_half_number, t_f32, 1)
+    case (o_store)
+      call call_wide(w_half_bits, t_i32, 1)
+      call add_operation(code, o_convert, t_u16, t_i32, 0_int64)
+      call add_operation(code, o_store, t_u16, 0, 0_int64)
+    case (o_constant)                                ! n: the bits of a number of kind 8
+      call add_operation(code, o_constant, t_f64, 0, n)
+      call add_operation(code, o_convert, t_f32, t_f64, 0_int64)
+    case (o_convert)
+      if (a == t_f16) return
+      if (a == t_f32) then
+        call call_wide(w_round_to_half, t_f32, 1)
+      else
+        if (a /= t_f64) call add(o_convert, t_f64, a, 0_int64)
+        call call_wide(w_half_of_double, t_f32, 1)
+      end if
+    case (o_negate, o_if, o_call, o_call_address, o_return)
+      call add_operation(code, operation, t_f32, a, n)
+    case default
+      call add_operation(code, operation, t_f32, a, n)
+      if (operation < o_equal .or. operation > o_greater_equal) call call_wide(w_round_to_half, t_f32, 1)
+    end select
+  end subroutine add_half
 
   ! ------ Numbers with 16 bytes. The stack has their addresses, and each operation writes its result to a new place
 
@@ -146,6 +183,10 @@ contains
   recursive subroutine convert_wide(from, to)
     integer, intent(in) :: from, to
     integer(int64) :: place
+    if (from == t_f16) then
+      call add(o_convert, to, t_f32, 0_int64)
+      return
+    end if
     if (to == t_i128 .and. from == t_u128 .or. to == t_u128 .and. from == t_i128) return
     if (to >= t_i128 .and. from >= t_x10) then
       call push_new_place(place)
@@ -199,7 +240,11 @@ contains
       if (from >= t_i128) then                       ! the lower bytes
         call add_operation(code, o_load, t_i64, 0, 0_int64)
       else
-        call push_number(kind_of(from))
+        if (from == t_x16 .and. to /= t_i64 .and. to /= t_u64) then
+          call push_number(-16)                      ! at most the numbers with 32 bits
+        else
+          call push_number(kind_of(from))
+        end if
         call call_wide(w_to_integer, t_i64, 2)
       end if
       if (to /= t_i64) call add_operation(code, o_convert, to, t_i64, 0_int64)

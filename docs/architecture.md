@@ -119,7 +119,7 @@ real operations.
 | Programs faster than gfortran (one program fails with ifx) | 7 of 31 | | 6 of 32 | 10 of 32 | 9 of 32 |
 | Mean time to build one | 227 ms | 241 ms | 71 ms | 336 ms | 291 ms |
 
-ffc is furthest behind gfortran in lattice flow (2.2), search tree (1.7) and LU decomposition with pivots (1.7).
+ffc is furthest behind gfortran in lattice flow (2.2), collision rates (1.9) and search tree (1.7).
 
 ### Compilers at run time and interpreters
 

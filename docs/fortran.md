@@ -27,7 +27,7 @@ the repository. ffc built from the seed and ffc built by gfortran write the same
 
 ## State
 
-ffc translates Fortran 2023 except for the parts below. The results for the test suites of gfortran and LFortran stand in
+ffc translates Fortran 2023 except for the parts below. The results for the test suites of Fujitsu, gfortran and LFortran stand in
 [fortsuite](https://github.com/lazy-fortran/fortsuite).
 
 | Area | Limit |
@@ -80,5 +80,5 @@ A procedure that is called and not in the program is assembly with the label `x_
 [form of F1](f1.md#procedures-in-assembly). The kernel of FortOS is translated like this. It then
 builds the whole chain and itself from the seed with the same bytes as on Linux.
 
-[fortsuite](https://github.com/lazy-fortran/fortsuite) runs the test suites of gfortran and LFortran and well-known projects with ffc. `fo test programs` compares the collection of FortFront with gfortran and fails for a wrong result. `fo test fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
+[fortsuite](https://github.com/lazy-fortran/fortsuite) runs the test suites of Fujitsu, gfortran and LFortran and well-known projects with ffc. `fo test programs` compares the collection of FortFront with gfortran and fails for a wrong result. `fo test fortran` compares the output of programs with gfortran. It also translates ffc with itself: the result writes the same bytes as the compilers built by F1 and
 by gfortran.

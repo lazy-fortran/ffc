@@ -12,16 +12,17 @@ module fortran_types
   use ir_writer, only: add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local, &
                        change_local, set_local, open_block, close_block, open_counted_loop, close_counted_loop
   use data_image, only: constants, open_image, write_image
-  use fortran_layout, only: bytes_of, ir_type, has_allocatable, needs_free, final_of, has_start, needs_start_code, &
+  use fortran_layout, only: without_final, bytes_of, ir_type, has_allocatable, needs_free, final_of, has_start, needs_start_code, &
                put_components_image, passing_of, takes_addresses, name_of_text, &
                             result_form, parameter_count, is_internal, wanted, wanted_name, wanted_count, d_address, &
                                 d_length, d_rank, box_bytes, dimension_place, f_value
   use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_entry, r_free_parts, r_start, &
+               r_free_quietly, r_free_array_quietly, &
                copy_local, r_assign, r_assign_new, r_free_array, r_free_own, free_array, call_final_of, store_kind_of_box, &
                    n_count, &
                    n_element, n_narrow, &
                make_constant_box, add_request, request_type, &
-               count_bindings, &
+               count_bindings, family_number, &
                             find_binding, open_address, load_box_field, add_offset, free_box, &
                             copy_class, begin_unit, n_allocate, n_start, n_finish, write_box_count
   use fortran_objects, only: write_start_code
@@ -38,7 +39,8 @@ contains
     i = 0
     do
       do while (wanted_count > 0)
-        call add_request(r_adapter, wanted(wanted_count), wanted_name(wanted_count))
+        if (wanted(wanted_count) > 0) call add_request(r_adapter, wanted(wanted_count), wanted_name(wanted_count))
+        if (wanted(wanted_count) < 0) call add_request(r_table, -wanted(wanted_count), wanted_name(wanted_count))
         wanted_count = wanted_count - 1
       end do
       if (i == requests) exit
@@ -51,6 +53,14 @@ contains
         call write_copy(request(i)%subject, request(i)%name)
       case (r_free)
         call write_free(request(i)%subject, request(i)%name, .true., .true.)
+      case (r_free_quietly)
+        without_final = .true.
+        call write_free(request(i)%subject, request(i)%name, .false., .true.)
+        without_final = .false.
+      case (r_free_array_quietly)
+        without_final = .true.
+        call write_free_array(request(i)%subject, request(i)%name)
+        without_final = .false.
       case (r_free_parts)
         call write_free(request(i)%subject, request(i)%name, .false., .true.)
       case (r_free_array)
@@ -75,6 +85,7 @@ contains
 
   subroutine write_type_table(type, name)
     integer, intent(in) :: type, name
+    integer(int64) :: family
     integer :: s, parent, count, i, copy, free, template, start, free_all, binding
     s = types(type)%symbol
     parent = 0
@@ -101,6 +112,11 @@ contains
     call put_address(o_address, template)
     call put_address(o_procedure_address, start)
     call put_address(o_procedure_address, free_all)
+    family = 0
+    if (types(type)%base == b_derived) then
+      if (symbol(s)%result > 0) family = family_number(symbol(s)%result)
+    end if
+    call add_operation(constants, o_constant, t_i64, 0, family)
     do i = 1, count
       call find_binding(s, i, binding)
       call put_address(o_procedure_address, binding)
@@ -424,6 +440,7 @@ contains
     call add(o_call, t_none, own, 1_int64)
     call close_elements(rest, number)
     parent = symbol(types(type)%symbol)%parent
+    if (without_final) parent = 0                    ! done with the rest
     is_open = parent > 0
     if (is_open) is_open = needs_free(symbol(parent)%type)
     if (is_open) then

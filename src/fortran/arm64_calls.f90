@@ -112,11 +112,10 @@ contains
     call close_function(out)
   end subroutine write_arm64_pair
 
-  subroutine write_arm64_complex_function(out, name) ! the addresses of the result and of the one or two arguments
+  subroutine write_arm64_complex_function(out, name) ! the addresses of the result and of the argument
     type(buffer), intent(inout) :: out
     character(len=*), intent(in) :: name
     call open_function(out)
-    if (name == 'cpow') call line(out, '53 13 40 f9 62 0e 40 6d')        ! ldr t0, [t7, 32]. ldp d2, d3, [t0]
     call line(out, '53 0f 40 f9 60 06 40 6d')
     call call_function(out, name)
     call line(out, '53 0b 40 f9 60 06 00 6d')        ! ldr t0, [t7, 16]. stp d0, d1, [t0]

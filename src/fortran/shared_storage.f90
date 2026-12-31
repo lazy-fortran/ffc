@@ -5,6 +5,9 @@ module shared_storage
   use fortran_tokens, only: token
   use messages, only: reject
   use tree, only: node
+  use fortran_tokens, only: symbol_code, spelling
+  use fortran_layout, only: find_label
+  use rule_numbers, only: r_bind_stmt, r_specification_part, r_interface_body
   use rule_numbers, only: r_execution_part, r_common_stmt, r_common_block_object, r_equivalence_stmt
   use symbols, only: symbol, symbols_used
   use fortran_layout, only: storage, group, groups, group_limit, open_storage, find_place, variable_bytes, new_name, alignment_of, &
@@ -12,14 +15,16 @@ module shared_storage
   use messages, only: packs_commons
   implicit none
   private
-  public :: find_groups, blocks, block_name, block_first
+  public :: find_groups, blocks, block_name, block_first, block_binding, is_same_binding
 
   integer, allocatable :: root(:)                    ! of a tree of variables that belong together. 0: the variable itself
   integer(int64), allocatable :: distance(:)         ! of the variable behind its root
 
   integer, parameter :: block_limit = 2000, position_limit = 20000
   integer :: block_name(block_limit), block_first(block_limit), blocks                    ! first: a variable at its beginning
+  integer :: block_binding(block_limit)              ! its bind(c) in this or an earlier unit, 0: none. With another name for C: another block
   integer :: position_scope(position_limit), position_block(position_limit), positions
+  integer :: specification                           ! the declarations that are being read
   integer(int64) :: position(position_limit)         ! where the next object of this scope stands in the block
 
 contains
@@ -33,6 +38,7 @@ contains
       distance(s) = 0
     end do
     blocks = 0
+    specification = 0
     positions = 0
     call open_storage()
     call visit(program)
@@ -41,19 +47,31 @@ contains
 
   recursive subroutine visit(n)                      ! all declarations
     integer, intent(in) :: n
-    integer :: child
+    integer :: child, around
+    around = specification
+    if (node(n)%kind == r_specification_part) specification = n
     if (node(n)%kind == r_equivalence_stmt) then
       call join_sets(n)
     else if (node(n)%kind == r_common_stmt) then
       call add_common(n)
-    else if (node(n)%kind /= r_execution_part) then
+    else if (node(n)%kind /= r_execution_part .and. .not. is_foreign(n)) then
       child = node(n)%child
       do while (child > 0)
         call visit(child)
         child = node(child)%next
       end do
     end if
+    specification = around
   end subroutine visit
+
+  function is_foreign(n) result(answer)              ! an interface, but not that of a module procedure, whose text gets its names
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (node(n)%kind /= r_interface_body) return
+    answer = node(n)%symbol == 0
+    if (.not. answer) answer = symbol(node(n)%symbol)%is_external
+  end function is_foreign
 
   subroutine join_sets(n)                            ! equivalence (a(3), b, c), (d, e)
     integer, intent(in) :: n
@@ -115,24 +133,27 @@ contains
 
   subroutine add_common(n)                           ! common /b/ x, y // z
     integer, intent(in) :: n
-    integer :: child, name, s, b, p, i, alignment
+    integer :: child, name, s, b, p, i, alignment, binding
     child = node(n)%child
     name = 0
+    binding = 0
     do while (child > 0)
       if (node(child)%kind /= r_common_block_object) then
         name = 0
         if (node(child)%token > 0) name = token(node(child)%token)%value
+        binding = binding_of(name)
       else
         s = node(node(child)%child)%symbol
         b = 0
         do i = 1, blocks
-          if (block_name(i) == name) b = i
+          if (block_name(i) == name .and. is_same_binding(binding, block_binding(i), name)) b = i
         end do
         if (b == 0) then
           if (blocks == block_limit) call reject(node(child)%token, 'too many common blocks')
           blocks = blocks + 1
           b = blocks
           block_name(b) = name
+          block_binding(b) = binding
           block_first(b) = s
         end if
         p = 0
@@ -158,6 +179,39 @@ contains
       child = node(child)%next
     end do
   end subroutine add_common
+
+  function binding_of(name) result(binding)          ! bind(c) :: /name/ in the same declarations: the node of bind, 0: none
+    integer, intent(in) :: name
+    integer :: binding, n, entity
+    binding = 0
+    if (name == 0 .or. specification == 0) return
+    n = node(specification)%child
+    do while (n > 0)
+      if (node(n)%kind == r_bind_stmt) then
+        entity = node(node(n)%child)%next
+        do while (entity > 0)
+          if (token(node(entity)%token)%value == symbol_code('/', ' ') .and. token(node(entity)%token + 1)%value == name) &
+            binding = node(n)%child
+          entity = node(entity)%next
+        end do
+      end if
+      n = node(n)%next
+    end do
+    if (binding == 0) return
+    call find_label(binding, name, entity)
+    if (spelling%first(entity + 1) == spelling%first(entity)) binding = 0          ! name = '': as without bind
+  end function binding_of
+
+  function is_same_binding(a, b, name) result(answer)
+    integer, intent(in) :: a, b, name
+    logical :: answer
+    integer :: first, second
+    answer = a == b
+    if (a == 0 .or. b == 0 .or. a == b) return
+    call find_label(a, name, first)
+    call find_label(b, name, second)
+    answer = first == second
+  end function is_same_binding
 
   subroutine number_groups()
     integer :: s, r, g, b

@@ -11,24 +11,25 @@ module directive_output
   use intrinsics, only: i_lbound
   use rule_numbers, only: r_directive_clause, r_directive_construct, r_directive_private, r_block, r_do_construct, r_loop_control, &
                           r_concurrent_header
-  use symbols, only: symbol, types, scope, b_integer
+  use symbols, only: symbol, types, scope, entry, b_integer, s_component
   use directive_constructs, only: clause_of, d_parallel, d_do, d_sections, d_simd, d_tile, d_loop, d_distribute, &
                                   k_schedule, k_collapse, k_ordered, k_copyprivate, k_linear, k_teams, k_limit, k_lastprivate
-  use directive_meaning, only: f_copyin, f_copyprivate, f_first, f_last, f_linear, f_loop
+  use directive_meaning, only: f_private, f_copyin, f_copyprivate, f_first, f_last, f_linear, f_loop, f_reduction
   use ir, only: t_none, t_i32, t_i64, t_u64, o_constant, o_local, o_load, o_store, o_add, o_subtract, o_multiply, &
                 o_divide, o_less, o_less_equal, o_greater, o_greater_equal, o_equal, o_not_equal, o_and, o_call, o_if, &
                 o_else, o_end, o_block, o_loop, o_copy_memory, o_procedure_address, o_address
   use ir_writer, only: add, add_plain, add_number, reserve_local, load_local, set_local, change_local, open_block, &
-                       close_block, branch, depth
+                       close_block, branch, depth, open_counted_loop, close_counted_loop
   use fortran_layout, only: object, h_local, h_indirect, h_none, h_data, variable_bytes, bytes_of, is_text, has_start, &
                             closure_bytes, new_name, write_spelling, dimension_place, d_address, d_length, d_lower, d_extent, &
-                            d_stride, ir_type
+                            d_stride, ir_type, has_allocatable
   use fortran_values, only: this_unit, write_home, write_as, write_box, write_bound, open_bounds, write_symbol_length, &
                             open_address, clear, write_presence, convert, statement_record, open_statement, close_statement, &
                             close_inside, &
-                            open_placement, take_placed
+                            open_placement, take_placed, load_box_field, add_offset, request_type, r_copy, n_element, &
+                            write_box_count
   use fortran_objects, only: renew_components, write_bytes_of_box
-  use fortran_variables, only: open_variable, write_variable_bytes, is_far
+  use fortran_variables, only: open_variable, write_variable_bytes, is_far, start_class
   implicit none
   private
   public :: open_threads, open_own, open_alias, call_threads, write_region_closure, loop_nest, find_loop, open_shares, &
@@ -141,6 +142,19 @@ contains
     end do
   end function last_part
 
+  function has_first_value(p) result(answer)         ! there is a statement before that for the last value
+    integer, intent(in) :: p
+    logical :: answer
+    integer :: part
+    answer = .false.
+    part = node(node(p)%child)%next
+    if (part == 0) return
+    do while (node(part)%next > 0)
+      if (node(part)%kind /= e_empty) answer = .true.
+      part = node(part)%next
+    end do
+  end function has_first_value
+
   ! ------ Variables of a construct
 
   subroutine open_own(p)                             ! p: r_directive_private. Memory like that of the variable outside
@@ -158,7 +172,7 @@ contains
     if (symbol(own)%is_procedure) then
       call open_variable(own)
     else if (object(own)%is_box) then
-      call open_own_box(own, s, outer, is_section)
+      call open_own_box(own, s, outer, is_section, has_first_value(p))
     else if (is_far(own)) then
       call copy_length(own, s)
       object(own)%unit = this_unit
@@ -172,8 +186,89 @@ contains
     else
       call open_variable(own)
     end if
+    if ((node(p)%type == f_reduction .or. iand(node(p)%type, f_private + f_last) > 0 .and. .not. has_first_value(p)) .and. &
+        .not. is_section .and. &
+        .not. symbol(own)%is_pointer .and. .not. symbol(own)%is_procedure .and. .not. types(symbol(own)%type)%is_class) then
+      if (has_allocatable(symbol(own)%type)) call copy_allocations(own, outer)
+    end if
     call close_statement(around)
   end subroutine open_own
+
+  ! What is allocated in the variable outside is allocated in this one too, its other components have their first values
+  subroutine copy_allocations(own, outer)
+    integer, intent(in) :: own, outer
+    integer(int64) :: box, count, source, target, copy, from
+    integer :: name
+    call open_address(box)
+    call write_box(outer, .false.)
+    call add_plain(o_store, t_u64)
+    call open_address(target)
+    call write_home(own)
+    if (object(own)%is_box) call load_box_field(d_address, t_u64)
+    call add_plain(o_store, t_u64)
+    call load_local(box, t_u64)
+    call load_box_field(d_address, t_u64)
+    call add_number(o_not_equal, t_u64, 0_int64)
+    call open_block(o_if)
+    call open_address(count)
+    call write_box_count(box, node(outer)%rank)
+    call add_plain(o_store, t_i64)
+    call open_address(source)
+    call add(o_constant, t_u64, 0, 0_int64)
+    call add_plain(o_store, t_u64)
+    call reserve_local(bytes_of(symbol(own)%type), 16, copy)
+    call open_address(from)
+    call add(o_local, t_none, 0, copy)
+    call add_plain(o_store, t_u64)
+    call request_type(r_copy, symbol(own)%type, name)
+    call open_counted_loop(count)
+    call add(o_local, t_none, 0, copy)
+    call load_local(source, t_i64)
+    call load_local(box, t_u64)
+    call add(o_call, t_i64, n_element, 2_int64)
+    call add(o_call, t_none, name, 2_int64)
+    call take_allocations(symbol(own)%type, from, target)
+    call change_local(source, t_u64, o_add, 1_int64)
+    call change_local(target, t_u64, o_add, bytes_of(symbol(own)%type))
+    call close_counted_loop(count)
+    call close_block()
+  end subroutine copy_allocations
+
+  recursive subroutine take_allocations(type, from, to)          ! the allocatable components of an object, nothing else
+    integer, intent(in) :: type
+    integer(int64), intent(in) :: from, to           ! places of the addresses
+    integer(int64) :: source, target, rest
+    integer :: e, s
+    e = scope(symbol(types(type)%symbol)%inner)%first
+    do while (e > 0)
+      s = entry(e)%symbol
+      e = entry(e)%next
+      if (symbol(s)%kind /= s_component .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure) cycle
+      if (.not. symbol(s)%is_allocatable .and. .not. has_allocatable(symbol(s)%type)) cycle
+      call open_address(source)
+      call load_local(from, t_u64)
+      call add_offset(symbol(s)%place)
+      call add_plain(o_store, t_u64)
+      call open_address(target)
+      call load_local(to, t_u64)
+      call add_offset(symbol(s)%place)
+      call add_plain(o_store, t_u64)
+      if (symbol(s)%is_allocatable) then
+        call load_local(target, t_u64)
+        call load_local(source, t_u64)
+        call add(o_constant, t_u64, 0, variable_bytes(s))
+        call add_plain(o_copy_memory, t_none)
+      else
+        call reserve_local(8_int64, 8, rest)
+        call set_local(rest, t_i64, symbol(s)%elements)
+        call open_counted_loop(rest)
+        call take_allocations(symbol(s)%type, source, target)
+        call change_local(source, t_u64, o_add, bytes_of(symbol(s)%type))
+        call change_local(target, t_u64, o_add, bytes_of(symbol(s)%type))
+        call close_counted_loop(rest)
+      end if
+    end do
+  end subroutine take_allocations
 
   subroutine copy_length(own, s)                     ! of a text, if only the run knows it
     integer, intent(in) :: own, s
@@ -201,9 +296,9 @@ contains
     call add_plain(o_store, t_u64)
   end subroutine open_section
 
-  subroutine open_own_box(own, s, outer, is_section)
+  subroutine open_own_box(own, s, outer, is_section, has_first)
     integer, intent(in) :: own, s, outer
-    logical, intent(in) :: is_section
+    logical, intent(in) :: is_section, has_first
     integer(int64) :: box
     logical :: is_optional
     call copy_length(own, s)
@@ -218,13 +313,13 @@ contains
       call write_presence(s)
       call open_block(o_if)
     end if
-    call copy_box(own, s, outer, is_section, box)
+    call copy_box(own, s, outer, is_section, has_first, box)
     if (is_optional) call close_block()
   end subroutine open_own_box
 
-  subroutine copy_box(own, s, outer, is_section, box)            ! and new memory for its elements
+  subroutine copy_box(own, s, outer, is_section, has_first, box) ! and new memory for its elements
     integer, intent(in) :: own, s, outer
-    logical, intent(in) :: is_section
+    logical, intent(in) :: is_section, has_first
     integer(int64), intent(in) :: box
     integer(int64) :: bounds
     integer :: k, subscript
@@ -233,7 +328,7 @@ contains
     call add(o_constant, t_u64, 0, variable_bytes(own))
     call add_plain(o_copy_memory, t_none)
     if (symbol(own)%is_pointer) return
-    if (types(symbol(own)%type)%is_class) then       ! allocated with its first value
+    if (types(symbol(own)%type)%is_class .and. has_first) then   ! allocated with this value
       call add(o_local, t_none, 0, box)
       call add(o_constant, t_u64, 0, 0_int64)
       call add_plain(o_store, t_u64)
@@ -281,7 +376,11 @@ contains
     call write_bytes_of_box(box, symbol(own)%rank)
     call take_placed(own)
     call add_plain(o_store, t_i64)
-    if (has_start(symbol(own)%type)) call renew_components(own)
+    if (types(symbol(own)%type)%is_class) then
+      call start_class(own)
+    else if (has_start(symbol(own)%type)) then
+      call renew_components(own)
+    end if
     if (symbol(own)%is_allocatable) call close_block()
   end subroutine copy_box
 

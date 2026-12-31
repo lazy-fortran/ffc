@@ -220,6 +220,10 @@ contains
              'gfortran -w -std=f95 -o older $S && { ./older 2> stop; echo $?; cat stop; } > older.expected && '// &
              trim(ffc)//' -w -std=f95 -o older $S && { ./older 2> stop; echo $?; cat stop; } > older.output; '// &
              'diff older.expected older.output && ! '//trim(ffc)//' -w -std=f2008 -c $S 2> /dev/null')
+    call run('-fpermissive takes what other compilers take, the standard does not', 'cd '//trim(work)//' && S='//trim(sources)// &
+             '/other_compilers.f90 && '//trim(ffc)//' -w -fpermissive -o others $S && test "$(./others)" = right && ! '// &
+             trim(ffc)//' -w -c $S 2> mistakes && test "$(sed -n "s/.*compilers.f90:\([0-9]*\):.*error: .*/\1/p" mistakes | '// &
+             'sort -n | tr "\n" " ")" = "3 6 8 11 "')
     call run('Hollerith constants: other output than with gfortran', 'cd '//trim(work)//' && S='//trim(sources)// &
              '/hollerith_texts.f90 && gfortran -w -o texts $S && ./texts > texts.expected && '//trim(ffc)// &
              ' -w -o texts $S && ./texts > texts.output && diff texts.expected texts.output')
