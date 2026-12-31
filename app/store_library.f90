@@ -14,7 +14,7 @@ program store_library
   use ir_writer, only: code
   use data_image, only: constants, open_data
   use messages, only: makes_objects, runs_on_arm64
-  use processor, only: is_arm64
+  use processor, only: keeps_distance, is_arm64
   use a2_lines, only: is_library, makes_object
   use a2_output, only: open_a2
   use stored_library, only: open_stored_library, write_stored_units, write_members
@@ -45,6 +45,7 @@ program store_library
   call put_byte_to(output, 0)
   if (makes_objects) output%length = 0               ! an archive needs no interfaces
   makes_object = makes_objects
+  keeps_distance = .not. makes_objects
   call find_meaning(1)
   call open_stored_library()
   call open_code(code)

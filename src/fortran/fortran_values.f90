@@ -134,7 +134,7 @@ module fortran_values
   public :: open_array, write_array_start, write_size
   public :: open_box_field
   public :: scale_length, character_type, call_comparison, n_assign, n_fail, n_allocate, n_free, n_stop, n_start, n_memory, &
-               n_make, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
+               n_new_memory, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
 
   ! Procedures of fortrt, of library/memory.a2 and of program_start.a2
   integer :: n_pack_closure                          ! a procedure as a component has it
@@ -146,7 +146,8 @@ module fortran_values
   integer :: n_assign, n_compare, n_find, n_trimmed, n_fail, n_allocate, n_free, n_read_byte, n_write_byte, &
              n_write_error_byte, n_stop, n_start, n_memory, n_take, n_mark, n_release, n_system, n_gather, n_scatter, &
                  n_close_up, n_narrow, n_element, n_for_c, &
-             n_is_same, n_keep_text, n_refit, n_make, n_make_result, n_finish, n_end_text, n_announce_text, n_announce_number, &
+             n_is_same, n_keep_text, n_refit, n_make, n_new_memory, n_make_result, n_finish, n_end_text, n_announce_text, &
+             n_announce_number, &
              n_pause_text, n_pause_number, &
              n_count, n_bound, n_bounds
   integer :: w_public_system_call, w_take_aligned, n_allocate_aligned, n_placed_memory, n_place_box
@@ -361,6 +362,7 @@ contains
     call enter_text(spelling, 'ffc_rt_boxes.keep_text', n_keep_text)
     call enter_text(spelling, 'ffc_rt_boxes.refit', n_refit)
     call enter_text(spelling, 'ffc_rt_boxes.make', n_make)
+    call enter_text(spelling, 'ffc_rt_boxes.new_memory', n_new_memory)
     call enter_text(spelling, 'ffc_rt_boxes.count_elements', n_count)
     call enter_text(spelling, 'ffc_rt_boxes.bound', n_bound)
     call enter_text(spelling, 'ffc_rt_boxes.bounds', n_bounds)
@@ -10454,6 +10456,7 @@ contains
     end if
     if (is_designator(n)) then
       call compare_parts(n, a, is_same)
+      if (.not. is_same) call compare_sections(n, a, is_same)
       if (is_same) return
       v = variable_of(a)
       x = variable_of(n)
@@ -10565,6 +10568,33 @@ contains
       ok = .false.
     end select
   end subroutine collect_members
+
+  ! Sections of one array with the same sections as subscripts, such as a(k:, i) and a(k:, j): either each element stands at the
+  ! same place in both, or they have none in common
+  subroutine compare_sections(n, a, answer)
+    integer, intent(in) :: n, a
+    logical, intent(out) :: answer
+    integer :: x, y
+    answer = .false.
+    if (node(n)%kind /= e_part .or. node(a)%kind /= e_part) return
+    x = node(n)%child
+    y = node(a)%child
+    call compare_parts(x, y, answer)                 ! the array
+    do while (answer)
+      x = node(x)%next
+      y = node(y)%next
+      if (x == 0 .or. y == 0) exit
+      if (is_single(x) .and. is_single(y)) cycle
+      call compare_parts(x, y, answer)
+    end do
+    if (answer) answer = x == 0 .and. y == 0
+  end subroutine compare_sections
+
+  function is_single(n) result(answer)               ! a subscript for one element
+    integer, intent(in) :: n
+    logical :: answer
+    answer = node(n)%kind /= e_section .and. node(n)%rank == 0
+  end function is_single
 
   recursive subroutine compare_parts(n, a, answer)
     integer, intent(in) :: n, a

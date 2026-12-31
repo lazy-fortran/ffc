@@ -53,7 +53,8 @@ module fortran_output
                           r_read_stmt, r_open_stmt, r_close_stmt, r_inquire_stmt, r_backspace_stmt, r_endfile_stmt, &
                           r_rewind_stmt, r_flush_stmt, r_wait_stmt, r_entry_stmt, r_include_stmt, r_namelist_stmt, &
                           r_implicit_part, r_stmt_function_stmt, r_specification_part, r_equivalence_stmt
-  use ir, only: o_fence, o_end, o_procedure_address, t_none, t_i32, t_i64, t_i8, t_u64, o_data, o_end_data, o_zeros, o_constant, &
+  use ir, only: o_fence, o_end, o_procedure_address, t_none, t_i32, t_i64, t_i8, t_u64, t_f64, o_convert, o_data, o_end_data, &
+                o_zeros, o_constant, &
                 o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, &
                 o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, &
                 o_return, o_block, o_loop, o_if, o_else, o_label, o_jump, o_switch, o_case, o_copy_memory, add_operation
@@ -96,7 +97,7 @@ module fortran_output
                           write_character, write_library_call, take_box, write_box_element, copy_class, &
                           copy_class_object, call_comparison, scale_length, character_type, n_assign, &
                           write_derived, n_form_team, n_change_team, n_end_team, n_team_status, n_number_status, &
-                          write_text_address, write_length, n_stop, n_start, n_memory, n_make, n_finish, n_end_text, &
+                          write_text_address, write_length, n_stop, n_start, n_memory, n_new_memory, n_finish, n_end_text, &
                           n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
   use fortran_values, only: is_scattered, store_scattered, open_array, write_array_start, write_size, n_allocate
   use fortran_types, only: write_requests
@@ -2884,12 +2885,7 @@ contains
     end if
     call add_plain(o_store, t_i64)
     if (checks_bounds .and. spec == 0 .and. shape > 0) call check_source(a, shape, nest%extent, length)
-    call add(o_local, t_none, 0, nest%extent)
-    call add(o_local, t_none, 0, lower)
-    call add(o_constant, t_i32, 0, int(rank, int64))
-    call load_local(length, t_i64)
-    call load_local(to, t_u64)
-    call add(o_call, t_none, n_make, 5_int64)
+    call make_box(to, length, rank, lower, nest%extent)
     call load_local(to, t_u64)
     call load_box_field(d_address, t_u64)
     call add_number(o_equal, t_u64, 0_int64)
@@ -2914,6 +2910,60 @@ contains
       call fill_new_objects(a, to, type, spec, spec == 0 .and. shape > 0 .and. is_class)
     end if
   end subroutine write_allocation
+
+  ! The box gets its shape here and not in the runtime library, so its values are known behind it. All arguments are places
+  subroutine make_box(to, length, rank, lower, extent)
+    integer(int64), intent(in) :: to, length, lower, extent
+    integer, intent(in) :: rank
+    integer(int64) :: bytes
+    integer :: k
+    call load_local(length, t_i64)
+    call add_number(o_less, t_i64, 0_int64)
+    call open_block(o_if)
+    call set_local(length, t_i64, 0_int64)
+    call close_block()
+    call open_box_field(to, d_length)
+    call load_local(length, t_i64)
+    call add_plain(o_store, t_i64)
+    call open_box_field(to, d_version)
+    call add(o_constant, t_i32, 0, 1_int64)
+    call add_plain(o_store, t_i32)
+    call open_box_field(to, d_rank)
+    call add(o_constant, t_i32, 0, int(rank, int64))
+    call add_plain(o_store, t_i8)
+    call open_address(bytes)
+    call load_local(length, t_i64)
+    call add_plain(o_store, t_i64)
+    do k = 1, rank
+      call store_dimension(to, k, d_lower, lower + 8*(k - 1))
+      call store_dimension(to, k, d_extent, extent + 8*(k - 1))
+      call store_dimension(to, k, d_stride, bytes)
+      call add(o_local, t_none, 0, bytes)
+      call load_local(bytes, t_i64)
+      call load_local(extent + 8*(k - 1), t_i64)
+      call add_plain(o_multiply, t_i64)
+      call add_plain(o_store, t_i64)
+    end do
+    call open_box_field(to, d_address)
+    call load_local(length, t_i64)
+    call add(o_convert, t_f64, t_i64, 0_int64)
+    do k = 1, rank
+      call load_local(extent + 8*(k - 1), t_i64)
+      call add(o_convert, t_f64, t_i64, 0_int64)
+      call add_plain(o_multiply, t_f64)
+    end do
+    call load_local(bytes, t_i64)
+    call add(o_call, t_i64, n_new_memory, 2_int64)
+    call add_plain(o_store, t_u64)
+  end subroutine make_box
+
+  subroutine store_dimension(to, k, part_of_it, from)
+    integer(int64), intent(in) :: to, from
+    integer, intent(in) :: k, part_of_it
+    call open_box_field(to, dimension_place(k, part_of_it))
+    call load_local(from, t_i64)
+    call add_plain(o_store, t_i64)
+  end subroutine store_dimension
 
   ! [2:4, 0:*]: the program has one image, so the last upper bound is the lower one
   subroutine store_cobounds(to, rank, first)         ! to: place of the address of the box

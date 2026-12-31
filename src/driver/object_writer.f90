@@ -8,6 +8,7 @@
 !>   .global NAME             other object files see it. .weak NAME: they may have it, too
 !>   .init NAME               the address of a procedure without arguments that C calls at the start
 !>   .fini NAME               the same for the end
+!>   .loop                    in front of the first label of a loop that is worth a good place, .again: behind its last jump
 !> Behind the label c_names stands the table that c_calls describes. A name that is not defined is one of another object file.
 module object_writer
   use, intrinsic :: iso_fortran_env, only: int64
@@ -19,6 +20,7 @@ module object_writer
   public :: assemble, defined_names, choose_target
 
   logical :: is_arm64 = .false., is_macos = .false.
+  integer :: loop_alignment = 16                     ! of all instructions
 
 contains
 
@@ -38,6 +40,7 @@ contains
     integer :: at
     mistake = ''
     call open_all(len(text))
+    loop_alignment = 16
     if (is_arm64) call note_heads(text)
     if (is_macos) call put(data, repeat(achar(0), 16))          ! ld joins no name with others that is the first one of a section
     at = 1
@@ -126,7 +129,7 @@ contains
       call put_bytes(code, [77, 137, 192 + 8*b + a])
     case ('add')
       call registers(text, at, a, b)
-      call put_bytes(code, [77, 1, 192 + 8*b + a])
+      if (b /= 6) call put_bytes(code, [77, 1, 192 + 8*b + a])         ! t6 would be 0 here and is free for values
     case ('add_number')
       a = next_register(text, at)
       call with_number(129, 192 + a, signed(next_number(text, at)))
@@ -253,6 +256,9 @@ contains
       call begin_values()
       call add_fix(f_word, s_data, int(data%length, int64), a, n)
       call put(data, repeat(achar(0), 8))
+    case ('.loop')
+      call align_loop(text, at)
+    case ('.again')                                  ! the end of the loop, for bytes_of_loop
     case ('.procedure')
       if (is_arm64) then
         call begin_arm64_procedure(next_name(text, at))
@@ -300,6 +306,85 @@ contains
       mistake = 'no instruction: '//text(max(1, first - 60):min(len(text), first + 20))
     end select
   end subroutine take_statement
+
+  ! A processor keeps decoded instructions by pieces of 64 bytes, those of Intel up to 2020 none of a piece of 32 bytes that a
+  ! jump touches the end of. So a short loop stands in as few pieces as possible, its last instructions within one of 32
+  subroutine align_loop(text, at)
+    character(len=*), intent(in) :: text
+    integer, intent(in) :: at
+    integer, parameter :: piece = 64, last_bytes = 9 ! a comparison and its jump
+    integer :: bytes, first, gap, skipped, least
+    bytes = bytes_of_loop(text, at)
+    if (bytes == 0) return
+    least = (bytes + piece - 1)/piece
+    gap = 0
+    do skipped = 0, piece - 1
+      first = mod(code%length + skipped, piece)
+      if ((first + bytes + piece - 1)/piece > least) cycle
+      if (gap == 0) gap = skipped + 1                ! the first one that stands in few pieces
+      if ((first + bytes)/32 == (first + bytes - last_bytes)/32) then
+        gap = skipped + 1
+        exit
+      end if
+    end do
+    skipped = gap - 1
+    loop_alignment = piece
+    do while (skipped > 0)
+      select case (min(skipped, 9))                  ! one instruction without effect
+      case (1)
+        call put_bytes(code, [144])
+      case (2)
+        call put_bytes(code, [102, 144])
+      case (3)
+        call put_bytes(code, [15, 31, 0])
+      case (4)
+        call put_bytes(code, [15, 31, 64, 0])
+      case (5)
+        call put_bytes(code, [15, 31, 68, 0, 0])
+      case (6)
+        call put_bytes(code, [102, 15, 31, 68, 0, 0])
+      case (7)
+        call put_bytes(code, [15, 31, 128, 0, 0, 0, 0])
+      case (8)
+        call put_bytes(code, [15, 31, 132, 0, 0, 0, 0, 0])
+      case default
+        call put_bytes(code, [102, 15, 31, 132, 0, 0, 0, 0, 0])
+      end select
+      skipped = skipped - min(skipped, 9)
+    end do
+  end subroutine align_loop
+
+  integer function bytes_of_loop(text, start) result(bytes)    ! up to .again. 0: more than 256, or not only bytes and distances
+    character(len=*), intent(in) :: text
+    integer, intent(in) :: start
+    integer, parameter :: most = 256
+    integer :: at, first, last
+    bytes = 0
+    at = start
+    do while (bytes <= most)
+      do while (at <= len(text))
+        if (text(at:at) /= ' ' .and. text(at:at) /= achar(10)) exit
+        at = at + 1
+      end do
+      if (at > len(text)) exit
+      call take_word(text, at, first, last)
+      if (text(first:first) == ':') cycle
+      if (text(first:first) == '>') then
+        bytes = bytes + 4
+      else if (last == first + 1) then
+        bytes = bytes + 1
+      else if (text(first:last) == '.again') then
+        return
+      else if (text(first:last) == 'address_in') then
+        call take_word(text, at, first, last)
+        call take_word(text, at, first, last)
+        bytes = bytes + 7
+      else
+        exit
+      end if
+    end do
+    bytes = 0
+  end function bytes_of_loop
 
   subroutine put_distance(n)                         ! from the end of these 4 bytes
     integer, intent(in) :: n
@@ -538,7 +623,7 @@ contains
     bytes(1) = 0
     call clear(code_places, 64*sections)             ! the table of sections
     call add_section(1, '', 0, 0, 0, 0, 0, 0)
-    call add_section(2, '.text', 1, 6, 0, 0, 16, 0)
+    call add_section(2, '.text', 1, 6, 0, 0, loop_alignment, 0)
     call add_section(3, '.data', 1, 3, 0, 0, int(largest_alignment), 0)
     if (bytes(4) < 1073741824) call add_section(4, '.bss', 8, 3, 0, 0, int(largest_alignment), 0)
     if (bytes(4) >= 1073741824) call add_section(4, '.lbss', 8, large_section + 3, 0, 0, int(largest_alignment), 0)
