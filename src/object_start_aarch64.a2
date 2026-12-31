@@ -209,8 +209,7 @@ load64 t1 t0 18
 jump_is_not t1 0 key_is_known
 80 43 00 d1                             ! add x0, x28, #-16                      ! memory for the key
 reserve 10
-address_c t1 "free"                     ! at the end of the thread
-e1 03 14 aa                             ! mov x1, x20
+address_in 1 end_thread
 f8 03 00 91                             ! mov x24, sp
 9f 03 00 91                             ! mov sp, x28
 call_c "pthread_key_create"
@@ -238,6 +237,8 @@ f8 03 00 91                             ! mov x24, sp
 call_c "calloc"
 1f 03 00 91                             ! mov sp, x24
 f3 03 00 aa                             ! mov x19, x0
+29 00 80 d2                             ! mov x9, #1                              ! end_thread frees the first piece for temporary values
+69 02 00 f9                             ! str x9, [x19]
 80 06 00 d1                             ! sub x0, x20, #1
 e1 03 13 aa                             ! mov x1, x19
 f8 03 00 91                             ! mov x24, sp
@@ -248,6 +249,16 @@ stack_from t7
 pop t5
 pop t7
 return
+
+:end_thread                             ! called by C at the end of a thread, with the address of its memory
+fd 7b be a9                             ! stp x29, x30, [sp, #-32]!
+e0 0b 00 f9                             ! str x0, [sp, #16]
+00 04 40 f9                             ! ldr x0, [x0, #8]                        ! start(1) of fortrt_temporaries
+call_c "free"
+e0 0b 40 f9                             ! ldr x0, [sp, #16]
+call_c "free"
+fd 7b c2 a8                             ! ldp x29, x30, [sp], #32
+c0 03 5f d6                             ! ret
 
 ! One thread at a time in statements for input and output. ffc_memory holds its address and how often it has locked
 :lock_library
