@@ -65,6 +65,7 @@ module c_calls
   integer :: integer_registers = 6
   integer(int64) :: real_count, real_bytes           ! of a value on ARM64 that has only reals of one kind
   integer(int64) :: extra                            ! lowest memory of the frame that is in use
+  integer(int64) :: link_area = 0                    ! of the memory around an internal procedure
   integer(int64) :: integer_area = -48, real_area = -112, result_area = -128
   logical :: has_address_for_result = .false.        ! in x8 of ARM64
   logical :: has_upper(8)                            ! the register for reals has a number with 16 bytes
@@ -1803,6 +1804,7 @@ contains
       call put_parameter(out, behind)
     end if
     extra = upper_area()
+    if (link > 0) call take_extra(16_int64)          ! link_area
     place = behind
     if (symbol(s)%arguments > 0) then
       e = scope(symbol(s)%inner)%first
@@ -1819,9 +1821,13 @@ contains
       end if
     end if
     if (link > 0) then
-      call write_name(out, 'address t0 ', link, '')
-      call line(out, 'add t0 t6')
-      call line(out, 'load64 t0 t0 0')
+      if (makes_objects) then
+        call with_number(out, 'load64 t0 t7', link_area)
+      else
+        call write_name(out, 'address t0 ', link, '')
+        call line(out, 'add t0 t6')
+        call line(out, 'load64 t0 t0 0')
+      end if
       call put_parameter(out, behind)
     end if
   end subroutine get_arguments
@@ -1838,6 +1844,7 @@ contains
     integer, intent(in) :: s, name, link
     integer :: start, i, form
     integer(int64) :: behind, bytes, lowest
+    link_area = upper_area() - 16
     call write_name(out, ':', name, '.twin')
     if (runs_on_arm64) then
       call open_for_c(out)
@@ -1854,6 +1861,13 @@ contains
     bytes = behind                                   ! of the parameters
     lowest = extra - bytes
     call with_number(out, 'reserve', -lowest)
+    if (link > 0 .and. makes_objects) then           ! the stub of this activation has it in r10 or x9
+      if (runs_on_arm64) then
+        call line(out, '50 63 04 d1 09 02 00 f9')    ! sub x16, x26, 280. str x9, [x16]
+      else
+        call with_number(out, 'store64 t2 t7', link_area)
+      end if
+    end if
     call store_registers(out)
     if (makes_objects) then                          ! the data stand where they are
       call line(out, 'set t6 0')

@@ -41,6 +41,7 @@ program command
   call check_with_c('data_of_c')
   call check_with_c('descriptors')
   call check_with_c('callbacks')
+  call check_with_c('recursive_callbacks')
   call check_with_c('any_arguments')
   call check_with_c('long_numbers')
   call check_with_c('registers')
@@ -71,6 +72,8 @@ contains
   end subroutine check_separate_files
 
   subroutine check_memory()                          ! gfortran loses memory in some of these copies and crashes in others
+    call run('procedures for signals', 'cd '//trim(work)//' && '//trim(ffc)//' -w -o signals '//trim(sources)// &
+             '/signals.f90 && test "$(timeout 60 ./signals)" = right')
     call run('copies of arrays lose memory', 'cd '//trim(work)//' && '//trim(ffc)//' -w -o copies '//trim(sources)// &
              '/array_copies_memory.f90 && ./copies')
   end subroutine check_memory
@@ -293,6 +296,8 @@ contains
     call run('threads: other output than with gfortran', start//'diff expected output')
     call run('threads: first and last values of the same variable', start//trim(ffc)//' -w -fopenmp -o first_and_last '// &
              '$S/first_and_last.f90 && test "$(timeout 60 ./first_and_last | tr -d '' '')" = 0')
+    call run('threads: last values while others copy what is allocated', start//trim(ffc)//' -w -fopenmp -o last_allocated '// &
+             '$S/last_allocated.f90 && test "$(timeout 60 ./last_allocated | tr -d '' '')" = 0')
     call run('threads: tasks of loops, procedures without the module', start//trim(ffc)//' -w -fopenmp -o task_loops '// &
              '$S/task_loops.f90 && test "$(OMP_NUM_THREADS=4 timeout 60 ./task_loops)" = right')
     call run('threads: memory of the directives allocate, conditional last values', start//trim(ffc)//' -w -fopenmp -o placed '// &

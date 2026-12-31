@@ -2,6 +2,16 @@
 ! Linux changes rcx and r11 (t3) only. Parameters from +8.
 :linux
 stack_to t0
+load64 t1 t0 8
+jump_is_not t1 d no_handler
+load64 t1 t0 18                         ! rt_sigaction needs what stands behind the handler of a signal: a call that goes back
+jump_is t1 0 no_handler
+load64 t2 t1 8
+add_number t2 4000000
+store64 t2 t1 8
+address t2 signal_end
+store64 t2 t1 10
+:no_handler
 49 8b 40 08                             ! mov rax, [r8+8]     number
 49 8b 78 10                             ! mov rdi, [r8+16]    first argument
 49 8b 70 18                             ! mov rsi, [r8+24]
@@ -12,6 +22,10 @@ stack_to t0
 0f 05                                   ! syscall
 49 89 c0                                ! mov r8, rax
 return
+
+:signal_end
+b8 0f 00 00 00                          ! mov eax, 15
+0f 05                                   ! syscall
 
 ! What several threads can do with one place in memory. The values stand on the stack from +8, the result is what stood there before
 :exchange_if                            ! address, old, new: 4 bytes become new if they are old

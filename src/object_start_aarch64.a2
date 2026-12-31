@@ -69,8 +69,22 @@ jump_is_not t2 14000003 no_function
 load32 t2 t1 4
 jump_is t2 0 no_twin
 add t2 t1
+load64 t3 t0 8
+jump_is t3 0 twin_known
+push t3
+push t2
+call closure_stub
+drop 10
+return
+:twin_known
 copy t0 t2
 return
+:enter_closure                          ! x16: place of the data of the stub. x9: the memory for the twin
+address_in 11 stub_data
+10 02 11 8b                             ! add x16, x16, x17
+09 06 40 f9                             ! ldr x9, [x16, #8]
+10 02 40 f9                             ! ldr x16, [x16]
+00 02 1f d6                             ! br x16
 :no_twin
 load32 t2 t1 8
 jump_is t2 0 no_function

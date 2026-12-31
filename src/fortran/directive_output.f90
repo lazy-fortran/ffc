@@ -399,8 +399,8 @@ contains
     call copy_length(own, s)
   end subroutine open_alias
 
-  ! A first value comes from the variable outside, which also gets a last one or a sum: this has to wait until all threads
-  ! have the first value
+  ! A first value or what is allocated comes from the variable outside, which also gets a last value or a sum: this has to
+  ! wait until all threads have read it
   function has_both(n) result(answer)
     integer, intent(in) :: n
     logical :: answer
@@ -411,6 +411,10 @@ contains
       if (node(p)%kind == r_directive_private .and. node(p)%type /= f_copyin .and. node(p)%type /= f_copyprivate) then
         if (node(last_part(p))%kind /= e_empty) then
           outer = node(node(p)%child)%symbol
+          if (outer > 0) then
+            if (has_allocatable(symbol(outer)%type)) answer = .true.
+            if (symbol(outer)%is_allocatable .and. iand(node(p)%type, f_last) > 0) answer = .true.
+          end if
           part = node(node(p)%child)%next
           do while (node(part)%next > 0)
             if (uses_symbol(part, outer)) answer = .true.
