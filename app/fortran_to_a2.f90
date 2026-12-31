@@ -17,7 +17,7 @@ program fortran_to_a2
   use completed_meaning, only: choose_missing_arguments, find_external_procedures
   use messages, only: is_linked, is_repeated, makes_objects, makes_functions, runs_on_avx2, runs_on_fma, runs_on_arm64, &
                       keeps_sums
-  use processor, only: has_avx2, has_fma, has_free_sums, is_arm64
+  use processor, only: keeps_distance, has_avx2, has_fma, has_free_sums, is_arm64
   use assembly_calls, only: write_assembly_calls
   use c_calls, only: write_c_calls, write_functions
   use fortran_output, only: write_program, has_main
@@ -39,6 +39,7 @@ program fortran_to_a2
   call open_code(code)
   call open_data()
   makes_object = makes_objects
+  keeps_distance = .not. makes_objects
   has_avx2 = runs_on_avx2
   has_fma = runs_on_fma
   is_arm64 = runs_on_arm64
