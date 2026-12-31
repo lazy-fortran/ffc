@@ -7,7 +7,7 @@ module c_numbers
   use real_numbers, only: read_decimal
   implicit none
   private
-  public :: read_integer, read_character, read_real, read_text, is_real_number, &
+  public :: digit_value, read_integer, read_character, read_real, read_text, is_real_number, &
             sum_of, difference_of, product_of, is_below, quotient_of, shifted_right
 
 contains

@@ -101,6 +101,7 @@ With fpm in place of fo: `fpm build --profile release && fpm run --profile relea
 - `-fcheck=all` and its parts `bounds`, `do`, `pointer` and `recursion` stop the program at a mistake with the messages of gfortran:
   indices, sections, parts of texts, shapes and lengths that do not fit, loops with step 0 or a changed variable, arguments without
   memory and recursion that is not declared. `mem`, `bits` and `array-temps` have no effect.
+- `-cpp` and names like `.F90` go through a preprocessor of its own, [preprocessor](../src/driver/preprocessor.f90), which follows the rules of gfortran.
 - Runs on Linux x86-64 and macOS ARM64.
 - `real(10)` has its 80 bits on every processor, also where gfortran has no such kind. On ARM64 no C type is the same, and `selected_real_kind` and `real_kinds` do not offer it, as with gfortran there.
 

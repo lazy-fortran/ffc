@@ -3,7 +3,7 @@
 module driver_sources
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, stop_with, stop_at, &
                           next_line, number_text, lower
-  use driver_system, only: start
+  use preprocessor, only: preprocess_file
   implicit none
   private
   public :: source_options, read_source, preprocess, is_fortran_name, directives_of
@@ -38,9 +38,6 @@ module driver_sources
     '__SIZEOF_DOUBLE__=8', '__SIZEOF_SIZE_T__=8', '__ORDER_LITTLE_ENDIAN__=1234', '__ORDER_BIG_ENDIAN__=4321', &
     '__BYTE_ORDER__=1234', '__GFC_INT_1__=1', '__GFC_INT_2__=1', '__GFC_INT_8__=1', '__GFC_INT_16__=1', &
     '__GFC_REAL_10__=1', '__GFC_REAL_16__=1']
-
-  character(len=*), parameter :: preprocessor(*) = [character(len=16) :: 'cc', '-E', '-traditional-cpp', '-undef', '-nostdinc', &
-    '-x', 'c']
 
   character(len=:), allocatable :: main_name         ! the source that is not included
 
@@ -83,42 +80,30 @@ contains
     character(len=*), intent(in) :: name
     type(source_options), intent(in) :: options
     character(len=:), allocatable, intent(out) :: content
-    type(text), allocatable :: command(:)
-    character(len=:), allocatable :: folder
-    integer :: i, status
-    logical :: is_there
-    do i = 1, size(preprocessor)
-      call append(command, trim(preprocessor(i)))
-    end do
+    type(text), allocatable :: settings(:), folders(:)
+    integer :: i
     do i = 1, size(known)
       if (options%processor_words /= '' .and. index(known(i), 'REAL_10') > 0) cycle    ! not on ARM64
-      call append(command, '-D'//trim(known(i)))
+      call append(settings, '-D'//trim(known(i)))
     end do
-    if (options%has_openmp) call append(command, '-D_OPENMP=202111')
-    if (options%has_openacc) call append(command, '-D_OPENACC=201711')
+    if (options%has_openmp) call append(settings, '-D_OPENMP=202111')
+    if (options%has_openacc) call append(settings, '-D_OPENACC=201711')
     if (allocated(options%defines)) then
       do i = 1, size(options%defines)
-        call append(command, options%defines(i)%s)
+        call append(settings, options%defines(i)%s)
       end do
     end if
-    folder = folder_of(name)
-    if (folder == '') folder = '.'
-    call append(command, '-I'//folder)
+    allocate (folders(0))
     if (allocated(options%includes)) then
       do i = 1, size(options%includes)
-        call append(command, '-I'//options%includes(i)%s)
+        call append(folders, options%includes(i)%s)
       end do
     end if
     if (options%has_openmp) then                     ! #include "omp_lib.h"
       call write_file(options%work//'/omp_lib.h', "      include 'omp_lib.h'"//new_line('a'))
-      call append(command, '-I'//options%work)
+      call append(folders, options%work)
     end if
-    call append(command, name)
-    call append(command, '-o')
-    call append(command, options%work//'/cpp')
-    call start(command, status)
-    if (status /= 0) stop 1, quiet=.true.
-    call read_file(options%work//'/cpp', content, is_there)
+    call preprocess_file(name, settings, folders, content)
   end subroutine preprocess
 
   function directives_of(options) result(words)      ! which directives are statements, for the first line of a source
