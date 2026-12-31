@@ -11,6 +11,7 @@ fortrt_constants.f90
 fortrt_many_digits.f90
 fortrt_elementary_tables.f90
 fortrt_elementary.f90
+fortrt_fast.f90
 fortrt_model.f90
 fortrt_pairs.f90
 fortrt_mathematics.f90

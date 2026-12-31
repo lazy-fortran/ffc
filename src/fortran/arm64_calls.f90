@@ -8,7 +8,7 @@ module arm64_calls
   implicit none
   private
   public :: arm64_access, open_for_c, close_for_c, before_c, behind_c, write_arm64_power, write_arm64_function, &
-            write_arm64_register_function, write_arm64_pair, &
+            write_arm64_register_function, write_arm64_pair, write_arm64_rare, &
             write_arm64_complex_function, extend_from_c
 
 contains
@@ -93,6 +93,31 @@ contains
     call call_function(out, name)
     call close_function(out)
   end subroutine write_arm64_register_function
+
+  ! For each bit 0 and 32 of x0 the function of that lane of v0, for the others the lane of v1. Everything else stays: v2 to v31 and
+  ! the registers for whole numbers that hold values and C can change
+  subroutine write_arm64_rare(out, name)
+    type(buffer), intent(inout) :: out
+    character(len=*), intent(in) :: name
+    call line(out, 'push t7')
+    call line(out, 'stack_to t7')
+    call line(out, '9c 83 0a d1 9c ef 7c 92')        ! 672 bytes. v0 to v31
+    call line(out, '80 07 00 ad 82 0f 01 ad 84 17 02 ad 86 1f 03 ad 88 27 04 ad 8a 2f 05 ad 8c 37 06 ad 8e 3f 07 ad')
+    call line(out, '90 47 08 ad 92 4f 09 ad 94 57 0a ad 96 5f 0b ad 98 67 0c ad 9a 6f 0d ad 9c 77 0e ad 9e 7f 0f ad')
+    call line(out, '89 03 08 91 23 11 00 a9 25 19 01 a9 27 21 02 a9')    ! x9 = x28 + 512. x3 to x8
+    call line(out, '2a 2d 03 a9 2c 35 04 a9 2e 61 05 a9 20 31 00 f9')    ! x10 to x14, x24, x0
+    call line(out, 'c0 00 00 36')                    ! bit 0 is not set: behind the next lines
+    call call_function(out, name)
+    call line(out, '80 0b 00 fd')                    ! str d0, [x28, 16]
+    call line(out, '80 33 41 f9 e0 00 00 b6 80 07 40 fd')                ! ldr x0, [x28, 608]. bit 32 is not set. ldr d0, [x28, 8]
+    call call_function(out, name)
+    call line(out, '80 0f 00 fd')
+    call line(out, '80 07 c0 3d 82 0f 41 ad 84 17 42 ad 86 1f 43 ad 88 27 44 ad 8a 2f 45 ad 8c 37 46 ad 8e 3f 47 ad')
+    call line(out, '90 47 48 ad 92 4f 49 ad 94 57 4a ad 96 5f 4b ad 98 67 4c ad 9a 6f 4d ad 9c 77 4e ad 9e 7f 4f ad')
+    call line(out, '89 03 08 91 23 11 40 a9 25 19 41 a9 27 21 42 a9')
+    call line(out, '2a 2d 43 a9 2c 35 44 a9 2e 61 45 a9')
+    call close_function(out)
+  end subroutine write_arm64_rare
 
   ! Sine and cosine of d0 to d0 and d1. macOS has a function with these registers, that of glibc stores them
   subroutine write_arm64_pair(out, is_short)

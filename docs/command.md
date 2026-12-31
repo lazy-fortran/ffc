@@ -46,8 +46,12 @@ On macOS ARM64, `-march=` and `-mcpu=` accept the names of gfortran and all give
 `x86-64-v4` gives the code for v3. With FMA, `x*y + z` is rounded once, as with gfortran. `-ffp-contract=off` rounds twice. C files that
 `ffc` translates itself get the code of the base.
 
-With `-O3`, loops call `exp`, `log`, `sin`, `cos` and `**` for 4 or 8 numbers at once, as gfortran does from `-O2` on. These functions are
-part of glibc (libmvec) and allow 4 units in the last place. On macOS they take 2 or 4 numbers and are part of the C library. Without `-O3`, all numbers come from the more exact functions for one number.
+With FMA, `exp`, `log`, `sin` and `cos` for `real64` stand in place of their calls. They come from fortrt, their error is below 0.9 units
+in the last place, and a loop gives the same bits as a single call.
+
+With `-O3`, loops call the other forms of `exp`, `log`, `sin`, `cos` and `**` for 4 or 8 numbers at once, as gfortran does from `-O2` on.
+These functions are part of glibc (libmvec) and allow 4 units in the last place. On macOS they take 2 or 4 numbers and are part of the C
+library. Without `-O3`, these numbers come from the more exact functions for one number.
 
 The standard leaves the order open in which `sum`, `dot_product`, `matmul` and `norm2` add. `ffc` adds from the first element to
 the last. With `-O3` it adds several elements at once, and the last digits can differ. `-fassociative-math` and `-fno-associative-math`

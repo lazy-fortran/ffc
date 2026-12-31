@@ -9,7 +9,7 @@ module fortran_output
   use fortran_layout, only: is_fixed_result
   use fortran_layout, only: group_limit, is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, put_owner_name, &
                             is_shared_adapter
-  use c_calls, only: find_wide_form, find_pair, note_root, root, roots, write_object_calls
+  use c_calls, only: find_wide_form, find_pair, find_fast_form, note_root, root, roots, write_object_calls
   use a2_lines, only: a2_text
   use a2_output, only: declare_name
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion, rule_bounds, rule_loops, &
@@ -637,22 +637,29 @@ contains
   subroutine mark_pure_functions(first)              ! in the body of the library that begins at first
     integer, intent(in) :: first
     type(operation) :: op
-    integer :: i, single, name, lanes
+    integer :: i, single, name, lanes, called, form, meaning
+    logical :: is_for_rare                           ! this body calls the exact function
     body%count = 0
     do i = first, code%count
       op = code%op(i)
       call add_operation(body, op%code, op%type, op%a, op%n)
     end do
     code%count = first - 1
+    call find_fast_form((body%op(1)%a), called, form, meaning)
+    is_for_rare = meaning == -3
     do i = 1, body%count
       op = body%op(i)
       if (op%code == o_call) then
         call find_wide_form(op%a, single, name, lanes)
+        call find_fast_form(op%a, called, form, meaning)
+        if (is_for_rare) called = op%a
+        if (form > 0) call add_operation(code, o_pure, t_none, form, int(meaning, int64))
         if (single > 0) call add_operation(code, o_pure, t_none, single, 1_int64)
         if (name > 0) call add_operation(code, o_pure, t_none, name, int(lanes, int64))
         name = 0
         if (single > 0) call find_pair(op%a, name, lanes)
         if (name > 0) call add_operation(code, o_pure, t_none, name, int(lanes, int64))
+        op%a = called
       end if
       call add_operation(code, op%code, op%type, op%a, op%n)
     end do

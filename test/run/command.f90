@@ -256,7 +256,10 @@ contains
     call run('functions: in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/functions_in_lanes.f90 && for o in "-O2" "-O3" "-O3 -march=native"; do $F -w $o -o functions $S && '// &
              'test "$(./functions)" = "functions in lanes are right" || exit 1; done; '// &
-             'if test -e /usr/lib/libmvec.so.1; then nm -D functions | grep -q _ZGVdN4v_exp; fi')
+             'if test -e /usr/lib/libmvec.so.1; then nm -D functions | grep -q _ZGVdN4vv_pow; fi')
+    call run('functions: the same alone and in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/same_in_lanes.f90 && for o in "-O0" "-O2" "-O3 -march=native"; do $F -w $o -o same $S && '// &
+             'test "$(./same)" = "alone and in lanes the same" || exit 1; done')
   end subroutine check_functions
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library
