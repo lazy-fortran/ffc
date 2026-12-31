@@ -11,7 +11,7 @@ in the chain of FortOS.
 
 ## Steps
 
-All work is done on Linux x86-64 with fast local tests.
+Work is tested on Linux x86-64 and macOS ARM64.
 
 ### 1. Small compiler
 
@@ -95,7 +95,9 @@ The [design](DESIGN.md#one-library-three-ways-in) replaces the chain of processe
 - [ ] **L5 Executable files** written by ffc, with the runtime library linked in advance.
 - [ ] **L6 fo** moves from the FortFront of before December 2026 to the present one, then hands its tables over.
 - [ ] **L7 Procedures by hash:** only changed ones are translated and exchanged in the finished program.
-- [ ] **L8 Several procedures at once** in threads, each with work arrays of its own. Before it starts, a measurement shows how large a file has to be for a gain.
+- [x] **L8 Several procedures at once** in threads of fortback.
+- [ ] The work arrays of a thread in a record instead of `threadprivate`, which takes 57 % of the time to compile on macOS.
+- [ ] `-fsyntax-only` ends behind FortFront. It now translates the whole program.
 - [ ] **L9 Facts:** the table and its three origins. First ranges and shared memory, which the vector pass now finds again for itself.
 - [ ] **L10 Safe by default.** At present an index outside its array is not noticed without `-fcheck=bounds`. First the cost is measured on the 32 programs of the speed test,
       then checks move in front of loops, then they become the default. The speed test names both numbers.
@@ -151,8 +153,9 @@ Runs in parallel with the other steps, because FortOS compiles and runs C and Fo
 - [x] Programs for Linux from the seed on, without C. ffc translates itself there.
 - [x] The same on macOS, where a starter loads the programs. ffc translates itself there.
 - [ ] Object files, the calls of the C convention and the command `ffc` on Linux.
-- [ ] macOS: Mach-O, the command `ffc`, fortsuite on a Mac.
-- [ ] NEON, and measurements on the generations of Macs.
+- [x] macOS: Mach-O, the command `ffc`, fortsuite on a Mac.
+- [x] NEON.
+- [ ] Measurements on the generations of Macs.
 
 RISC-V follows with the same steps.
 

@@ -3,7 +3,7 @@
 ffc is to compile all of Fortran 2023 and Lazy Fortran, the variant with inferred declarations of this organisation, as completely as Flang and LFortran,
 with small source that a person can check. It is also the last step of the
 [compiler chain of FortOS](https://github.com/lazy-fortran/fortseed), which starts from
-machine code and contains no C. [PLAN.md](PLAN.md) gives the order of work. This is the target. The [design of the toolchain](https://github.com/lazy-fortran/.github/blob/main/TOOLCHAIN.md)
+machine code and contains no C. [PLAN.md](PLAN.md) gives the order of work. This is the target, and [the comparison with other compilers](docs/architecture.md) measures the present state. The [design of the toolchain](https://github.com/lazy-fortran/.github/blob/main/TOOLCHAIN.md)
 gives the borders to the other projects.
 
 ## Principles
@@ -33,8 +33,8 @@ machine code   LLVM IR text   WebAssembly
 
 | Output | Written by | Purpose |
 |---|---|---|
-| machine code for x86-64, later AArch64 and RISC-V, with executable file | ffc itself | FortOS, fast builds during development, no other program needed |
-| LLVM IR as text | ffc itself, one file | read by LLVM for the last part of the speed, GPUs and all its processors, also by [LIRIC](https://github.com/krystophny/liric) |
+| machine code for x86-64 and ARM64, later RISC-V, with executable file | ffc itself | FortOS, fast builds during development, no other program needed |
+| LLVM IR as text, planned | ffc itself, one file | read by LLVM for the last part of the speed, GPUs and all its processors, also by [LIRIC](https://github.com/krystophny/liric) |
 | WebAssembly | ffc itself | browser, without Emscripten. LLVM as second path |
 
 LLVM IR text is the only connection to foreign code generators. ffc starts them as programs and
@@ -49,8 +49,7 @@ LIRIC stays a project of its own with LFortran as second user. ffc must be compl
 | `c/`, `fortran/` | a language to the IR | FortFront, IR |
 | [fortback](https://github.com/lazy-fortran/fortback) | IR to every output | IR only |
 
-The back end lives in [fortback](https://github.com/lazy-fortran/fortback) since 2026-12-29, pinned at a fixed commit,
-with its history and its own test. ffc produces the IR and consumes the outputs.
+The back end is pinned at a fixed commit and has its own tests. ffc produces the IR and consumes the outputs.
 
 **Unit of work.** A procedure is translated alone once the module interfaces it uses are known. ffc keeps the result under the hash of its tree, these interfaces and the options.
 Files are the task of fo, procedures that of ffc.
@@ -221,7 +220,7 @@ For the second way, on the IR with the variables of a procedure as values (SSA f
 4. Calculations moved out of loops, addresses of array elements by addition instead of multiplication.
 5. Vector instructions for loops whose iterations are independent by the language or by the checks.
 
-The passes are part of [fortback](https://github.com/lazy-fortran/fortback), which also plans ARM, RISC-V and graphics processors.
+The passes are part of [fortback](https://github.com/lazy-fortran/fortback), which also writes ARM64 and code for Intel graphics and plans RISC-V.
 Every program works without LLVM. The passes are separate from the first way and cost it nothing.
 
 ## One mechanism for each difficult area
