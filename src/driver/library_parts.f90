@@ -110,14 +110,24 @@ contains
 
   end function divide_library
 
-  function names_of_data(stored) result(names)       ! of modules, not of constants without a name
+  function names_of_data(stored) result(names)       ! of modules, not of constants without a name. And the short procedures
     character(len=*), intent(in) :: stored
     character(len=:), allocatable :: names
-    integer :: at, first, last
+    integer :: at, first, last, begin, bytes
     names = ''
     at = 1
     do while (at > 0)
       call next_line(stored, at, first, last)
+      if (index(stored(first:last), 'o ') == 1) then
+        begin = first
+        read (stored(first + index(stored(first + 2:last), ' ') + 2:last), *) bytes
+        do while (last >= first)                     ! up to the empty line
+          call next_line(stored, at, first, last)
+        end do
+        at = at + bytes
+        names = names//stored(begin:at - 1)
+        cycle
+      end if
       if (index(stored(first:last), 'd ') /= 1 .or. stored(first + 2:min(first + 2, last)) == '.') cycle
       if (scan(stored(first + 2:last), ' ') == 0 .or. verify(stored(first + index(stored(first + 2:last), ' ') + 2:last), &
                                                              '0123456789') > 0) cycle

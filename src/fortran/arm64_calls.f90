@@ -74,11 +74,13 @@ contains
     if (bytes == 4) call line(out, '73 7e 40 93')
   end subroutine extend_from_c
 
-  subroutine write_arm64_function(out, name)         ! its one or two real numbers stand on the stack
+  subroutine write_arm64_function(out, name, has_order)        ! its one or two real numbers stand on the stack
     type(buffer), intent(inout) :: out
     character(len=*), intent(in) :: name             ! in C
+    logical, intent(in) :: has_order                 ! or an integer and a real number
     call open_function(out)
-    call line(out, '40 0b 40 fd 41 0f 40 fd')        ! ldr d0, [t7, 16]. ldr d1, [t7, 24]
+    if (has_order) call line(out, '40 0b 40 f9 40 0f 40 fd')             ! ldr x0, [t7, 16]. ldr d0, [t7, 24]
+    if (.not. has_order) call line(out, '40 0b 40 fd 41 0f 40 fd')       ! ldr d0, [t7, 16]. ldr d1, [t7, 24]
     call call_function(out, name)
     call line(out, '13 00 66 9e')                    ! fmov t0, d0
     call close_function(out)

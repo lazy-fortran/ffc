@@ -73,7 +73,7 @@ module c_calls
 
   ! Functions of the library that a linked program takes from C, because these are faster and give the results of gfortran: the
   ! module, the function, its name in C, and the number of its arguments
-  integer, parameter :: functions = 27
+  integer, parameter :: functions = 33, real_functions = 31  ! the last two have an order in front of their number
   character(len=31), parameter :: library_function(functions) = [ &
     'ffc_rt_elementary.exp_r4       ', 'ffc_rt_elementary.log_r4       ', 'ffc_rt_elementary.sin_r4       ', &
     'ffc_rt_elementary.cos_r4       ', 'ffc_rt_elementary.power_r4_r4  ', 'ffc_rt_elementary.exp_r8       ', &
@@ -83,25 +83,29 @@ module c_calls
     'ffc_rt_mathematics.sinh_r8     ', 'ffc_rt_mathematics.cosh_r8     ', 'ffc_rt_mathematics.tanh_r8     ', &
     'ffc_rt_mathematics.asinh_r8    ', 'ffc_rt_mathematics.acosh_r8    ', 'ffc_rt_mathematics.atanh_r8    ', &
     'ffc_rt_mathematics.log10_r8    ', 'ffc_rt_mathematics.hypot_r8    ', 'ffc_rt_mathematics.gamma_r8    ', &
-    'ffc_rt_mathematics.log_gamma_r8', 'ffc_rt_mathematics.erf_r8      ', 'ffc_rt_mathematics.erfc_r8     ']
+    'ffc_rt_mathematics.log_gamma_r8', 'ffc_rt_mathematics.erf_r8      ', 'ffc_rt_mathematics.erfc_r8     ', &
+    'ffc_rt_mathematics.bessel_j0_r8', 'ffc_rt_mathematics.bessel_j1_r8', 'ffc_rt_mathematics.bessel_y0_r8', &
+    'ffc_rt_mathematics.bessel_y1_r8', 'ffc_rt_mathematics.bessel_jn_i8', 'ffc_rt_mathematics.bessel_yn_i8']
   character(len=6), parameter :: c_function(functions) = ['expf  ', 'logf  ', 'sinf  ', 'cosf  ', 'powf  ', 'exp   ', 'log   ', &
     'sin   ', 'cos   ', 'pow   ', 'tan   ', 'asin  ', 'acos  ', 'atan  ', 'atan2 ', 'sinh  ', 'cosh  ', 'tanh  ', 'asinh ', &
-    'acosh ', 'atanh ', 'log10 ', 'hypot ', 'tgamma', 'lgamma', 'erf   ', 'erfc  ']
-  character(len=20), parameter :: single_label(functions) = [ &
+    'acosh ', 'atanh ', 'log10 ', 'hypot ', 'tgamma', 'lgamma', 'erf   ', 'erfc  ', &
+    'j0    ', 'j1    ', 'y0    ', 'y1    ', 'jn    ', 'yn    ']
+  character(len=20), parameter :: single_label(real_functions) = [ &
     'fortrt.expf.single  ', 'fortrt.logf.single  ', 'fortrt.sinf.single  ', 'fortrt.cosf.single  ', 'fortrt.powf.single  ', &
     'fortrt.exp.single   ', 'fortrt.log.single   ', 'fortrt.sin.single   ', 'fortrt.cos.single   ', 'fortrt.pow.single   ', &
     'fortrt.tan.single   ', 'fortrt.asin.single  ', 'fortrt.acos.single  ', 'fortrt.atan.single  ', 'fortrt.atan2.single ', &
     'fortrt.sinh.single  ', 'fortrt.cosh.single  ', 'fortrt.tanh.single  ', 'fortrt.asinh.single ', 'fortrt.acosh.single ', &
     'fortrt.atanh.single ', 'fortrt.log10.single ', 'fortrt.hypot.single ', 'fortrt.tgamma.single', 'fortrt.lgamma.single', &
-    'fortrt.erf.single   ', 'fortrt.erfc.single  ']
+    'fortrt.erf.single   ', 'fortrt.erfc.single  ', 'fortrt.j0.single    ', 'fortrt.j1.single    ', 'fortrt.y0.single    ', &
+    'fortrt.y1.single    ']
   integer :: function_name(functions)
-  integer, parameter :: complex_functions = 16       ! the last one has two arguments
+  integer, parameter :: complex_functions = 15       ! the last one has two arguments
   character(len=27), parameter :: complex_label(complex_functions) = [ &
-    'ffc_rt_complex.exp_c8      ', 'ffc_rt_complex.log_c8      ', 'ffc_rt_complex.sqrt_c8     ', 'ffc_rt_complex.sin_c8      ', &
+    'ffc_rt_complex.exp_c8      ', 'ffc_rt_complex.log_c8      ', 'ffc_rt_complex.sin_c8      ', &
     'ffc_rt_complex.cos_c8      ', 'ffc_rt_complex.tan_c8      ', 'ffc_rt_complex.sinh_c8     ', 'ffc_rt_complex.cosh_c8     ', &
     'ffc_rt_complex.tanh_c8     ', 'ffc_rt_complex.asin_c8     ', 'ffc_rt_complex.acos_c8     ', 'ffc_rt_complex.atan_c8     ', &
     'ffc_rt_complex.asinh_c8    ', 'ffc_rt_complex.acosh_c8    ', 'ffc_rt_complex.atanh_c8    ', 'ffc_rt_complex.power_c8_c8 ']
-  character(len=6), parameter :: complex_in_c(complex_functions) = ['cexp  ', 'clog  ', 'csqrt ', 'csin  ', 'ccos  ', 'ctan  ', &
+  character(len=6), parameter :: complex_in_c(complex_functions) = ['cexp  ', 'clog  ', 'csin  ', 'ccos  ', 'ctan  ', &
     'csinh ', 'ccosh ', 'ctanh ', 'casin ', 'cacos ', 'catan ', 'casinh', 'cacosh', 'catanh', 'cpow  ']
   integer :: complex_name(complex_functions)
   character(len=19), parameter :: pair_label(2) = ['fortrt.sincosf.pair', 'fortrt.sincos.pair ']
@@ -119,8 +123,8 @@ module c_calls
     '_simd_cos_f4  ', '_simd_pow_f4  ', '_simd_exp_d2  ', '_simd_log_d2  ', '_simd_sin_d2  ', '_simd_cos_d2  ', '_simd_pow_d2  ']
   character(len=14), parameter :: wide_on_arm64(wide_functions) = ['_ZGVnN4v_expf ', '_ZGVnN4v_logf ', '_ZGVnN4v_sinf ', &
     '_ZGVnN4v_cosf ', '_ZGVnN4vv_powf', '_ZGVnN2v_exp  ', '_ZGVnN2v_log  ', '_ZGVnN2v_sin  ', '_ZGVnN2v_cos  ', '_ZGVnN2vv_pow ']
-  integer :: wide_name(wide_functions), single_name(functions)
-  logical :: single_is_used(functions)
+  integer :: wide_name(wide_functions), single_name(real_functions)
+  logical :: single_is_used(real_functions)
   logical :: wide_is_used(wide_functions)
   logical :: has_names = .false.
   integer :: power_name(2)                           ! x**n for reals of 4 and 8 bytes
@@ -156,6 +160,7 @@ contains
       has_names = .true.
       do i = 1, functions
         call enter_text(spelling, library_function(i)(1:len_trim(library_function(i))), function_name(i))
+        if (i > real_functions) cycle
         call enter_text(spelling, single_label(i)(1:len_trim(single_label(i))), single_name(i))
         single_is_used(i) = .false.
         if (i > wide_functions) cycle
@@ -167,7 +172,7 @@ contains
         pair_is_used(i) = .false.
       end do
     end if
-    do i = 1, functions
+    do i = 1, real_functions
       if (function_name(i) /= called) cycle
       single = single_name(i)
       single_is_used(i) = .true.
@@ -233,7 +238,7 @@ contains
       return
     end if
     call write_pairs(out)
-    do i = 1, functions
+    do i = 1, real_functions
       if (.not. single_is_used(i)) cycle
       call write_name(out, ':', single_name(i), '')
       call line(out, 'push t7')
@@ -275,7 +280,7 @@ contains
       call write_name(out, ':', pair_name(i), '')
       call write_arm64_pair(out, i == 1)
     end do
-    do i = 1, functions
+    do i = 1, real_functions
       if (.not. single_is_used(i)) cycle
       call write_name(out, ':', single_name(i), '')
       call write_arm64_register_function(out, c_function(i)(1:len_trim(c_function(i))))
@@ -300,15 +305,17 @@ contains
       has_two = i == 5 .or. i == 10 .or. i == 15 .or. i == 23
       call write_name(out, ':', function_name(i), '')
       if (runs_on_arm64) then
-        call write_arm64_function(out, c_function(i)(1:len_trim(c_function(i))))
+        call write_arm64_function(out, c_function(i)(1:len_trim(c_function(i))), i > real_functions)
         cycle
       end if
       call line(out, 'push t7')
       call line(out, 'stack_to t7')
       call line(out, '48 83 e4 f0')                  ! and rsp, -16
+      if (i > real_functions) call line(out, '41 8b 7f 10')    ! edi from the memory behind t7
       if (is_short) call put_text(out, 'f3 ')
       if (.not. is_short) call put_text(out, 'f2 ')
-      call line(out, '41 0f 10 47 10')               ! xmm0 from the memory behind t7
+      if (i <= real_functions) call line(out, '41 0f 10 47 10')          ! xmm0
+      if (i > real_functions) call line(out, '41 0f 10 47 18')
       if (has_two) then
         if (is_short) call put_text(out, 'f3 ')
         if (.not. is_short) call put_text(out, 'f2 ')

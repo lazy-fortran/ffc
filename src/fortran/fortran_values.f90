@@ -1350,8 +1350,9 @@ contains
   recursive subroutine write_complex_binary(n, a, type, place)
     integer, intent(in) :: n, a, type
     integer(int64), intent(in) :: place
-    integer(int64) :: x, y, step
+    integer(int64) :: x, y, step, power
     integer :: b, operation, i, s, name
+    logical :: is_known
     integer :: slot(2)
     b = node(a)%next
     step = type_bytes(type)
@@ -1372,8 +1373,7 @@ contains
       call write_complex(a, type, x)
       call write_complex(b, type, y)
       if (node(n)%symbol == op_multiply) then
-        call write_products(place, x, y, x + step, y + step, o_subtract, type)
-        call write_products(place + step, x, y + step, x + step, y, o_add, type)
+        call write_product(place, x, y, type)
         return
       end if
       operation = o_add
@@ -1386,6 +1386,18 @@ contains
         call add_plain(o_store, type)
       end do
     case (op_divide, op_power)
+      is_known = .false.
+      if (node(n)%symbol == op_power .and. types(node(b)%type)%base == b_integer) call find_value(b, power, is_known)
+      if (is_known .and. power >= 2 .and. power <= 4) then
+        call reserve_local(32_int64, 8, x)
+        call reserve_local(32_int64, 8, y)
+        call write_complex(a, type, x)
+        if (power > 2) call write_product(y, x, x, type)
+        if (power == 2) call write_product(place, x, x, type)
+        if (power == 3) call write_product(place, x, y, type)
+        if (power == 4) call write_product(place, y, y, type)
+        return
+      end if
       if (node(n)%symbol == op_divide) then
         call enter_text(spelling, 'quotient', name)
         if (step < 16) call find_procedure(name, '_c8', s)
@@ -1429,6 +1441,15 @@ contains
       call add_plain(o_store, type)
     end do
   end subroutine write_scaled
+
+  subroutine write_product(place, x, y, type)        ! place is neither x nor y
+    integer(int64), intent(in) :: place, x, y
+    integer, intent(in) :: type
+    integer(int64) :: step
+    step = type_bytes(type)
+    call write_products(place, x, y, x + step, y + step, o_subtract, type)
+    call write_products(place + step, x, y + step, x + step, y, o_add, type)
+  end subroutine write_product
 
   subroutine write_products(place, a, b, c, d, operation, type)  ! a*b + c*d or a*b - c*d
     integer(int64), intent(in) :: place, a, b, c, d
