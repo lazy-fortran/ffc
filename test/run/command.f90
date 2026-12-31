@@ -119,7 +119,7 @@ contains
   subroutine check_kinds()
     character(len=:), allocatable :: programs
     programs = '; for D in "" -fdefault-double-8; do $F -fdefault-integer-8 -fdefault-real-8 $D -o kinds '//trim(sources)// &
-               '/kinds.f90 && ./kinds || exit 1; done > kinds.'
+               '/kinds.f90 2>&1 && ./kinds || exit 1; done > kinds.'
     call run('default kinds: gfortran', 'cd '//trim(work)//' && F=gfortran'//programs//'expected')
     call run('default kinds: ffc', 'cd '//trim(work)//' && F='//trim(ffc)//programs//'output')
     call run('default kinds: other output than with gfortran', 'cd '//trim(work)//' && diff kinds.expected kinds.output')

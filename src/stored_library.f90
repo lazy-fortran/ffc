@@ -5,12 +5,16 @@
 !   p name bytes, u name for each name that it uses, and the text       a procedure
 !   l name 0                                                            a procedure whose module is not here
 !   d name bytes, u name ..., and lines with code, type, n and number of the used name                 data
+!   o name bytes, u name ..., and such lines                            a short procedure once more, for the optimiser.
+!                                                                       It stands in place of a call and gets no code
 module stored_library
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, open_buffer, put_byte_to, put_text, put_decimal, put_buffer, put_part
   use names, only: name_table, enter_name, put_name
-  use ir, only: operation, code_list, add_operation, o_address, o_procedure_address, o_call, o_end_data, o_end_procedure, &
-                o_mark, o_release
+  use ir, only: operation, code_list, open_code, add_operation, type_bytes, type_is_signed, t_none, o_address, &
+                o_procedure_address, o_call, o_end_data, o_end_procedure, o_mark, o_take, o_release, o_data, o_fixed, &
+                o_zeros, o_constant, o_load, o_local, o_parameter, o_vectors, o_candidate, o_elsewhere, o_shared, &
+                o_variable, o_object, o_block, o_end, o_convert
   use a2_lines, only: a2_text
   use values, only: open_inlining, close_inlining
   use a2_output, only: write_unit, declare_name, move_data_text
@@ -18,14 +22,17 @@ module stored_library
   private
   public :: is_left_out
   public :: open_stored_library, read_stored_library, is_stored, mark_used_names, add_stored_data, add_stored_procedures
+  public :: add_stored_body
   public :: write_members, write_stored_units, forget_stored_unit
 
   type(buffer) :: stored
+  type(code_list) :: short_code                      ! of one procedure
   integer :: units, uses
   integer, allocatable :: unit_name(:), unit_kind(:), unit_first(:), unit_last(:)          ! characters of its text
   integer, allocatable :: first_use(:), used_name(:)           ! those of unit i begin at first_use(i) and end before that of i + 1
   logical, allocatable :: is_needed(:)               ! for each unit: the program uses it
-  integer, allocatable :: unit_of(:)                 ! for each name, 0: none
+  integer, allocatable :: unit_of(:), body_of(:)     ! for each name, 0: none
+  integer, parameter :: longest_body = 200           ! instructions, as in values.f90 of fortback
 
 contains
 
@@ -34,6 +41,8 @@ contains
     uses = 0
     allocate (unit_of(1))
     unit_of(1) = 0
+    allocate (body_of(1))
+    body_of(1) = 0
     allocate (is_needed(1))
   end subroutine open_stored_library
 
@@ -62,12 +71,18 @@ contains
     end do
     first_use(units + 1) = uses + 1
     deallocate (unit_of)
-    allocate (unit_of(table%count))
+    deallocate (body_of)
+    allocate (unit_of(table%count), body_of(table%count))
     do i = 1, table%count
       unit_of(i) = 0
+      body_of(i) = 0
     end do
     do i = 1, units
-      unit_of(unit_name(i)) = i
+      if (unit_kind(i) == ichar('o')) then
+        body_of(unit_name(i)) = i
+      else
+        unit_of(unit_name(i)) = i
+      end if
     end do
   end subroutine read_stored_library
 
@@ -142,7 +157,19 @@ contains
   subroutine forget_stored_unit(name)                ! because the program gets it from elsewhere
     integer, intent(in) :: name
     if (is_stored(name)) unit_of(name) = 0
+    if (name <= size(body_of)) body_of(name) = 0
   end subroutine forget_stored_unit
+
+  subroutine add_stored_body(code, name)             ! of a short procedure, the first time that the program calls it
+    type(code_list), intent(inout) :: code
+    integer, intent(in) :: name
+    integer :: unit
+    if (name > size(body_of)) return
+    unit = body_of(name)
+    if (unit == 0) return
+    body_of(name) = 0
+    call add_unit_operations(code, unit)
+  end subroutine add_stored_body
 
   subroutine mark_used_names(name, is_used, waiting, count)      ! that the unit mentions. The new ones are added to waiting
     integer, intent(in) :: name
@@ -162,23 +189,30 @@ contains
 
   subroutine add_stored_data(data)                   ! that the program needs
     type(code_list), intent(inout) :: data
-    integer(int64) :: code, type, n, a
-    integer :: i, at, name
+    integer :: i
     do i = 1, units
-      if (.not. is_needed(i) .or. unit_kind(i) /= ichar('d')) cycle
-      at = unit_first(i)
-      do while (at <= unit_last(i))
-        call read_number(at, code)
-        call read_number(at, type)
-        call read_number(at, n)
-        call read_number(at, a)
-        name = 0
-        if (a == 1) name = unit_name(i)
-        if (a > 1) name = used_name(first_use(i) + int(a) - 2)
-        call add_operation(data, int(code), int(type), name, n)
-      end do
+      if (is_needed(i) .and. unit_kind(i) == ichar('d')) call add_unit_operations(data, i)
     end do
   end subroutine add_stored_data
+
+  subroutine add_unit_operations(list, unit)
+    type(code_list), intent(inout) :: list
+    integer, intent(in) :: unit
+    integer(int64) :: code, type, n, a
+    integer :: at, name
+    at = unit_first(unit)
+    do while (at <= unit_last(unit))
+      call read_number(at, code)
+      call read_number(at, type)
+      call read_number(at, n)
+      call read_number(at, a)
+      name = 0
+      if (a == 1) name = unit_name(unit)
+      if (a > 1) name = used_name(first_use(unit) + int(a) - 2)
+      if (a < 0) name = int(-a)
+      call add_operation(list, int(code), int(type), name, n)
+    end do
+  end subroutine add_unit_operations
 
   subroutine add_stored_procedures(text)             ! that the program needs
     type(buffer), intent(inout) :: text
@@ -213,6 +247,7 @@ contains
       first = i + 1
     end do
     call close_inlining()
+    call write_bodies(code, data, table, number, out)
     first = 1
     do i = 1, data%count
       if (data%op(i)%code /= o_end_data) cycle
@@ -224,6 +259,118 @@ contains
       first = i + 1
     end do
   end subroutine write_stored_units
+
+  subroutine write_bodies(code, data, table, number, out)        ! of the short procedures
+    type(code_list), intent(in) :: code, data
+    type(name_table), intent(in) :: table
+    integer, intent(inout) :: number(:)
+    type(buffer), intent(inout) :: out
+    integer, allocatable :: data_of(:)               ! for each name: where its data begin
+    integer :: i, first
+    logical :: is_fit
+    allocate (data_of(table%count))
+    do i = 1, table%count
+      data_of(i) = 0
+    end do
+    do i = 1, data%count
+      if (data%op(i)%code == o_data) data_of(data%op(i)%a) = i
+    end do
+    call open_code(short_code)
+    first = 1
+    do i = 1, code%count
+      if (code%op(i)%code /= o_end_procedure) cycle
+      call copy_body(code, data, data_of, first, i, short_code, is_fit)
+      if (is_fit) then
+        call number_names(short_code, 1, short_code%count, number)
+        stored%length = 0
+        call write_operations(short_code, 1, short_code%count, number)
+        call write_header(short_code, 1, short_code%count, table, 'o ', stored%length, number, out)
+        call put_buffer(out, stored)
+      end if
+      first = i + 1
+    end do
+  end subroutine write_bodies
+
+  !> Constants stand in it as numbers. is_fit: apart from procedures that it calls it names nothing
+  subroutine copy_body(code, data, data_of, first, last, body, is_fit)
+    type(code_list), intent(in) :: code, data
+    integer, intent(in) :: data_of(:), first, last
+    type(code_list), intent(inout) :: body
+    logical, intent(out) :: is_fit
+    type(operation) :: op
+    integer(int64) :: n
+    integer :: i, count
+    body%count = 0
+    is_fit = .false.
+    count = 0
+    i = first
+    do while (i <= last)
+      op = code%op(i)
+      select case (op%code)
+      case (o_address)
+        op = code%op(i + 1)
+        if (op%code /= o_load) return
+        call find_number(data, data_of(code%op(i)%a), code%op(i)%n, op%type, n, is_fit)
+        if (.not. is_fit) return
+        is_fit = .false.
+        call add_operation(body, o_constant, op%type, 0, n)
+        i = i + 2
+        cycle
+      case (o_procedure_address, o_mark, o_take, o_release, o_candidate, o_elsewhere, o_shared)
+        return
+      case (o_vectors)                               ! the procedure around it has its own
+        i = i + 1
+        cycle
+      case (o_local)
+        if (op%n < 8) return                         ! the address of the whole local memory
+      case (o_parameter)
+        if (code%op(i + 1)%code /= o_load) return
+      end select
+      if (op%code >= o_load .and. op%code /= o_variable .and. op%code /= o_object .and. op%code /= o_block .and. &
+          op%code /= o_end .and. op%code /= o_convert) count = count + 1
+      if (count > longest_body) return
+      call add_operation(body, op%code, op%type, op%a, op%n)
+      if (i == first) call add_operation(body, o_elsewhere, t_none, 0, 0_int64)
+      i = i + 1
+    end do
+    is_fit = .true.
+  end subroutine copy_body
+
+  !> What a load of this type finds in data that no program changes
+  subroutine find_number(data, start, place, type, n, is_known)
+    type(code_list), intent(in) :: data
+    integer, intent(in) :: start, type
+    integer(int64), intent(in) :: place
+    integer(int64), intent(out) :: n
+    logical, intent(out) :: is_known
+    integer(int64) :: word, at, bytes, count
+    integer :: i, k
+    n = 0
+    is_known = .false.
+    if (start == 0) return
+    if (data%op(start + 1)%code /= o_fixed) return
+    count = type_bytes(type)
+    if (place < 0 .or. count < 1 .or. count > 8) return
+    at = 0
+    i = start + 2
+    do while (data%op(i)%code == o_constant .or. data%op(i)%code == o_zeros)
+      word = 0
+      bytes = data%op(i)%n
+      if (data%op(i)%code == o_constant) then
+        word = bytes
+        bytes = type_bytes(data%op(i)%type)
+      end if
+      do k = 0, int(min(bytes, 8_int64)) - 1
+        if (at + k < place .or. at + k >= place + count) cycle
+        n = ior(n, ishft(iand(ishft(word, -8*k), 255_int64), int(8*(at + k - place))))
+      end do
+      at = at + bytes
+      i = i + 1
+    end do
+    is_known = place + count <= at
+    if (.not. type_is_signed(type) .or. count == 8) return
+    if (n >= ishft(1_int64, int(8*count) - 1)) n = n - ishft(1_int64, int(8*count))
+  end subroutine find_number
 
   ! The same for an archive: each procedure and each group of data becomes an object file, whose text begins with the line .member
   subroutine write_members(code, data, table, out)
@@ -288,7 +435,11 @@ contains
     integer(int64) :: a
     do i = first, last
       a = 0
-      if (i == first .or. uses_name(list%op(i))) a = number(list%op(i)%a)
+      if (i == first .or. uses_name(list%op(i))) then
+        a = number(list%op(i)%a)
+      else
+        a = -list%op(i)%a                            ! no name, but a type or a label
+      end if
       call put_number(int(list%op(i)%code, int64), 32)
       call put_number(int(list%op(i)%type, int64), 32)
       call put_number(list%op(i)%n, 32)

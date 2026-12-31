@@ -16,5 +16,7 @@ program kinds                                        ! with -fdefault-integer-8 
   print *, i, is_large, r, d, z, sqrt(2.0), nint(4.0e9), dble(r), abs(z)
   print *, kind(i), kind(is_large), kind(r), kind(d), kind(z), kind(1), kind(1.0), kind(1d0), kind(values > 1)
   print *, shape(values), size(values), maxloc(values), sum(values), index(s, '0'), status, ishft(1, 40), storage_size(is_large)
+  if (verify(s, ' 05', is_large) /= 0 .or. scan(s, '5', is_large) /= 1) print *, 'letters'
+  if (selected_real_kind(int(i/50000000)) /= -1) print *, 'selected kind'
   print *, merge(1, 2, is_large), count(values > 2), reshape([1, 2, 3, 4], [2, 2]), transfer(1.0, 1), bit_size(1)
 end program kinds

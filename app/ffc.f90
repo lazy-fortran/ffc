@@ -768,6 +768,10 @@ contains
     integer :: i
     answer = .false.
     if (options%is_fixed .or. options%is_free .or. options%is_preprocessed .or. options%is_not_preprocessed) return
+    if (allocated(options%kinds)) then               ! fortcheck counts with the usual ones
+      if (index(options%kinds, ' integers(') > 0 .or. index(options%kinds, ' reals(') > 0 .or. &
+          index(options%kinds, ' kind') > 0 .or. index(options%kinds, ' overflow(') > 0) return
+    end if
     do i = 1, size(for_linker)
       if (for_linker(i)%s(1:1) == '-') cycle
       answer = is_fortran_name(for_linker(i)%s)

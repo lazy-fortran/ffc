@@ -2,7 +2,7 @@
 module used_procedures
   use, intrinsic :: iso_fortran_env, only: int64
   use ir, only: operation, code_list, o_procedure, o_end_procedure, o_data, o_end_data, o_address, o_procedure_address, o_call, &
-                o_mark, o_release
+                o_mark, o_release, o_elsewhere
   use stored_library, only: mark_used_names
   implicit none
   private
@@ -68,7 +68,11 @@ contains
       count = count - 1
       if (in_code(name) > 0) call add_names(code, in_code(name), is_used, waiting, count)
       if (in_data(name) > 0) call add_names(data, in_data(name), is_used, waiting, count)
-      if (in_code(name) == 0 .and. in_data(name) == 0) call mark_used_names(name, is_used, waiting, count)
+      if (in_data(name) > 0) cycle
+      if (in_code(name) > 0) then
+        if (code%op(in_code(name) + 1)%code /= o_elsewhere) cycle          ! otherwise it stands in the library, too
+      end if
+      call mark_used_names(name, is_used, waiting, count)
     end do
   end subroutine follow
 

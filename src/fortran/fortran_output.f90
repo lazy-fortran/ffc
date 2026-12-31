@@ -4,7 +4,7 @@ module fortran_output
   use fortran_tokens, only: spelling, token, statement, statement_of, k_integer
   use names, only: enter_text
   use expressions, only: is_symbol
-  use messages, only: makes_objects, rule_elsewhere
+  use messages, only: default_integer, default_real, default_double, makes_objects, rule_elsewhere
   use fortran_layout, only: object_record, f_box
   use fortran_layout, only: is_fixed_result
   use fortran_layout, only: group_limit, is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, put_owner_name, &
@@ -101,7 +101,7 @@ module fortran_output
   use fortran_objects, only: store_declared_bounds, store_length, store_text_bytes, write_bytes_of_box, renew_components
   use a2_lines, only: is_library
   use used_procedures, only: leave_out_unused
-  use stored_library, only: is_stored
+  use stored_library, only: is_stored, add_stored_body
   use fortran_transfer, only: write_transfer_statement, open_transfer_output, transfer_label, transfer_status
   use fortran_variables, only: start_by_table
   use fortran_layout, only: is_value_type, is_box
@@ -227,6 +227,7 @@ contains
       n = node(n)%next
     end do
     if (makes_objects) call write_called_elsewhere(program)
+    if (.not. is_library) call add_called_bodies()
     do n = 1, image_statuses
       if (image_status(n) > 0) call reject(node(image_status(n))%token, 'stat of an image not supported here')
     end do
@@ -243,10 +244,7 @@ contains
       return
     end if
     data_count = 0
-    if (is_linked) then
-      call take_functions_of_c()
-      call find_c_data(wanted_name, wanted, given_name, given)
-    end if
+    if (is_linked) call find_c_data(wanted_name, wanted, given_name, given)
     call leave_out_unused(code, constants, spelling%count, n_start, exported, exports, data_name, data_count)
     call add_operation(constants, o_data, t_none, n_memory, 8_int64)       ! for library/memory.a2
     call add_operation(constants, o_zeros, t_none, 0, 1280_int64)      ! and behind 512 bytes for thread_memory
@@ -531,6 +529,17 @@ contains
       body(name) = 0
     end do
   end subroutine write_called_elsewhere
+
+  subroutine add_called_bodies()                     ! the same for the runtime library
+    integer :: i
+    if (is_linked) call take_functions_of_c()        ! those stay calls
+    if (default_integer /= 4 .or. default_real /= 4 .or. default_double /= 8) return         ! its results have the usual kinds
+    i = 0
+    do while (i < code%count)
+      i = i + 1
+      if (code%op(i)%code == o_call) call add_stored_body(code, code%op(i)%a)
+    end do
+  end subroutine add_called_bodies
 
   function is_short_body(n) result(answer)
     integer, intent(in) :: n
