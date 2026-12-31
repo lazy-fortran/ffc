@@ -165,7 +165,7 @@ contains
     call run('processors: other roundings', 'cd '//trim(work)//' && mkdir -p processors && cd processors && F='//trim(ffc)// &
              ' && S='//trim(sources)//'/processors.f90 && one() { $F -w -O2 "$@" -o p $S && '// &
              'test "$(./p)" = "one rounding"; }; two() { $F -w -O2 "$@" -o p $S && test "$(./p)" = "two roundings"; }; '// &
-             'two && test $(uname -m) != x86_64 && exit; two && two -march=x86-64 && two -march=x86-64-v2 && $F -w -O2 -march=x86-64-v3 -o p $S && '// &
+             'if test $(uname -m) != x86_64; then one && two -ffp-contract=off; exit; fi; two && two -march=x86-64 && two -march=x86-64-v2 && $F -w -O2 -march=x86-64-v3 -o p $S && '// &
              'if grep -q "^flags.* fma .* avx2 " /proc/cpuinfo; then one -march=x86-64-v3 && one -march=native && '// &
              'one -mavx2 -mfma && two -mavx2 && two -march=x86-64-v3 -ffp-contract=off && two -march=x86-64-v3 -mno-fma; fi')
     call run('processors: an unknown name is taken', '! '//trim(ffc)//' -march=unknown -c -o '//trim(work)//'/none.o '// &
