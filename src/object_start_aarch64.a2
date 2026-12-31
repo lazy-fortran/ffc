@@ -45,12 +45,16 @@ call stop_program
 .global add_to
 .global get_float_state
 .global set_float_state
-.data ffc_memory 10                     ! address of the thread with the lock, how often it has locked, the arguments of the command, 1 + key of thread_memory
-zeros 20
+.data ffc_memory 10                     ! address of the thread with the lock, how often it has locked, the arguments of the command, 1 + key of thread_memory, mark and memory of the first thread
+zeros 30
 .end
 :keep_arguments                         ! called by C before main, with the number of arguments and their addresses
 address_in 9 ffc_memory
 21 09 00 f9                             ! str x1, [x9, #16]
+6a d0 3b d5                             ! mrs x10, tpidrro_el0                    ! the mark of a thread: this register on macOS,
+4a 00 00 b5                             ! cbnz x10, #8                            ! where the other one has the processor,
+4a d0 3b d5                             ! mrs x10, tpidr_el0                      ! and that one on Linux, where the first is 0
+2a 11 00 f9                             ! str x10, [x9, #32]
 c0 03 5f d6                             ! ret
 .init keep_arguments
 
@@ -200,6 +204,17 @@ return
 
 ! 768 bytes of each thread, zero at its start
 :thread_memory
+address t0 ffc_memory
+6a d0 3b d5                             ! mrs x10, tpidrro_el0                    ! the mark of a thread: this register on macOS,
+4a 00 00 b5                             ! cbnz x10, #8                            ! where the other one has the processor,
+4a d0 3b d5                             ! mrs x10, tpidr_el0                      ! and that one on Linux, where the first is 0
+69 12 40 f9                             ! ldr x9, [x19, #32]
+3f 01 0a eb                             ! cmp x9, x10
+c1 00 00 54                             ! b.ne #24
+69 16 40 f9                             ! ldr x9, [x19, #40]
+89 00 00 b4                             ! cbz x9, #16
+f3 03 09 aa                             ! mov x19, x9
+return
 push t7
 push t5
 stack_to t7
@@ -245,6 +260,14 @@ f8 03 00 91                             ! mov x24, sp
 9f 03 00 91                             ! mov sp, x28
 call_c "pthread_setspecific"
 1f 03 00 91                             ! mov sp, x24
+address_in 9 ffc_memory
+6a d0 3b d5                             ! mrs x10, tpidrro_el0                    ! the mark of a thread: this register on macOS,
+4a 00 00 b5                             ! cbnz x10, #8                            ! where the other one has the processor,
+4a d0 3b d5                             ! mrs x10, tpidr_el0                      ! and that one on Linux, where the first is 0
+2b 11 40 f9                             ! ldr x11, [x9, #32]
+7f 01 0a eb                             ! cmp x11, x10
+41 00 00 54                             ! b.ne #8
+33 15 00 f9                             ! str x19, [x9, #40]
 stack_from t7
 pop t5
 pop t7
@@ -253,6 +276,11 @@ return
 :end_thread                             ! called by C at the end of a thread, with the address of its memory
 fd 7b be a9                             ! stp x29, x30, [sp, #-32]!
 e0 0b 00 f9                             ! str x0, [sp, #16]
+address_in 9 ffc_memory
+2a 15 40 f9                             ! ldr x10, [x9, #40]
+5f 01 00 eb                             ! cmp x10, x0
+41 00 00 54                             ! b.ne #8
+3f 11 00 f9                             ! str xzr, [x9, #32]                      ! another thread could get this mark
 00 04 40 f9                             ! ldr x0, [x0, #8]                        ! start(1) of fortrt_temporaries
 call_c "free"
 e0 0b 40 f9                             ! ldr x0, [sp, #16]
