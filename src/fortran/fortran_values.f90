@@ -11,7 +11,7 @@ module fortran_values
   use a2_lines, only: is_library
   use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
-  use messages, only: makes_objects
+  use messages, only: makes_objects, lacks_real_10
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros, &
                       rule_shapes, rule_bounds, rule_pointers
   use run_time_checks, only: is_checked_for, open_report, add_report, add_designator, add_marked_number, close_report, &
@@ -6780,7 +6780,7 @@ contains
     if (base == b_integer .and. kind == 4) call find_procedure(name, '_i4', s)
     if (base == b_integer .and. kind == 16) call find_procedure(name, '_i16', s)
     if (s == 0 .and. (base == b_integer .or. base == b_logical)) call find_procedure(name, '_i8', s)
-    if (s == 0) call find_procedure(name, '_any', s)
+    if (s == 0) call find_for_all_types(name, s)
     if (s == 0) call reject(node(node(n)%child)%token, 'not supported here')
   end subroutine find_library
 
@@ -6796,9 +6796,17 @@ contains
   subroutine add_library_name(n, s)                  ! the same without arguments
     integer, intent(in) :: n
     integer, intent(out) :: s
-    call find_procedure(intrinsic_name(n), '_any', s)
+    call find_for_all_types(intrinsic_name(n), s)
     if (s == 0) call reject(node(node(n)%child)%token, 'not supported here')
   end subroutine add_library_name
+
+  subroutine find_for_all_types(name, s)
+    integer, intent(in) :: name
+    integer, intent(out) :: s
+    s = 0
+    if (lacks_real_10) call find_procedure(name, '_without_10', s)
+    if (s == 0) call find_procedure(name, '_any', s)
+  end subroutine find_for_all_types
 
   function intrinsic_name(n) result(name)            ! whatever the program calls it. The name for all types: exp for dexp
     integer, intent(in) :: n

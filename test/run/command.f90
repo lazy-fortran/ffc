@@ -54,12 +54,13 @@ contains
   ! archive in any order, and also if the linker gets no other object file that uses them
   subroutine check_separate_files()
     character(len=:), allocatable :: command
-    command = ' && mkdir -p separate && cd separate && for s in types show calls main bodies use_bodies; do '// &
+    command = ' && mkdir -p separate && cd separate && for s in types show calls main bodies use_bodies boxes use_boxes; do '// &
               '$F -w -c -o $s.o '//trim(sources)//'/separate/$s.f90 || exit 1; done && '// &
               '$F -o one main.o calls.o show.o types.o && rm -f libshared.a && ar rc libshared.a types.o calls.o && '// &
               '$F -o two main.o show.o libshared.a && '// &
               '$F -o three use_bodies.o bodies.o && ./three > three.output && '// &
-              './one > one.output && ./two > two.output && cmp one.output two.output && cat one.output three.output > '
+              '$F -o four use_boxes.o boxes.o && ./four > four.output && '// &
+              './one > one.output && ./two > two.output && cmp one.output two.output && cat one.output three.output four.output > '
     call run('separate files: gfortran', 'F=gfortran; cd '//trim(work)//command//'expected 2> messages')
     call run('separate files: ffc', 'F='//trim(ffc)//'; cd '//trim(work)//command//'output')
     call run('separate files: calls of short procedures are left', 'cd '//trim(work)//'/separate && nm use_bodies.o > names && '// &
@@ -164,7 +165,7 @@ contains
     call run('processors: other roundings', 'cd '//trim(work)//' && mkdir -p processors && cd processors && F='//trim(ffc)// &
              ' && S='//trim(sources)//'/processors.f90 && one() { $F -w -O2 "$@" -o p $S && '// &
              'test "$(./p)" = "one rounding"; }; two() { $F -w -O2 "$@" -o p $S && test "$(./p)" = "two roundings"; }; '// &
-             'two && test $(uname -m) != x86_64 && exit; two && two -march=x86-64 && two -march=x86-64-v2 && $F -w -O2 -march=x86-64-v3 -o p $S && '// &
+             'if test $(uname -m) != x86_64; then one && two -ffp-contract=off; exit; fi; two && two -march=x86-64 && two -march=x86-64-v2 && $F -w -O2 -march=x86-64-v3 -o p $S && '// &
              'if grep -q "^flags.* fma .* avx2 " /proc/cpuinfo; then one -march=x86-64-v3 && one -march=native && '// &
              'one -mavx2 -mfma && two -mavx2 && two -march=x86-64-v3 -ffp-contract=off && two -march=x86-64-v3 -mno-fma; fi')
     call run('processors: an unknown name is taken', '! '//trim(ffc)//' -march=unknown -c -o '//trim(work)//'/none.o '// &

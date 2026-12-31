@@ -41,13 +41,13 @@ Libraries whose `.mod` files come from another compiler need a second set compil
 | `-march=native` | what the processor of this computer has |
 | `-march=haswell`, `znver3` and other names of gfortran | v3 or the base, whichever the processor has |
 
-On macOS ARM64, `-march=` and `-mcpu=` accept the names of gfortran and all give the same code, which runs on every Mac from M1 on.
+On macOS ARM64, `-march=` and `-mcpu=` accept the names of gfortran and all give the same code, which runs on every Mac from M1 on. Each of them has FMA and NEON.
 
 `x86-64-v4` gives the code for v3. With FMA, `x*y + z` is rounded once, as with gfortran. `-ffp-contract=off` rounds twice. C files that
 `ffc` translates itself get the code of the base.
 
 With `-O3`, loops call `exp`, `log`, `sin`, `cos` and `**` for 4 or 8 numbers at once, as gfortran does from `-O2` on. These functions are
-part of glibc (libmvec) and allow 4 units in the last place. Without `-O3`, all numbers come from the more exact functions for one number.
+part of glibc (libmvec) and allow 4 units in the last place. On macOS they take 2 or 4 numbers and are part of the C library. Without `-O3`, all numbers come from the more exact functions for one number.
 
 The standard leaves the order open in which `sum`, `dot_product`, `matmul` and `norm2` add. `ffc` adds from the first element to
 the last. With `-O3` it adds several elements at once, and the last digits can differ. `-fassociative-math` and `-fno-associative-math`
@@ -102,6 +102,6 @@ With fpm in place of fo: `fpm build --profile release && fpm run --profile relea
   indices, sections, parts of texts, shapes and lengths that do not fit, loops with step 0 or a changed variable, arguments without
   memory and recursion that is not declared. `mem`, `bits` and `array-temps` have no effect.
 - Runs on Linux x86-64 and macOS ARM64.
-- `real(10)` has its 80 bits on every processor, also where gfortran has no such kind. On ARM64 no C type is the same.
+- `real(10)` has its 80 bits on every processor, also where gfortran has no such kind. On ARM64 no C type is the same, and `selected_real_kind` and `real_kinds` do not offer it, as with gfortran there.
 
 `fo test command` builds a program from Fortran and C in three ways, and compares its output with that of gfortran.

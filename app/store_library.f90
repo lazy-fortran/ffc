@@ -11,7 +11,7 @@ program store_library
   use omp_directives, only: find_directives
   use module_interfaces, only: open_module_interfaces, write_module_interface
   use ir, only: open_code
-  use ir_writer, only: code, vector_name
+  use ir_writer, only: code
   use data_image, only: constants, open_data
   use messages, only: makes_objects, runs_on_arm64
   use processor, only: is_arm64
@@ -30,7 +30,6 @@ program store_library
   call open_values()
   call read_program()
   is_arm64 = runs_on_arm64
-  if (is_arm64) vector_name = 0                      ! there is no AVX2 to ask for
   call find_directives()
   call open_module_interfaces(.false.)
   call open_buffer(output, 100000)

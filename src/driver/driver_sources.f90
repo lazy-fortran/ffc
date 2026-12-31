@@ -91,6 +91,7 @@ contains
       call append(command, trim(preprocessor(i)))
     end do
     do i = 1, size(known)
+      if (options%processor_words /= '' .and. index(known(i), 'REAL_10') > 0) cycle    ! not on ARM64
       call append(command, '-D'//trim(known(i)))
     end do
     if (options%has_openmp) call append(command, '-D_OPENMP=202111')

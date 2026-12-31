@@ -4,9 +4,11 @@ module arm64_calls
   use, intrinsic :: iso_fortran_env, only: int64
   use buffers, only: buffer, put_text, put_byte_to, put_hexadecimal
   use assembly_calls, only: line, end_line
+  use messages, only: runs_on_macos
   implicit none
   private
   public :: arm64_access, open_for_c, close_for_c, before_c, behind_c, write_arm64_power, write_arm64_function, &
+            write_arm64_register_function, write_arm64_pair, &
             write_arm64_complex_function, extend_from_c
 
 contains
@@ -81,6 +83,32 @@ contains
     call line(out, '13 00 66 9e')                    ! fmov t0, d0
     call close_function(out)
   end subroutine write_arm64_function
+
+  subroutine write_arm64_register_function(out, name)          ! arguments and result stay in their registers
+    type(buffer), intent(inout) :: out
+    character(len=*), intent(in) :: name
+    call open_function(out)
+    call call_function(out, name)
+    call close_function(out)
+  end subroutine write_arm64_register_function
+
+  ! Sine and cosine of d0 to d0 and d1. macOS has a function with these registers, that of glibc stores them
+  subroutine write_arm64_pair(out, is_short)
+    type(buffer), intent(inout) :: out
+    logical, intent(in) :: is_short
+    call open_function(out)
+    if (runs_on_macos) then
+      if (is_short) call call_function(out, '__sincosf_stret')
+      if (.not. is_short) call call_function(out, '__sincos_stret')
+    else
+      call line(out, '9c 43 00 d1 e0 03 1c aa 81 23 00 91')              ! sub x28, x28, 16. mov x0, x28. add x1, x28, 8
+      if (is_short) call call_function(out, 'sincosf')
+      if (.not. is_short) call call_function(out, 'sincos')
+      if (is_short) call line(out, '80 03 40 bd 81 0b 40 bd')            ! ldr s0, [x28]. ldr s1, [x28, 8]
+      if (.not. is_short) call line(out, '80 03 40 fd 81 07 40 fd')      ! ldr d0, [x28]. ldr d1, [x28, 8]
+    end if
+    call close_function(out)
+  end subroutine write_arm64_pair
 
   subroutine write_arm64_complex_function(out, name) ! the addresses of the result and of the one or two arguments
     type(buffer), intent(inout) :: out
