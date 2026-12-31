@@ -103,6 +103,9 @@ contains
     call run('errors: without the option, or not all', 'cd '//trim(work)//'/errors && ! '//trim(ffc)// &
              ' -c -fdec-structure '//trim(sources)//'/mistakes_with_option.f90 2> all && '// &
              'test "$(sed -n "s/.*option.f90:\([0-9]*\):.*error: .*/\1/p" all | tr "\n" " ")" = "11 10 14 "')
+    call run('errors: names without a type and -fimplicit-none', 'cd '//trim(work)//'/errors && '//trim(ffc)//' -c '// &
+             trim(sources)//'/undeclared.f90 && ! '//trim(ffc)//' -c -fimplicit-none '//trim(sources)//'/undeclared.f90 2> all && '// &
+             'grep -q "undeclared.f90:3:3: error: " all')
   end subroutine check_errors
 
   subroutine check_kinds()

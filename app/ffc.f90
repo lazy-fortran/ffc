@@ -327,6 +327,8 @@ contains
         call add_kinds('arguments(any)')
       case ('-frecursive')
         call add_kinds('calls(recursive)')
+      case ('-fimplicit-none')
+        call add_kinds('implicit(none)')
       case ('-fmodule-private')
         call add_kinds('names(private)')
       case ('-fallow-invalid-boz')
