@@ -89,7 +89,7 @@ With fpm in place of fo: `fpm build --profile release && fpm run --profile relea
 
 - With `-fopenmp` a program has threads, but a task runs at once in the thread that meets it and `target` runs on the host. Without it a
   program runs in one thread. With `-fopenacc` the directives of OpenACC are checked and the program runs on the host without them.
-- The code is always optimised, `-O0` to `-O3` make no difference.
+- The code is always optimised. `-O0` to `-O3` differ only in functions for several numbers at once and in the order of sums, see [processors](#processors).
 - Errors in the types of a file are found when it is compiled. Between files `-Wall` finds them at the link.
 - `sin`, `exp`, `x**n` and other elementary functions have the bits of gfortran, because they come from the C library, or multiply in
   the same order. Without the command, ffc rounds these functions correctly instead.

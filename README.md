@@ -6,8 +6,8 @@ ffc, the Fortran Fortran Compiler, translates Fortran without a program in C or 
 
 | Mode | State |
 |---|---|
-| [C](docs/c.md) | translates GCC 4.0.4 and binutils 2.17 |
-| [Fortran](docs/fortran.md) | translates Fortran 2023, ffc itself, the kernel of FortOS, and with the [command ffc](docs/command.md) whole projects built by fpm, CMake or Make |
+| C | translates GCC 4.0.4 and binutils 2.17 |
+| Fortran | translates Fortran 2023, ffc itself, the kernel of FortOS, and whole projects built by fpm, CMake or Make |
 
 ```text
 source -> FortFront (Fortran) or src/c (C) -> intermediate representation -> machine code
@@ -15,8 +15,15 @@ source -> FortFront (Fortran) or src/c (C) -> intermediate representation -> mac
 
 The front end for Fortran is [FortFront](https://github.com/lazy-fortran/fortfront), the runtime library is
 [fortrt](https://github.com/lazy-fortran/fortrt), the back end is [fortback](https://github.com/lazy-fortran/fortback).
-[DESIGN.md](DESIGN.md) describes the target, [PLAN.md](PLAN.md) the steps and
-[the documentation of fortback](https://github.com/lazy-fortran/fortback/blob/main/docs/ir.md) the intermediate representation.
+
+| Page | Content |
+|---|---|
+| [Command](docs/command.md) | options, errors, warnings, differences from gfortran |
+| [Fortran mode](docs/fortran.md), [C mode](docs/c.md) | state, limits, files |
+| [Architecture](docs/architecture.md) | structure, history and measurements beside other compilers, interpreters and checkers |
+| [Intermediate representation](https://github.com/lazy-fortran/fortback/blob/main/docs/ir.md), [optimiser](https://github.com/lazy-fortran/fortback/blob/main/docs/optimiser.md) | the back end |
+| [F1](docs/f1.md) | the subset of Fortran in which ffc is written |
+| [Design](DESIGN.md), [plan](PLAN.md) | target and open steps |
 
 ## Build and test
 

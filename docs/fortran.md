@@ -32,14 +32,13 @@ ffc translates Fortran 2023 except for the parts below. The results for the test
 
 | Area | Limit |
 |---|---|
-| OpenMP | with `-fopenmp` or `directives(openmp)` in the first line. A task runs at once, teams run one after the other and `target` on the host. `metadirective`, `scan` and `error` are rejected |
+| OpenMP | with `-fopenmp` or `directives(openmp)` in the first line. A task runs at once in the thread that meets it, teams run one after the other and `target` on the host |
 | Parallel | one image. Directives of OpenACC are checked with `-fopenacc` and change nothing in the program |
-| Speed | the code is not optimised |
-| Checks | an index outside of its array is not noticed |
+| Checks | an index outside of its array is only noticed with `-fcheck=bounds` |
 | Input and output | asynchronous transfer happens at once |
 
-`exp`, `log`, `sin`, `cos` and powers of reals are correctly rounded, so their results have the same bits on every processor. Exception: `x**3` with a
-constant 3 is `x*x*x`. As ffc translates the library without optimisation, they take 140 to 440 ns, about 12 times as long as the library translated by gfortran.
+Without the C library, `exp`, `log`, `sin`, `cos` and powers of reals are correctly rounded, so their results have the same bits on every processor. Exception: `x**3` with a
+constant 3 is `x*x*x`.
 
 ## Programs with C
 
