@@ -128,6 +128,7 @@ module fortran_values
             write_library_call, write_result_call, &
             add_library_name
   public :: n_fill, n_form_team, n_change_team, n_end_team, n_team_status, n_number_status, write_derived
+  public :: n_construct_allocator, n_end_allocator, note_placed
   public :: open_placement, take_placed, n_place_box, check_source, expect_taken, needs_no_gaps, n_gather, n_scatter, n_close_up
   public :: is_scattered, store_scattered
   public :: open_array, write_array_start, write_size
@@ -149,6 +150,8 @@ module fortran_values
              n_pause_text, n_pause_number, &
              n_count, n_bound, n_bounds
   integer :: w_public_system_call, w_take_aligned, n_allocate_aligned, n_placed_memory, n_place_box
+  integer :: n_construct_allocator, n_end_allocator, n_keep_place
+  integer :: placed(100), placed_count = 0           ! variables that a directive allocate has given other memory
   integer :: w_get_byte, w_put_byte, w_put_error_byte, w_take_memory, w_give_memory, w_copy_memory, w_system_call, w_box, w_dim
   integer :: w_c_funptr, n_rank_or_star
   integer :: w_get_environment, n_get_environment, w_get_arguments, n_get_arguments
@@ -292,6 +295,9 @@ contains
     call enter_text(spelling, 'ffc_rt_take_aligned', w_take_aligned)
     call enter_text(spelling, 'ffc_rt_omp_lib.placed_memory', n_placed_memory)
     call enter_text(spelling, 'ffc_rt_omp_lib.place_box', n_place_box)
+    call enter_text(spelling, 'ffc_rt_omp_lib.keep_place', n_keep_place)
+    call enter_text(spelling, 'ffc_rt_omp_lib.construct_allocator', n_construct_allocator)
+    call enter_text(spelling, 'ffc_rt_omp_lib.end_construct_allocator', n_end_allocator)
     call enter_text(spelling, 'free_memory', n_free)
     call enter_text(spelling, 'read_byte', n_read_byte)
     call enter_text(spelling, 'write_byte', n_write_byte)
@@ -9909,9 +9915,26 @@ contains
     call add_offset(int(field, int64))
   end subroutine open_box_field
 
+  subroutine note_placed(s)
+    integer, intent(in) :: s
+    if (placed_count == size(placed) .or. is_placed(s)) return
+    placed_count = placed_count + 1
+    placed(placed_count) = s
+  end subroutine note_placed
+
+  function is_placed(s) result(answer)
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: i
+    answer = .false.
+    do i = 1, placed_count
+      if (placed(i) == s) answer = .true.
+    end do
+  end function is_placed
+
   recursive subroutine write_assignment(a, b)
     integer, intent(in) :: a, b
-    integer(int64) :: to, length
+    integer(int64) :: to, length, old
     integer :: s, before
     logical :: keeps_shape
     if (node(b)%kind == e_choice .and. types(node(b)%type)%is_class) then
@@ -9931,7 +9954,18 @@ contains
         call open_address(to)
         call write_box_address(a)
         call add_plain(o_store, t_u64)
+        if (is_placed(s)) then
+          call open_address(old)
+          call load_local(to, t_u64)
+          call load_box_field(d_address, t_u64)
+          call add_plain(o_store, t_u64)
+        end if
         call store_allocatable(to, s, b)
+        if (is_placed(s)) then
+          call load_local(old, t_i64)
+          call load_local(to, t_u64)
+          call add(o_call, t_none, n_keep_place, 2_int64)
+        end if
         return
       end if
       if (symbol(s)%is_allocatable .and. .not. is_sized_by_object(s) .and. node(a)%rank > 0 .and. node(b)%rank == 0 .and. &

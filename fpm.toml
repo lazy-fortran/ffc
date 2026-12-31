@@ -13,8 +13,8 @@ implicit-external = true
 
 [dependencies]
 openmp = "*"
-fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "db2dbac6e74000c5339758d48d11c6e695288dad" }
-fortrt = { git = "https://github.com/lazy-fortran/fortrt", rev = "72650147ba6685ae230b6ba9d7e31088422b7423" }
+fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "c60b7cd1c5993cdfd726bc813b71b26667dd213e" }
+fortrt = { git = "https://github.com/lazy-fortran/fortrt", rev = "673fb1cab1a1da0126b5561bc85c2f0f100aaaa3" }
 fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "e22e23d4ff3ee3ccc75613f0c4455462ca341448" }
 fortseed = { git = "https://github.com/lazy-fortran/fortseed", rev = "2ca309ebeeba155009046c670e1250a2ba8a67a1" }
 

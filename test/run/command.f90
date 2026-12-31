@@ -298,6 +298,8 @@ contains
              '$S/first_and_last.f90 && test "$(timeout 60 ./first_and_last | tr -d '' '')" = 0')
     call run('threads: last values while others copy what is allocated', start//trim(ffc)//' -w -fopenmp -o last_allocated '// &
              '$S/last_allocated.f90 && test "$(timeout 60 ./last_allocated | tr -d '' '')" = 0')
+    call run('threads: allocators of uses_allocators', start//trim(ffc)//' -w -fopenmp -o own_allocators '// &
+             '$S/own_allocators.f90 && test "$(timeout 60 ./own_allocators)" = right')
     call run('threads: tasks of loops, procedures without the module', start//trim(ffc)//' -w -fopenmp -o task_loops '// &
              '$S/task_loops.f90 && test "$(OMP_NUM_THREADS=4 timeout 60 ./task_loops)" = right')
     call run('threads: memory of the directives allocate, conditional last values', start//trim(ffc)//' -w -fopenmp -o placed '// &
