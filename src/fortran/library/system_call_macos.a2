@@ -11,3 +11,5 @@ stack_to t0
 80 02 3f d6                             ! blr x20
 f3 03 00 aa                             ! mov x19, x0
 return
+:give_back                              ! see system_call_fortos.a2. Here the memory stays with the program
+return

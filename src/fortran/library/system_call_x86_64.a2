@@ -29,3 +29,5 @@ load64 t1 t0 8
 load64 t0 t0 10
 f0 4d 0f c1 01                          ! lock xadd [r9], r8
 return
+:give_back                              ! see system_call_fortos.a2. Here the memory stays with the program
+return
