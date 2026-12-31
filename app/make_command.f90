@@ -86,10 +86,11 @@ contains
   end subroutine make_library
 
   !> In a program the library has other names than fortrt, which can also be a part of the program
+  !! It has the kind 10 also on ARM64, where a program that asks for its digits gets 16, as with gfortran
   subroutine write_library(system, name)
     character(len=*), intent(in) :: system, name
     call step('for part in $(cat $library/files.txt); do if [ $part = fortrt_system.f90 ]; then cat '//system// &
-              '; else cat $fortrt/src/$part; fi || exit 1; done | sed s/fortrt_/ffc_rt_/g > $parts/'//name//'.f90')
+              '; else cat $fortrt/src/$part; fi || exit 1; done | sed ''s/fortrt_/ffc_rt_/g; s/selected_real_kind(18)/10/'' > $parts/'//name//'.f90')
     call step('{ '//first_line('')//'cat $parts/'//name//'.f90; } > $parts/library.new')
     call step('$programs/store_library < $parts/library.new > $folder/'//name)
   end subroutine write_library

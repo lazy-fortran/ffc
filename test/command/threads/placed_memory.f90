@@ -56,6 +56,8 @@ program placed_memory
     allocate(a(3), b(i), c)
     call check(rest(a(1), 128) == 0 .and. rest(b(1), 4096) == 0 .and. rest(c, 4096) == 0, 4)
     a = [1, 2, 3, 4]
+    b = [(last, last = 1, 5000)]                     ! other memory from the same place
+    call check(rest(a(1), 128) == 0 .and. rest(b(1), 4096) == 0 .and. sum(a) == 10 .and. sum(b) == 12502500, 11)
     deallocate(a, b, c)
   end do
   !$omp allocators allocate(allocator(pool), align(512): a)

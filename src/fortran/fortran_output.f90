@@ -118,7 +118,7 @@ module fortran_output
                           d_atomic, d_ordered, d_workshare, d_loop, d_scope, d_barrier, k_threads, k_if, k_ordered, &
                           k_nowait, k_filter, k_depend, k_linear, k_grain, k_tasks, k_at, k_severity, k_message, &
                           d_error, d_task, d_taskloop, d_target, d_teams, d_distribute, k_final, k_limit, k_detach, &
-                          d_other, k_placement
+                          d_other, k_placement, k_allocators
   use directive_meaning, only: f_copyin, f_copyprivate, f_first, f_last, f_reduction, f_linear
   use directive_output, only: open_threads, open_own, open_alias, call_threads, write_region_closure, loop_nest, find_loop, &
                           open_shares, close_shares, set_loop_variables, set_last_variables, write_first_of_all, is_within, &
@@ -131,9 +131,10 @@ module fortran_output
                           n_end_exclusive, n_run_team, n_thread_number
   use fortran_values, only: find_modes, open_modes, close_modes, open_kept, keeps_order
   use fortran_values, only: write_first_copy, find_regions, set_link, has_region, write_as, writes_first_values
+  use fortran_values, only: n_construct_allocator, n_end_allocator, note_placed
   use fortran_values, only: open_placement, n_place_box, save_subscripts, is_packed, store_packed, pack_closure, &
     write_component_address
-  use rule_numbers, only: r_directive_construct, r_directive_private, r_directive_declaration_stmt
+  use rule_numbers, only: r_directive_construct, r_directive_private, r_directive_clause, r_directive_declaration_stmt
   use symbols, only: unit_scope
   use fortran_layout, only: write_spelling, check_format_statement
   implicit none
@@ -2763,6 +2764,7 @@ contains
       call open_placement(alignment, allocator)
       call load_local(to, t_u64)
       call add(o_call, t_none, n_place_box, 3_int64)
+      call note_placed((node(a)%symbol))
     end do
   end subroutine place_allocated
 
@@ -4636,12 +4638,83 @@ contains
       call add_plain(o_store, t_i64)
     end if
     call open_privates(n)
+    call write_allocators(n, .true.)
     call begin_task(n, before)
     call write_body(n)
     call load_local(before, t_i64)
     call add(o_call, t_none, n_leave_task, 1_int64)
+    call write_allocators(n, .false.)
     call close_privates(n, -1_int64)
   end subroutine write_task
+
+  !> The variables of uses_allocators get their allocators in front of the construct and lose them behind it
+  recursive subroutine write_allocators(n, is_start)
+    integer, intent(in) :: n
+    logical, intent(in) :: is_start
+    integer :: c, space, traits, p, own
+    integer(int64) :: box, count, handle
+    c = node(n)%child
+    do while (c > 0)
+      space = 0
+      if (node(c)%kind == r_directive_clause .and. node(c)%type == k_allocators) space = node(c)%child
+      do while (space > 0)
+        traits = node(space)%next
+        own = 0
+        p = node(n)%child
+        do while (p > 0)
+          if (node(p)%kind == r_directive_private) then
+            if (node(node(p)%child)%symbol == node(node(traits)%next)%symbol) own = node(p)%symbol
+          end if
+          p = node(p)%next
+        end do
+        if (own > 0) then
+          call open_address(handle)
+          call write_home(own)
+          call add_plain(o_store, t_u64)
+        end if
+        if (own > 0 .and. is_start) then
+          call open_address(box)
+          call add(o_constant, t_u64, 0, 0_int64)
+          call add_plain(o_store, t_u64)
+          call open_address(count)
+          call add(o_constant, t_i64, 0, 0_int64)
+          call add_plain(o_store, t_i64)
+          if (node(traits)%kind /= e_empty) then
+            call set_box_and_count(traits, box, count)
+          end if
+          call load_local(handle, t_u64)
+          call load_local(box, t_u64)
+          call load_local(count, t_i64)
+          if (node(space)%kind /= e_empty) call write_as(space, t_i64)
+          if (node(space)%kind == e_empty) call add(o_constant, t_i64, 0, 0_int64)
+          call add(o_call, t_i64, n_construct_allocator, 3_int64)
+          call add_plain(o_store, t_i64)
+        else if (own > 0) then
+          call load_local(handle, t_u64)
+          call add_plain(o_load, t_i64)
+          call add(o_call, t_none, n_end_allocator, 1_int64)
+        end if
+        space = node(node(traits)%next)%next
+      end do
+      c = node(c)%next
+    end do
+  end subroutine write_allocators
+
+  recursive subroutine set_box_and_count(e, address, count)      ! of the array e: the address of its elements and their number
+    integer, intent(in) :: e
+    integer(int64), intent(in) :: address, count
+    integer(int64) :: box
+    call open_address(box)
+    call write_box(e, .false.)
+    call add_plain(o_store, t_u64)
+    call add(o_local, t_none, 0, count)
+    call write_box_count(box, 1)
+    call add_plain(o_store, t_i64)
+    call add(o_local, t_none, 0, address)
+    call load_local(box, t_u64)
+    call load_box_field(d_address, t_u64)
+    call add_plain(o_store, t_u64)
+  end subroutine set_box_and_count
 
   subroutine begin_task(n, before)
     integer, intent(in) :: n
