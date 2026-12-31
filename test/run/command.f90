@@ -25,6 +25,7 @@ program command
   call check_kinds()
   call check_fixed_form()
   call check_run_time_checks()
+  call check_preprocessor()
   call check_processors()
   call check_equal_operations()
   call check_sums()
@@ -160,6 +161,18 @@ contains
              'grep -q "^At" expected.$i || sed -i.old "/^At/d" found.$i; '// &       ! the library of gfortran gives no line
              'test -s expected.$i && cmp expected.$i found.$i || exit 1; done')
   end subroutine check_run_time_checks
+
+  subroutine check_preprocessor()
+    character(len=:), allocatable :: build
+    build = ' -w -DGIVEN=1000 -o preprocessed '//trim(sources)//'/preprocessor/main.F90 && ./preprocessed > preprocessed.'
+    call run('preprocessor: other output than with gfortran', 'cd '//trim(work)//' && gfortran'//build//'expected && '// &
+             trim(ffc)//build//'output && diff preprocessed.expected preprocessed.output')
+    call run('preprocessor: mistakes are found', 'cd '//trim(work)//' && refuse() { printf "$1\\nend\\n" > refused.F90; '// &
+             '! '//trim(ffc)//' -w -c refused.F90 2> refused.txt && grep -q "^refused.F90:$2:.*$3" refused.txt; } && '// &
+             'refuse "#if 1" 1 unterminated && refuse "\\n#error no" 2 "no" && refuse "#else" 1 "without #if" && '// &
+             'refuse "#define F(x) x\\nF(1,2)" 2 "2 arguments instead of 1" && refuse "#include \"none.h\"" 1 "No such file" && '// &
+             'refuse "#if 1/0\\n#endif" 1 "division by zero"')
+  end subroutine check_preprocessor
 
   subroutine check_processors()                      ! products and sums with one rounding only where the options allow it
     call run('processors: other roundings', 'cd '//trim(work)//' && mkdir -p processors && cd processors && F='//trim(ffc)// &
