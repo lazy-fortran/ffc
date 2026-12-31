@@ -12,7 +12,8 @@ module completed_meaning
   use references, only: interface_of
   use fortran_tokens, only: token, spelling
   use messages, only: is_linked
-  use intrinsics, only: intrinsic, argument, i_present, i_null, i_allocated, i_associated, c_inquiry, c_reduction, i_size, &
+  use intrinsics, only: intrinsic, argument, i_present, i_null, i_allocated, i_associated, c_inquiry, c_elemental, c_reduction, &
+                        i_size, &
                         i_lbound, i_ubound, x_nothing, i_maxloc, i_minloc, i_findloc
   use fortran_layout, only: find_specific, is_length_given
   implicit none
@@ -111,6 +112,21 @@ contains
     answer = argument(intrinsic(number)%first + row - 1)%is_optional
   end function is_dispensable
 
+  !> An elemental procedure takes its shape from this argument alone, so the program always gives it (F2023 15.5.2.13)
+  function is_only_array(n, a, value) result(answer)
+    integer, intent(in) :: n, a, value               ! value: a without its name
+    logical :: answer
+    integer :: other, content
+    answer = intrinsic(node(n)%symbol)%class == c_elemental .and. node(value)%rank > 0
+    other = node(node(n)%child)%next
+    do while (other > 0 .and. answer)
+      content = other
+      if (node(other)%kind == e_named) content = node(other)%child
+      if (other /= a .and. node(content)%rank > 0) answer = .false.
+      other = node(other)%next
+    end do
+  end function is_only_array
+
   !> The first such argument that can be absent, 0: none
   function missing_argument(n) result(a)
     integer, intent(in) :: n
@@ -126,7 +142,7 @@ contains
       value = a
       if (node(a)%kind == e_named) value = node(a)%child
       if (is_dispensable(number, a, place)) then
-        if (test_of(value, number) > 0) return
+        if (test_of(value, number) > 0 .and. .not. is_only_array(n, a, value)) return
       end if
       place = place + 1
       a = node(a)%next
@@ -168,6 +184,7 @@ contains
           node(value)%symbol = 0
         else
           node(value)%kind = e_empty
+          node(value)%rank = 0
           node(value)%symbol = 0
         end if
       end if

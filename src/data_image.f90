@@ -6,7 +6,8 @@ module data_image
                 o_fixed
   implicit none
   private
-  public :: constants, open_data, open_image, keep_image, put_byte_in_image, byte_in_image, put_address_in_image, write_image
+  public :: constants, open_data, open_image, keep_image, put_byte_in_image, byte_in_image, &
+            is_zero_in_image, repeat_in_image, put_address_in_image, write_image
 
   type(code_list) :: constants                       ! data of the present unit, apart from its procedures
   type(buffer) :: image
@@ -52,6 +53,25 @@ contains
     b = 0
     if (place < image%length) b = ichar(image%c(place + 1))
   end function byte_in_image
+
+  function is_zero_in_image(place, bytes) result(answer)
+    integer, intent(in) :: place, bytes
+    logical :: answer
+    integer :: i
+    answer = .false.
+    do i = 0, bytes - 1
+      if (byte_in_image(place + i) /= 0) return
+    end do
+    answer = .true.
+  end function is_zero_in_image
+
+  subroutine repeat_in_image(from, place, bytes)
+    integer, intent(in) :: from, place, bytes
+    integer :: i
+    do i = 0, bytes - 1
+      call put_byte_in_image(place + i, byte_in_image(from + i))
+    end do
+  end subroutine repeat_in_image
 
   subroutine put_address_in_image(place, name, value, kind)
     integer, intent(in) :: place, name, kind
@@ -106,7 +126,11 @@ contains
         if (byte_in_image(i) /= 0) exit
         i = i + 1
       end do
-      if (i > at) then
+      if (i > at .and. i == image%length .and. bytes > i) then       ! data of nothing but zeros take no room in the file
+        call add_operation(constants, o_zeros, t_none, 0, bytes - at)
+        call add_operation(constants, o_end_data, t_none, 0, 0_int64)
+        return
+      else if (i > at) then
         call add_operation(constants, o_zeros, t_none, 0, int(i - at, int64))
         at = i
       else if (at + 8 <= zeros) then

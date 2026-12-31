@@ -13,6 +13,7 @@ program ffc
   use library_parts, only: choose_library
   use whole_program, only: add_units, add_unit, write_program, own_modules
   use object_writer, only: assemble, choose_target
+  use preprocessor, only: is_loose
   use driver_sources, only: source_options, read_source, preprocess, is_fortran_name, directives_of
   use mistake_list, only: list_mistakes
   implicit none
@@ -306,6 +307,8 @@ contains
       case ('-ffixed-form')
         options%is_fixed = .true.
         options%is_free = .false.
+      case ('-ffree-line-length-none', '-Wno-line-truncation', '-Wno-all', '-Wno-error', '-Wno-error=line-truncation')
+        call add_kinds('lines(any)')
       case ('-ffixed-line-length-none', '-ffixed-line-length-0')
         options%width = 0
       case ('-fd-lines-as-comments')
@@ -323,6 +326,11 @@ contains
         options%language = 'gnu'
         if (a == '-std=legacy') options%has_old_formats = .true.
         if (a == '-std=legacy') call add_kinds('arguments(any)')
+      case ('-fpermissive')                          ! everything that one of the other compilers takes
+        options%has_structures = .true.
+        options%has_old_formats = .true.
+        is_loose = .true.
+        call add_kinds('extensions(all) arguments(any) boz(any) overflow(wrap) texts(numbers) lines(any) intrinsics(all)')
       case ('-fallow-argument-mismatch')
         call add_kinds('arguments(any)')
       case ('-frecursive')
@@ -468,7 +476,8 @@ contains
             call append(for_linker, a)
           else if (index(a, '-ffree-line-length-') == 1 .and. verify(a(20:), '0123456789') == 0) then
             read (a(20:), *, iostat=status) options%free_width
-          else if (index(a, '-ffixed-line-length-') == 1) then
+            call add_kinds('lines(any)')
+          else if (index(a, '-ffixed-line-length-') == 1 .or. index(a, '-ffixed-line-length=') == 1) then
             read (a(21:), *, iostat=status) options%width
             if (status /= 0) call stop_with('a number is expected in '//a)
           else if (a == '-isystem' .or. a == '-include') then
@@ -692,7 +701,8 @@ contains
       if (index(arguments(i)%s, '-std=c') == 1 .or. index(arguments(i)%s, '-std=gnu') == 1 .and. len(arguments(i)%s) > 8) &
         call append(command, arguments(i)%s)
       if (index(arguments(i)%s, '-I') == 1 .or. index(arguments(i)%s, '-D') == 1 .or. index(arguments(i)%s, '-O') == 1 .or. &
-          arguments(i)%s == '-fPIC' .or. arguments(i)%s == '-fopenmp' .and. machine /= 'aarch64-macos') call append(command, arguments(i)%s)
+          arguments(i)%s == '-fPIC' .or. arguments(i)%s == '-fopenmp' .and. machine /= 'aarch64-macos') call append(command, &
+            arguments(i)%s)
     end do
     call append(command, '-idirafter')               ! ISO_Fortran_binding.h, if the C compiler has none
     call append(command, home//'/include')

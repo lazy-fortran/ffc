@@ -4,11 +4,12 @@ module fortran_transfer
   use, intrinsic :: iso_fortran_env, only: int64
   use fortran_tokens, only: spelling, token, k_integer, k_name
   use names, only: enter_text
-  use messages, only: reject, has_old_formats, has_unsigned_zeros, turns_bytes
+  use messages, only: accepts_all, reject, has_old_formats, has_unsigned_zeros, turns_bytes
   use fortran_values, only: write_own_box, write_table_place
   use tree, only: node, nodes, e_name, e_literal, e_implied_do, e_element, e_intrinsic, e_binary, e_parentheses
   use constant_values, only: is_control, filled_length, find_character
-  use symbols, only: is_unsigned, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer, b_logical
+  use symbols, only: t_int64, &
+                     is_unsigned, find_in, symbol, types, scope, entry, s_component, b_character, b_derived, b_integer, b_logical
   use rule_numbers, only: r_input_item, r_output_item, r_io_unit, r_format, r_file_unit_number, r_inquire_stmt, &
                           r_read_stmt, r_open_stmt, r_close_stmt, r_backspace_stmt, r_endfile_stmt, r_rewind_stmt, &
                           r_flush_stmt, r_wait_stmt, r_format_stmt, r_namelist_stmt, r_namelist_group_object
@@ -16,12 +17,14 @@ module fortran_transfer
   use ir, only: t_none, t_i32, t_i64, t_u64, o_local, o_address, o_constant, o_store, o_call, o_add, o_load, o_if, o_else, o_equal
   use ir_writer, only: add, add_plain, add_number, load_local, reserve_local, set_local, change_local, open_counted_loop, &
                        close_counted_loop, open_block, close_block
+  use format_rules, only: found, form_comma
   use fortran_layout, only: format_text, check_format_text
   use fortran_layout, only: bytes_of, ir_type, dimension_place, d_lower, d_extent, d_stride, d_length, d_address, box_bytes, &
                             write_format, write_spelling, object
   use defined_transfer, only: find_defined_transfer, name_defined_object, name_object_at, write_defined_call
   use ir, only: o_copy_memory, o_subtract
   use fortran_values, only: has_vector, is_behind_vector, n_lock, n_unlock
+  use fortran_values, only: is_hollerith, write_text_address
   use fortran_values, only: write_as, write_text, write_box, write_reference, write_address, open_address, &
                             statement_record, open_statement, close_statement, open_implied_loop, close_implied_loop, &
                             prepare, open_nest, close_nest, nest_record, prepared_count, forget, convert, add_offset, &
@@ -37,6 +40,7 @@ module fortran_transfer
                         s_iolength = 40, s_id = 41, s_convert = 44, s_variable_format = 45, s_old_widths = 46, &
                         s_unsigned_zeros = 47, s_share = 49, s_readonly = 50, specifiers = 50
   integer, parameter :: b_parent = 7                 ! in the description of a namelist
+  logical :: is_measured = .false.                   ! inquire (iolength = n) counts the bytes
   integer :: word(specifiers), w_shared, w_noshared, w_iostat, w_err, w_end, w_eor, w_nml
   integer :: this_operation
   logical :: has_format, is_list                     ! the statement
@@ -51,6 +55,7 @@ module fortran_transfer
   ! Labels of the last statement for an error, the end of the file and of the record. 0: none
   integer :: transfer_label(3)
   integer :: this_group                              ! the namelist group of the statement, 0: none
+  integer :: group_scope                             ! where it is used
   integer(int64) :: transfer_status                  ! place of its status
 
 contains
@@ -173,10 +178,12 @@ contains
     transfer_label(3) = 0
     operation = operation_of(node(n)%kind)
     length_variable = 0
+    is_measured = .false.
     child = node(n)%child
     if (operation == o_inquire .and. node(child)%kind > e_name - 1) then
       operation = o_length
       length_variable = child
+      is_measured = .true.
     end if
     is_transfer = operation == o_read .or. operation == o_write .or. operation == o_length
     keeps_lock = length_variable > 0 .or. has_results((node(n)%child), operation)
@@ -197,7 +204,7 @@ contains
     end do
     if (handled > 0) call set_constant(s_handled, handled)
     if (is_transfer) call add(o_call, t_none, n_begin_items, 0_int64)
-    if (this_group > 0) call write_group(this_group)
+    if (this_group > 0) call write_group(this_group, group_scope)
     do while (child > 0)
       call write_item(node(child)%child, operation)
       child = node(child)%next
@@ -298,6 +305,7 @@ contains
     name = token(node(n)%token)%value
     if (name == w_nml) then
       this_group = node(child)%symbol
+      group_scope = node(child)%rank
       call set_constant(s_list, 2)
       return
     end if
@@ -361,7 +369,10 @@ contains
     integer(int64) :: length
     child = node(n)%child
     has_format = .true.
-    if (has_old_formats .and. (child /= 0 .or. this_operation == o_read)) call set_constant(s_old_widths, 1)
+    if (has_old_formats .and. (child /= 0 .or. this_operation == o_read)) then
+      if (accepts_all) call set_constant(s_old_widths, 2)
+      if (.not. accepts_all) call set_constant(s_old_widths, 1)
+    end if
     if (has_unsigned_zeros) call set_constant(s_unsigned_zeros, 1)
     if (child == 0) then
       is_list = .true.
@@ -371,6 +382,7 @@ contains
     if (node(child)%kind == e_name) then
       if (node(child)%type == 0) then
         this_group = node(child)%symbol
+        group_scope = node(child)%rank
         call set_constant(s_list, 2)
         return
       end if
@@ -380,7 +392,7 @@ contains
         call find_format_text(child, name, length)
         call add(o_address, t_none, name, 0_int64)
         call add(o_constant, t_i32, 0, length)
-        call write_number(s_format)
+        call write_number(checked_format())
         call add(o_call, t_none, n_set_text, 3_int64)
         return
       end if
@@ -415,12 +427,18 @@ contains
     end if
     call write_text(child)
     if (node(child)%kind == e_literal .or. has_old_formats) then
-      call write_number(s_format)
+      call write_number(checked_format())
     else
       call write_number(s_variable_format)
     end if
     call add(o_call, t_none, n_set_text, 3_int64)
   end subroutine write_format_of
+
+  function checked_format() result(setting)          ! the format that has just been checked. With gfortran a missing comma ends the program
+    integer :: setting
+    setting = s_format
+    if (found(form_comma) .and. .not. has_old_formats) setting = s_variable_format
+  end function checked_format
 
   recursive function has_function(n) result(answer)  ! trim('(i0)'), which gfortran checks only when the program runs
     integer, intent(in) :: n
@@ -456,7 +474,7 @@ contains
       call open_block(o_if)
       call add(o_address, t_none, name, 0_int64)
       call add(o_constant, t_i32, 0, length)
-      call write_number(s_format)
+      call write_number(checked_format())
       call add(o_call, t_none, n_set_text, 3_int64)
       call close_block()
       child = node(child)%next
@@ -469,14 +487,14 @@ contains
     integer, intent(in) :: n
     integer, intent(out) :: name
     integer(int64), intent(out) :: length
-    integer :: i, found
-    found = 0
+    integer :: i, statement
+    statement = 0
     do i = 1, nodes
       if (node(i)%kind /= r_format_stmt) cycle
-      if (statement_of(node(i)%token) == labelled_statement(node(n)%token)) found = i
+      if (statement_of(node(i)%token) == labelled_statement(node(n)%token)) statement = i
     end do
-    if (found == 0) call reject(node(n)%token, 'no format with this label')
-    call write_format(node(node(found)%child)%token, name, length)
+    if (statement == 0) call reject(node(n)%token, 'no format with this label')
+    call write_format(node(node(statement)%child)%token, name, length)
   end subroutine find_format_text
 
   ! ------ Results
@@ -575,9 +593,16 @@ contains
 
   recursive subroutine write_present_item(n)         ! a scalar value or the present element of an array
     integer, intent(in) :: n
+    integer(int64) :: length
     if (types(node(n)%type)%base == b_character) then
-      call write_text(n)
-      call convert(t_i32, t_i64)
+      if (is_hollerith(n)) then                      ! without the blanks that make it a number
+        call write_text_address(n)
+        call find_hollerith_length((node(n)%token), length)
+        call add(o_constant, t_i64, 0, length)
+      else
+        call write_text(n)
+        call convert(t_i32, t_i64)
+      end if
       call write_number(base_number(node(n)%type))
       call add(o_call, t_none, n_item, 3_int64)
       return
@@ -587,6 +612,19 @@ contains
     call write_number(base_number(node(n)%type))
     call add(o_call, t_none, n_item, 3_int64)
   end subroutine write_present_item
+
+  subroutine find_hollerith_length(t, length)        ! nh and n characters
+    integer, intent(in) :: t
+    integer(int64), intent(out) :: length
+    integer :: digits, limit
+    digits = 1
+    limit = 10
+    do while (token(t)%length - digits - 1 >= limit)
+      digits = digits + 1
+      limit = 10*limit
+    end do
+    length = token(t)%length - digits - 1
+  end subroutine find_hollerith_length
 
   recursive subroutine write_object(n)               ! of a derived type, or the present element of an array of them
     integer, intent(in) :: n
@@ -656,9 +694,9 @@ contains
     end do
   end function has_plain_parts
 
-  subroutine write_group(s)                          ! of a namelist: describes all variables
-    integer, intent(in) :: s
-    integer :: n, child, name
+  subroutine write_group(s, place)                   ! of a namelist: describes all variables, as they are in this scope
+    integer, intent(in) :: s, place
+    integer :: n, child, name, a, usual
     integer(int64) :: length
     logical :: is_here
     group_objects = 0
@@ -671,7 +709,11 @@ contains
         if (node(child)%kind /= r_namelist_group_object) then
           is_here = node(child)%symbol == s
         else if (is_here) then
-          call write_group_variable(node(node(child)%child)%child)
+          a = node(node(child)%child)%child
+          usual = node(a)%symbol
+          node(a)%symbol = own_copy(usual, place)
+          call write_group_variable((a))
+          node(a)%symbol = usual
         end if
         child = node(child)%next
       end do
@@ -685,6 +727,24 @@ contains
     call add(o_constant, t_i32, 0, length)
     call add(o_call, t_none, n_group, 2_int64)
   end subroutine write_group
+
+  function own_copy(s, place) result(own)            ! the variable s in a scope: that of the directives around it
+    integer, intent(in) :: s, place
+    integer :: own, e, i
+    own = s
+    i = place
+    do while (i > 0)
+      if (i == symbol(s)%scope) return
+      if (scope(i)%region > 0) then
+        e = find_in(i, symbol(s)%name)
+        if (e > 0) then
+          own = entry(e)%symbol
+          return
+        end if
+      end if
+      i = scope(i)%outer
+    end do
+  end function own_copy
 
   !> The library gives one object after the other: its address, and one more than its place in group_type. 0: there is no other
   subroutine write_group_objects(name, length)
@@ -838,8 +898,15 @@ contains
     do i = 1, count
       c = list(i)
       if (symbol(c)%is_fixed) cycle                  ! a parameter of the type
-      if (is_no_part(c)) call reject(symbol(c)%token, 'component not supported here')
       at = offset + symbol(c)%place
+      if (is_no_part(c)) then
+        if (.not. (accepts_all .and. is_measured)) call reject(symbol(c)%token, 'component not supported here')
+        call load_local(place, t_u64)                ! inquire (iolength = n) x: an address
+        call add_offset(at)
+        call write_number(base_number(t_int64))
+        call add(o_call, t_none, n_items, 2_int64)
+        cycle
+      end if
       if (object(c)%is_box) then
         call write_sized_component(c, place, at)
       else if (types(symbol(c)%type)%base /= b_derived) then

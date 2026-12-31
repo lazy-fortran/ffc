@@ -3,7 +3,7 @@ module fortran_objects
   use, intrinsic :: iso_fortran_env, only: int64
   use messages, only: reject
   use tree, only: node
-  use symbols, only: symbol, types, scope, entry, b_character, s_component
+  use symbols, only: symbol, types, scope, entry, b_character, s_component, l_assumed
   use rule_numbers, only: r_explicit_shape_spec, r_lower_bound, r_assumed_implied_spec
   use ir, only: t_none, t_i32, t_i64, t_u64, o_constant, o_local, o_parameter, o_load, o_store, o_add, o_subtract, &
                 o_multiply, o_less, o_call, o_return, o_if, o_copy_memory
@@ -44,6 +44,8 @@ contains
     else if (object(s)%home == h_parameter) then
       call add(o_parameter, t_none, 0, object(s)%place - 1)
       call add_plain(o_load, t_i32)
+    else if (types(symbol(s)%type)%length == l_assumed .and. symbol(s)%argument == 0) then
+      call add(o_constant, t_i32, 0, 0_int64)        ! the result of another entry, which has no value here
     else
       call reject(symbol(s)%token, 'length not supported here')
     end if

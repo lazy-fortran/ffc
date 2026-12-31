@@ -26,7 +26,7 @@ module fortran_layout
   use intrinsics, only: i_achar, i_char, i_real, i_reshape
   use expressions, only: op_add, op_subtract, op_multiply, op_divide, op_power, op_join
   use rule_numbers, only: r_language_binding_spec, r_data_stmt_object
-  use fortran_tokens, only: k_text, k_hollerith, k_boz
+  use fortran_tokens, only: k_text, k_hollerith, k_boz, k_format
   use symbols, only: global_scope, is_unsigned, symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, &
                b_logical, &
                b_character, &
@@ -41,12 +41,15 @@ module fortran_layout
   use wide_numbers, only: wide_number, read_wide, integer_of_number
   use exact_numbers, only: exact_number
   use real_functions, only: pack_number
-  use ir, only: type_is_signed, type_is_real, t_u64, t_i8, t_i16, t_i32, t_i64, t_f32, t_f64, t_x10, t_x16, t_i128, &
+  use ir, only: type_is_signed, type_is_real, t_u64, t_i8, t_i16, t_i32, t_i64, t_f32, t_f64, t_f16, t_x10, t_x16, t_i128, &
                o_address, o_procedure_address, o_add, o_subtract, o_multiply, o_divide
-  use data_image, only: open_image, put_byte_in_image, put_address_in_image, write_image, keep_image
+  use data_image, only: open_image, put_byte_in_image, put_address_in_image, write_image, keep_image, is_zero_in_image, &
+                        repeat_in_image
   implicit none
   private
   public :: unsigned_of, signed_of
+
+  logical, public :: without_final = .false.         ! the variables that end now are not finalized
   public :: has_assigned_part, has_pointer_part, &
             lay_out_types, name_symbols, open_objects, bytes_of, ir_type, variable_bytes, is_value_type, &
                is_wide, is_internal, &
@@ -56,7 +59,9 @@ module fortran_layout
                 needs_start_code, &
                 has_simple_start, has_given_length, write_start, &
                 write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, write_message, &
-            write_format, format_text, check_format_text, write_spelling, new_name, name_of_text, find_plain_real, find_real, &
+            write_format, check_format_statement, &
+            format_text, check_format_text, write_spelling, new_name, name_of_text, find_plain_real, find_real, &
+            find_complex, find_wide_complex, &
             widen, &
             put_components_image, constant_text, write_letter_set, find_procedure
   public :: d_address, d_length, d_version, d_rank, d_dimension, d_lower, d_extent, d_stride, box_bytes, dimension_place, &
@@ -83,6 +88,7 @@ module fortran_layout
   integer, parameter :: limit = 200                  ! components of a type
   integer, parameter :: union_limit = 20             ! in each other
   character(len=10000) :: format_text                ! for check_format_text
+  integer :: bad_character = 0, bad_place            ! of the format, and where it stands in the source
 
   integer, parameter :: h_none = 0
   integer, parameter :: h_data = 1                   ! place = name
@@ -109,6 +115,7 @@ module fortran_layout
     integer :: selector                              ! node that an associate name stands for, 0: none
     logical :: is_open                               ! what it needs in the present procedure is calculated
     logical :: is_alias                              ! another name for memory that also has a different one
+    logical :: is_of_loop                            ! its memory is only for the implied loop that is being written
     integer :: shares                                ! result of another entry of the procedure that has this memory, 0: none
     integer :: same_as                               ! variable around a loop that has this memory, in shared and reduce, 0: none
   end type object_record
@@ -133,7 +140,7 @@ module fortran_layout
   integer :: last_number = 0
   integer :: groups
 
-  integer, parameter :: wanted_limit = 1000          ! procedures whose adapter stands in initial values
+  integer, parameter :: wanted_limit = 1000          ! procedures whose adapter stands in initial values, types with their table as -type
   integer :: wanted(wanted_limit), wanted_name(wanted_limit), wanted_count
 
   integer, allocatable :: c_name(:)                  ! for each symbol: of a procedure with bind(c), otherwise 0
@@ -158,6 +165,7 @@ contains
       object(s)%is_open = .false.
       object(s)%selector = 0
       object(s)%is_alias = .false.
+      object(s)%is_of_loop = .false.
       object(s)%same_as = 0
       object(s)%shares = 0
     end do
@@ -168,6 +176,7 @@ contains
     integer :: t
     if (types(type)%base == b_real .or. types(type)%base == b_complex) then
       t = t_f64
+      if (types(type)%kind == 2) t = t_f16
       if (types(type)%kind == 4) t = t_f32
       if (types(type)%kind == 10) t = t_x10
       if (types(type)%kind == 16) t = t_x16
@@ -286,7 +295,9 @@ contains
   function variable_bytes(s) result(bytes)           ! of what stands at the home of the object
     integer, intent(in) :: s
     integer(int64) :: bytes
-    if (symbol(s)%is_procedure) then
+    if (symbol(s)%is_procedure .and. symbol(s)%kind == s_component) then
+      bytes = 8                                      ! packed_closure of the library
+    else if (symbol(s)%is_procedure) then
       bytes = closure_bytes
     else if (is_box(s)) then
       bytes = box_bytes(symbol(s)%rank, types(symbol(s)%type)%is_class)
@@ -788,6 +799,7 @@ contains
         if (.not. is_procedure_kind(s) .or. symbol(s)%token == 0) cycle
         if (statement_of(symbol(s)%token) /= statement_of(node(n)%token)) cycle
         call find_label(n, symbol(s)%name, c_name(s))
+        if (symbol(s)%is_external .and. has_no_label(s)) c_name(s) = 0             ! found by its name in Fortran
       end do
     end do
     do s = 1, symbols_used
@@ -863,6 +875,7 @@ contains
       owner = scope(symbol(s)%scope)%owner
       if (owner <= 0) cycle
       if (symbol(owner)%kind /= s_program) cycle
+      if (scope(symbol(s)%scope)%is_block) cycle     ! entered several times
       if (symbol(s)%start > 0 .or. has_data(s) .or. symbol(s)%is_threadprivate .or. symbol(s)%corank /= 0) cycle
       if (symbol(s)%common /= 0 .or. storage(s)%group > 0 .or. symbol(s)%address > 0 .or. c_name(s) /= 0) cycle
       base = types(symbol(s)%type)%base
@@ -964,7 +977,7 @@ contains
     own_names = own_names + 1
     long_name%length = 0
     call put_text(long_name, '.')
-    if (is_library) call put_text(long_name, 'x')
+    if (is_library) call put_text(long_name, '.x')   ! .x1 is the name x1 in C
     call put_digits(own_names)
     call close_name(long)
     name = int(long)
@@ -1169,19 +1182,26 @@ contains
   recursive function has_assigned_part(type) result(answer)      ! a component whose type has a defined assignment
     integer, intent(in) :: type
     logical :: answer
-    integer :: e, s
+    integer :: e, s, i
     answer = .false.
     if (types(type)%base /= b_derived) return
     if (symbol(types(type)%symbol)%inner == 0) return
+    do i = 1, asked_count                            ! a list has components of its own type
+      if (asked(i) == type) return
+    end do
+    if (asked_count == size(asked)) call reject(symbol(types(type)%symbol)%token, 'types in types: too many')
+    asked_count = asked_count + 1
+    asked(asked_count) = type
     e = scope(symbol(types(type)%symbol)%inner)%first
     do while (e /= 0 .and. .not. answer)
       s = entry(e)%symbol
       e = entry(e)%next
       if (symbol(s)%kind /= s_component .or. symbol(s)%is_procedure .or. symbol(s)%is_pointer) cycle
-      if (symbol(s)%is_allocatable .or. types(symbol(s)%type)%base /= b_derived) cycle
+      if (types(symbol(s)%type)%base /= b_derived) cycle
       answer = find_component(types(symbol(s)%type)%symbol, n_assignment) > 0
       if (.not. answer) answer = has_assigned_part(symbol(s)%type)
     end do
+    asked_count = asked_count - 1
   end function has_assigned_part
 
   recursive function needs_free(type) result(answer) ! something is to be done when a value ends
@@ -1196,7 +1216,7 @@ contains
     logical :: answer
     integer :: e, s, i
     answer = .false.
-    if (types(type)%base /= b_derived) return
+    if (without_final .or. types(type)%base /= b_derived) return
     answer = symbol(types(type)%symbol)%first_specific > 0
     if (answer .or. symbol(types(type)%symbol)%inner == 0) return
     do i = 1, asked_count                            ! a list has components of its own type
@@ -1219,7 +1239,7 @@ contains
     integer, intent(in) :: type, rank
     integer :: s, i, f, d
     s = 0
-    if (types(type)%base /= b_derived) return
+    if (without_final .or. types(type)%base /= b_derived) return
     i = symbol(types(type)%symbol)%first_specific
     do while (i > 0)
       f = find_outward(specific(i)%scope, specific(i)%name)
@@ -1368,10 +1388,13 @@ contains
     integer(int64) :: word
     digits = 52
     if (kind == 4) digits = 23
+    if (kind == 2) digits = 10
     if (kind == 16) digits = 48
     if (kind == 10) digits = 0
     word = ishft(2047_int64, digits)
     if (kind == 4) word = ishft(255_int64, digits)
+    if (kind == 2) word = ishft(31_int64, digits)
+    if (kind == 2 .and. which == 3) word = ior(word, ishft(1_int64, 15))
     if (kind >= 10) word = ishft(32767_int64, digits)
     if (which == 3 .and. kind == 4) word = ior(word, ishft(1_int64, 31))
     if (which == 3 .and. (kind == 8 .or. kind == 16)) word = ior(word, ishft(1_int64, 63))
@@ -1638,7 +1661,8 @@ contains
     type(exact_number) :: x
     integer(int64) :: double, rest
     integer :: first, last, behind
-    if (node(n)%kind == e_literal .and. types(node(n)%type)%base == b_real .and. types(node(n)%type)%kind == kind) then
+    if (kind > 2 .and. node(n)%kind == e_literal .and. types(node(n)%type)%base == b_real .and. &
+        types(node(n)%type)%kind == kind) then
       first = token(node(n)%token)%place
       last = first + token(node(n)%token)%length - 1
       call read_decimal(source_text%c, first, last, double, behind)
@@ -1651,6 +1675,34 @@ contains
     call find_exact(n, x)
     call pack_number(x, kind, bits, rest)
   end subroutine find_real
+
+  subroutine find_complex(n, kind, real_bits, imaginary_bits, is_known)
+    integer, intent(in) :: n, kind
+    integer(int64), intent(out) :: real_bits, imaginary_bits
+    logical, intent(out) :: is_known
+    type(exact_number) :: x, y
+    integer(int64) :: rest
+    call find_known_number(n, x, y, is_known)
+    if (.not. is_known) return
+    call pack_number(x, kind, real_bits, rest)
+    call pack_number(y, kind, imaginary_bits, rest)
+  end subroutine find_complex
+
+  subroutine find_wide_complex(n, word, is_known)    ! of kind 16
+    integer, intent(in) :: n
+    integer(int64), intent(out) :: word(:)
+    logical, intent(out) :: is_known
+    type(exact_number) :: x, y
+    integer(int64) :: first, second
+    call find_known_number(n, x, y, is_known)
+    if (.not. is_known) return
+    call pack_number(x, 16, first, second)
+    word(1) = first
+    word(2) = second
+    call pack_number(y, 16, first, second)
+    word(3) = first
+    word(4) = second
+  end subroutine find_wide_complex
 
   subroutine widen(single, double)                   ! bits of a real number with 32 bits to those with 64
     integer(int64), intent(in) :: single
@@ -1715,6 +1767,8 @@ contains
         call put_number(place + d_length, 8, max(bytes_of(symbol(s)%type), 0_int64))
         call put_number(place + d_version, 4, 1_int64)
         call put_number(place + d_rank, 4, int(symbol(s)%rank, int64))
+        if (types(symbol(s)%type)%is_class .and. types(symbol(s)%type)%base == b_derived .and. symbol(s)%rank >= 0 .and. &
+            symbol(s)%is_pointer) call put_table(place + dimension_place(symbol(s)%rank + 1, 0), symbol(s)%type)
       end if
       if (value > 0) then
         if (.not. is_null(value)) call put_target(place, s, value, is_complete)
@@ -1754,7 +1808,15 @@ contains
       if (value == 0) then
         call put_components_image(place + int(i*bytes), symbol(s)%type, is_complete)
       else
-        call put_value(place + int(i*bytes), symbol(s)%type, value, is_complete)
+        if (i == 0) call put_value(place, symbol(s)%type, value, is_complete)
+        if (i == 0 .and. types(symbol(s)%type)%base == b_derived) cycle
+        if (types(symbol(s)%type)%base == b_derived) then
+          call put_value(place + int(i*bytes), symbol(s)%type, value, is_complete)
+        else if (i == 0) then
+          if (is_zero_in_image(place, int(bytes))) return             ! bytes that nothing sets are zero, however many there are
+        else
+          call repeat_in_image(place, place + int(i*bytes), int(bytes))
+        end if
       end if
     end do
   end subroutine put_variable
@@ -1852,7 +1914,7 @@ contains
       name = int(symbol(target)%place)
       if (needs_adapter(target)) call want_adapter(target, name)
       call put_address_in_image(place, name, 0_int64, o_procedure_address)
-      call put_number(place + 8, 8, 0_int64)
+      if (symbol(s)%kind /= s_component) call put_number(place + 8, 8, 0_int64)
       return
     end if
     if (symbol(s)%is_pointer) call find_place(n, target, offset, is_known)
@@ -1902,6 +1964,25 @@ contains
     wanted(wanted_count) = s
     wanted_name(wanted_count) = name
   end subroutine want_adapter
+
+  subroutine put_table(place, type)                  ! the address of the table of a type
+    integer, intent(in) :: place, type
+    integer :: s, name, i
+    s = types(type)%symbol
+    if (makes_objects .and. is_same_everywhere(type)) then
+      call name_of_type('.table.', type, s, name)
+    else
+      call name_of_text('.table.', symbol(s)%name, s, name)
+    end if
+    call put_address_in_image(place, name, 0_int64, o_address)
+    do i = 1, wanted_count
+      if (wanted_name(i) == name) return
+    end do
+    if (wanted_count == wanted_limit) call reject(symbol(s)%token, 'too many types in initial values')
+    wanted_count = wanted_count + 1
+    wanted(wanted_count) = -type
+    wanted_name(wanted_count) = name
+  end subroutine put_table
 
   recursive subroutine put_elements(place, type, n, is_complete)           ! of a constructor. place: also behind them
     integer(int64), intent(inout) :: place
@@ -2183,9 +2264,26 @@ contains
     integer, intent(in) :: t
     integer, intent(out) :: name
     integer(int64), intent(out) :: length
-    integer :: i, k, last, count, byte
-    character(len=1) :: quote                        ! of the text at i, blank: none
+    integer :: count
     call new_name(name)
+    call read_format_text(t, count)
+    length = count
+    call write_image(name, length, 1)
+    call check_format_text(t, count, .false.)
+  end subroutine write_format
+
+  subroutine check_format_statement(t)               ! perhaps no statement uses it
+    integer, intent(in) :: t
+    integer :: count
+    call read_format_text(t, count)
+    call check_format_text(t, count, .false.)
+  end subroutine check_format_statement
+
+  subroutine read_format_text(t, count)              ! into the image, and its beginning into format_text
+    integer, intent(in) :: t
+    integer, intent(out) :: count
+    integer :: i, k, last, byte
+    character(len=1) :: quote                        ! of the text at i, blank: none
     call open_image()
     count = 0
     quote = ' '
@@ -2219,21 +2317,28 @@ contains
       call put_byte_in_image(count, byte)
       count = count + 1
       if (count <= len(format_text)) format_text(count:count) = source_text%c(i)
+      if (count == bad_character) bad_place = i
       i = i + 1
     end do
-    length = count
-    call write_image(name, length, 1)
-    call check_format_text(t, count, .false.)
-  end subroutine write_format
+  end subroutine read_format_text
 
   subroutine check_format_text(t, count, is_input)
     integer, intent(in) :: t, count                  ! characters in format_text
     logical, intent(in) :: is_input
-    integer :: place
+    integer :: place, again
     character(len=60) :: message
     if (count > len(format_text)) return
     call check_format(format_text(1:count), .true., has_old_formats, place, message)
-    if (place > 0) call reject(t, message(1:len_trim(message)))
+    if (place > 0) then
+      if (token(t)%kind == k_format) then            ! the message names the line in a format of several lines
+        bad_character = place
+        bad_place = token(t)%place
+        call read_format_text(t, again)
+        token(t)%length = token(t)%place + token(t)%length - bad_place
+        token(t)%place = bad_place
+      end if
+      call reject(t, message(1:len_trim(message)))
+    end if
     if (is_input .and. (found(form_width) .or. found(form_general))) call reject(t, 'a width of zero is only possible for output')
     if (found(form_text)) call reject(t, 'the width of a text cannot be zero')
     if (found(form_empty)) call reject(t, 'nothing between two parentheses of the format')

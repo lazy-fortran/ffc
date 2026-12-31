@@ -6,18 +6,18 @@ module fortran_variables
   use run_time_checks, only: is_checked_for
   use fortran_values, only: check_argument_length, n_fill
   use tree, only: node, e_name
-  use symbols, only: symbol, types, scope, entry, s_program, s_variable, intent_in, intent_out, a_assumed, a_explicit, &
-                     a_assumed_size
+  use symbols, only: symbol, types, scope, entry, s_program, s_variable, intent_in, intent_out, intent_inout, a_assumed, &
+                     a_explicit, a_assumed_size
   use array_sizes, only: part
   use rule_numbers, only: r_execution_part, r_entry_stmt, r_implicit_part, r_specification_part
   use ir, only: t_none, t_i32, t_i64, t_u64, o_constant, o_local, o_parameter, o_load, o_store, o_add, o_subtract, &
-                o_and, o_or, o_not_equal, o_less, o_call, o_call_address, o_if
+                o_and, o_or, o_not_equal, o_equal, o_less, o_call, o_call_address, o_if
   use ir_writer, only: add, add_plain, add_number, reserve_local, load_local, set_local, open_block, close_block, &
                        open_counted_loop, close_counted_loop
   use c_calls, only: given
   use fortran_layout, only: find_unset
   use fortran_layout, only: is_value_type, is_wide, ir_type, &
-                          has_allocatable, has_final, takes_addresses, bytes_of, variable_bytes, passing_of, &
+                          has_allocatable, has_final, without_final, takes_addresses, bytes_of, variable_bytes, passing_of, &
                           needs_free, has_start, has_given_start, &
                           storage, group, group_limit, box_bytes, dimension_place, is_text, &
                           closure_bytes, d_address, d_length, object, h_none, h_local, h_parameter, h_indirect, &
@@ -34,7 +34,7 @@ module fortran_variables
   use fortran_values, only: table_start, table_template
   implicit none
   private
-  public :: start_by_table, gather_arguments, scatter_arguments
+  public :: free_privates, start_by_table, start_class, gather_arguments, scatter_arguments
   public :: is_result_of_entry, find_entry_results, load_parameter, open_arguments, open_needed, open_raw_array, &
             open_variables, open_new_box, free_variables, open_first_element, group_unit, this_procedure, entry_result, &
             entry_results, is_far, open_variable, write_variable_bytes
@@ -261,7 +261,8 @@ contains
     way = passing_of(d, .not. takes_addresses(this_procedure))
     call open_statement(statement)
     if (checks_bounds) call check_given_length(d, way)
-    if (way == f_text) call check_length(d)
+    if (way == f_text .and. (checks_bounds .or. symbol(d)%intent == intent_out .or. symbol(d)%intent == intent_inout)) &
+      call check_length(d)
     if ((way == f_text .or. way == f_raw_text) .and. symbol(d)%length > 0) then
       if (types(symbol(d)%type)%length < 0) then
         object(d)%length = -1                        ! the text given can be longer than declared
@@ -269,8 +270,8 @@ contains
       end if
     end if
     if (way == f_raw .or. way == f_raw_text) call open_raw_array(d)
-    if (way == f_box .and. symbol(d)%is_pointer .and. symbol(d)%length > 0 .and. is_text(d)) then
-      if (types(symbol(d)%type)%length < 0) call store_length(d)               ! as declared, whatever the pointer has
+    if (way == f_box .and. .not. symbol(d)%is_allocatable .and. symbol(d)%length > 0 .and. is_text(d)) then
+      if (types(symbol(d)%type)%length < 0) call store_length(d)               ! as declared, whatever the argument has
     end if
     if (way == f_box .and. symbol(d)%rank > 0) then
       if (symbol(d)%shape == a_assumed) call store_lower_bounds(d)
@@ -422,14 +423,8 @@ contains
 
   subroutine renew_class(d)                          ! by the type that the object has now
     integer, intent(in) :: d
-    integer(int64) :: to, table, count, cursor
-    call open_address(to)
-    call write_home(d)
-    call add_plain(o_store, t_u64)
-    call open_address(table)
-    call load_local(to, t_u64)
-    call load_box_field(dimension_place(symbol(d)%rank + 1, 0), t_u64)
-    call add_plain(o_store, t_u64)
+    integer(int64) :: to, table
+    call open_class(d, to, table)
     call load_local(table, t_u64)
     call load_box_field(table_free_array, t_u64)
     call add_number(o_not_equal, t_u64, 0_int64)
@@ -439,6 +434,25 @@ contains
     call load_box_field(table_free_array, t_u64)
     call add(o_call_address, t_none, 0, 1_int64)
     call close_block()
+    call start_class(d)
+  end subroutine renew_class
+
+  subroutine open_class(d, to, table)                ! places with the address of its box and that of its type
+    integer, intent(in) :: d
+    integer(int64), intent(out) :: to, table
+    call open_address(to)
+    call write_home(d)
+    call add_plain(o_store, t_u64)
+    call open_address(table)
+    call load_local(to, t_u64)
+    call load_box_field(dimension_place(symbol(d)%rank + 1, 0), t_u64)
+    call add_plain(o_store, t_u64)
+  end subroutine open_class
+
+  subroutine start_class(d)                          ! first values by the type that the object has now
+    integer, intent(in) :: d
+    integer(int64) :: to, table, count, cursor
+    call open_class(d, to, table)
     call open_address(count)
     call write_box_count(to, symbol(d)%rank)
     call add_plain(o_store, t_i64)
@@ -452,7 +466,7 @@ contains
     call add_plain(o_store, t_u64)
     call start_by_table(cursor, table, to)
     call close_counted_loop(count)
-  end subroutine renew_class
+  end subroutine start_class
 
   function is_local(s) result(answer)                ! declared here and not saved
     integer, intent(in) :: s
@@ -476,10 +490,31 @@ contains
       s = entry(e)%symbol
       if (symbol(s)%scope == place .and. is_local(s)) then
         call open_local(s)
+      else if (symbol(s)%scope == place .and. symbol(s)%kind == s_variable .and. symbol(s)%is_saved) then
+        if ((symbol(s)%is_allocatable .or. symbol(s)%is_pointer) .and. symbol(s)%length > 0 .and. is_text(s)) &
+          call open_saved_text(s)
       end if
       e = entry(e)%next
     end do
   end subroutine open_variables
+
+  subroutine open_saved_text(s)                      ! character(k), save, a pointer or not allocated: k can change
+    integer, intent(in) :: s
+    call open_needed(s)
+    if (symbol(s)%is_allocatable) then
+      call write_home(s)
+      call load_box_field(d_address, t_u64)
+      call add_number(o_equal, t_u64, 0_int64)
+      call open_block(o_if)
+    end if
+    call write_home(s)
+    call add(o_constant, t_u64, 0, int(d_length, int64))
+    call add_plain(o_add, t_u64)
+    call write_declared_length(s)
+    call convert(t_i32, t_i64)
+    call add_plain(o_store, t_i64)
+    if (symbol(s)%is_allocatable) call close_block()
+  end subroutine open_saved_text
 
   recursive subroutine open_local(s)
     integer, intent(in) :: s
@@ -625,6 +660,11 @@ contains
     end if
     call store_kind_of_box(box, symbol(s)%rank, (symbol(s)%type))
   end subroutine open_new_box
+
+  subroutine free_privates(place)                    ! the variables a construct has for itself, with their final procedures (OpenMP 5.2, 5.3)
+    integer, intent(in) :: place
+    call free_entries(place, scope(place)%first)
+  end subroutine free_privates
 
   subroutine free_variables(place)                   ! what the variables of a scope have
     integer, intent(in) :: place

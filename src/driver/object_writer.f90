@@ -421,6 +421,7 @@ contains
     integer, parameter :: r_arm_64 = 257, r_page = 275, r_in_page = 277, r_jump = 282, r_call = 283, r_got_page = 311, &
                           r_got_in_page = 312
     integer, parameter :: sections = 16
+    integer, parameter :: large_section = 268435456  ! the linker puts it behind all others, which then stay within reach
     type(byte_list) :: symbols, strings, code_places, data_places, start_places, finish_places, section_names, out
     integer(int64) :: place, begin(sections), bytes(sections), table
     integer :: i, n, symbol, sections_first, address_type
@@ -507,8 +508,8 @@ contains
       call add_place(finish_places, 8_int64*(i - 1), address_type, s_text, name(finish(i))%place)
     end do
     do i = 1, size(start) + size(finish)
-      n = finish(max(1, i - size(start)))
       if (i <= size(start)) n = start(i)
+      if (i > size(start)) n = finish(i - size(start))
       if (name(n)%section /= s_text) mistake = 'no procedure '//spelling(n)
     end do
 
@@ -539,7 +540,8 @@ contains
     call add_section(1, '', 0, 0, 0, 0, 0, 0)
     call add_section(2, '.text', 1, 6, 0, 0, 16, 0)
     call add_section(3, '.data', 1, 3, 0, 0, int(largest_alignment), 0)
-    call add_section(4, '.bss', 8, 3, 0, 0, int(largest_alignment), 0)
+    if (bytes(4) < 1073741824) call add_section(4, '.bss', 8, 3, 0, 0, int(largest_alignment), 0)
+    if (bytes(4) >= 1073741824) call add_section(4, '.lbss', 8, large_section + 3, 0, 0, int(largest_alignment), 0)
     call add_section(5, '.tbss', 8, 1027, 0, 0, 16, 0)
     call add_section(6, '.init_array', 14, 3, 0, 0, 8, 8)
     call add_section(7, '.rela.text', 4, 64, 9, 1, 8, 24)

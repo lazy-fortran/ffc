@@ -3,7 +3,7 @@
 module driver_sources
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, stop_with, stop_at, &
                           next_line, number_text, lower
-  use preprocessor, only: preprocess_file
+  use preprocessor, only: is_loose, preprocess_file
   implicit none
   private
   public :: source_options, read_source, preprocess, is_fortran_name, directives_of
@@ -81,11 +81,15 @@ contains
     type(source_options), intent(in) :: options
     character(len=:), allocatable, intent(out) :: content
     type(text), allocatable :: settings(:), folders(:)
-    integer :: i
+    integer :: i, columns
     do i = 1, size(known)
       if (options%processor_words /= '' .and. index(known(i), 'REAL_10') > 0) cycle    ! not on ARM64
       call append(settings, '-D'//trim(known(i)))
     end do
+    if (is_loose) then                               ! gfortran does not tell the processor, all others do
+      if (options%processor_words == '') call append(settings, '-D__x86_64__=1')
+      if (options%processor_words /= '') call append(settings, '-D__aarch64__=1')
+    end if
     if (options%has_openmp) call append(settings, '-D_OPENMP=202111')
     if (options%has_openacc) call append(settings, '-D_OPENACC=201711')
     if (allocated(options%defines)) then
@@ -103,7 +107,9 @@ contains
       call write_file(options%work//'/omp_lib.h', "      include 'omp_lib.h'"//new_line('a'))
       call append(folders, options%work)
     end if
-    call preprocess_file(name, settings, folders, content)
+    columns = -1
+    if ((has_fixed_name(name) .or. options%is_fixed) .and. .not. options%is_free) columns = options%width
+    call preprocess_file(name, settings, folders, columns, content)
   end subroutine preprocess
 
   function directives_of(options) result(words)      ! which directives are statements, for the first line of a source
@@ -154,7 +160,7 @@ contains
     if (options%has_wide_functions) header = header//' functions(lanes)'
     if (options%keeps_sums) header = header//' sums(ordered)'
     if (is_fixed) header = header//' form(fixed)'
-    if (is_fixed .and. options%width /= 72) header = header//' columns(any)'
+    if (is_fixed .and. (options%width /= 72 .or. wants_preprocessor(name, options))) header = header//' columns(any)'
     if (options%has_old_formats) header = header//' formats(old)'
     if (options%has_structures) header = header//' structures(dec)'
     if (options%has_escapes) header = header//' escapes(backslash)'
@@ -243,8 +249,9 @@ contains
     character(len=:), allocatable, intent(inout) :: content
     character(len=:), allocatable :: line, included, path, now, result_text
     integer :: at, first, last, number, used, status, i
-    logical :: is_continued
+    logical :: is_continued, is_cut
     is_continued = .false.
+    is_cut = depth == 0 .and. wants_preprocessor(name, options)            ! by the preprocessor, in front of the macros
     allocate (character(len=len(source) + len(source)/8 + 1000) :: result_text)
     used = 0
     now = name                                       ! the preprocessor names others
@@ -286,12 +293,12 @@ contains
           call add(place_line(number + 1, now))
           cycle
         end if
-        if (is_fixed .and. options%width > 0 .and. len(line) > options%width) then
+        if (is_fixed .and. options%width > 0 .and. len(line) > options%width .and. .not. is_cut) then
           if (index(line(:7), achar(9)) == 0) line = line(:options%width)
         end if
         if (.not. is_fixed .and. options%free_width > 0) line = line(:min(options%free_width, len(line)))
-        if (is_fixed .and. options%width > 72 .and. scan(line(1:1), 'cC*!') == 0) then       ! a text can go on in the next line
-          if (index(line, achar(9)) == 0) line = line//repeat(' ', options%width - len(line))
+        if (is_fixed .and. (options%width > 72 .or. is_cut .and. options%width > 0) .and. scan(line(1:1), 'cC*!') == 0) then       ! a text can go on in the next line
+          if (index(line, achar(9)) == 0) line = line//repeat(' ', max(options%width - len(line), 0))
         end if
         if (is_fixed .and. options%debug_lines > 0 .and. scan(line(1:1), 'dD') > 0) then
           line(1:1) = merge('c', ' ', options%debug_lines == 1)

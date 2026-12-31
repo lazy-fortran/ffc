@@ -12,7 +12,11 @@ module preprocessor
   use c_numbers, only: digit_value
   implicit none
   private
-  public :: preprocess_file
+  public :: preprocess_file, is_loose
+
+  !> As other preprocessors for Fortran: comments have no macros and no other comments, 1_kind has the macro kind, a(1, 2) is no
+  !> macro with one argument, and $ is a letter
+  logical :: is_loose = .false.
 
   integer, parameter :: no_list = -1                 ! a macro without ( )
 
@@ -28,7 +32,8 @@ module preprocessor
 
   integer, parameter :: deepest = 20                 ! a macro with ( ) in itself
   integer, parameter :: buckets = 4096
-  character(len=1), parameter :: end_mark = achar(1), argument_mark = achar(2), line_mark = achar(3), comment_mark = achar(4), quote_mark = "'", newline = achar(10)
+  character(len=1), parameter :: end_mark = achar(1), argument_mark = achar(2), line_mark = achar(3), comment_mark = achar(4), &
+    quote_mark = "'", newline = achar(10)
   character(len=*), parameter :: blanks = ' '//line_mark//comment_mark//achar(9)//achar(11)//achar(12)//achar(13)
   character(len=*), parameter :: letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$'
   character(len=*), parameter :: name_characters = letters//'0123456789'
@@ -42,13 +47,16 @@ module preprocessor
   character(len=:), allocatable :: output, main_name
   integer :: used                                    ! of output
   type(text), allocatable :: folders(:)
+  integer :: width                                   ! of a line in fixed form, 0: any, -1: free form
 
 contains
 
   !> settings: -DNAME, -DNAME=VALUE and -UNAME, given_folders: for #include
-  subroutine preprocess_file(name, settings, given_folders, content)
+  !> columns: of a line in fixed form, 0: as many as it has, -1: free form
+  subroutine preprocess_file(name, settings, given_folders, columns, content)
     character(len=*), intent(in) :: name
     type(text), intent(in) :: settings(:), given_folders(:)
+    integer, intent(in) :: columns
     character(len=:), allocatable, intent(out) :: content
     character(len=:), allocatable :: source
     logical :: is_there
@@ -65,6 +73,7 @@ contains
     if (.not. allocated(opened)) allocate (opened(64))
     output = repeat(' ', len(source) + len(source)/4 + 1000)
     folders = given_folders
+    width = columns
     main_name = name
     do i = 1, size(special_name)
       call define(trim(special_name(i)), '', no_list)
@@ -154,7 +163,7 @@ contains
       call stop_at(file, line, 'macro names must be identifiers')
     end if
     name = s(at:last)
-    if (index(name, '$') > 0 .or. name == 'defined') call stop_at(file, line, 'no name for a macro: '//name)
+    if (index(name, '$') > 0 .and. .not. is_loose .or. name == 'defined') call stop_at(file, line, 'no name for a macro: '//name)
     allocate (argument(0))
     at = last + 1
     if (s(at:min(at, len(s))) /= '(') then
@@ -251,11 +260,13 @@ contains
     integer :: comment_lines                         ! of a directive, which count from its beginning
     integer :: skipped                               ! lines of a directive in front of its operand
     integer :: number_of_part                        ! of the line of a condition that is being read
+    integer :: taken                                 ! characters of the next line that belong to a name in this one
     allocate (state(0), begun(0), has_else(0))
     now = name
     own_name = name
     in_directive = .false.
     skipped = 0
+    taken = 0
     number = 1
     at = 1
     if (source(:min(3, len(source))) == char(239)//char(187)//char(191)) at = 4     ! the mark of UTF-8
@@ -264,9 +275,18 @@ contains
     do while (at > 0)
       lines = 0
       call take_line(line)
+      if (taken > 0) line(7:6 + taken) = ' '
+      taken = 0
       if (line(1:min(1, len(line))) == '#') then
         call obey(line(2:))
+      else if (is_loose .and. is_comment(line) .and. all(state == 1)) then
+        call put(line)
       else if (all(state == 1)) then
+        if (width >= 0) call join_name(line)
+        if (width >= 0 .and. goes_on_from(line)) then          ! the mark in column 6 belongs to no name
+          call put(line(:6))
+          line = line(7:)
+        end if
         call replace(line, .false.)
         call put(line)
       end if
@@ -277,9 +297,60 @@ contains
 
   contains
 
+    logical function is_comment(line)
+      character(len=*), intent(in) :: line
+      if (width >= 0) then
+        is_comment = scan(line(1:min(1, len(line))), 'cC*!') > 0
+      else
+        is_comment = index(adjustl(line), '!') == 1
+      end if
+      if (is_comment) is_comment = scan(line, '$') == 0                     ! directives can have macros
+    end function is_comment
+
     integer function last_line()                     ! for messages and __LINE__: the last one read
       last_line = number + max(lines, 1) - 1
     end function last_line
+
+    logical function goes_on_from(line)              ! a further line of a statement in fixed form
+      character(len=*), intent(in) :: line
+      goes_on_from = .false.
+      if (len(line) < 7) return
+      if (line(:5) == '' .and. scan(line(6:6), ' 0'//achar(9)) == 0) &
+        goes_on_from = scan(line(6:6), line_mark//comment_mark) == 0
+    end function goes_on_from
+
+    ! The name of a macro can go on in the next line in fixed form
+    subroutine join_name(line)
+      character(len=:), allocatable, intent(inout) :: line
+      integer :: first, last, k, n
+      if (at == 0 .or. len(line) < 7) return
+      if (scan(line(1:1), 'cC*!') > 0 .or. index(name_characters, line(len(line):)) == 0) return
+      k = verify(line, name_characters, back=.true.) + 1
+      if (k < 7 .or. scan(line(k:k), letters) == 0) return
+      if (modulo(count([(scan(line(n:n), '''"') > 0, n = 1, k - 1)]), 2) > 0) return       ! in a text
+      first = at
+      last = at + index(source(at:)//newline, newline) - 2
+      if (width > 0) last = min(last, first + width - 1)
+      if (.not. goes_on_from(source(first:last))) return
+      n = verify(source(first + 6:last)//' ', name_characters) - 1
+      if (n == 0) return
+      if (macro_with(line(k:)//source(first + 6:first + 5 + n)) == 0) return
+      line = line//source(first + 6:first + 5 + n)
+      taken = n
+    end subroutine join_name
+
+    ! In fixed form nothing counts behind the last column, and in a directive the number of the card there
+    subroutine cut_line(first, last)
+      integer, intent(in) :: first
+      integer, intent(inout) :: last
+      if (width <= 0 .or. last - first < width) return
+      if (index(source(first:first + 6), achar(9)) > 0 .or. index(source(first:last), '/*') > 0) return
+      if (source(first:first) == '#') then
+        if (last - first /= 79 .or. width /= 72) return
+        if (source(first + 71:first + 71) /= ' ' .or. verify(source(first + 72:last), '0123456789') > 0) return
+      end if
+      last = first + width - 1
+    end subroutine cut_line
 
     ! The next line without comments, together with those that belong to it
     subroutine take_line(line)
@@ -293,9 +364,16 @@ contains
       do
         call next_line(source, at, first, last)
         lines = lines + 1
+        if (len(line) == 0) call cut_line(first, last)
         if (len(line) > 0) then                      ! a name can go on
           if (index(name_characters, line(len(line):)) == 0 .or. scan(source(first:min(first, last)), name_characters) == 0) &
             line = line//line_mark
+        end if
+        if (is_loose .and. len(line) == 0 .and. source(first:min(first, last)) /= '#') then
+          if (is_comment(source(first:last)) .or. any(state /= 1)) then
+            line = source(first:last)
+            return
+          end if
         end if
         call find_end(first, last, goes_on)
         i = first
@@ -370,6 +448,16 @@ contains
       if (k > 0) has_list_ahead = source(at + k - 1:at + k - 1) == '('
     end function has_list_ahead
 
+    logical function has_list_behind_mark()          ! the same behind &
+      integer :: k
+      has_list_behind_mark = .false.
+      if (at == 0) return
+      k = at + verify(source(at:), blanks//newline) - 1
+      if (k < at) return
+      if (source(k:k) == '&') k = k + verify(source(k + 1:), blanks)
+      has_list_behind_mark = source(k:k) == '('
+    end function has_list_behind_mark
+
     ! Replaces the names of macros. A list of arguments can go on in the next lines, but not in a directive
     subroutine replace(line, has_value)
       character(len=:), allocatable, intent(inout) :: line
@@ -402,6 +490,18 @@ contains
         else if (rest(i:i) == '"' .or. rest(i:i) == quote_mark) then
           quote = rest(i:i)
         else
+          if (is_loose) then                         ! 1e01 is no 1 and macro e01
+            last = behind_number(rest, i)
+            if (last > i) then
+              i = last
+              cycle
+            end if
+          end if
+          if (is_loose .and. i > 1 .and. rest(i:i) == '_') then
+            if (scan(rest(i - 1:i - 1), '0123456789.'//quote_mark) > 0) then         ! 1_k
+              if (macro_with(rest(i:end_of_name(rest, i))) == 0) i = i + 1
+            end if
+          end if
           last = end_of_name(rest, i)
           if (last >= i) then
             m = macro_with(rest(i:last))
@@ -416,6 +516,9 @@ contains
             else if (m > 0) then
               k = last + 1
               if (macro(m)%arguments >= 0) call find_list(rest, k)
+              if (is_loose .and. macro(m)%arguments > 0 .and. k > 0) then
+                if (arguments_at(rest, k) > macro(m)%arguments) k = 0
+              end if
               if (k > 0) then
                 if (macro(m)%arguments < 0 .and. macro(m)%opened > 0 .or. macro(m)%opened > deepest) &
                   call stop_at(now, last_line(), 'detected recursion whilst expanding macro '''//macro(m)%name//'''')
@@ -439,12 +542,63 @@ contains
       if (open_count > 0) call stop_with('a macro is still open')
     end subroutine replace
 
+    integer function arguments_at(rest, k)           ! as far as they stand in this line
+      character(len=*), intent(in) :: rest
+      integer, intent(in) :: k
+      integer :: i, depth
+      arguments_at = 1
+      depth = 0
+      do i = k, len(rest)
+        if (rest(i:i) == '(') depth = depth + 1
+        if (rest(i:i) == ')') depth = depth - 1
+        if (rest(i:i) == ',' .and. depth == 1) arguments_at = arguments_at + 1
+        if (depth == 0) return
+      end do
+    end function arguments_at
+
+    integer function behind_number(rest, i)          ! i: no number begins there
+      character(len=*), intent(in) :: rest
+      integer, intent(in) :: i
+      character(len=*), parameter :: digit = '0123456789'
+      integer :: k, n
+      behind_number = i
+      if (i > len(rest)) return
+      if (index(digit, rest(i:i)) == 0) return
+      if (i > 1) then
+        if (index(name_characters, rest(i - 1:i - 1)) > 0) return
+      end if
+      k = i + verify(rest(i:)//'?', digit//'.') - 1
+      behind_number = k
+      if (k >= len(rest)) return
+      if (index('eEdDqQ', rest(k:k)) == 0) return
+      n = k + 1
+      if (scan(rest(n:n), '+-') > 0) n = n + 1
+      if (n > len(rest)) return
+      if (index(digit, rest(n:n)) > 0) behind_number = n + verify(rest(n:)//'?', digit) - 1
+    end function behind_number
+
+    subroutine cut_continuation(rest, more)          ! call a(x,& and the rest of the list in the next line
+      character(len=:), allocatable, intent(inout) :: rest, more
+      integer :: n
+      if (.not. is_loose) return
+      n = len_trim(rest)
+      if (n == 0) return
+      if (rest(n:n) /= '&') return
+      rest = rest(:n - 1)
+      more = adjustl(more)
+      if (len(more) == 0) return
+      if (more(1:1) == '&') more = more(2:)
+    end subroutine cut_continuation
+
     logical function has_macro(line)
       character(len=*), intent(in) :: line
       integer :: i, last
       has_macro = .true.
       i = 1
       do while (i <= len(line))
+        if (is_loose .and. i > 1 .and. line(i:i) == '_') then
+          if (scan(line(i - 1:i - 1), '0123456789.'//quote_mark) > 0) i = i + 1
+        end if
         last = end_of_name(line, i)
         if (last >= i) then
           if (macro_with(line(i:last)) > 0) return
@@ -464,13 +618,20 @@ contains
           if (index(blanks//end_mark, rest(k:k)) == 0) exit
           k = k + 1
         end do
+        if (is_loose .and. k == len_trim(rest) .and. .not. in_directive) then
+          if (rest(k:k) == '&' .and. has_list_behind_mark()) rest = rest(:k - 1)           ! the name, & and the list in the next line
+        end if
         if (k <= len(rest)) exit
-        if (in_directive .or. .not. has_list_ahead()) then
+        if (in_directive .or. .not. (has_list_ahead() .or. is_loose .and. has_list_behind_mark())) then
           k = 0
           return
         end if
         call take_line(more)
         number_of_part = last_line()
+        if (is_loose) then
+          more = adjustl(more)
+          if (index(more, '&') == 1) more = more(2:)
+        end if
         rest = rest//' '//more
       end do
       if (rest(k:k) /= '(') k = 0
@@ -503,6 +664,7 @@ contains
               call stop_at(now, last_line(), 'unterminated argument list invoking macro '''//macro(m)%name//'''')
             call take_line(more)
             number_of_part = last_line()
+            call cut_continuation(value, more)
             rest = rest//' '//more
           end if
           if (i > len(rest)) cycle
@@ -540,6 +702,7 @@ contains
           i = i + 1
         end do
         if (size(argument) > 0 .or. len(value) > 0 .or. macro(m)%arguments == 1) argument = [argument, text(value)]
+        if (macro(m)%arguments == 0 .and. size(argument) == 1 .and. len_trim(value) == 0) argument = argument(:0)
         if (size(argument) /= macro(m)%arguments) call stop_at(now, last_line(), 'macro '''//macro(m)%name//''' has '// &
           number_text(size(argument))//' arguments instead of '//number_text(macro(m)%arguments))
         i = i + 1
@@ -550,7 +713,14 @@ contains
           if (a == 0) exit
           more = more//body(at_body:at_body + a - 2)
           at_body = at_body + a + 2
-          more = more//argument(64*(iachar(body(at_body - 2:at_body - 2)) - 32) + iachar(body(at_body - 1:at_body - 1)) - 32)%s
+          value = argument(64*(iachar(body(at_body - 2:at_body - 2)) - 32) + iachar(body(at_body - 1:at_body - 1)) - 32)%s
+          if (is_loose .and. len(more) > 0) then     ! #x is the text of the argument
+            if (more(len(more):) == '#' .and. more(max(len(more) - 1, 1):) /= '##') then
+              more = more(:len(more) - 1)
+              value = in_quotes(trimmed(value))
+            end if
+          end if
+          more = more//value
         end do
         body = more//body(at_body:)
       end if
@@ -573,7 +743,8 @@ contains
     function special_text(k) result(s)
       integer, intent(in) :: k
       character(len=:), allocatable :: s
-      character(len=*), parameter :: month(12) = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      character(len=*), parameter :: month(12) = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', &
+        'Dec']
       character(len=2) :: day, part(3)
       integer :: date(8), values(13), i
       call date_and_time(values=date)
@@ -667,6 +838,7 @@ contains
       last = end_of_name(line, first)
       if (last < first) then
         if (.not. counts .or. first > len(line)) return
+        if (scan(line(first:first), '0123456789') == 0 .and. is_loose) return
         if (scan(line(first:first), '0123456789') == 0) call stop_at(now, number, 'invalid preprocessing directive')
         call set_place(line(first:))                 ! # 12 "file"
         return
@@ -761,6 +933,7 @@ contains
       integer :: status, digits, last
       digits = verify(s//'?', '0123456789') - 1
       status = 1
+      if (is_loose .and. digits == 0) return
       if (digits > 0) read (s(:digits), *, iostat=status) number
       if (status /= 0) call stop_at(now, number, '"'//s//'" after #line is not a positive integer')
       last = digits + verify(s(digits + 1:)//'?', blanks)
