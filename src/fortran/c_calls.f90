@@ -99,14 +99,14 @@ module c_calls
     'fortrt.erf.single   ', 'fortrt.erfc.single  ', 'fortrt.j0.single    ', 'fortrt.j1.single    ', 'fortrt.y0.single    ', &
     'fortrt.y1.single    ']
   integer :: function_name(functions)
-  integer, parameter :: complex_functions = 15       ! the last one has two arguments
+  ! Those with short formulas from real functions stay with fortrt, since the optimiser calls the same real function only once
+  integer, parameter :: complex_functions = 10       ! the last one has two arguments
   character(len=27), parameter :: complex_label(complex_functions) = [ &
-    'ffc_rt_complex.exp_c8      ', 'ffc_rt_complex.log_c8      ', 'ffc_rt_complex.sin_c8      ', &
-    'ffc_rt_complex.cos_c8      ', 'ffc_rt_complex.tan_c8      ', 'ffc_rt_complex.sinh_c8     ', 'ffc_rt_complex.cosh_c8     ', &
-    'ffc_rt_complex.tanh_c8     ', 'ffc_rt_complex.asin_c8     ', 'ffc_rt_complex.acos_c8     ', 'ffc_rt_complex.atan_c8     ', &
-    'ffc_rt_complex.asinh_c8    ', 'ffc_rt_complex.acosh_c8    ', 'ffc_rt_complex.atanh_c8    ', 'ffc_rt_complex.power_c8_c8 ']
-  character(len=6), parameter :: complex_in_c(complex_functions) = ['cexp  ', 'clog  ', 'csin  ', 'ccos  ', 'ctan  ', &
-    'csinh ', 'ccosh ', 'ctanh ', 'casin ', 'cacos ', 'catan ', 'casinh', 'cacosh', 'catanh', 'cpow  ']
+    'ffc_rt_complex.log_c8      ', 'ffc_rt_complex.tan_c8      ', 'ffc_rt_complex.tanh_c8     ', 'ffc_rt_complex.asin_c8     ', &
+    'ffc_rt_complex.acos_c8     ', 'ffc_rt_complex.atan_c8     ', 'ffc_rt_complex.asinh_c8    ', 'ffc_rt_complex.acosh_c8    ', &
+    'ffc_rt_complex.atanh_c8    ', 'ffc_rt_complex.power_c8_c8 ']
+  character(len=6), parameter :: complex_in_c(complex_functions) = ['clog  ', 'ctan  ', 'ctanh ', 'casin ', 'cacos ', 'catan ', &
+    'casinh', 'cacosh', 'catanh', 'cpow  ']
   integer :: complex_name(complex_functions)
   character(len=19), parameter :: pair_label(2) = ['fortrt.sincosf.pair', 'fortrt.sincos.pair ']
   integer :: pair_name(2)                            ! sine and cosine at once, for reals of 4 and 8 bytes

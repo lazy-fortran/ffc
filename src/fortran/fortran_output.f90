@@ -9,7 +9,7 @@ module fortran_output
   use fortran_layout, only: is_fixed_result
   use fortran_layout, only: group_limit, is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, put_owner_name, &
                             is_shared_adapter
-  use c_calls, only: note_root, root, roots, write_object_calls
+  use c_calls, only: find_wide_form, find_pair, note_root, root, roots, write_object_calls
   use a2_lines, only: a2_text
   use a2_output, only: declare_name
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion, rule_bounds, rule_loops, &
@@ -17,7 +17,7 @@ module fortran_output
   use run_time_checks, only: is_checked_for, open_report, add_report, add_name, add_marked_number, stop_with_numbers, &
                              stop_without_numbers
   use fortran_values, only: check_lengths, check_shapes, mark_shared_variables
-  use ir, only: type_bytes
+  use ir, only: type_bytes, operation, code_list, open_code, o_pure
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_typed, &
                           e_parentheses, e_member, e_call, e_images, e_constructor, new_node, e_alternate, &
@@ -182,6 +182,8 @@ module fortran_output
   integer :: first_entry, entry_label                ! where the procedure begins, 0: at its beginning
 
   integer, allocatable :: running(:)                 ! by procedure: data that are 1 while it runs, 0: none
+
+  type(code_list) :: body                            ! from the library
 
 contains
 
@@ -531,15 +533,43 @@ contains
   end subroutine write_called_elsewhere
 
   subroutine add_called_bodies()                     ! the same for the runtime library
-    integer :: i
+    integer :: i, first
     if (is_linked) call take_functions_of_c()        ! those stay calls
+    call open_code(body)
     if (default_integer /= 4 .or. default_real /= 4 .or. default_double /= 8) return         ! its results have the usual kinds
     i = 0
     do while (i < code%count)
       i = i + 1
-      if (code%op(i)%code == o_call) call add_stored_body(code, code%op(i)%a)
+      if (code%op(i)%code /= o_call) cycle
+      first = code%count + 1
+      call add_stored_body(code, code%op(i)%a)
+      if (is_linked .and. code%count >= first) call mark_pure_functions(first)
     end do
   end subroutine add_called_bodies
+
+  subroutine mark_pure_functions(first)              ! in the body of the library that begins at first
+    integer, intent(in) :: first
+    type(operation) :: op
+    integer :: i, single, name, lanes
+    body%count = 0
+    do i = first, code%count
+      op = code%op(i)
+      call add_operation(body, op%code, op%type, op%a, op%n)
+    end do
+    code%count = first - 1
+    do i = 1, body%count
+      op = body%op(i)
+      if (op%code == o_call) then
+        call find_wide_form(op%a, single, name, lanes)
+        if (single > 0) call add_operation(code, o_pure, t_none, single, 1_int64)
+        if (name > 0) call add_operation(code, o_pure, t_none, name, int(lanes, int64))
+        name = 0
+        if (single > 0) call find_pair(op%a, name, lanes)
+        if (name > 0) call add_operation(code, o_pure, t_none, name, int(lanes, int64))
+      end if
+      call add_operation(code, op%code, op%type, op%a, op%n)
+    end do
+  end subroutine mark_pure_functions
 
   function is_short_body(n) result(answer)
     integer, intent(in) :: n
