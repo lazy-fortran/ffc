@@ -15,7 +15,7 @@ implicit-external = true
 openmp = "*"
 fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "65aab27dcc0c33bbbb993e2f9c4eb3eb2679d19b" }
 fortrt = { git = "https://github.com/lazy-fortran/fortrt", rev = "e3171426089e13a1d90a429854b24b1d406c3fd3" }
-fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "7b61f9f78c395235d17070edce2756a0a0044589" }
+fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "a00f1f49b685f2f408b820524330de282b5996e7" }
 fortseed = { git = "https://github.com/lazy-fortran/fortseed", rev = "2ca309ebeeba155009046c670e1250a2ba8a67a1" }
 
 # They build the chain from the seed with bootstrap.sh and compare it with gfortran and gcc, on Linux x86-64

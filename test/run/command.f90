@@ -44,6 +44,7 @@ program command
   if (is_next()) call check_templates()
   if (is_next()) call check_functions()
   if (is_next()) call check_fused()
+  if (is_next()) call check_side_by_side()
   if (is_next()) call check_calls_from_c()
   if (is_next()) call check_threads()
   if (is_next()) call check_files()
@@ -284,6 +285,20 @@ contains
              '/sums_in_lanes.f90 && for o in "-O0" "-O3" "-O3 -ffast-math" "-O3 -march=native" "-O3 -march=native -ffast-math"; do '// &
              '$F -w $o -o sums $S && test "$(./sums)" = "sums are right" || { echo "$o"; ./sums; exit 1; }; done')
   end subroutine check_fused
+
+  subroutine check_side_by_side()                    ! elements side by side and columns of matrices, several at once
+    call run('side by side: sections with each distance', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/rows_side_by_side.f90 && for o in "-O0" "-O2" "-O3" "-O3 -march=native"; do $F -w $o -o rows $S && '// &
+             'test "$(./rows)" = "rows side by side are right" || exit 1; done')
+    call run('side by side: products of matrices', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/columns_at_once.f90 && for o in "-O0" "-O2" "-O3" "-O3 -march=native"; do $F -w $o -o columns $S && '// &
+             'test "$(./columns)" = "columns at once are right" || exit 1; done')
+    call run('side by side: lanes in the code', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/lanes_of_sections.f90 && test $(uname -m) != x86_64 || { $F -w -fopenmp -O3 -march=x86-64-v3 -c -o sections.o $S && '// &
+             'for p in rows parts; do objdump -d sections.o | sed -n "/lanes_of_sections.$p>:/,/^$/p" | '// &
+             'grep -q "vfmadd.*pd.*ymm" || exit 1; done && objdump -d sections.o | '// &
+             'sed -n "/lanes_of_sections.sixes>:/,/^$/p" | grep -q "vfmadd.*pd *0x20(.*xmm"; }')
+  end subroutine check_side_by_side
 
   subroutine check_functions()                       ! a program has none of the C library
     call run('functions: in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
