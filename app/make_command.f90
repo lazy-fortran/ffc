@@ -26,6 +26,7 @@ program make_command
   call step('for name in ffc fortran_to_a2 describe_file; do cp $programs/$name $folder/$name.new && '// &
             'mv $folder/$name.new $folder/$name || exit 1; done')
   call step('mkdir -p $folder/include && cp src/ISO_Fortran_binding.h $folder/include/')
+  call step('echo "      include ''omp_lib.h''" > $folder/include/omp_lib.h')
   call step('for name in ffc gfortran cc gcc c++ g++; do ln -sf ../ffc $folder/bin/$name; done')
   call translate_library()
   call make_library()
@@ -98,8 +99,8 @@ contains
     if (for_x86_64) then                             ! see write_choice in c_calls.f90
       call choose_library('$fortrt/fortos/fortrt_system.f90', 'library_fortos')
       call add('{ '//first_line('')//'cat $parts/library_fortos.f90; } | $programs/store_library > $parts/library_fortos')
-      rename = ' | sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_plain_\1/g'''
-      call add('{ '//first_line(' output(object) has(avx2) has(fma)')//'sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_fma_\1/g'' '// &
+      rename = ' | sed ''s/ffc_rt_\(fast\|special\|complex\|quick\)\b/ffc_rt_plain_\1/g'''
+      call add('{ '//first_line(' output(object) has(avx2) has(fma)')//'sed ''s/ffc_rt_\(fast\|special\|complex\|quick\)\b/ffc_rt_fma_\1/g'' '// &
                '$parts/library.$processor.f90; } | $programs/store_library > $parts/members_fma')
       call add('{ '//first_line(' output(object) has(avx2) has(fma)')//'cat $parts/library.$processor.f90; } | '// &
                '$programs/store_library > $parts/members_called')
@@ -159,7 +160,7 @@ contains
                 'sed "s/fortrt_/ffc_rt_short_/" $library/lanes.f90; cat $folder/library.$processor; } | '// &
                 '$programs/fortran_to_a2 > $parts/short_lanes')
       call add('{ '//first_line(' output(object)')//'cat $parts/library_fortos.f90'// &
-               ' | sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_plain_\1/g''; } | $programs/store_library | '// &
+               ' | sed ''s/ffc_rt_\(fast\|special\|complex\|quick\)\b/ffc_rt_plain_\1/g''; } | $programs/store_library | '// &
                'sed ''/^\.global ffc_rt_transfer\.begin$/r src/object_finish.a2'' > $parts/members_fortos')
       call add('{ '//first_line(' links(c) output(functions)')//'cat $parts/library_fortos; } | $programs/fortran_to_a2 | '// &
                'sed "s/ffc_memory/vector_known/g" > $parts/functions_fortos')

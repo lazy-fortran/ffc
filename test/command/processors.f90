@@ -77,7 +77,7 @@ program processors
     exact(i) = -(i*e)**2
   end do
   f = 2.0**(-13)
-  call single_numbers(x(1), y(1), z(1), r)
+  call single_numbers(1 + e, 1 - e, 1d0, r)          ! not x(1)*y(1), which lines also needs: a shared product has its own rounding
   is_fused = r(1) < 0
   if (is_fused .and. any(r /= [1, -1, 1, 1]*exact(1))) error stop 'single numbers'
   if (.not. is_fused .and. any(r /= 0)) error stop 'single numbers, two roundings'

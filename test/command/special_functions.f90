@@ -1,5 +1,5 @@
 ! The functions of fortrt_special and the complex functions against those with 113 bits: the largest error is 2 units in the last
-! place, and 8 units of the absolute value for complex results
+! place, and 8 units of the absolute value for complex results. Each part of a power has an error below 1 unit
 program special_functions
   implicit none
   integer, parameter :: dp = kind(1d0), qp = 16, many = 400
@@ -9,7 +9,7 @@ program special_functions
     'acos', 'atan', 'asinh', 'acosh', 'atanh']
   real(dp) :: x, y(9), part(2)
   real(qp) :: a, exact(9)
-  complex(dp) :: z, w(12)
+  complex(dp) :: z, p, w(12)
   complex(qp) :: c, exact_w(12)
   integer :: i, k, n, wrong
 
@@ -45,6 +45,14 @@ program special_functions
     if (abs(real(w(2)) - real(exact_w(2))) > 2*spacing(real(exact_w(2), dp))) then
       wrong = wrong + 1
       if (wrong < 9) print *, 'real part of log', z, real(w(2)), real(exact_w(2), dp)
+    end if
+    p = cmplx(20*part(2) - 10, 5*part(1) - 3, dp)
+    if (mod(i, 3) == 0) p = anint(real(p))/2
+    z = z**p
+    c = c**cmplx(p, kind=qp)
+    if (abs(real(z) - real(c)) > spacing(real(real(c), dp)) .or. abs(aimag(z) - aimag(c)) > spacing(real(aimag(c), dp))) then
+      wrong = wrong + 1
+      if (wrong < 9) print *, 'power', p, z, cmplx(c, kind=dp)
     end if
   end do
   if (wrong == 0) print '(a)', 'special functions are right'

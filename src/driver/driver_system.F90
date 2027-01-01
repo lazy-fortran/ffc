@@ -8,11 +8,11 @@ module driver_system
 #else
   use, intrinsic :: iso_c_binding, only: c_int, c_size_t, c_int64_t, c_ptr, c_funptr, c_char, c_null_char, c_null_ptr, c_loc, &
                                          c_funloc, c_associated, c_f_pointer, c_f_procpointer, c_intptr_t
-  use driver_files, only: text, read_file, write_file
+  use driver_files, only: text, stop_with
 #endif
   implicit none
   private
-  public :: own_folder, make_folder, remove_file, set_environment, start, pass, become, own_system, passing_name
+  public :: own_folder, remove_file, set_environment, start, pass, become, own_system, passing_name, is_passing_name
 
 #ifdef __fortos__
   character(len=*), parameter :: own_system = 'fortos'
@@ -23,15 +23,13 @@ module driver_system
     integer(int64) :: number(11)
     character(len=1) :: name(60), words(600)
   end type request_record
-  character(len=:), allocatable, save :: program_name
+  character(len=:), allocatable, save :: program_name, passing_start
   character(len=:), allocatable, target, save :: program_bytes
   integer(int64), target, save :: written           ! bytes of the output
   external :: fortrt_system_call
 #else
   character(len=*), parameter :: own_system = 'linux'         ! or macOS, which is no target for others
   character(kind=c_char), allocatable, save :: passing_folder(:)
-  integer(c_int), parameter :: write_only = 1, readable = 420
-  integer(c_int) :: to_create = 64, to_empty = 512  ! those of Linux
 
   type :: c_word
     character(kind=c_char), allocatable :: c(:)
@@ -47,6 +45,12 @@ module driver_system
       character(kind=c_char), intent(inout) :: place(*)
       integer(c_int) :: length
     end function path_of_process
+    function memory_file(name, options) bind(c) result(unit)
+      import :: c_char, c_int
+      character(kind=c_char), intent(in) :: name(*)
+      integer(c_int), value :: options
+      integer(c_int) :: unit
+    end function memory_file
   end interface
 
   interface
@@ -66,6 +70,36 @@ module driver_system
       character(kind=c_char), intent(inout) :: name(*)
       type(c_ptr) :: r
     end function mkdtemp
+    function mkstemp(name) bind(c) result(unit)
+      import :: c_char, c_int
+      character(kind=c_char), intent(inout) :: name(*)
+      integer(c_int) :: unit
+    end function mkstemp
+    function read_bytes(unit, place, count) bind(c, name='read') result(r)
+      import :: c_char, c_int, c_size_t
+      integer(c_int), value :: unit
+      character(kind=c_char), intent(inout) :: place(*)
+      integer(c_size_t), value :: count
+      integer(c_size_t) :: r
+    end function read_bytes
+    function write_bytes(unit, place, count) bind(c, name='write') result(r)
+      import :: c_char, c_int, c_size_t
+      integer(c_int), value :: unit
+      character(kind=c_char), intent(in) :: place(*)
+      integer(c_size_t), value :: count
+      integer(c_size_t) :: r
+    end function write_bytes
+    function lseek(unit, place, start) bind(c) result(r)
+      import :: c_int, c_int64_t
+      integer(c_int), value :: unit, start
+      integer(c_int64_t), value :: place
+      integer(c_int64_t) :: r
+    end function lseek
+    function close_unit(unit) bind(c, name='close') result(r)
+      import :: c_int
+      integer(c_int), value :: unit
+      integer(c_int) :: r
+    end function close_unit
     function setenv(name, value, overwrite) bind(c) result(r)
       import :: c_char, c_int
       character(kind=c_char), intent(in) :: name(*), value(*)
@@ -118,13 +152,12 @@ module driver_system
       integer(c_int64_t), intent(inout) :: actions(*)
       integer(c_int) :: r
     end function posix_spawn_file_actions_init
-    function posix_spawn_file_actions_addopen(actions, unit, name, flags, mode) bind(c) result(r)
-      import :: c_char, c_int, c_int64_t
+    function posix_spawn_file_actions_adddup2(actions, from, to) bind(c) result(r)
+      import :: c_int, c_int64_t
       integer(c_int64_t), intent(inout) :: actions(*)
-      integer(c_int), value :: unit, flags, mode
-      character(kind=c_char), intent(in) :: name(*)
+      integer(c_int), value :: from, to
       integer(c_int) :: r
-    end function posix_spawn_file_actions_addopen
+    end function posix_spawn_file_actions_adddup2
     function posix_spawn_file_actions_destroy(actions) bind(c) result(r)
       import :: c_int, c_int64_t
       integer(c_int64_t), intent(inout) :: actions(*)
@@ -155,21 +188,22 @@ contains
     folder = '/opt/fortos/lib/ffc'
   end function own_folder
 
-  function make_folder(start) result(folder)         ! start: of its name. It is only a name, see passing_name
-    character(len=*), intent(in) :: start
-    character(len=:), allocatable :: folder
-    character(len=20) :: number
-    integer(int64) :: own
-    own = system_call(29, 6_int64, 3_int64)          ! cycles of the processor since the start, no other command has the same
-    write (number, '(i0)') own
-    folder = start//trim(number)
-  end function make_folder
-
-  function passing_name(folder, name) result(path)   ! a program cannot make folders here
-    character(len=*), intent(in) :: folder, name
+  function passing_name(name) result(path)           ! a program cannot make folders here
+    character(len=*), intent(in) :: name
     character(len=:), allocatable :: path
-    path = folder//'.'//name
+    character(len=20) :: number
+    if (.not. allocated(passing_start)) then         ! cycles of the processor since the start, no other command has the same
+      write (number, '(i0)') system_call(29, 6_int64, 3_int64)
+      passing_start = '/tmp/ffc.'//trim(number)//'.'
+    end if
+    path = passing_start//name
   end function passing_name
+
+  logical function is_passing_name(path) result(answer)
+    character(len=*), intent(in) :: path
+    answer = allocated(passing_start)
+    if (answer) answer = index(path, passing_start) == 1
+  end function is_passing_name
 
   subroutine remove_file(name)
     character(len=*), intent(in) :: name
@@ -325,8 +359,6 @@ contains
     procedure(path_of_process), pointer :: path_of
     length = int(readlink(for_c('/proc/self/exe'), place, size(place, kind=c_size_t)))
     if (length < 0) then                             ! on macOS
-      to_create = 512
-      to_empty = 1024
       call c_f_procpointer(transfer(dlsym(behind_this_program, for_c('proc_pidpath')), no_procedure), path_of)
       if (associated(path_of)) length = path_of(getpid(), place, size(place, kind=c_int))
     end if
@@ -337,48 +369,60 @@ contains
     folder = folder(:max(index(folder, '/', back=.true.) - 1, 0))
   end function own_folder
 
-  function make_folder(start) result(folder)         ! start: of its name. Empty: not possible. It is gone at the end of the command
-    character(len=*), intent(in) :: start
+  function folder_for_all() result(folder)
     character(len=:), allocatable :: folder
+    integer :: length
+    call get_environment_variable('TMPDIR', length=length)
+    allocate (character(len=length) :: folder)
+    if (length > 0) call get_environment_variable('TMPDIR', folder)
+    if (length == 0) folder = '/tmp'
+  end function folder_for_all
+
+  ! Of a file for other programs, in a folder that is made with the first one and gone at the end of the command
+  function passing_name(name) result(path)
+    character(len=*), intent(in) :: name
+    character(len=:), allocatable :: path
     type(c_funptr) :: ignored_procedure
     integer(c_int) :: ignored_status
     integer(c_int), parameter :: hangup = 1, interrupt = 2, terminate = 15
-    integer :: i
-    folder = ''
-    passing_folder = for_c(start//'XXXXXX')
-    if (.not. c_associated(mkdtemp(passing_folder))) then
-      deallocate (passing_folder)
-      return
+    if (.not. allocated(passing_folder)) then
+      passing_folder = for_c(folder_for_all()//'/ffc.XXXXXX')
+      if (.not. c_associated(mkdtemp(passing_folder))) then
+        deallocate (passing_folder)
+        call stop_with('cannot make a folder for passing files')
+      end if
+      ignored_status = atexit(c_funloc(remove_folder))
+      ignored_procedure = signal(hangup, c_funloc(end_by_signal))
+      ignored_procedure = signal(interrupt, c_funloc(end_by_signal))
+      ignored_procedure = signal(terminate, c_funloc(end_by_signal))
     end if
-    do i = 1, size(passing_folder) - 1
-      folder = folder//passing_folder(i)
-    end do
-    ignored_status = atexit(c_funloc(remove_folder))
-    ignored_procedure = signal(hangup, c_funloc(end_by_signal))
-    ignored_procedure = signal(interrupt, c_funloc(end_by_signal))
-    ignored_procedure = signal(terminate, c_funloc(end_by_signal))
-  end function make_folder
+    path = passing_start()//name
+  end function passing_name
 
-  subroutine remove_folder() bind(c)                 ! usually it has only these files
-    character(len=12), parameter :: usual(7) = [character(len=12) :: 'omp_lib.h', 'input', &
-      'output', 'messages', 'cpp', 'nothing', 'program.f90']
-    character(len=:), allocatable :: folder
-    type(text), allocatable :: words(:)
-    integer(c_int) :: ignored
-    integer :: i, status
+  function passing_start() result(start)             ! of the names above
+    character(len=:), allocatable :: start
+    integer :: i
+    allocate (character(len=size(passing_folder)) :: start)
+    do i = 1, len(start) - 1
+      start(i:i) = passing_folder(i)
+    end do
+    start(len(start):) = '/'
+  end function passing_start
+
+  logical function is_passing_name(path) result(answer)
+    character(len=*), intent(in) :: path
+    answer = allocated(passing_folder)
+    if (answer) answer = index(path, passing_start()) == 1
+  end function is_passing_name
+
+  subroutine remove_folder() bind(c)
+    type(text) :: words(3)
+    integer :: status
     if (.not. allocated(passing_folder)) return
-    folder = ''
-    do i = 1, size(passing_folder) - 1
-      folder = folder//passing_folder(i)
-    end do
-    do i = 1, size(usual)
-      ignored = unlink(for_c(folder//'/'//trim(usual(i))))
-    end do
     if (rmdir(passing_folder) == 0) return
-    allocate (words(3))
     words(1)%s = 'rm'
     words(2)%s = '-rf'
-    words(3)%s = folder
+    words(3)%s = passing_start()
     call start(words, status)
   end subroutine remove_folder
 
@@ -387,12 +431,6 @@ contains
     call remove_folder()
     call end_at_once(128 + number)
   end subroutine end_by_signal
-
-  function passing_name(folder, name) result(path)
-    character(len=*), intent(in) :: folder, name
-    character(len=:), allocatable :: path
-    path = folder//'/'//name
-  end function passing_name
 
   subroutine remove_file(name)
     character(len=*), intent(in) :: name
@@ -428,22 +466,22 @@ contains
     ignored = execvp(copy(1)%c, list)
   end subroutine become
 
-  ! Runs a program with its arguments until it ends. The names of files for its input, its output and its messages can be left out
-  subroutine start(words, status, input, output, messages)
+  ! Runs a program with its arguments until it ends. units: for its input, its output and its messages instead of those of this one
+  subroutine start(words, status, units)
     type(text), intent(in) :: words(:)
     integer, intent(out) :: status                   ! 127: it did not start
-    character(len=*), intent(in), optional :: input, output, messages
+    integer(c_int), intent(in), optional :: units(0:2)
     type(c_word), allocatable, target :: copy(:)
     type(c_ptr), allocatable :: list(:)
     integer(c_int64_t) :: actions(64)                ! more than the 80 bytes of the C library
-    integer(c_int) :: process, ended, ignored
+    integer(c_int) :: process, ended, ignored, i
     call list_words(words, copy, list)
     ignored = posix_spawn_file_actions_init(actions)
-    if (present(input)) ignored = posix_spawn_file_actions_addopen(actions, 0_c_int, for_c(input), 0_c_int, 0_c_int)
-    if (present(output)) ignored = &
-      posix_spawn_file_actions_addopen(actions, 1_c_int, for_c(output), write_only + to_create + to_empty, readable)
-    if (present(messages)) ignored = &
-      posix_spawn_file_actions_addopen(actions, 2_c_int, for_c(messages), write_only + to_create + to_empty, readable)
+    if (present(units)) then
+      do i = 0, 2
+        ignored = posix_spawn_file_actions_adddup2(actions, units(i), i)
+      end do
+    end if
     status = 127
     if (posix_spawnp(process, copy(1)%c, actions, c_null_ptr, list, environment()) == 0) then
       ended = 0
@@ -461,21 +499,63 @@ contains
     integer, intent(out) :: status                   ! 127: it did not start
     character(len=*), intent(in) :: input
     character(len=:), allocatable, intent(out) :: output, messages
-    character(len=:), allocatable :: folder
-    logical :: is_there
+    integer(c_int) :: units(0:2)
+    integer(c_size_t) :: done, count
     integer :: i
-    folder = ''
-    do i = 1, size(passing_folder) - 1
-      folder = folder//passing_folder(i)
+    do i = 0, 2
+      units(i) = file_without_name()
     end do
-    folder = folder//'/'
-    call write_file(folder//'input', input)
-    call start(words, status, folder//'input', folder//'output', folder//'messages')
-    call read_file(folder//'output', output, is_there)
-    if (.not. is_there) output = ''
-    call read_file(folder//'messages', messages, is_there)
-    if (.not. is_there) messages = ''
+    done = 0
+    do while (done < len(input))
+      count = write_bytes(units(0), input(done + 1:), len(input) - done)
+      if (count <= 0) call stop_with('no room for passing files')
+      done = done + count
+    end do
+    if (lseek(units(0), 0_c_int64_t, 0_c_int) /= 0) call stop_with('cannot read passing files')
+    call start(words, status, units)
+    call take_all(units(1), output)
+    call take_all(units(2), messages)
+    i = close_unit(units(0))
   end subroutine pass
+
+  ! In memory on Linux. Files in a folder that come and go took half of the time when many commands ran at once
+  function file_without_name() result(unit)
+    integer(c_int) :: unit
+    integer(c_int), parameter :: not_for_programs = 1
+    procedure(memory_file), pointer :: make
+    character(kind=c_char), allocatable :: name(:)
+    type(c_ptr) :: found
+    integer(c_int) :: ignored
+    unit = -1
+    found = dlsym(behind_this_program, for_c('memfd_create'))
+    if (c_associated(found)) then
+      call c_f_procpointer(transfer(found, no_procedure), make)
+      unit = make(for_c('ffc'), not_for_programs)
+    end if
+    if (unit >= 0) return
+    name = for_c(folder_for_all()//'/ffc.XXXXXX')
+    unit = mkstemp(name)
+    if (unit < 0) call stop_with('cannot make passing files')
+    ignored = unlink(name)
+  end function file_without_name
+
+  subroutine take_all(unit, content)                 ! of a file that ends with this
+    integer(c_int), intent(in) :: unit
+    character(len=:), allocatable, intent(out) :: content
+    integer(c_int), parameter :: behind_all = 2
+    integer(c_size_t) :: done, count
+    integer(c_int64_t) :: bytes
+    bytes = lseek(unit, 0_c_int64_t, behind_all)
+    allocate (character(len=max(bytes, 0_c_int64_t)) :: content)
+    bytes = lseek(unit, 0_c_int64_t, 0_c_int)
+    done = 0
+    do while (done < len(content))
+      count = read_bytes(unit, content(done + 1:), len(content) - done)
+      if (count <= 0) exit
+      done = done + count
+    end do
+    bytes = close_unit(unit)
+  end subroutine take_all
 
 #endif
 
