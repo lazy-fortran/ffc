@@ -1,6 +1,7 @@
 ! From a file on disk to the text that the compiler reads: preprocessed, with its include files, and with the first line that names
 ! its form. Lines that say where a text comes from (# 12 "file") keep the places for messages.
 module driver_sources
+  use driver_system, only: own_system
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, stop_with, stop_at, &
                           next_line, number_text, lower
   use preprocessor, only: is_loose, preprocess_file
@@ -31,6 +32,7 @@ module driver_sources
     integer :: free_width = 0                        ! in free form, 0: as long as it is
     integer :: width = 72                            ! of a line in fixed form, 0: as long as it is
     character(len=:), allocatable :: work            ! folder for passing files
+    logical :: is_for_fortos = .false.
   end type source_options
 
   character(len=*), parameter :: known(*) = [character(len=48) :: '__GFORTRAN__=1', '__FFC__=1', '_LANGUAGE_FORTRAN=1', &
@@ -92,6 +94,7 @@ contains
       if (options%processor_words == '') call append(settings, '-D__x86_64__=1')
       if (options%processor_words /= '') call append(settings, '-D__aarch64__=1')
     end if
+    if (options%is_for_fortos) call append(settings, '-D__fortos__=1')
     if (options%has_openmp) call append(settings, '-D_OPENMP=202111')
     if (options%has_openacc) call append(settings, '-D_OPENACC=201711')
     if (allocated(options%defines)) then
@@ -105,7 +108,7 @@ contains
         call append(folders, options%includes(i)%s)
       end do
     end if
-    if (options%has_openmp) then                     ! #include "omp_lib.h"
+    if (options%has_openmp .and. own_system /= 'fortos') then          ! #include "omp_lib.h"
       call write_file(options%work//'/omp_lib.h', "      include 'omp_lib.h'"//new_line('a'))
       call append(folders, options%work)
     end if
@@ -122,6 +125,7 @@ contains
     if (options%has_openacc) words = 'openacc'
     if (options%has_openmp .and. options%has_openacc) words = 'openmp,openacc'
     if (words /= '') words = ' directives('//words//')'
+    if (options%is_for_fortos) words = words//' threads(one)'
   end function directives_of
 
   subroutine read_source(name, options, content)     ! with a first line and an end of the last one

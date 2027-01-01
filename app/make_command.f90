@@ -27,8 +27,6 @@ program make_command
             'mv $folder/$name.new $folder/$name || exit 1; done')
   call step('mkdir -p $folder/include && cp src/ISO_Fortran_binding.h $folder/include/')
   call step('for name in ffc gfortran cc gcc c++ g++; do ln -sf ../ffc $folder/bin/$name; done')
-  if (for_x86_64) call step('for name in a2 starter; do cp $chain/$name $folder/$name.new && '// &
-                            'mv $folder/$name.new $folder/$name || exit 1; done')
   call translate_library()
   call make_library()
   call make_archive()
@@ -91,12 +89,14 @@ contains
   !> These translations take nearly all the time
   subroutine translate_library()
     character(len=:), allocatable :: rename, others
-    call write_library('$fortrt/src/fortrt_system.f90', 'library.$processor')
+    call choose_library('$fortrt/src/fortrt_system.f90', 'library.$processor')
+    call step('{ '//first_line('')//'cat $parts/library.$processor.f90; } > $parts/library.$processor.new')
+    call add('$programs/store_library < $parts/library.$processor.new > $folder/library.$processor')
     others = ''
     if (.not. for_x86_64) others = '_$processor'
     rename = ''
     if (for_x86_64) then                             ! see write_choice in c_calls.f90
-      call write_library('$fortrt/fortos/fortrt_system.f90', 'library_fortos.x86_64')
+      call choose_library('$fortrt/fortos/fortrt_system.f90', 'library_fortos')
       rename = ' | sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_plain_\1/g'''
       call add('{ '//first_line(' output(object) has(avx2) has(fma)')//'sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_fma_\1/g'' '// &
                '$parts/library.$processor.f90; } | $programs/store_library > $parts/members_fma')
@@ -112,20 +112,15 @@ contains
   !> The library as ffc reads it behind a program, and what a file needs of it: the interfaces of the modules that it uses
   subroutine make_library()
     call step('$programs/make_library_parts $folder/library.$processor $folder/library.parts')
-    if (.not. for_x86_64) return
-    call step('cat src/program_start.a2 $library/memory.a2 $library/system_call_fortos.a2 '// &
-              '$library/float_state_x86_64.a2 $library/vector_state_x86_64.a2 > $folder/fortos_start.a2')
   end subroutine make_library
 
   !> In a program the library has other names than fortrt, which can also be a part of the program
   !! It has the kind 10 also on ARM64, where a program that asks for its digits gets 16, as with gfortran
-  subroutine write_library(system, name)
+  subroutine choose_library(system, name)
     character(len=*), intent(in) :: system, name
     call step('for part in $(cat $library/files.txt); do if [ $part = fortrt_system.f90 ]; then cat '//system// &
               '; else cat $fortrt/src/$part; fi || exit 1; done | sed ''s/fortrt_/ffc_rt_/g; s/selected_real_kind(18)/10/'' > $parts/'//name//'.f90')
-    call step('{ '//first_line('')//'cat $parts/'//name//'.f90; } > $parts/'//name//'.new')
-    call add('$programs/store_library < $parts/'//name//'.new > $folder/'//name)
-  end subroutine write_library
+  end subroutine choose_library
 
   function first_line(more) result(command)          ! for a text of the library
     character(len=*), intent(in) :: more
@@ -149,7 +144,7 @@ contains
       call step('cat src/object_start_aarch64.a2 $parts/stubs src/object_system_macos.a2 $library/atomic_aarch64.a2 '// &
                 '$library/float_state_aarch64.a2 > $parts/start')
     else if (for_x86_64) then
-      call step('cat src/object_start.a2 $parts/stubs $library/system_call_x86_64.a2 $library/float_state_x86_64.a2 > $parts/start')
+      call step('cat src/object_start.a2 src/c_addresses.a2 $parts/stubs $library/system_call_x86_64.a2 $library/float_state_x86_64.a2 > $parts/start')
     else
       call step('cat src/object_start_aarch64.a2 $parts/stubs src/object_system_aarch64.a2 $library/system_call_aarch64.a2 '// &
                 '$library/atomic_aarch64.a2 $library/float_state_aarch64.a2 > $parts/start')
@@ -161,6 +156,9 @@ contains
       call add('{ '//first_line(' links(c) output(object) has(avx2) has(fma) functions(lanes)')// &
                 'sed "s/fortrt_/ffc_rt_short_/" $library/lanes.f90; cat $folder/library.$processor; } | '// &
                 '$programs/fortran_to_a2 > $parts/short_lanes')
+      call add('{ '//first_line(' output(object)')//'cat $parts/library_fortos.f90'// &
+               ' | sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_plain_\1/g''; } | $programs/store_library | '// &
+               'sed ''/^\.global ffc_rt_transfer\.begin$/r src/object_finish.a2'' > $parts/members_fortos')
       pieces = pieces//' $parts/members_fma $parts/members_called $parts/lanes $parts/short_lanes'
     end if
     ! Procedures of the library that C and programs without its modules call. The library stands behind them, as behind a program
@@ -177,6 +175,13 @@ contains
       return
     end if
     call do_together()
+    if (for_x86_64) then                             ! see image_linker.f90
+      call step('sed "s/ffc_memory/vector_known/g" $parts/functions > $parts/functions_fortos && '// &
+                'cat src/object_start_fortos.a2 src/c_addresses.a2 $parts/stubs $library/memory.a2 '// &
+                '$library/system_call_fortos.a2 $library/float_state_x86_64.a2 > $parts/start_fortos && '// &
+                '$programs/make_archive $folder/libffc_fortos.a -target=$target $parts/start_fortos $parts/functions_fortos '// &
+                '$parts/descriptors $parts/members_fortos $parts/members_fma $parts/members_called $parts/lanes $parts/short_lanes')
+    end if
     call step('$programs/make_archive $parts/all.a'//pieces)
     call step('ld -r $(for name in '//core//'; do echo "-u $name"; done) -o $parts/core.o $parts/all.a')
     call step('nm --defined-only $parts/core.o | sed "s/.* //" > $parts/core_names')

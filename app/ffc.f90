@@ -8,14 +8,17 @@ program ffc
   use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, base_of, ending_of, quoted, run, &
                           stop_with, stop_at, next_line, number_text, lower
-  use driver_system, only: own_folder, make_folder, remove_file, set_environment, start, become
+  use driver_system, only: own_folder, make_folder, remove_file, set_environment, start, pass, become, own_system, &
+                           passing_name
   use driver_objects, only: sources_in
   use library_parts, only: choose_library
   use whole_program, only: add_units, add_unit, write_program, own_modules
   use object_writer, only: assemble, choose_target
+  use image_linker, only: link_image
   use preprocessor, only: is_loose
   use driver_sources, only: source_options, read_source, preprocess, is_fortran_name, directives_of
   use mistake_list, only: list_mistakes
+  use message_texts, only: without_stops, with_errors_marked, warnings_of_check, warnings_of_program
   implicit none
   ! For programs that call the library of GCC by its names, as -fopenmp of gcc gives it on Linux
   character(len=*), parameter :: gomp_of_macos = '/opt/homebrew/lib/gcc/current/libgomp.a'
@@ -24,6 +27,7 @@ program ffc
   type(text), allocatable :: used_folders(:)        ! where the modules of this file were found
   type(text), allocatable :: noted_folders(:)       ! where the modules of the modules were found, for commands without their -I
   type(source_options) :: options
+  character(len=:), allocatable :: machine_code      ! of the file that was translated last, a text for object_writer
   character(len=:), allocatable :: home, output, module_folder, compiler, modules, linker, system_target
   character(len=:), allocatable :: machine          ! of the programs, see object_writer.f90
   logical :: only_compile, only_preprocess, only_check, is_shared
@@ -42,7 +46,7 @@ program ffc
   allocate (arguments(0), inputs(0), folders(0), library_folders(0), for_linker(0), options%defines(0), options%includes(0))
   output = ''
   module_folder = ''
-  system_target = 'linux'
+  system_target = own_system
   only_compile = .false.
   only_preprocess = .false.
   only_check = .false.
@@ -59,6 +63,7 @@ program ffc
   end if
   linker = 'cc'
   call read_options()
+  options%is_for_fortos = system_target == 'fortos'
   if (size(inputs) == 0) call stop_with('no input files')
   if (only_preprocess) then
     call show_preprocessed()
@@ -628,17 +633,10 @@ contains
   subroutine describe(source, facts, interfaces)     ! facts: a line for each unit and use statement
     character(len=*), intent(in) :: source
     character(len=:), allocatable, intent(out) :: facts, interfaces
-    character(len=:), allocatable :: content
+    character(len=:), allocatable :: content, messages
     integer :: status, at
-    logical :: is_there
-    call write_file(options%work//'/source', source)
-    call start(tool('describe_file'), status, input=options%work//'/source', output=options%work//'/facts', &
-               messages=options%work//'/message')
-    if (status /= 0) then
-      call write_file(options%work//'/source', source//own_library(source))
-      call stop_with_mistakes(options%work//'/source')
-    end if
-    call read_file(options%work//'/facts', content, is_there)
+    call pass(tool('describe_file'), status, source, content, messages)
+    if (status /= 0) call stop_with_mistakes(messages, source//own_library(source))
     at = index(end_of_line//content, end_of_line//'interface ')
     if (at == 0) at = len(content) + 1
     facts = content(:at - 1)
@@ -661,11 +659,8 @@ contains
 
   subroutine write_machine_code(object, content)     ! of the file that was checked last. content: its source
     character(len=*), intent(in) :: object, content
-    character(len=:), allocatable :: code, bytes, mistake
-    logical :: is_there
-    call read_file(options%work//'/checked', code, is_there)
-    if (.not. is_there) code = ''                    ! a file without statements
-    call assemble(code, content, bytes, mistake)
+    character(len=:), allocatable :: bytes, mistake
+    call assemble(machine_code, content, bytes, mistake)
     if (mistake /= '') call stop_with(mistake)
     call write_file(object, bytes)
   end subroutine write_machine_code
@@ -736,6 +731,7 @@ contains
     if (.not. file_exists(name)) call stop_with(name//': no such file')
     call read_source(name, options, source)
     facts = ''
+    machine_code = ''
     if (.not. has_statements(source)) return         ! some generators write such files
     call describe(source, facts, interfaces)
     allocate (known(0))
@@ -747,42 +743,26 @@ contains
 
   subroutine translate_text(source)                  ! with the interfaces of the modules that it uses
     character(len=*), intent(in) :: source
-    character(len=:), allocatable :: library
+    character(len=:), allocatable :: library, whole, messages
     logical :: is_there
     integer :: status, attempt
     call read_file(home//'/library.parts', library, is_there)
     if (.not. is_there) call stop_with(home//' has no library.parts')
     do attempt = 1, 2                                ! at first with the modules of the library that the file seems to use
-      call write_file(options%work//'/checked_file', with_word(source, 'output(object)')// &
-                      choose_library(library, source, attempt == 2))
-      call start(tool('fortran_to_a2'), status, input=options%work//'/checked_file', output=options%work//'/checked', &
-                 messages=options%work//'/message')
+      whole = with_word(source, 'output(object)')//choose_library(library, source, attempt == 2)
+      call pass(tool('fortran_to_a2'), status, whole, machine_code, messages)
       if (status == 0) return
     end do
-    call stop_with_mistakes(options%work//'/checked_file')
+    call stop_with_mistakes(messages, whole)
   end subroutine translate_text
 
-  ! input: what fortran_to_a2 could read, or empty
-  subroutine stop_with_mistakes(input)
-    character(len=*), intent(in) :: input
-    character(len=:), allocatable :: found, message, first
-    integer :: ignored_status
-    logical :: is_there
-    message = options%work//'/message'
-    call run("LC_ALL=C sed '/^STOP 1$/d' "//quoted(message)//' > '//quoted(message//'s'), ignored_status)
-    call read_file(message//'s', first, is_there)
-    if (.not. is_there) first = ''
-    first = first(:index(first//end_of_line, end_of_line) - 1)
-    found = ''
-    if (input /= '') call list_mistakes(tool('fortran_to_a2'), input, options%work, first, found)
-    if (found == '') then                            ! in the same form
-      call run("LC_ALL=C sed -e 's/^\([^:]*:[0-9]*:[0-9]*: \)/\1error: /' "// &
-               "-e 's/^x_[a-z_0-9]*$/ffc: error: the runtime library has no &/' "//quoted(message//'s')//' > '// &
-               quoted(message), ignored_status)
-      call read_file(message, found, is_there)
-      if (.not. is_there) found = ''
-      if (found == '') found = 'ffc: error: fortran_to_a2 ended without a message'//end_of_line
-    end if
+  subroutine stop_with_mistakes(messages, input)     ! input: for fortran_to_a2
+    character(len=*), intent(in) :: messages, input
+    character(len=:), allocatable :: found, own
+    own = without_stops(messages)
+    call list_mistakes(tool('fortran_to_a2'), input, own(:index(own//end_of_line, end_of_line) - 1), found)
+    if (found == '') found = with_errors_marked(own)
+    if (found == '') found = 'ffc: error: fortran_to_a2 ended without a message'//end_of_line
     write (error_unit, '(a)', advance='no') found
     stop 1, quiet=.true.
   end subroutine stop_with_mistakes
@@ -806,39 +786,35 @@ contains
 
   ! What is wrong each time, and how many places are not proven to be right: rules of Safe Fortran, see the README of fortcheck
   subroutine check_sources()
-    character(len=:), allocatable :: files, found
-    integer :: i, ignored_status                     ! mistakes were found
-    logical :: is_there
-    files = '--strict'
+    character(len=:), allocatable :: found
+    type(text), allocatable :: command(:)
+    integer :: i
+    call append(command, home//'/fortcheck')
+    if (.not. file_exists(command(1)%s)) return
+    call append(command, '--strict')
     do i = 1, size(folders)
-      files = files//' -I '//quoted(folders(i)%s)
+      call append(command, '-I')
+      call append(command, folders(i)%s)
     end do
     do i = 1, size(options%defines)
-      if (options%defines(i)%s(1:2) == '-D') files = files//' -D '//quoted(options%defines(i)%s(3:))
+      if (options%defines(i)%s(1:2) /= '-D') cycle
+      call append(command, '-D')
+      call append(command, options%defines(i)%s(3:))
     end do
     do i = 1, size(for_linker)
-      if (for_linker(i)%s(1:1) /= '-') files = files//' '//quoted(for_linker(i)%s)
+      if (for_linker(i)%s(1:1) /= '-') call append(command, for_linker(i)%s)
     end do
-    call run('p='//quoted(home//'/fortcheck')//'; [ -x "$p" ] && "$p" '//files//' 2> /dev/null | awk '// &
-             merge('-v all=1 ', '         ', lists_unproven)//"'"// &
-             '/^[^ ].*:[0-9]+: (error|advice): /{keep = /: error: /; '// &
-             'if (/\[(leak|data-race|dangling-pointer|never-set)\]$/) keep = 1; '// &
-             'if (/\[aliasing\]$/ && !/: perhaps /) keep = 1; '// &
-             'if (!keep && /\[(not-proven|unsafe|missing-case|aliasing)\]$/) {n++; keep = all} '// &
-             'sub(/: (error|advice): /, ": warning: ")} keep{print} '// &
-             'END{if (n && !all) print "ffc: " n " place(s) not proven to be right, -Wstrict lists them"}'// &
-             "' > "//quoted(options%work//'/warnings'), ignored_status)
-    call read_file(options%work//'/warnings', found, is_there)
-    if (.not. is_there) return
+    found = warnings_of_check(report_of(command), lists_unproven)
     write (error_unit, '(a)', advance='no') found
     if (are_errors .and. index(found, ': warning: ') > 0) call stop_with('warnings are errors because of -Werror')
   end subroutine check_sources
 
-  function checker(name) result(command)             ! fortcheck of ffc or another one, for this file
-    character(len=*), intent(in) :: name
-    character(len=:), allocatable :: command
-    command = '{ p='//quoted(home//'/fortcheck')//'; [ -x "$p" ] || p=$(command -v fortcheck) && "$p" '//quoted(name)//'; }'
-  end function checker
+  function report_of(command) result(report)         ! of fortcheck. Its status says that mistakes were found
+    type(text), intent(in) :: command(:)
+    character(len=:), allocatable :: report, ignored_messages
+    integer :: ignored_status
+    call pass(command, ignored_status, '', report, ignored_messages)
+  end function report_of
 
   ! The interfaces of all modules that a file uses, those that others need first
   recursive subroutine add_used(name, facts, own, known, used)
@@ -1089,18 +1065,14 @@ contains
     type(text), allocatable :: command(:)
     integer :: i, status
     if (output == '') output = 'a.out'
-    if (system_target == 'fortos') then
-      call link_fortos()
-      return
-    end if
-    call append(command, linker)
+    if (system_target /= 'fortos') call append(command, linker)
     call append(command, '-o')
     call append(command, output)
     if (file_exists(modules//'/library.a')) call append(command, '-Wl,--copy-dt-needed-entries')     ! the C libraries below it
     do i = 1, size(for_linker)
       name = for_linker(i)%s
       if (name(1:1) /= '-') then
-        object = options%work//'/'//without_ending(base_of(name))//number_text(i)//'.o'
+        object = passing_name(options%work, without_ending(base_of(name))//number_text(i)//'.o')
         if (is_fortran_name(name)) then
           call translate(name, source, facts)
           call write_machine_code(object, record(name, facts, source))
@@ -1118,6 +1090,11 @@ contains
       call warn()
     end if
     if (file_exists(modules//'/library.a')) call append(command, modules//'/library.a')
+    if (system_target == 'fortos') then
+      call append(command, home//'/libffc_fortos.a')
+      call write_image(command(3:))
+      return
+    end if
     call append(command, home//'/libffc.a')
     if (machine /= 'aarch64-macos') call append(command, '-Wl,--as-needed,-lm,--no-as-needed')            ! for interfaces of C
     if (machine == 'aarch64-macos' .and. options%has_openmp .and. file_exists(gomp_of_macos)) call append(command, gomp_of_macos)
@@ -1128,67 +1105,30 @@ contains
     if (status /= 0) stop 1, quiet=.true.
   end subroutine link
 
-  ! Flat A2 binary for FortOS `run`, using FortOS system calls and start code
-  subroutine link_fortos()
-    character(len=:), allocatable :: name, source, facts, interfaces, program_source, library, start_code, a2_text
-    type(text), allocatable :: found(:), command(:)
-    logical :: is_archive, is_there
-    integer :: i, status
-    do i = 1, size(for_linker)
-      name = for_linker(i)%s
-      if (name(1:1) == '-') cycle
-      if (is_fortran_name(name)) then
-        if (.not. file_exists(name)) call stop_with(name//': no such file')
-        call read_source(name, options, source)
-        if (.not. has_statements(source)) cycle
-        call describe(source, facts, interfaces)
-        call add_unit(name, facts, source, .true.)
-      else
-        call sources_in(name, found, is_archive)
-        call add_units(found, .not. is_archive)
-      end if
+  ! FortOS starts one file in which every address is final already. Options of other linkers mean nothing to it
+  subroutine write_image(files)
+    type(text), intent(in) :: files(:)
+    character(len=:), allocatable :: bytes, mistake
+    type(text), allocatable :: names(:)
+    integer :: i
+    allocate (names(0))
+    do i = 1, size(files)
+      if (files(i)%s(1:1) /= '-') call append(names, files(i)%s)
     end do
-    call write_program(options%work//'/fortos_program.f90')
-    call read_file(options%work//'/fortos_program.f90', program_source, is_there)
-    if (.not. is_there) call stop_with('no Fortran sources for --system fortos')
-    call read_file(home//'/library_fortos.x86_64', library, is_there)
-    if (.not. is_there) call stop_with(home//' has no library_fortos.x86_64')
-    call strip_links_c(program_source)
-    call write_file(options%work//'/fortos_in', program_source//library)
-    call start(tool('fortran_to_a2'), status, input=options%work//'/fortos_in', output=options%work//'/fortos.a2', &
-               messages=options%work//'/message')
-    if (status /= 0) call stop_with_mistakes(options%work//'/fortos_in')
-    call read_file(home//'/fortos_start.a2', start_code, is_there)
-    if (.not. is_there) call stop_with(home//' has no fortos_start.a2')
-    call read_file(options%work//'/fortos.a2', a2_text, is_there)
-    call write_file(options%work//'/fortos_full.a2', start_code//a2_text)
-    call append(command, home//'/starter')
-    call append(command, home//'/a2')
-    call start(command, status, input=options%work//'/fortos_full.a2', output=output, messages=options%work//'/message')
-    if (status /= 0) then
-      call read_file(options%work//'/message', a2_text, is_there)
-      if (is_there .and. len(a2_text) > 0) write (error_unit, '(a)') a2_text
-      call stop_with('a2 failed for --system fortos')
-    end if
-  end subroutine link_fortos
-
-  subroutine strip_links_c(s)
-    character(len=:), allocatable, intent(inout) :: s
-    integer :: at
-    do
-      at = index(s, ' links(c)')
-      if (at == 0) exit
-      s = s(:at - 1)//s(at + 9:)
+    call link_image(names, bytes, mistake)
+    do i = 1, size(files)
+      if (index(files(i)%s, options%work) == 1) call remove_file(files(i)%s)
     end do
-  end subroutine strip_links_c
+    if (mistake /= '') call stop_with(mistake)
+    call write_file(output, bytes)
+  end subroutine write_image
 
   ! Mistakes that show in the whole program only, such as a value that another procedure has to give first
   subroutine warn()
     character(len=:), allocatable :: found, name
-    type(text), allocatable :: sources(:)
+    type(text), allocatable :: sources(:), command(:)
     logical :: is_archive
-    integer :: i, ignored_status                     ! mistakes were found
-    logical :: is_there
+    integer :: i
     do i = 1, size(for_linker)
       name = for_linker(i)%s
       if (index(name, '-l') == 1) then
@@ -1196,18 +1136,18 @@ contains
         call add_units(sources, .false.)
       else if (name(1:1) /= '-') then
         if (is_fortran_name(name) .or. is_source_of_c(name)) &
-          name = options%work//'/'//without_ending(base_of(name))//number_text(i)//'.o'
+          name = passing_name(options%work, without_ending(base_of(name))//number_text(i)//'.o')
         call sources_in(name, sources, is_archive)
         call add_units(sources, .not. is_archive)
       end if
     end do
-    name = options%work//'/program.f90'
+    name = passing_name(options%work, 'program.f90')
     call write_program(name)
     ! ffc has read the program, so what fortcheck cannot read needs an option that it does not know
-    call run(checker(name)//" 2> /dev/null | LC_ALL=C sed -n '/: error: unexpected (/d; /: error: /{s//: warning: /;N;N;p;}' > "// &
-             quoted(options%work//'/warnings'), ignored_status)
-    call read_file(options%work//'/warnings', found, is_there)
-    if (.not. is_there) return
+    call append(command, home//'/fortcheck')
+    if (.not. file_exists(command(1)%s)) command(1)%s = 'fortcheck'
+    call append(command, name)
+    found = warnings_of_program(report_of(command))
     if (len(found) == 0) return
     write (error_unit, '(a)', advance='no') found
     if (are_errors) call stop_with('warnings are errors because of -Werror')

@@ -372,7 +372,19 @@ contains
              ' --system=fortos -o native_system_call '//trim(sources)//'/native_system_call.f90')
     call run('missing FortOS module interface is diagnosed', 'cd '//trim(work)//' && ! '//trim(ffc)// &
              ' -w --system=fortos -o unknown_module_call '//trim(sources)//'/unknown_module_call.f90 2> missing-module.log && '// &
-             'grep -q "error: module interface is missing for this name" missing-module.log')
+             'grep -q "error: cannot open the module file module_not_supplied.mod" missing-module.log')
+    ! The same object files as in check_separate_files, from an archive, and a program with a status
+    call run('program for FortOS', 'cd '//trim(work)//' && F='//trim(ffc)//'; rm -rf fortos && mkdir fortos && cd fortos && '// &
+             'for s in types show calls main; do $F -w -c -o $s.o '//trim(sources)// &
+             '/separate/$s.f90 && $F -w --system=fortos -c -o f_$s.o '//trim(sources)//'/separate/$s.f90 || exit 1; done && '// &
+             'ar rc liball.a f_show.o f_types.o f_calls.o && '// &
+             '$F -w -o loader '//trim(sources)//'/fortos_loader.f90 && '// &
+             '$F -w -o on_linux main.o show.o types.o calls.o && '// &
+             '$F -w --system=fortos -o on_fortos f_main.o liball.a && '// &
+             './on_linux > linux.text && ./loader on_fortos > fortos.text && [ -s linux.text ] && cmp linux.text fortos.text && '// &
+             '$F -w -fopenmp --system=fortos -c -o numbers.o '//trim(sources)//'/fortos_numbers.f90 && '// &
+             '$F -w --system=fortos -o numbers numbers.o && ! nm numbers.o | grep -i threads && '// &
+             '{ ./loader numbers > numbers.text; [ $? = 3 ]; } && [ "$(cat numbers.text)" = "11 45 210.5 text 7" ]')
   end subroutine check_fortos
 
   subroutine check_with_c(name)                      ! both print, so the order of the lines depends on their buffers

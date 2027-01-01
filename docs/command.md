@@ -133,3 +133,18 @@ With fpm in place of fo: `fpm build --profile release && fpm run --profile relea
 - `real(10)` has its 80 bits on every processor, also where gfortran has no such kind. On ARM64 no C type is the same, and `selected_real_kind` and `real_kinds` do not offer it, as with gfortran there.
 
 `fo test command` builds a program from Fortran and C in three ways, and compares its output with that of gfortran.
+
+## FortOS
+
+`--system=fortos` makes a program for FortOS, on Linux or there. Object files and archives are those of Linux with other system calls, so build tools work in the same
+way. The [linker](../src/driver/image_linker.f90) is a part of ffc. FortOS puts the code of every program at 8000c00000 and its memory at 8040000000, so all addresses are final.
+The program is the code, the lists of procedures for start and end, and the data, which the [start code](../src/object_start_fortos.a2) copies into the memory. `__fortos__` is
+defined for the preprocessor. A process has one thread, so a `threadprivate` variable is plain data.
+
+ffc itself becomes such a program with
+
+```sh
+fpm install --compiler build/ffc/bin/gfortran --profile release --flag --system=fortos --prefix FOLDER
+```
+
+It expects `describe_file`, `fortran_to_a2`, `library.parts`, `libffc_fortos.a` and `target` in `/opt/fortos/lib/ffc`.

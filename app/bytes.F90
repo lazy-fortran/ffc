@@ -1,3 +1,4 @@
+#ifndef __fortos__
 ! Input and output of the installed programs. Each has one thread, so the C library need not lock for every byte.
 subroutine get_byte(byte)
   use, intrinsic :: iso_c_binding, only: c_int
@@ -38,3 +39,4 @@ subroutine put_error_byte(byte)
     write (error_unit, '(a)', advance='no') achar(byte)
   end if
 end subroutine put_error_byte
+#endif
