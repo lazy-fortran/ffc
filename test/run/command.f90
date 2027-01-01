@@ -289,6 +289,9 @@ contains
     call run('an array read and written in one loop', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/shifted_in_lanes.f90 && for o in "-O0" "-O3" "-O3 -march=native"; do '// &
              '$F -w $o -o shifts $S && test "$(./shifts)" = "shifts are right" || { echo "$o"; ./shifts; exit 1; }; done')
+    call run('select case with many cases', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/many_cases.f90 && for o in "-O0" "-O3"; do '// &
+             '$F -w $o -o many $S && test "$(./many)" = "many cases are right" || { echo "$o"; ./many; exit 1; }; done')
   end subroutine check_fused
 
   subroutine check_side_by_side()                    ! elements side by side and columns of matrices, several at once
