@@ -195,7 +195,7 @@ module fortran_values
   logical :: is_masked                               ! an assignment in where
   integer(int64) :: mask_place = -1
   integer(int64), public :: needed_mask = -1         ! of the address of the box of its mask, and the same for the next
-                                                     ! temporary array, which gets only the elements that are needed. -1: none
+  ! temporary array, which gets only the elements that are needed. -1: none
   integer :: moved_node                              ! an array whose elements are read once: what their components have goes along
   integer :: gathered_node = 0                       ! the elemental call whose results get their end together
   logical :: temporary_is_own                        ! what the components of the last temporary array have belongs to nobody else
@@ -247,7 +247,7 @@ module fortran_values
   integer(int64) :: pack_chosen(pack_limit)          ! place of the number of the variable in (c ? x : y), 0: none
   integer :: pack_number(pack_limit)                 ! which one of them it is
   integer :: pack_of(pack_limit)                     ! node of an array that can be absent, 0: another one, -1: a procedure pointer,
-                                                     ! -2: a box for a short one
+  ! -2: a box for a short one
 
   ! Procedures and data for a type, written at the end
   integer, parameter :: short_place = 24, short_before = 32   ! in the box for a short one: where it stands, its address before
@@ -9318,7 +9318,7 @@ contains
     call add_plain(o_store, t_u64)
     call reserve_local(32_int64, 8, acc)
     call reserve_local(32_int64, 8, x)
-    call reserve_local(32_int64, 8, y)
+    call reserve_local(64_int64, 8, y)               ! four numbers of b, see add_columns
     call reserve_local(32_int64, 8, product)
     outer = index_place
     if (node(a)%rank == 2 .and. .not. is_logical .and. type_bytes(type) <= 8) then
@@ -9355,7 +9355,7 @@ contains
   end subroutine write_matmul
 
   ! Each column of the result is a sum of columns of a, times the numbers in the column of b: all loops go along the memory.
-  ! Real numbers take four columns of a at once, so the sums are loaded and stored once for four products. Their order stays
+  ! Four columns of a at once let the sums be loaded and stored once for four products. Their order stays
   recursive subroutine write_columns(a, b, type, parts, index, extent, column, x, y)
     integer, intent(in) :: a, b, type, parts         ! parts: 2 for complex numbers
     integer(int64), intent(in) :: index, extent, column, x, y
@@ -9372,7 +9372,7 @@ contains
     end do
     call close_loop(index)
     call set_local(index + 8, t_i64, 0_int64)
-    if (parts == 1) call add_columns(a, b, type, parts, index, extent, column, x, y, 4)
+    call add_columns(a, b, type, parts, index, extent, column, x, y, 4)
     call add_columns(a, b, type, parts, index, extent, column, x, y, 1)
     call add(o_local, t_none, 0, column)
     call write_place_in(column, extent, parts*step)
@@ -9380,13 +9380,16 @@ contains
     call close_loop(index + 16)
   end subroutine write_columns
 
-  ! The products with the next columns of a, as long as so many at once are left
+  ! The products with the next columns of a, as long as so many at once are left. Both parts of a complex sum are stored behind
+  ! their loads: a wide load of one part would otherwise wait for the single stores of the other
   recursive subroutine add_columns(a, b, type, parts, index, extent, column, x, y, at_once)
     integer, intent(in) :: a, b, type, parts, at_once
     integer(int64), intent(in) :: index, extent, column, x, y
-    integer(int64) :: product, step
+    integer(int64) :: product, sums, step
     integer :: i, k
     step = type_bytes(type)
+    call reserve_local(32_int64, 8, product)
+    call reserve_local(2*step, 8, sums)
     call open_block(o_block)
     call open_block(o_loop)
     call load_local(index + 8, t_i64)
@@ -9397,39 +9400,46 @@ contains
     index_place = index + 8
     do k = 0, at_once - 1
       if (k > 0) call change_local(index + 8, t_i64, o_add, 1_int64)
-      if (parts == 1) call store_as(b, type, y + 8*k)
-      if (parts == 2) call write_complex(b, type, y)
+      if (parts == 1) call store_as(b, type, y + 16*k)
+      if (parts == 2) call write_complex(b, type, y + 16*k)
     end do
     if (at_once > 1) call change_local(index + 8, t_i64, o_subtract, int(at_once - 1, int64))
     call open_loop(index, extent)
     index_place = index
-    if (parts == 1) then
-      do k = 0, at_once - 1
-        if (k > 0) call change_local(index + 8, t_i64, o_add, 1_int64)
-        call store_as(a, type, x + 8*k)
-      end do
-      if (at_once > 1) call change_local(index + 8, t_i64, o_subtract, int(at_once - 1, int64))
-    else
-      call reserve_local(32_int64, 8, product)
-      call write_complex(a, type, x)
-      call write_mixed_product(product, x, y, only_part(a), only_part(b), type)
-    end if
     do i = 0, parts - 1
-      call write_place_in(column, index, parts*step)
-      call add_offset(i*step)
+      call add(o_local, t_none, 0, sums + i*step)
       call write_place_in(column, index, parts*step)
       call add_offset(i*step)
       call add_plain(o_load, type)
-      do k = 0, at_once - 1
+      call add_plain(o_store, type)
+    end do
+    do k = 0, at_once - 1
+      if (k > 0) call change_local(index + 8, t_i64, o_add, 1_int64)
+      if (parts == 1) then
+        call store_as(a, type, x)
+      else
+        call write_complex(a, type, x)
+        call write_mixed_product(product, x, y + 16*k, only_part(a), only_part(b), type)
+      end if
+      do i = 0, parts - 1
+        call add(o_local, t_none, 0, sums + i*step)
+        call load_local(sums + i*step, type)
         if (parts == 1) then
-          call load_local(x + 8*k, type)
-          call load_local(y + 8*k, type)
+          call load_local(x, type)
+          call load_local(y + 16*k, type)
           call add_plain(o_multiply, type)
         else
           call load_local(product + i*step, type)
         end if
         call add_plain(o_add, type)
+        call add_plain(o_store, type)
       end do
+    end do
+    if (at_once > 1) call change_local(index + 8, t_i64, o_subtract, int(at_once - 1, int64))
+    do i = 0, parts - 1
+      call write_place_in(column, index, parts*step)
+      call add_offset(i*step)
+      call load_local(sums + i*step, type)
       call add_plain(o_store, type)
     end do
     call close_loop(index)

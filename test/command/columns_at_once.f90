@@ -1,4 +1,4 @@
-! matmul takes four columns at once. Each shape around a multiple of four against sums written out, with whole numbers and, for the
+! matmul takes four columns at once. Each shape around a multiple of four against sums written out, with whole numbers, and for the
 ! order of the sums, with numbers that lose their last digits
 module products_of_matrices
   implicit none
@@ -30,6 +30,34 @@ contains
     if (any(matmul(transpose(big) + 1, b) /= c + spread(sum(b, 1), 1, n))) error stop 'other product of an expression'
   end subroutine compare
 
+  subroutine compare_complex(n, m, k)                ! also with one real matrix, whose products have two parts only
+    integer, intent(in) :: n, m, k
+    complex(dp) :: a(n, m), b(m, k), c(n, k), ordered, left, right
+    complex(sp) :: short(n, k)
+    integer :: i, j, l
+    a = reshape([(cmplx(mod(7*i, 23) - 11, mod(3*i, 17) - 8, dp), i=1, n*m)], [n, m])
+    b = reshape([(cmplx(mod(5*i, 19) - 9, mod(11*i, 13) - 5, dp), i=1, m*k)], [m, k])
+    c = matmul(a, b)
+    short = matmul(cmplx(a), cmplx(b))
+    do j = 1, k
+      do i = 1, n
+        ordered = 0
+        left = 0
+        right = 0
+        do l = 1, m
+          ordered = ordered + a(i, l)*b(l, j)
+          left = left + a(i, l)%re*b(l, j)
+          right = right + conjg(a(i, l))*b(l, j)%im
+        end do
+        if (c(i, j) /= ordered .or. short(i, j) /= ordered) error stop 'other complex sum'
+        c(i, j) = left
+        short(i, j) = cmplx(right)
+      end do
+    end do
+    if (any(matmul(a%re, b) /= c)) error stop 'other sum of real and complex numbers'
+    if (any(matmul(conjg(a), b%im) /= short)) error stop 'other sum of complex and real numbers'
+  end subroutine compare_complex
+
   subroutine check_order(m, k)                       ! a sum loses 1 beside 2**54, so another order gives another result
     integer, intent(in) :: m, k
     real(dp), parameter :: numbers(5) = [1.0_dp, 2.0_dp**54, 1.0_dp, -2.0_dp**54, 3.0_dp]
@@ -60,6 +88,7 @@ program columns_at_once
   do m = 0, 10
     do n = 1, 9
       call compare(n, m, mod(n + m, 4) + 1)
+      call compare_complex(n, m, mod(n + m, 4) + 1)
     end do
     call check_order(m, 3)
   end do
