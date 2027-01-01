@@ -40,6 +40,11 @@ Runs in parallel with step 3 and does not delay it.
 
 - [x] C library of the C mode in [fortrt](https://github.com/lazy-fortran/fortrt/tree/main/c).
 - [ ] C and Fortran modules in one program, so that this library can be replaced by Fortran file by file.
+- [x] FortOS as a target of the command: object files, archives and an [own linker](src/driver/image_linker.f90) with final addresses.
+- [x] The command as a program of FortOS. It translates itself there to the same bytes as on Linux, in 15.0 s instead of 16.6 s.
+- [ ] Procedures that nobody calls left out of a program. Data shared with the file of the program until somebody writes to them.
+- [ ] Machine code from the IR without the text of A2 in between.
+- [ ] `threadprivate` on Linux at an address of the thread. Each use asks the library now.
 - [ ] GCC and Linux built inside FortOS from the GCC that ffc translates.
 
 ### 3. Second output

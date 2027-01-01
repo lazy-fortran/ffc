@@ -1,8 +1,8 @@
 ! All mistakes of a file. The front end ends at the first one, so it starts again without what it has rejected, until it finds nothing else.
 ! It is the one that translates, so the rules and options are the same, and its first mistake comes first.
 module mistake_list
-  use driver_files, only: text, read_file, write_file
-  use driver_system, only: start
+  use driver_files, only: text, read_file
+  use driver_system, only: pass
   implicit none
   private
   public :: list_mistakes
@@ -14,28 +14,24 @@ module mistake_list
 
 contains
 
-  subroutine list_mistakes(command, input, folder, own, list)          ! input: file for the front end. list: empty if it finds none
+  subroutine list_mistakes(command, content, own, list)      ! content: for the front end. list: empty if it finds none
     type(text), intent(in) :: command(:)
-    character(len=*), intent(in) :: input, folder
+    character(len=*), intent(in) :: content
     character(len=*), intent(in) :: own              ! the message of the first run
     character(len=:), allocatable, intent(out) :: list
-    character(len=:), allocatable :: content, message
+    character(len=:), allocatable :: message, nothing
     integer :: gap(2, most_gaps), gaps, shown, misplaced, status, statement, place, may_declare, break, state
     character(len=1) :: kind
-    logical :: is_there, is_syntax, is_broken
+    logical :: is_syntax, is_broken
     list = ''
-    call read_file(input, content, is_there)
-    if (.not. is_there) return
     gaps = 0
     shown = 0
     misplaced = 0
     is_syntax = .true.                               ! the statements have never fitted together
     is_broken = .false.
     do while (gaps < most_gaps .and. shown < most_shown)
-      call write_file(folder//'/listed', with_gaps(content, gap(:, :gaps)))
-      call start(command, status, input=folder//'/listed', output=folder//'/nothing', messages=folder//'/listed_message')
+      call pass(command, status, with_gaps(content, gap(:, :gaps)), nothing, message)
       if (status == 0) return
-      call read_file(folder//'/listed_message', message, is_there)
       if (index(message, stopped) == 1) message = message(len(stopped) + 1:)
       break = index(message, end_of_line)
       if (break == 0) return

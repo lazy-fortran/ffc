@@ -11,7 +11,7 @@ module fortran_values
   use a2_lines, only: is_library
   use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
-  use messages, only: has_wide_functions, runs_on_fma, runs_on_arm64
+  use messages, only: has_wide_functions, runs_on_fma, runs_on_arm64, has_one_thread
   use messages, only: makes_objects, lacks_real_10, has_free_terms, has_free_products, has_free_quotients, &
                       has_exact_functions
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros, &
@@ -2209,6 +2209,10 @@ contains
   subroutine write_copy_of(s, procedure_name)
     integer, intent(in) :: s, procedure_name
     integer(int64) :: bytes
+    if (has_one_thread) then
+      call add(o_address, t_none, int(object(s)%place), object(s)%offset)
+      return
+    end if
     bytes = variable_bytes(s)
     if (storage(s)%group > 0) bytes = group(storage(s)%group)%behind - group(storage(s)%group)%first
     call add(o_constant, t_i64, 0, bytes)
