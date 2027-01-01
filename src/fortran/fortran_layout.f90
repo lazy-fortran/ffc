@@ -75,7 +75,8 @@ module fortran_layout
                takes_addresses, wanted, &
                wanted_name, &
                wanted_count
-  public :: object_record, object, h_none, h_data, h_local, h_parameter, h_indirect, h_value, closure_bytes, is_box, is_text
+  public :: object_record, object, h_none, h_data, h_local, h_parameter, h_indirect, h_value, closure_bytes, is_box, is_short_box, &
+            is_text
 
   ! A box is the descriptor of an array, allocatable variable, pointer or class object, as in ISO_Fortran_binding.h: address, bytes of
   ! an element, version, rank, and for each dimension the first index, the number of elements and the distance between two of them
@@ -144,6 +145,7 @@ module fortran_layout
   integer :: wanted(wanted_limit), wanted_name(wanted_limit), wanted_count
 
   integer, allocatable :: c_name(:)                  ! for each symbol: of a procedure with bind(c), otherwise 0
+  logical, allocatable :: is_for_c(:)                ! with bind(c), also without a name
   type(buffer) :: long_name
   integer :: own_names                               ! so far
 
@@ -292,6 +294,30 @@ contains
     end if
   end function is_box
 
+  ! A scalar pointer or allocatable that is a component or an argument is only its address, because the rest of its box is known
+  ! here. A box in the local memory stands for it where one is needed: see widen_box. C gets a box
+  function is_short_box(s) result(answer)
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: base, owner
+    answer = .false.
+    if (s == 0) return
+    if (symbol(s)%rank /= 0 .or. symbol(s)%corank /= 0 .or. symbol(s)%type == 0) return
+    if (.not. symbol(s)%is_pointer .and. .not. symbol(s)%is_allocatable .or. symbol(s)%is_procedure) return
+    if (symbol(s)%kind == s_component) then
+      if (symbol(s)%is_optional) return              ! its size is a matter of the object
+    else if (symbol(s)%kind == s_variable .and. symbol(s)%argument > 0) then
+      owner = scope(symbol(s)%scope)%owner
+      if (owner == 0) return
+      if (is_for_c(owner)) return
+    else
+      return
+    end if
+    if (types(symbol(s)%type)%is_class) return
+    base = types(symbol(s)%type)%base
+    answer = base == b_integer .or. base == b_logical .or. base == b_real .or. base == b_complex .or. base == b_derived
+  end function is_short_box
+
   function variable_bytes(s) result(bytes)           ! of what stands at the home of the object
     integer, intent(in) :: s
     integer(int64) :: bytes
@@ -299,6 +325,8 @@ contains
       bytes = 8                                      ! packed_closure of the library
     else if (symbol(s)%is_procedure) then
       bytes = closure_bytes
+    else if (is_short_box(s)) then
+      bytes = 8
     else if (is_box(s)) then
       bytes = box_bytes(symbol(s)%rank, types(symbol(s)%type)%is_class)
       if (symbol(s)%corank > 0 .and. symbol(s)%is_allocatable) bytes = cobound_place(symbol(s)%rank, symbol(s)%corank + 1)
@@ -789,9 +817,10 @@ contains
 
   subroutine find_c_names()                          ! bind(c), bind(c, name = 'x'): a procedure has the same name everywhere
     integer :: n, s
-    allocate (c_name(symbols_used))
+    allocate (c_name(symbols_used), is_for_c(symbols_used))
     do s = 1, symbols_used
       c_name(s) = 0
+      is_for_c(s) = .false.
     end do
     do n = 1, nodes
       if (node(n)%kind /= r_language_binding_spec) cycle
@@ -799,6 +828,7 @@ contains
         if (.not. is_procedure_kind(s) .or. symbol(s)%token == 0) cycle
         if (statement_of(symbol(s)%token) /= statement_of(node(n)%token)) cycle
         call find_label(n, symbol(s)%name, c_name(s))
+        is_for_c(s) = .true.
         if (symbol(s)%is_external .and. has_no_label(s)) c_name(s) = 0             ! found by its name in Fortran
       end do
     end do
@@ -806,6 +836,7 @@ contains
       if (c_name(s) /= 0 .or. .not. is_procedure_kind(s)) cycle
       call find_declaration(s, n)
       if (n > 0) c_name(s) = c_name(n)
+      if (n > 0) is_for_c(s) = is_for_c(s) .or. is_for_c(n)
     end do
     do s = 1, symbols_used                           ! procedure(p) :: s has bind(c) if p has it (15.4.3.6)
       if (c_name(s) /= 0 .or. .not. is_procedure_kind(s) .or. .not. symbol(s)%is_external) cycle
@@ -813,6 +844,7 @@ contains
       n = scope(symbol(s)%inner)%owner
       if (n == 0 .or. n == s) cycle
       if (c_name(n) /= 0) c_name(s) = symbol(s)%name
+      if (is_for_c(n)) is_for_c(s) = .true.
     end do
   end subroutine find_c_names
 
@@ -1763,7 +1795,7 @@ contains
       return
     end if
     if (is_box(s) .or. symbol(s)%is_procedure) then
-      if (is_box(s)) then
+      if (is_box(s) .and. .not. is_short_box(s)) then
         call put_number(place + d_length, 8, max(bytes_of(symbol(s)%type), 0_int64))
         call put_number(place + d_version, 4, 1_int64)
         call put_number(place + d_rank, 4, int(symbol(s)%rank, int64))
@@ -1930,6 +1962,7 @@ contains
       offset = offset + storage(target)%offset
     end if
     call put_address_in_image(place + d_address, name, offset, o_address)
+    if (is_short_box(s)) return
     bytes = bytes_of(node(n)%type)
     call put_number(place + d_length, 8, bytes)
     do k = 1, node(n)%rank

@@ -23,7 +23,8 @@ module fortran_variables
                           closure_bytes, d_address, d_length, object, h_none, h_local, h_parameter, h_indirect, &
                           f_value, f_box, f_text, f_raw, f_raw_text, f_closure
   use fortran_values, only: statement_record, open_statement, close_statement, this_unit, write_as, &
-                          write_home, write_presence, free_box, free_array, table_free_array, make_constant_box, &
+                          write_home, widen_box, narrow_box, write_presence, free_box, free_array, &
+                          table_free_array, make_constant_box, &
                           write_box_count, open_address, load_box_field, clear, fail_if, convert, store_kind_of_box, &
                           request_type, r_free, r_free_parts, add_box_end, n_element, n_free, open_placement, take_placed
   use fortran_objects, only: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
@@ -412,7 +413,9 @@ contains
       call open_address(address)
       call write_home(d)
       call add_plain(o_store, t_u64)
+      call widen_box(d, address)
       call free_box(address, symbol(d)%type, symbol(d)%rank)
+      call narrow_box(d, address)
     else if (is_class) then
       call renew_class(d)
     else

@@ -18,7 +18,8 @@ module fortran_types
                                 d_length, d_rank, box_bytes, dimension_place, f_value
   use fortran_values, only: request, requests, r_table, r_copy, r_free, r_template, r_adapter, r_entry, r_free_parts, r_start, &
                r_free_quietly, r_free_array_quietly, &
-               copy_local, r_assign, r_assign_new, r_free_array, r_free_own, free_array, call_final_of, store_kind_of_box, &
+               copy_local, widen_box, narrow_box, &
+               r_assign, r_assign_new, r_free_array, r_free_own, free_array, call_final_of, store_kind_of_box, &
                    n_count, &
                    n_element, n_narrow, &
                make_constant_box, add_request, request_type, &
@@ -239,6 +240,7 @@ contains
     integer :: name, rank
     rank = symbol(s)%rank
     call open_part(from, s, old)
+    call widen_box(s, old)
     call open_part(to, s, new)
     call load_local(old, t_u64)
     call load_box_field(d_address, t_u64)
@@ -323,7 +325,9 @@ contains
       if (parent > 0 .and. symbol(s)%kind == s_component .and. symbol(s)%place == 0 .and. is_of_type(s, parent)) then
       else if (is_own_memory(s)) then
         call open_part(from, s, box)
+        call widen_box(s, box)
         call free_box(box, symbol(s)%type, symbol(s)%rank)
+        call narrow_box(s, box)
       else if (is_part_to_end(s)) then
         call visit_parts(s, from, -1_int64)
       end if

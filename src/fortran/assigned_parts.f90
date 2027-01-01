@@ -15,7 +15,7 @@ module assigned_parts
   use fortran_values, only: open_address, add_offset, free_box, free_array, request_type, r_free, r_assign, r_assign_new, &
                write_call_of, &
                             make_constant_box, statement_record, open_statement, close_statement, &
-                            load_box_field, write_box_count, write_new_object, interface_or
+                            load_box_field, write_box_count, write_new_object, interface_or, widen_box, narrow_box
   use defined_transfer, only: name_object_at_symbol
   implicit none
   private
@@ -101,7 +101,7 @@ contains
     integer, intent(in) :: s
     logical, intent(in) :: with_end
     integer(int64), intent(in) :: from, to
-    integer(int64) :: source, target, rest, bytes
+    integer(int64) :: source, target, rest, bytes, box
     integer :: name, procedure
     logical :: is_plain
     call open_address(source)
@@ -113,13 +113,20 @@ contains
     call add_offset(symbol(s)%place)
     call add_plain(o_store, t_u64)
     is_plain = symbol(s)%is_pointer .or. symbol(s)%is_procedure .or. symbol(s)%is_allocatable
-    if (symbol(s)%is_allocatable) call free_box(target, symbol(s)%type, symbol(s)%rank)
+    if (symbol(s)%is_allocatable) then
+      box = target
+      call widen_box(s, box)
+      call free_box(box, symbol(s)%type, symbol(s)%rank)
+      call narrow_box(s, box)
+    end if
     procedure = 0
     if (.not. is_plain) call find_assignment(symbol(s)%type, symbol(s)%rank, procedure)
     if (procedure == 0 .and. .not. is_plain) is_plain = .not. has_assigned_part(symbol(s)%type)
     if (is_plain) then
       call move_part(s, source, target, with_end)
-      if (symbol(s)%is_allocatable) call assign_elements(s, target)
+      if (.not. symbol(s)%is_allocatable) return
+      call widen_box(s, target)
+      call assign_elements(s, target)
       return
     end if
     bytes = bytes_of(symbol(s)%type)

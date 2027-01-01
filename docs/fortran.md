@@ -73,6 +73,7 @@ object file. The [command ffc](command.md) works like this for the usual build t
 | derived type | components in their order, each at a multiple of its size. As argument its address |
 | array of constant size | its elements. As argument the address of the first one. As result of a function too, in memory of the caller |
 | `allocatable`, `pointer`, class, array `(:)` | the descriptor of `ISO_Fortran_binding.h`: address, bytes of an element, version, rank, attribute, type, then for each dimension first index, number of elements and distance in bytes. For a class the address of the table of the type follows |
+| scalar `allocatable` or `pointer` of a fixed type, as component or argument | only the address, 0 without a target. A procedure with `bind(C)` gets the descriptor |
 | table of a type | bytes, table of the parent, procedures for copy and release, initial value, procedures bound to the type |
 | procedure as argument or pointer | its address and the address of the variables of the procedure around it |
 

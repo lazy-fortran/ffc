@@ -80,7 +80,8 @@ module fortran_output
                           open_box_field, add_box_end, &
                           link_place, write_value, write_as, write_condition, write_address, write_text, &
                           is_one_character, open_field, gives_pointer_array, &
-                          write_home, write_box, write_box_address, write_reference, write_call_of, &
+                          write_home, write_box, write_box_address, widen_box, narrow_box, copy_outer_box, short_box_of, &
+                          write_reference, write_call_of, &
                           write_closure, write_presence, write_element_bytes, write_table, write_dynamic_table, &
                           write_extension_test, store_text, store_value, store_start, store_pointer, free_box, &
                           run_ends, ends_place, uses_temporary, take_for_caller, open_bounds, write_bound, write_box_count, &
@@ -1580,7 +1581,9 @@ contains
       call open_address(address)
       call write_box_address(a)
       call add_plain(o_store, t_u64)
+      call widen_box(short_box_of(a), address)
       call store_pointer(address, constant, node(a)%rank, types(node(a)%type)%is_class .or. types(node(a)%type)%base == b_any)
+      call narrow_box(short_box_of(a), address)
       return
     end if
     call open_address(address)
@@ -2256,10 +2259,12 @@ contains
     call open_address(place)
     call write_box_address(to)
     call add_plain(o_store, t_u64)
+    call widen_box(short_box_of(to), place)
     call free_box(place, node(to)%type, node(to)%rank)
     call open_address(origin)
     call write_box_address(from)
     call add_plain(o_store, t_u64)
+    call widen_box(short_box_of(from), origin)
     if (is_class .neqv. (types(node(from)%type)%is_class .or. types(node(from)%type)%base == b_any)) then
       call open_address(source)
       call write_box(from, is_class)
@@ -2283,6 +2288,8 @@ contains
     call load_local(origin, t_u64)
     call add(o_constant, t_u64, 0, 0_int64)
     call add_plain(o_store, t_u64)
+    call narrow_box(short_box_of(to), place)
+    call narrow_box(short_box_of(from), origin)
     call add_plain(o_fence, t_none)                  ! memory of one object now belongs to another
   end subroutine write_move
 
@@ -2427,12 +2434,14 @@ contains
     call write_box_address(pointer)
     call add_plain(o_store, t_u64)
     if (aside >= 0) call set_aside(aside, pointer, to)
+    call widen_box(short_box_of(pointer), to)
     is_class = types(node(pointer)%type)%is_class .or. types(node(pointer)%type)%base == b_any
     if (bound == 0) then
       call store_pointer(to, b, node(pointer)%rank, is_class)
       if (checks_bounds .and. types(node(pointer)%type)%base == b_character .and. .not. is_null(b)) call check_target(pointer, to)
       if (is_null(b)) call store_declared_type(to, node(pointer)%type, node(pointer)%rank)
       call store_own_length(to, pointer)
+      call narrow_box(short_box_of(pointer), to)
       return
     end if
     if (node(part(bound, 2))%kind == e_empty) then   ! p(0:) => b
@@ -2457,6 +2466,7 @@ contains
     if (is_packed(pointer)) bytes = 8
     if (.not. is_procedure_value(pointer)) &
       bytes = box_bytes(node(pointer)%rank, types(node(pointer)%type)%is_class .or. types(node(pointer)%type)%base == b_any)
+    if (short_box_of(pointer) > 0) bytes = 8
   end function bytes_of_pointer
 
   subroutine set_aside(aside, pointer, to)           ! to: place of the address of the pointer, then of the one of its copy
@@ -2841,6 +2851,7 @@ contains
     call open_address(to)
     call write_box_address(a)
     call add_plain(o_store, t_u64)
+    call widen_box(short_box_of(a), to)
     if (symbol(node(a)%symbol)%is_allocatable) then
       call load_local(to, t_u64)
       call load_box_field(d_address, t_u64)
@@ -2916,6 +2927,7 @@ contains
     else
       call fill_new_objects(a, to, type, spec, spec == 0 .and. shape > 0 .and. is_class)
     end if
+    call narrow_box(short_box_of(a), to)
   end subroutine write_allocation
 
   ! The box gets its shape here and not in the runtime library, so its values are known behind it. All arguments are places
@@ -3138,11 +3150,13 @@ contains
         call open_address(to)
         call write_box_address(node(child)%child)
         call add_plain(o_store, t_u64)
+        call widen_box(short_box_of(node(child)%child), to)
         call load_local(to, t_u64)
         call load_box_field(d_address, t_u64)
         call add_number(o_equal, t_u64, 0_int64)
         call fail_or_set(status, option(n, r_dealloc_opt, w_errmsg), 1_int64, 'Attempt to deallocate an unallocated object')
         call free_box(to, node(node(child)%child)%type, node(node(child)%child)%rank)
+        call narrow_box(short_box_of(node(child)%child), to)
       end if
       child = node(child)%next
     end do
@@ -3457,10 +3471,7 @@ contains
             end if
             call reserve_local(variable_bytes(s), 8, place)
             if (object(s)%is_box .or. token(node(locality)%token)%value == w_local_init) then
-              call add(o_local, t_none, 0, place)
-              call write_home(outside)
-              call add(o_constant, t_u64, 0, variable_bytes(s))
-              call add_plain(o_copy_memory, t_none)
+              call copy_outer_box(outside, place, variable_bytes(s))
             end if
             object(s)%home = h_local
             object(s)%unit = this_unit
