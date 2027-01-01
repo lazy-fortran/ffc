@@ -298,6 +298,10 @@ contains
              '/absent_arguments.f90 && gfortran -w -o absent $S && ./absent > absent.expected && '// &
              'for o in "-O0" "-O3" "-O3 -march=native"; do $F -w $o -o absent $S && ./absent > absent.output && '// &
              'diff absent.expected absent.output || { echo "$o"; exit 1; }; done')
+    call run('arrays of outer procedures', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/outer_arrays.f90 && gfortran -w -o outer $S && ./outer > outer.expected && '// &
+             'for o in "-O0" "-O3" "-O3 -fopenmp"; do $F -w $o -o outer $S && ./outer > outer.output && '// &
+             'diff outer.expected outer.output || { echo "$o"; exit 1; }; done')
     call run('select case with many cases', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/many_cases.f90 && for o in "-O0" "-O3"; do '// &
              '$F -w $o -o many $S && test "$(./many)" = "many cases are right" || { echo "$o"; ./many; exit 1; }; done')

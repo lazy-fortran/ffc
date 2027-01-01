@@ -1930,10 +1930,13 @@ contains
   function has_simple_start(s) result(answer)        ! the first value of a component is data
     integer, intent(in) :: s
     logical :: answer
+    integer :: value
     if (symbol(s)%is_pointer .or. symbol(s)%is_procedure .or. symbol(s)%is_allocatable) then
       answer = has_simple_target(s)
     else
-      call find_simple_start(symbol(s)%start, symbol(s)%type, answer)
+      value = source_behind(symbol(s)%start, int(symbol(s)%elements, int64))           ! as in put_variable
+      if (value == 0) value = symbol(s)%start
+      call find_simple_start(value, symbol(s)%type, answer)
     end if
   end function has_simple_start
 
