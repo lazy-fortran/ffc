@@ -9,6 +9,7 @@ module fortran_values
   use fortran_tokens, only: spelling, token, tokens, k_name, k_hollerith
   use names, only: enter_text
   use a2_lines, only: is_library
+  use processor, only: has_free_sums
   use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
   use messages, only: has_wide_functions, runs_on_fma, runs_on_arm64, has_one_thread
@@ -9323,7 +9324,8 @@ contains
     integer, intent(in) :: s, x, type
     integer(int64), intent(in) :: order
     integer(int64) :: number
-    integer :: e, d, own
+    integer :: e, d, own, called, form, meaning
+    call find_fast_form(int(symbol(s)%place), called, form, meaning)
     e = scope(symbol(s)%inner)%first
     d = entry(entry(e)%next)%symbol
     own = ir_type(symbol(d)%type)
@@ -9339,11 +9341,11 @@ contains
       call load_local(order, t_i64)
     end if
     if (result_form(s) == f_value) then
-      call add(o_call, own, int(symbol(s)%place), 2_int64)
+      call add(o_call, own, called, 2_int64)
     else
       call reserve_local(16_int64, 8, number)
       call pass_result(s, f_address, number)
-      call add(o_call, t_none, int(symbol(s)%place), 3_int64)
+      call add(o_call, t_none, called, 3_int64)
       call add(o_local, t_none, 0, number)
     end if
     call convert(own, type)
@@ -9410,7 +9412,15 @@ contains
       index_place = outer
       return
     end if
-    call open_loop(index + 16, extent + 16)
+    call set_local(index + 16, t_i64, 0_int64)
+    if (node(a)%rank == 1 .and. type_is_real(type) .and. .not. is_complex .and. type_bytes(type) <= 8 .and. .not. has_free_sums) &
+      call write_sums(a, b, type, index, extent, cursor, box, x, y)
+    call open_block(o_block)
+    call open_block(o_loop)
+    call load_local(index + 16, t_i64)
+    call load_local(extent + 16, t_i64)
+    call add_plain(o_greater_equal, t_i64)
+    call branch(depth - 1, .true.)
     call open_loop(index, extent)
     call set_local(acc, type, 0_int64)
     call set_local(acc + type_bytes(type), type, 0_int64)
@@ -9437,6 +9447,46 @@ contains
     call close_loop(index + 16)
     index_place = outer
   end subroutine write_matmul
+
+  ! A vector times four columns at once. The next product of a sum waits for its last addition, and meanwhile the others go on
+  recursive subroutine write_sums(a, b, type, index, extent, cursor, box, x, y)
+    integer, intent(in) :: a, b, type
+    integer(int64), intent(in) :: index, extent, cursor, box, x, y
+    integer, parameter :: at_once = 4
+    integer(int64) :: sums
+    integer :: k
+    call reserve_local(8_int64*at_once, 8, sums)
+    call open_block(o_block)
+    call open_block(o_loop)
+    call load_local(index + 16, t_i64)
+    call load_local(extent + 16, t_i64)
+    call add_number(o_subtract, t_i64, int(at_once - 1, int64))
+    call add_plain(o_greater_equal, t_i64)
+    call branch(depth - 1, .true.)
+    do k = 0, at_once - 1
+      call set_local(sums + 8*k, type, 0_int64)
+    end do
+    call open_loop(index + 8, extent + 8)
+    index_place = index + 8
+    call store_as(a, type, x)
+    do k = 0, at_once - 1
+      if (k > 0) call change_local(index + 16, t_i64, o_add, 1_int64)
+      call store_as(b, type, y)
+      call add_product(sums + 8*k, x, y, type, .false.)
+    end do
+    call change_local(index + 16, t_i64, o_subtract, int(at_once - 1, int64))
+    call close_loop(index + 8)
+    do k = 0, at_once - 1
+      call load_local(cursor, t_u64)
+      call load_local(sums + 8*k, type)
+      call add_plain(o_store, type)
+      call step_cursor(cursor, box)
+    end do
+    call change_local(index + 16, t_i64, o_add, int(at_once, int64))
+    call branch(depth, .false.)
+    call close_block()
+    call close_block()
+  end subroutine write_sums
 
   ! Each column of the result is a sum of columns of a, times the numbers in the column of b: all loops go along the memory.
   ! Four columns of a at once let the sums be loaded and stored once for four products. Their order stays
