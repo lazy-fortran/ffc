@@ -132,5 +132,8 @@ program planted_mistakes
     allocate (nothing(k), source=y)
   case (25)
     call take_length(k, word(1:3))
+  case (26)
+    allocate (nothing(k))
+    allocate (nothing(k))
   end select
 end program planted_mistakes

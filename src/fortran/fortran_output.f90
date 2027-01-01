@@ -15,8 +15,8 @@ module fortran_output
   use a2_output, only: declare_name
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion, rule_bounds, rule_loops, &
                       rule_recursion
-  use run_time_checks, only: is_checked_for, open_report, add_report, add_name, add_marked_number, stop_with_numbers, &
-                             stop_without_numbers
+  use run_time_checks, only: is_checked_for, open_report, add_report, add_name, add_designator, &
+                             add_marked_number, stop_with_numbers, stop_without_numbers
   use fortran_values, only: check_lengths, check_shapes, mark_shared_variables
   use ir, only: type_bytes, operation, code_list, open_code, o_pure
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
@@ -2987,7 +2987,17 @@ contains
       call load_local(to, t_u64)
       call load_box_field(d_address, t_u64)
       call add_number(o_not_equal, t_u64, 0_int64)
-      call fail_or_set(status, text, 5014_int64, 'Attempt to allocate an allocated object')
+      if (status == 0) then
+        call open_block(o_if)
+        call open_report(node(a)%token)
+        call add_report('Attempting to allocate already allocated variable ''')
+        call add_designator(a)
+        call add_report('''')
+        call stop_without_numbers()
+        call close_block()
+      else
+        call fail_or_set(status, text, 5014_int64, 'Attempt to allocate an allocated object')
+      end if
     end if
     ! the shape
     shape = source
