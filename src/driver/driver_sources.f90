@@ -19,8 +19,10 @@ module driver_sources
     logical :: has_old_formats = .false., has_structures = .false.
     logical :: has_openmp = .false., has_openacc = .false.
     logical :: has_avx2 = .false., has_fma = .false.             ! the processor of the program
-    logical :: has_wide_functions = .false.          ! of C, for several numbers at once
-    logical :: keeps_sums = .true.                   ! in the order of the elements
+    logical :: has_wide_functions = .false.          ! of real32, more at once and less exact
+    logical :: has_exact_functions = .false.
+    logical :: keeps_sums = .true.                   ! in the order of the program
+    logical :: keeps_parentheses = .true., keeps_quotients = .true., keeps_products = .false.
     logical :: has_long_includes = .false.           ! include can go on in the next lines
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
     character(len=:), allocatable :: processor_words ! for the first line, empty for x86-64
@@ -158,7 +160,12 @@ contains
     if (options%has_avx2) header = header//' has(avx2)'
     if (options%has_fma) header = header//' has(fma)'
     if (options%has_wide_functions) header = header//' functions(lanes)'
+    if (options%has_exact_functions) header = header//' functions(exact)'
     if (options%keeps_sums) header = header//' sums(ordered)'
+    if (.not. options%keeps_sums) header = header//' terms(free)'
+    if (.not. options%keeps_parentheses) header = header//' parentheses(free)'
+    if (.not. options%keeps_quotients) header = header//' quotients(free)'
+    if (options%keeps_products) header = header//' products(rounded)'
     if (is_fixed) header = header//' form(fixed)'
     if (is_fixed .and. (options%width /= 72 .or. wants_preprocessor(name, options))) header = header//' columns(any)'
     if (options%has_old_formats) header = header//' formats(old)'

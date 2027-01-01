@@ -11,7 +11,7 @@ module fortran_values
   use a2_lines, only: is_library
   use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
-  use messages, only: makes_objects, lacks_real_10
+  use messages, only: makes_objects, lacks_real_10, has_free_terms, has_free_products, has_free_quotients
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros, &
                       rule_shapes, rule_bounds, rule_pointers
   use run_time_checks, only: is_checked_for, open_report, add_report, add_designator, add_marked_number, close_report, &
@@ -57,13 +57,13 @@ module fortran_values
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
-                o_any_order, o_pure, o_candidate, o_one_rounding, &
+                o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, &
                 o_variable, o_shared
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
-  use c_calls, only: note_pointer, find_wide_form, find_pair, find_fast_form, is_fused_operation
+  use c_calls, only: note_pointer, find_wide_form, find_fast_form, is_fused_operation
   use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin, find_twin
   use fortran_layout, only: c_name, lower_is_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
@@ -1024,6 +1024,7 @@ contains
       end if
     case (e_parentheses, e_passed_value)
       call write_value(node(n)%child)
+      if (node(n)%kind == e_parentheses .and. is_linked .and. .not. has_free_products) call add_plain(o_rounded, t_none)
     case (e_unary)
       call write_value(node(n)%child)
       if (types(node(n)%type)%base == b_logical) then
@@ -1117,6 +1118,9 @@ contains
     case (op_add, op_subtract, op_multiply, op_divide)
       call write_as(a, type)
       call write_as(b, type)
+      if (has_free_terms .and. (type == t_f32 .or. type == t_f64)) then
+        if (node(n)%symbol == op_add .or. node(n)%symbol == op_subtract) call add_plain(o_any_order, t_none)
+      end if
       if (node(n)%symbol == op_add) call add_plain(o_add, type)
       if (node(n)%symbol == op_subtract) call add_plain(o_subtract, type)
       if (node(n)%symbol == op_multiply) call add_plain(o_multiply, type)
@@ -1505,6 +1509,10 @@ contains
         end if
         return
       end if
+      if (node(n)%symbol == op_divide .and. has_free_quotients .and. step <= 8) then
+        call write_free_quotient(a, b, type, place)
+        return
+      end if
       if (node(n)%symbol == op_divide) then
         call enter_text(spelling, 'quotient', name)
         if (step <= 4) call find_procedure(name, '_c4', s)
@@ -1530,6 +1538,29 @@ contains
       call reject(node(n)%token, 'operator not supported here')
     end select
   end subroutine write_complex_binary
+
+  recursive subroutine write_free_quotient(a, b, type, place)          ! a*conjg(b)/abs(b)**2, whose square can overflow
+    integer, intent(in) :: a, b, type
+    integer(int64), intent(in) :: place
+    integer(int64) :: x, y, size_of_b
+    integer :: step, i
+    step = type_bytes(type)
+    call reserve_local(32_int64, 8, x)
+    call reserve_local(32_int64, 8, y)
+    call reserve_local(8_int64, 8, size_of_b)
+    call write_complex(a, type, x)
+    call write_complex(b, type, y)
+    call write_products(size_of_b, y, y, y + step, y + step, o_add, type)
+    call write_products(place, x, y, x + step, y + step, o_add, type)
+    call write_products(place + step, x + step, y, x, y + step, o_subtract, type)
+    do i = 0, 1
+      call add(o_local, t_none, 0, place + i*step)
+      call load_local(place + i*step, type)
+      call load_local(size_of_b, type)
+      call add_plain(o_divide, type)
+      call add_plain(o_store, type)
+    end do
+  end subroutine write_free_quotient
 
   recursive subroutine write_quotient(z, r, type, place)         ! z/r with a real number r: both parts of z alone
     integer, intent(in) :: z, r, type
@@ -7219,10 +7250,6 @@ contains
       if (form > 0) call add(o_pure, t_none, form, int(meaning, int64))
       if (single > 0) call add(o_pure, t_none, single, 1_int64)
       if (name > 0) call add(o_pure, t_none, name, int(lanes, int64))
-      if (single > 0) then
-        call find_pair(int(symbol(s)%place), name, lanes)
-        if (name > 0) call add(o_pure, t_none, name, int(lanes, int64))
-      end if
       if (is_fused_operation(int(symbol(s)%place))) then           ! the numbers stand in front of it, the first one last
         call add_plain(o_multiply, type)
         call add_plain(o_one_rounding, t_none)

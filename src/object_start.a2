@@ -49,6 +49,7 @@ call stop_program
 .global add_to
 .global get_float_state
 .global set_float_state
+.global ffc_memory
 .global vector_state
 .data ffc_memory 10                     ! address of the thread with the lock, how often it has locked, the arguments of the command, vector_state
 zeros 20
@@ -59,7 +60,7 @@ address t0 ffc_memory
 return
 .init keep_arguments
 
-! 2 in rax: loops can use AVX2, see find_vector_state. It is asked once. All other registers stay as they are
+! 2 in rax: loops can use AVX2 and FMA, see find_vector_state. It is asked once. All other registers stay as they are
 :vector_state
 push t0
 address t0 ffc_memory

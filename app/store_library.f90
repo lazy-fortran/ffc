@@ -13,8 +13,8 @@ program store_library
   use ir, only: open_code
   use ir_writer, only: code
   use data_image, only: constants, open_data
-  use messages, only: makes_objects, runs_on_arm64
-  use processor, only: keeps_distance, is_arm64
+  use messages, only: makes_objects, runs_on_arm64, runs_on_avx2, runs_on_fma
+  use processor, only: keeps_distance, is_arm64, has_avx2, has_fma
   use a2_lines, only: is_library, makes_object
   use a2_output, only: open_a2
   use stored_library, only: open_stored_library, write_stored_units, write_members
@@ -31,6 +31,8 @@ program store_library
   call open_values()
   call read_program()
   is_arm64 = runs_on_arm64
+  has_avx2 = runs_on_avx2
+  has_fma = runs_on_fma
   call find_directives()
   call open_module_interfaces(.false.)
   call open_buffer(output, 100000)
@@ -66,12 +68,13 @@ contains
   function is_internal_module(t) result(answer)      ! t: the word module in front of its name
     integer, intent(in) :: t
     logical :: answer
-    character(len=24), parameter :: internal(9) = ['ffc_rt_constants        ', 'ffc_rt_many_digits      ', &
+    character(len=24), parameter :: internal(10) = ['ffc_rt_constants        ', 'ffc_rt_many_digits      ', &
       'ffc_rt_elementary_tables', 'ffc_rt_powers_of_ten    ', 'ffc_rt_number           ', 'ffc_rt_edit             ', &
-      'ffc_rt_units            ', 'ffc_rt_system           ', 'ffc_rt_fast_tables      ']
+      'ffc_rt_units            ', 'ffc_rt_system           ', 'ffc_rt_fast_tables      ', &
+      'ffc_rt_piece_tables     ']
     integer :: i, name
     answer = .false.
-    do i = 1, 9
+    do i = 1, size(internal)
       call enter_text(spelling, internal(i)(1:len_trim(internal(i))), name)
       if (token(t + 1)%value == name) answer = .true.
     end do

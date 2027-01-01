@@ -28,6 +28,7 @@ program command
   call check_preprocessor()
   call check_processors()
   call check_equal_operations()
+  call check_products()
   call check_sums()
   call check_older_standards()
   call check_templates()
@@ -207,12 +208,23 @@ contains
              'diff expected output || exit 1; fi; done')
   end subroutine check_equal_operations
 
+  subroutine check_products()                        ! with FMA: which ones get one rounding with their sum
+    call run('products: rounded in front of a sum', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/rounding_of_products.f90 && m= && if test $(uname -m) = x86_64; then m=-march=x86-64-v3; '// &
+             'grep -q "^flags.* fma .* avx2 " /proc/cpuinfo || exit 0; fi; '// &
+             'while read expected o; do $F -w $m $o -o products $S && test "$(./products | tr -d " ")" = $expected || exit 1; done '// &
+             '<<E'//new_line('a')//'TFF'//new_line('a')//'TFF -O2'//new_line('a')//'TFF -O3'//new_line('a')// &
+             'TTT -Ofast'//new_line('a')//'TTT -O2 -ffast-math'//new_line('a')//'TTT -O2 -fno-protect-parens'//new_line('a')// &
+             'TFF -Ofast -fprotect-parens'//new_line('a')//'FFF -O2 -ffp-contract=off'//new_line('a')// &
+             'FFF -O3 -ffp-model=strict'//new_line('a')//'E')
+  end subroutine check_products
+
   subroutine check_sums()                            ! from the first element to the last up to -O2 or if an option says so
     call run('sums: the order of the elements', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
-             '/order_of_sums.f90 && for o in "" "-O2" "-O3 -fno-associative-math" "-fno-associative-math -O3"; do '// &
-             '$F -w $o -o sums $S && test "$(./sums)" = " 15 15 15 15" || exit 1; done; '// &
-             'if grep -q "^flags.* avx2 " /proc/cpuinfo; then for o in "-O3" "-O2 -fassociative-math"; do '// &
-             '$F -w $o -o sums $S && test "$(./sums)" = " 25 25 25 25" || exit 1; done; fi')
+             '/order_of_sums.f90 && for o in "" "-O2" "-O3" "-Ofast -fno-associative-math" "-ffast-math -ffp-model=strict"; do '// &
+             '$F -w $o -o sums $S && test "$(./sums)" = " 15 15 15 15 15 15" || exit 1; done; '// &
+             'if grep -q "^flags.* avx2 " /proc/cpuinfo; then for o in "-Ofast" "-O2 -ffast-math" "-O2 -fassociative-math"; do '// &
+             '$F -w $o -o sums $S && test "$(./sums)" = " 25 25 25 25 25 25" || exit 1; done; fi')
   end subroutine check_sums
 
   subroutine check_older_standards()                 ! their rules have other names
@@ -252,17 +264,23 @@ contains
              'test "$(./fused)" = "fused operations are right" || exit 1; done')
   end subroutine check_fused
 
-  subroutine check_functions()                       ! only -O3 takes the ones of libmvec, with FMA only for real32
+  subroutine check_functions()                       ! a program has none of the C library
     call run('functions: in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/functions_in_lanes.f90 && for o in "-O2" "-O3" "-O3 -march=native"; do $F -w $o -o functions $S && '// &
-             'test "$(./functions)" = "functions in lanes are right" || exit 1; done; '// &
-             'if test -e /usr/lib/libmvec.so.1; then nm -D functions | grep -q _ZGVdN8vv_powf; fi')
+             'test "$(./functions)" = "functions in lanes are right" || exit 1; done')
     call run('functions: the same alone and in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/same_in_lanes.f90 && for o in "-O0" "-O2" "-O3 -march=native"; do $F -w $o -o same $S && '// &
              'test "$(./same)" = "alone and in lanes the same" || exit 1; done')
     call run('functions: with 113 bits nearly the same', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
-             '/elementary_functions.f90 && for o in "-O0" "-O3" "-O3 -march=native"; do $F -w $o -o elementary $S && '// &
+             '/elementary_functions.f90 && for o in "-O0" "-O2" "-O3" "-O3 -march=native"; do $F -w $o -o elementary $S && '// &
              'test "$(./elementary)" = "elementary functions are right" || exit 1; done')
+    call run('functions: Bessel, gamma and complex ones, without libm', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='// &
+             trim(sources)//'/special_functions.f90 && for o in "-O0" "-O2" "-O3 -march=native"; do $F -w $o -o special $S && '// &
+             'test "$(./special)" = "special functions are right" && '// &
+             '! { ldd special 2> /dev/null | grep "libm"; } || exit 1; done')
+    call run('functions: for real32', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/short_functions.f90 && for o in "-O0" "-O2" "-O3 -march=native"; do $F -w $o -o short $S && '// &
+             'test "$(./short)" = "short functions are right" || exit 1; done')
   end subroutine check_functions
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library

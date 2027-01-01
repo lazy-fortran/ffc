@@ -11,7 +11,7 @@ load64 t0 t0 8
 41 0f ae 10                             ! ldmxcsr [r8]
 return
 
-! 2 in rax: the processor has AVX2, and the system keeps its registers. Otherwise 1. All other registers stay as they are
+! 2 in rax: the processor has AVX2 and FMA, and the system keeps its registers. Otherwise 1. All other registers stay as they are
 :find_vector_state
 51                                      ! push rcx
 52                                      ! push rdx
@@ -22,8 +22,8 @@ return
 0f 8c >no_vectors                       ! jl
 b8 01 00 00 00                          ! mov eax, 1
 0f a2
-81 e1 00 00 00 18                       ! and ecx, 18000000: xgetbv is there, and AVX
-81 f9 00 00 00 18                       ! cmp ecx, 18000000
+81 e1 00 10 00 18                       ! and ecx, 18001000: xgetbv is there, AVX and FMA
+81 f9 00 10 00 18                       ! cmp ecx, 18001000
 0f 85 >no_vectors                       ! jne
 31 c9                                   ! xor ecx, ecx
 0f 01 d0                                ! xgetbv

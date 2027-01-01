@@ -9,7 +9,8 @@ module fortran_output
   use fortran_layout, only: is_fixed_result
   use fortran_layout, only: group_limit, is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, put_owner_name, &
                             is_shared_adapter
-  use c_calls, only: find_wide_form, find_pair, find_fast_form, is_fused_operation, note_root, root, roots, write_object_calls
+  use c_calls, only: has_numbers_in_registers, find_wide_form, find_fast_form, is_fused_operation, note_root, root, roots, &
+      write_object_calls
   use a2_lines, only: a2_text
   use a2_output, only: declare_name
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion, rule_bounds, rule_loops, &
@@ -65,7 +66,7 @@ module fortran_output
   use shared_storage, only: find_groups, blocks, block_first
   use assembly_calls, only: open_assembly_calls, note_procedure
   use c_data, only: find_c_data, data_name, data_count
-  use c_calls, only: wanted_name, wanted, given_name, given, open_c_calls, take_functions_of_c, note_export, &
+  use c_calls, only: wanted_name, wanted, given_name, given, open_c_calls, take_written_functions, note_export, &
                      note_pointer, exported, exports, is_called_by_c
   use fortran_layout, only: new_name, without_final
   use fortran_values, only: needed_mask
@@ -622,7 +623,7 @@ contains
 
   subroutine add_called_bodies()                     ! the same for the runtime library
     integer :: i, first
-    if (is_linked) call take_functions_of_c()        ! those stay calls
+    if (is_linked) call take_written_functions()        ! those stay calls
     call open_code(body)
     if (default_integer /= 4 .or. default_real /= 4 .or. default_double /= 8) return         ! its results have the usual kinds
     i = 0
@@ -662,9 +663,6 @@ contains
         if (is_for_rare) called = op%a
         if (form > 0) call add_operation(code, o_pure, t_none, form, int(meaning, int64))
         if (single > 0) call add_operation(code, o_pure, t_none, single, 1_int64)
-        if (name > 0) call add_operation(code, o_pure, t_none, name, int(lanes, int64))
-        name = 0
-        if (single > 0) call find_pair(op%a, name, lanes)
         if (name > 0) call add_operation(code, o_pure, t_none, name, int(lanes, int64))
         op%a = called
       end if
@@ -975,6 +973,7 @@ contains
       entry_label = labels
     end if
     call open_procedure(name)
+    if (has_numbers_in_registers(name)) call add_operation(code, o_pure, t_none, name, -5_int64)
     if (.not. stands_elsewhere) call note_procedure(s)
     if (is_linked .and. s > 0 .and. .not. stands_elsewhere) then
       if (c_name(s) /= 0) call note_export(s)

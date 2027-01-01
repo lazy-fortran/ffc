@@ -237,12 +237,9 @@ contains
 
   subroutine read_options()
     character(len=:), allocatable :: a, value, language, most_elements
-    logical :: keeps_products, names_order          ! names_order: an option for sums counts more than the level
     integer :: i, status
     language = ''
     most_elements = '65535'
-    keeps_products = .false.
-    names_order = .false.
     i = 0
     do while (i < size(arguments))
       i = i + 1
@@ -364,18 +361,35 @@ contains
         options%has_fma = a == '-mfma'
         if (options%has_fma) options%has_avx2 = .true.
       case ('-O3', '-Ofast')
-        options%has_wide_functions = machine == 'aarch64-macos' .or. has_libmvec()
-        if (.not. names_order) options%keeps_sums = .false.
+        options%has_wide_functions = .true.
+        if (a == '-Ofast') call take_fast_math(.true.)
       case ('-O', '-O0', '-O1', '-O2', '-Os', '-Og')
         options%has_wide_functions = .false.
-        if (.not. names_order) options%keeps_sums = .true.
+      case ('-ffast-math', '-funsafe-math-optimizations', '-Mfprelaxed', '-fp-model=fast', '-fp-model=fast=1', '-fp-model=fast=2', &
+            '-ffp-model=fast', '-ffp-model=aggressive')
+        call take_fast_math(.true.)
+      case ('-fno-fast-math', '-fno-unsafe-math-optimizations', '-Mnofprelaxed', '-ffp-model=precise', '-fp-model=precise')
+        call take_fast_math(.false.)
+      case ('-ffp-model=strict', '-fp-model=strict', '-fp-model=consistent', '-Kieee')
+        call take_fast_math(.false.)
+        options%keeps_products = .true.
+        options%has_exact_functions = a /= '-Kieee'
+      case ('-fp-model')
+        i = i + 1
+        if (i > size(arguments)) call stop_with('nothing behind -fp-model')
+        call take_fast_math(index(arguments(i)%s, 'fast') == 1)
+        options%keeps_products = arguments(i)%s == 'strict' .or. arguments(i)%s == 'consistent'
+        options%has_exact_functions = options%keeps_products
       case ('-fassociative-math', '-fno-associative-math')
         options%keeps_sums = a == '-fno-associative-math'
-        names_order = .true.
-      case ('-ffp-contract=off')
-        keeps_products = .true.
-      case ('-ffp-contract=fast', '-ffp-contract=on')
-        keeps_products = .false.
+      case ('-fprotect-parens', '-fno-protect-parens')
+        options%keeps_parentheses = a == '-fprotect-parens'
+      case ('-freciprocal-math', '-fno-reciprocal-math', '-fcx-limited-range', '-fno-cx-limited-range')
+        options%keeps_quotients = a == '-fno-reciprocal-math' .or. a == '-fno-cx-limited-range'
+      case ('-ffp-contract=off', '-Mnofma', '-no-fma')
+        options%keeps_products = .true.
+      case ('-ffp-contract=fast', '-ffp-contract=on', '-Mfma', '-fma')
+        options%keeps_products = .false.
       case ('-fopenmp')
         options%has_openmp = .true.                  ! directives become threads
         call add_kinds('calls(recursive)')
@@ -492,12 +506,23 @@ contains
     end do
     call add_kinds('elements('//most_elements//')')  ! of constant arrays, as gfortran
     if (index(machine, 'aarch64') == 1) options%has_fma = .true.               ! each of these processors
-    if (keeps_products) options%has_fma = .false.
+    if (options%has_exact_functions) options%has_wide_functions = .false.
     if (module_folder /= '') call append(options%includes, module_folder)
     do i = 1, size(folders)
       call append(options%includes, folders(i)%s)
     end do
   end subroutine read_options
+
+  ! All of it, or nothing. An option behind it can take back a part
+  subroutine take_fast_math(is_fast)
+    logical, intent(in) :: is_fast
+    options%keeps_sums = .not. is_fast
+    options%keeps_parentheses = .not. is_fast
+    options%keeps_quotients = .not. is_fast
+    options%keeps_products = .false.
+    options%has_exact_functions = .false.
+    if (is_fast) options%has_wide_functions = .true.
+  end subroutine take_fast_math
 
   function is_undone(place) result(answer)           ! by the opposite later in the command: -fX and -fno-X
     integer, intent(in) :: place
@@ -512,17 +537,6 @@ contains
       if (arguments(i)%s == opposite) answer = .true.
     end do
   end function is_undone
-
-  function has_libmvec() result(answer)              ! glibc has it since 2.22, and links it with libm if a program needs it
-    logical :: answer
-    character(len=*), parameter :: folders_of_c(4) = [character(len=26) :: '/usr/lib/', '/usr/lib64/', &
-      '/usr/lib/x86_64-linux-gnu/', '/lib/x86_64-linux-gnu/']
-    integer :: i
-    answer = .false.
-    do i = 1, size(folders_of_c)
-      if (.not. answer) inquire (file=trim(folders_of_c(i))//'libmvec.so.1', exist=answer)
-    end do
-  end function has_libmvec
 
   subroutine choose_processor(name)                  ! as gfortran names them. Those of v4 get the code for v3
     character(len=*), intent(in) :: name
@@ -1104,7 +1118,7 @@ contains
     end if
     if (file_exists(modules//'/library.a')) call append(command, modules//'/library.a')
     call append(command, home//'/libffc.a')
-    call append(command, '-lm')
+    if (machine /= 'aarch64-macos') call append(command, '-Wl,--as-needed,-lm,--no-as-needed')            ! for interfaces of C
     if (machine == 'aarch64-macos' .and. options%has_openmp .and. file_exists(gomp_of_macos)) call append(command, gomp_of_macos)
     call start(command, status)
     do i = 1, size(command)

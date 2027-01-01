@@ -43,20 +43,36 @@ Libraries whose `.mod` files come from another compiler need a second set compil
 
 On macOS ARM64, `-march=` and `-mcpu=` accept the names of gfortran and all give the same code, which runs on every Mac from M1 on. Each of them has FMA and NEON.
 
-`x86-64-v4` gives the code for v3. With FMA, `x*y + z` is rounded once, as with gfortran. `-ffp-contract=off` rounds twice. C files that
+`x86-64-v4` gives the code for v3. C files that
 `ffc` translates itself get the code of the base.
 
-With FMA, these functions for `real64` come from fortrt and stand in place of their calls: `exp`, `log`, `log10`, `sin`, `cos`, `tan`,
-`asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `erf`, `hypot` and `**`. Their error is below one unit in the
-last place, and a loop gives the same bits as a single call.
+The mathematical functions come from fortrt. `ffc` links `libm` only if the program itself calls a function of C that is in it. The
+error of each real function is below one unit in the last place. Each processor gives the same bits, and so do a loop that takes several
+numbers at once and a single call. If the processor has AVX2 and FMA, loops take several numbers at once for `exp`, `log`, `sin`,
+`cos` and `**` also without `-march=`, and with it for all elementary functions. For `real32`, the results of `exp`, `log`, `sin`, `cos` and `**` are in practice the numbers next to the exact
+values. With `-O3`, the first four take up to twice as many numbers at once, with errors up to 0.91 units.
 
-Without FMA or for `real32`, loops with `-O3` call `exp`, `log`, `sin`, `cos` and `**` for 4 or 8 numbers at once, as gfortran does from `-O2` on.
-These functions are part of glibc (libmvec) and allow 4 units in the last place. On macOS they take 2 or 4 numbers and are part of the C
-library. Without `-O3`, these numbers come from the more exact functions for one number.
+### Rounding
 
-The standard leaves the order open in which `sum`, `dot_product`, `matmul` and `norm2` add. `ffc` adds from the first element to
-the last. With `-O3` it adds several elements at once, and the last digits can differ. `-fassociative-math` and `-fno-associative-math`
-choose this without regard to the level. A loop always keeps its order.
+| Level | Sums | `x*y + z` with FMA | Functions |
+| --- | --- | --- | --- |
+| `-ffp-model=strict` | in the order of the program | two roundings, the same bits on each processor | the number next to the exact value, slower |
+| default | in the order of the program | one rounding, but two for `(x*y) + z` | error below one unit in the last place |
+| `-ffast-math`, `-Ofast` | in any order, several elements at once | one rounding | as with `-O3` |
+
+The level `-O` does not change the results, except for the `real32` functions above. In the order of the program means that `sum`,
+`dot_product`, `matmul` and `norm2` add from the first element to the last. `-Ofast` is `-O3 -ffast-math`. Single options count more
+than the level if they stand behind it:
+
+| Option | Effect |
+| --- | --- |
+| `-fassociative-math` | the terms of sums over a loop and of `sum`, `dot_product`, `matmul` and `norm2` are added in any order |
+| `-freciprocal-math` | `x/y` becomes `x*(1/y)` where `1/y` is known or stays the same in a loop, and complex quotients have the short formula |
+| `-fno-protect-parens` | `(x*y) + z` gets one rounding |
+| `-ffp-contract=off` | `x*y + z` gets two roundings |
+
+`-fp-model=` of ifx and `-Kieee`, `-Mfma`, `-Mnofma` and `-Mfprelaxed` of nvfortran choose the same. `-ffinite-math-only`,
+`-fno-signed-zeros` and `-fno-trapping-math` are accepted and change nothing.
 
 ## Errors
 

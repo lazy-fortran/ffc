@@ -7,9 +7,8 @@ module arm64_calls
   use messages, only: runs_on_macos
   implicit none
   private
-  public :: arm64_access, open_for_c, close_for_c, before_c, behind_c, write_arm64_power, write_arm64_function, &
-            write_arm64_register_function, write_arm64_pair, write_arm64_rare, &
-            write_arm64_complex_function, extend_from_c
+  public :: arm64_access, open_for_c, close_for_c, before_c, behind_c, write_arm64_power, write_arm64_rare, &
+            extend_from_c
 
 contains
 
@@ -74,31 +73,13 @@ contains
     if (bytes == 4) call line(out, '73 7e 40 93')
   end subroutine extend_from_c
 
-  subroutine write_arm64_function(out, name, has_order)        ! its one or two real numbers stand on the stack
-    type(buffer), intent(inout) :: out
-    character(len=*), intent(in) :: name             ! in C
-    logical, intent(in) :: has_order                 ! or an integer and a real number
-    call open_function(out)
-    if (has_order) call line(out, '40 0b 40 f9 40 0f 40 fd')             ! ldr x0, [t7, 16]. ldr d0, [t7, 24]
-    if (.not. has_order) call line(out, '40 0b 40 fd 41 0f 40 fd')       ! ldr d0, [t7, 16]. ldr d1, [t7, 24]
-    call call_function(out, name)
-    call line(out, '13 00 66 9e')                    ! fmov t0, d0
-    call close_function(out)
-  end subroutine write_arm64_function
-
-  subroutine write_arm64_register_function(out, name)          ! arguments and result stay in their registers
-    type(buffer), intent(inout) :: out
-    character(len=*), intent(in) :: name
-    call open_function(out)
-    call call_function(out, name)
-    call close_function(out)
-  end subroutine write_arm64_register_function
-
   ! For each bit 0 and 32 of x0 the exact function of that lane of v0, and of v1 if it has two arguments. For the others the lane of
-  ! v1. Everything else stays: v2 to v31 and the registers for whole numbers that hold values
-  subroutine write_arm64_rare(out, name)
+  ! v1. Short: lanes of 4 bytes for the bits 0, 16, 32 and 48. Everything else stays: v2 to v31 and the registers for whole numbers
+  ! that hold values
+  subroutine write_arm64_rare(out, name, is_short)
     type(buffer), intent(inout) :: out
     character(len=*), intent(in) :: name
+    logical, intent(in) :: is_short
     call line(out, 'push t7')
     call line(out, 'stack_to t7')
     call line(out, '9c 83 0b d1 9c ef 7c 92')        ! 736 bytes. v0 to v31
@@ -108,18 +89,15 @@ contains
     call line(out, '2a 2d 03 a9 2c 35 04 a9 2e 61 05 a9 20 31 00 f9')    ! x10 to x14, x24, x0
     call line(out, '21 09 07 a9 2f 41 08 a9 31 4d 09 a9')    ! x1, x2, x15 to x17, x19
     call line(out, '34 55 0a a9 36 5d 0b a9 39 6d 0c a9 3d 69 00 f9')             ! x20 to x23, x25, x27, x29
-    call line(out, '20 01 00 36')                    ! bit 0 is not set: behind the call, which is three instructions
-    call line(out, '81 03 40 f9 82 0b 40 f9 81 0b bf a9')                ! the lanes of v0 and v1 to the stack
-    call put_text(out, 'call ')
-    call put_text(out, name)
-    call line(out, '')
-    call line(out, '9c 43 00 91 93 0b 00 f9')        ! str t0, [x28, 16]
-    call line(out, '80 33 41 f9 20 01 00 b6')        ! ldr x0, [x28, 608]. bit 32 is not set
-    call line(out, '81 07 40 f9 82 0f 40 f9 81 0b bf a9')
-    call put_text(out, 'call ')
-    call put_text(out, name)
-    call line(out, '')
-    call line(out, '9c 43 00 91 93 0f 00 f9')
+    if (is_short) then
+      call write_lane(out, name, '20 01 00 36', '81 03 40 b9 82 13 40 b9', '93 13 00 b9')
+      call write_lane(out, name, '20 01 80 36', '81 07 40 b9 82 17 40 b9', '93 17 00 b9')
+      call write_lane(out, name, '20 01 00 b6', '81 0b 40 b9 82 1b 40 b9', '93 1b 00 b9')
+      call write_lane(out, name, '20 01 80 b6', '81 0f 40 b9 82 1f 40 b9', '93 1f 00 b9')
+    else
+      call write_lane(out, name, '20 01 00 36', '81 03 40 f9 82 0b 40 f9', '93 0b 00 f9')
+      call write_lane(out, name, '20 01 00 b6', '81 07 40 f9 82 0f 40 f9', '93 0f 00 f9')
+    end if
     call line(out, '80 07 c0 3d 82 0f 41 ad 84 17 42 ad 86 1f 43 ad 88 27 44 ad 8a 2f 45 ad 8c 37 46 ad 8e 3f 47 ad')
     call line(out, '90 47 48 ad 92 4f 49 ad 94 57 4a ad 96 5f 4b ad 98 67 4c ad 9a 6f 4d ad 9c 77 4e ad 9e 7f 4f ad')
     call line(out, '89 03 08 91 23 11 40 a9 25 19 41 a9 27 21 42 a9')
@@ -129,50 +107,19 @@ contains
     call close_function(out)
   end subroutine write_arm64_rare
 
-  ! Sine and cosine of d0 to d0 and d1. macOS has a function with these registers, that of glibc stores them
-  subroutine write_arm64_pair(out, is_short)
+  subroutine write_lane(out, name, test, fetch, store)
     type(buffer), intent(inout) :: out
-    logical, intent(in) :: is_short
-    call open_function(out)
-    if (runs_on_macos) then
-      if (is_short) call call_function(out, '__sincosf_stret')
-      if (.not. is_short) call call_function(out, '__sincos_stret')
-    else
-      call line(out, '9c 43 00 d1 e0 03 1c aa 81 23 00 91')              ! sub x28, x28, 16. mov x0, x28. add x1, x28, 8
-      if (is_short) call call_function(out, 'sincosf')
-      if (.not. is_short) call call_function(out, 'sincos')
-      if (is_short) call line(out, '80 03 40 bd 81 0b 40 bd')            ! ldr s0, [x28]. ldr s1, [x28, 8]
-      if (.not. is_short) call line(out, '80 03 40 fd 81 07 40 fd')      ! ldr d0, [x28]. ldr d1, [x28, 8]
-    end if
-    call close_function(out)
-  end subroutine write_arm64_pair
-
-  subroutine write_arm64_complex_function(out, name) ! the addresses of the result and of the argument
-    type(buffer), intent(inout) :: out
-    character(len=*), intent(in) :: name
-    call open_function(out)
-    call line(out, '53 0f 40 f9 60 06 40 6d')
-    call call_function(out, name)
-    call line(out, '53 0b 40 f9 60 06 00 6d')        ! ldr t0, [t7, 16]. stp d0, d1, [t0]
-    call close_function(out)
-  end subroutine write_arm64_complex_function
-
-  subroutine open_function(out)
-    type(buffer), intent(inout) :: out
-    call line(out, 'push t7')
-    call line(out, 'stack_to t7')
-    call line(out, '9c ef 7c 92')                    ! and x28, x28, -16
-  end subroutine open_function
-
-  subroutine call_function(out, name)
-    type(buffer), intent(inout) :: out
-    character(len=*), intent(in) :: name
-    call before_c(out)
-    call put_text(out, 'call_c "')
+    character(len=*), intent(in) :: name, test, fetch, store
+    call line(out, '80 33 41 f9')                    ! ldr x0, [x28, 608]
+    call line(out, test)                             ! tbz: behind the call, which is three instructions, if the bit is not set
+    call line(out, fetch)                            ! the lanes of v0 and v1 to x1 and x2, and then to the stack
+    call line(out, '81 0b bf a9')
+    call put_text(out, 'call ')
     call put_text(out, name)
-    call line(out, '"')
-    call behind_c(out)
-  end subroutine call_function
+    call line(out, '')
+    call line(out, '9c 43 00 91')
+    call line(out, store)                            ! t0 in place of the lane of v1
+  end subroutine write_lane
 
   subroutine close_function(out)
     type(buffer), intent(inout) :: out

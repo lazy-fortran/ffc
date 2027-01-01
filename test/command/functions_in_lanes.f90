@@ -1,5 +1,5 @@
 ! exp, log, sin, cos and powers for lines of numbers against the same functions of single numbers, which a loop cannot take together.
-! libmvec allows 4 units in the last place. With other numbers alive across the calls, special values, and each length up to 19
+! With other numbers alive across the calls, special values, and each length up to 19
 module lines_of_functions
   implicit none
   integer, parameter :: dp = kind(1d0)
@@ -35,7 +35,7 @@ contains
 
   subroutine compare(a, b, unit)
     real(dp), intent(in) :: a, b, unit
-    if (.not. abs(a - b) <= 8*unit*max(abs(b), 1.0_dp)) then
+    if (.not. abs(a - b) <= 2*unit*max(abs(b), 1.0_dp)) then
       wrong = wrong + 1
       if (wrong < 10) print *, a, b
     end if
