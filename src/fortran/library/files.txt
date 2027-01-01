@@ -11,11 +11,12 @@ fortrt_constants.f90
 fortrt_many_digits.f90
 fortrt_elementary_tables.f90
 fortrt_elementary.f90
-fortrt_fast.f90
 fortrt_model.f90
 fortrt_pairs.f90
 fortrt_mathematics.f90
 fortrt_ieee.f90
+fortrt_fast_tables.f90
+fortrt_fast.f90
 fortrt_powers_of_ten.f90
 fortrt_number.f90
 fortrt_wide_numbers.f90

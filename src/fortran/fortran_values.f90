@@ -57,13 +57,13 @@ module fortran_values
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
-                o_any_order, o_pure, o_candidate, &
+                o_any_order, o_pure, o_candidate, o_one_rounding, &
                 o_variable, o_shared
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
-  use c_calls, only: note_pointer, find_wide_form, find_pair, find_fast_form
+  use c_calls, only: note_pointer, find_wide_form, find_pair, find_fast_form, is_fused_operation
   use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin, find_twin
   use fortran_layout, only: c_name, lower_is_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
@@ -7223,7 +7223,13 @@ contains
         call find_pair(int(symbol(s)%place), name, lanes)
         if (name > 0) call add(o_pure, t_none, name, int(lanes, int64))
       end if
-      call add(o_call, type, called, int(parameters, int64))
+      if (is_fused_operation(int(symbol(s)%place))) then           ! the numbers stand in front of it, the first one last
+        call add_plain(o_multiply, type)
+        call add_plain(o_one_rounding, t_none)
+        call add_plain(o_add, type)
+      else
+        call add(o_call, type, called, int(parameters, int64))
+      end if
     end if
     do while (backs > 0)
       type = ir_type(node(back_node(backs))%type)

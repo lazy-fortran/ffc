@@ -20,6 +20,7 @@ program store_library
   use stored_library, only: open_stored_library, write_stored_units, write_members
   use fortran_values, only: open_values
   use fortran_output, only: write_program
+  use c_calls, only: call_fast_functions
   implicit none
   external :: put_byte
   type(buffer) :: output
@@ -52,6 +53,7 @@ program store_library
   call open_data()
   call open_a2()
   call write_program(1)
+  if (makes_objects) call call_fast_functions(code)
   if (makes_objects) call write_members(code, constants, spelling, output)
   if (.not. makes_objects) call write_stored_units(code, constants, spelling, output)
   do i = 1, output%length
@@ -64,12 +66,12 @@ contains
   function is_internal_module(t) result(answer)      ! t: the word module in front of its name
     integer, intent(in) :: t
     logical :: answer
-    character(len=24), parameter :: internal(8) = ['ffc_rt_constants        ', 'ffc_rt_many_digits      ', &
+    character(len=24), parameter :: internal(9) = ['ffc_rt_constants        ', 'ffc_rt_many_digits      ', &
       'ffc_rt_elementary_tables', 'ffc_rt_powers_of_ten    ', 'ffc_rt_number           ', 'ffc_rt_edit             ', &
-      'ffc_rt_units            ', 'ffc_rt_system           ']
+      'ffc_rt_units            ', 'ffc_rt_system           ', 'ffc_rt_fast_tables      ']
     integer :: i, name
     answer = .false.
-    do i = 1, 8
+    do i = 1, 9
       call enter_text(spelling, internal(i)(1:len_trim(internal(i))), name)
       if (token(t + 1)%value == name) answer = .true.
     end do

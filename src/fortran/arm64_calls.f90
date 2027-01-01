@@ -94,28 +94,38 @@ contains
     call close_function(out)
   end subroutine write_arm64_register_function
 
-  ! For each bit 0 and 32 of x0 the function of that lane of v0, for the others the lane of v1. Everything else stays: v2 to v31 and
-  ! the registers for whole numbers that hold values and C can change
+  ! For each bit 0 and 32 of x0 the exact function of that lane of v0, and of v1 if it has two arguments. For the others the lane of
+  ! v1. Everything else stays: v2 to v31 and the registers for whole numbers that hold values
   subroutine write_arm64_rare(out, name)
     type(buffer), intent(inout) :: out
     character(len=*), intent(in) :: name
     call line(out, 'push t7')
     call line(out, 'stack_to t7')
-    call line(out, '9c 83 0a d1 9c ef 7c 92')        ! 672 bytes. v0 to v31
+    call line(out, '9c 83 0b d1 9c ef 7c 92')        ! 736 bytes. v0 to v31
     call line(out, '80 07 00 ad 82 0f 01 ad 84 17 02 ad 86 1f 03 ad 88 27 04 ad 8a 2f 05 ad 8c 37 06 ad 8e 3f 07 ad')
     call line(out, '90 47 08 ad 92 4f 09 ad 94 57 0a ad 96 5f 0b ad 98 67 0c ad 9a 6f 0d ad 9c 77 0e ad 9e 7f 0f ad')
     call line(out, '89 03 08 91 23 11 00 a9 25 19 01 a9 27 21 02 a9')    ! x9 = x28 + 512. x3 to x8
     call line(out, '2a 2d 03 a9 2c 35 04 a9 2e 61 05 a9 20 31 00 f9')    ! x10 to x14, x24, x0
-    call line(out, 'c0 00 00 36')                    ! bit 0 is not set: behind the next lines
-    call call_function(out, name)
-    call line(out, '80 0b 00 fd')                    ! str d0, [x28, 16]
-    call line(out, '80 33 41 f9 e0 00 00 b6 80 07 40 fd')                ! ldr x0, [x28, 608]. bit 32 is not set. ldr d0, [x28, 8]
-    call call_function(out, name)
-    call line(out, '80 0f 00 fd')
+    call line(out, '21 09 07 a9 2f 41 08 a9 31 4d 09 a9')    ! x1, x2, x15 to x17, x19
+    call line(out, '34 55 0a a9 36 5d 0b a9 39 6d 0c a9 3d 69 00 f9')             ! x20 to x23, x25, x27, x29
+    call line(out, '20 01 00 36')                    ! bit 0 is not set: behind the call, which is three instructions
+    call line(out, '81 03 40 f9 82 0b 40 f9 81 0b bf a9')                ! the lanes of v0 and v1 to the stack
+    call put_text(out, 'call ')
+    call put_text(out, name)
+    call line(out, '')
+    call line(out, '9c 43 00 91 93 0b 00 f9')        ! str t0, [x28, 16]
+    call line(out, '80 33 41 f9 20 01 00 b6')        ! ldr x0, [x28, 608]. bit 32 is not set
+    call line(out, '81 07 40 f9 82 0f 40 f9 81 0b bf a9')
+    call put_text(out, 'call ')
+    call put_text(out, name)
+    call line(out, '')
+    call line(out, '9c 43 00 91 93 0f 00 f9')
     call line(out, '80 07 c0 3d 82 0f 41 ad 84 17 42 ad 86 1f 43 ad 88 27 44 ad 8a 2f 45 ad 8c 37 46 ad 8e 3f 47 ad')
     call line(out, '90 47 48 ad 92 4f 49 ad 94 57 4a ad 96 5f 4b ad 98 67 4c ad 9a 6f 4d ad 9c 77 4e ad 9e 7f 4f ad')
     call line(out, '89 03 08 91 23 11 40 a9 25 19 41 a9 27 21 42 a9')
     call line(out, '2a 2d 43 a9 2c 35 44 a9 2e 61 45 a9')
+    call line(out, '21 09 47 a9 2f 41 48 a9 31 4d 49 a9')
+    call line(out, '34 55 4a a9 36 5d 4b a9 39 6d 4c a9 3d 69 40 f9')
     call close_function(out)
   end subroutine write_arm64_rare
 

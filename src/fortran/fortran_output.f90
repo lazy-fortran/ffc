@@ -9,7 +9,7 @@ module fortran_output
   use fortran_layout, only: is_fixed_result
   use fortran_layout, only: group_limit, is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, put_owner_name, &
                             is_shared_adapter
-  use c_calls, only: find_wide_form, find_pair, find_fast_form, note_root, root, roots, write_object_calls
+  use c_calls, only: find_wide_form, find_pair, find_fast_form, is_fused_operation, note_root, root, roots, write_object_calls
   use a2_lines, only: a2_text
   use a2_output, only: declare_name
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_loops, checks_recursion, rule_bounds, rule_loops, &
@@ -55,7 +55,7 @@ module fortran_output
                           r_implicit_part, r_stmt_function_stmt, r_specification_part, r_equivalence_stmt
   use ir, only: o_fence, o_end, o_procedure_address, t_none, t_i32, t_i64, t_i8, t_u64, t_f64, o_convert, o_data, o_end_data, &
                 o_zeros, o_constant, &
-                o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, &
+                o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, o_one_rounding, &
                 o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, &
                 o_return, o_block, o_loop, o_if, o_else, o_label, o_jump, o_switch, o_case, o_copy_memory, add_operation
   use ir_writer, only: stands_elsewhere, code, local_top, depth, add, add_plain, add_number, open_procedure, close_procedure, &
@@ -650,7 +650,13 @@ contains
     is_for_rare = meaning == -3
     do i = 1, body%count
       op = body%op(i)
-      if (op%code == o_call) then
+      if (op%code == o_call .and. is_fused_operation((op%a))) then
+        call add_operation(code, o_multiply, op%type, 0, 0_int64)
+        call add_operation(code, o_one_rounding, t_none, 0, 0_int64)
+        op%code = o_add
+        op%a = 0
+        op%n = 0
+      else if (op%code == o_call) then
         call find_wide_form(op%a, single, name, lanes)
         call find_fast_form(op%a, called, form, meaning)
         if (is_for_rare) called = op%a
