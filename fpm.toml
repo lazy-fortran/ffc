@@ -66,6 +66,7 @@ source-dir = "test/run"
 main = "command.f90"
 
 [extra.fo]
+last-step = "make_command"    # so that build/ffc never has an older compiler
 test-timeout = 600           # the first test also waits for the compilers from the seed
 
 # A program beside ffc, not a part of it: make_command builds it
