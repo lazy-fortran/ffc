@@ -9320,7 +9320,8 @@ contains
     integer, intent(in) :: s, x, type
     integer(int64), intent(in) :: order
     integer(int64) :: number
-    integer :: e, d, own
+    integer :: e, d, own, called, form, meaning
+    call find_fast_form(int(symbol(s)%place), called, form, meaning)
     e = scope(symbol(s)%inner)%first
     d = entry(entry(e)%next)%symbol
     own = ir_type(symbol(d)%type)
@@ -9336,11 +9337,11 @@ contains
       call load_local(order, t_i64)
     end if
     if (result_form(s) == f_value) then
-      call add(o_call, own, int(symbol(s)%place), 2_int64)
+      call add(o_call, own, called, 2_int64)
     else
       call reserve_local(16_int64, 8, number)
       call pass_result(s, f_address, number)
-      call add(o_call, t_none, int(symbol(s)%place), 3_int64)
+      call add(o_call, t_none, called, 3_int64)
       call add(o_local, t_none, 0, number)
     end if
     call convert(own, type)
