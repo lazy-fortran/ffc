@@ -23,12 +23,12 @@ contains
     call execute_command_line('test "$(uname -s -m)" = "Linux x86_64"', exitstat=status)
     if (status /= 0 .and. present(only_for_x86_64)) then
       print '(a)', test//': NOT run, needs Linux on x86-64'
-      stop
+      stop 77, quiet=.true.                          ! skipped
     end if
     call execute_command_line('case $(uname -s -m) in "Linux x86_64" | "Darwin arm64") ;; *) exit 1 ;; esac', exitstat=status)
     if (status /= 0) then
       print '(a)', test//': NOT run, needs Linux on x86-64 or macOS on ARM64'
-      stop
+      stop 77, quiet=.true.                          ! skipped
     end if
     call get_command_argument(1, argument)
     if (argument /= '') read (argument, *) part
