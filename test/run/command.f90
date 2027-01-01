@@ -276,6 +276,9 @@ contains
     call run('fused operations: from memory', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/fused_from_memory.f90 && for o in "-O2" "-O2 -march=native" "-O3 -march=native"; do $F -w $o -o fused $S && '// &
              'test "$(./fused)" = "fused operations are right" || exit 1; done')
+    call run('steps known at run time, and divisors', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/steps_in_lanes.f90 && for o in "-O0" "-O3" "-O3 -ffast-math" "-O3 -march=native" "-O3 -march=native -ffast-math"; do '// &
+             '$F -w $o -o steps $S && test "$(./steps)" = "steps in lanes are right" || { echo "$o"; ./steps; exit 1; }; done')
   end subroutine check_fused
 
   subroutine check_functions()                       ! a program has none of the C library
