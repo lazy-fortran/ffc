@@ -2328,6 +2328,7 @@ contains
 
   subroutine load_box_field(field, type)             ! the address of the box stands on the stack
     integer, intent(in) :: field, type
+    call note_descriptor()
     call add_offset(int(field, int64))
     call add_plain(o_load, type)
   end subroutine load_box_field
@@ -2365,7 +2366,8 @@ contains
     integer, intent(in) :: s
     integer(int64) :: bytes
     bytes = -1
-    if (.not. symbol(s)%is_allocatable .and. .not. symbol(s)%is_contiguous) return
+    if (.not. symbol(s)%is_allocatable .and. .not. symbol(s)%is_contiguous .and. symbol(s)%shape /= a_explicit) return
+    if (symbol(s)%is_pointer .and. .not. symbol(s)%is_contiguous) return
     if (types(symbol(s)%type)%is_class) return
     bytes = bytes_of(symbol(s)%type)
   end function known_distance
@@ -2379,8 +2381,13 @@ contains
     integer(int64) :: lower, extent, bytes
     integer :: i, s
     s = node(array)%symbol
+    extent = -1
     if (box < 0) then
       call find_bounds_of(s, k, lower, extent)
+    else if (node(array)%kind == e_name .and. symbol(s)%shape == a_explicit) then
+      call find_bounds_of(s, k, lower, extent)       ! a(3, n) has a box, but this dimension is known
+    end if
+    if (box < 0 .or. extent >= 0 .and. (field == d_lower .or. field == d_extent)) then
       if (field == d_lower) then
         call add(o_constant, t_i64, 0, lower)
       else if (field == d_extent) then
@@ -4108,6 +4115,11 @@ contains
     integer(int64) :: known, count
     if (is_prepared(n)) then
       if (prepared_kind(n) == p_box) then
+        call count_dimension(n, k, count)            ! with a fixed number, short loops can be written out
+        if (count >= 0) then
+          call add(o_constant, t_i64, 0, count)
+          return
+        end if
         call load_local(prepared_place(n), t_u64)
         call load_box_field(dimension_place(k, d_extent), t_i64)
         return
@@ -9342,11 +9354,12 @@ contains
     index_place = outer
   end subroutine write_matmul
 
-  ! Each column of the result is a sum of columns of a, times the numbers in the column of b: all loops go along the memory
+  ! Each column of the result is a sum of columns of a, times the numbers in the column of b: all loops go along the memory.
+  ! Real numbers take four columns of a at once, so the sums are loaded and stored once for four products. Their order stays
   recursive subroutine write_columns(a, b, type, parts, index, extent, column, x, y)
     integer, intent(in) :: a, b, type, parts         ! parts: 2 for complex numbers
     integer(int64), intent(in) :: index, extent, column, x, y
-    integer(int64) :: product, step
+    integer(int64) :: step
     integer :: i
     step = type_bytes(type)
     call open_loop(index + 16, extent + 16)
@@ -9358,14 +9371,44 @@ contains
       call add_plain(o_store, type)
     end do
     call close_loop(index)
-    call open_loop(index + 8, extent + 8)
+    call set_local(index + 8, t_i64, 0_int64)
+    if (parts == 1) call add_columns(a, b, type, parts, index, extent, column, x, y, 4)
+    call add_columns(a, b, type, parts, index, extent, column, x, y, 1)
+    call add(o_local, t_none, 0, column)
+    call write_place_in(column, extent, parts*step)
+    call add_plain(o_store, t_u64)
+    call close_loop(index + 16)
+  end subroutine write_columns
+
+  ! The products with the next columns of a, as long as so many at once are left
+  recursive subroutine add_columns(a, b, type, parts, index, extent, column, x, y, at_once)
+    integer, intent(in) :: a, b, type, parts, at_once
+    integer(int64), intent(in) :: index, extent, column, x, y
+    integer(int64) :: product, step
+    integer :: i, k
+    step = type_bytes(type)
+    call open_block(o_block)
+    call open_block(o_loop)
+    call load_local(index + 8, t_i64)
+    call load_local(extent + 8, t_i64)
+    call add_number(o_subtract, t_i64, int(at_once - 1, int64))
+    call add_plain(o_greater_equal, t_i64)
+    call branch(depth - 1, .true.)
     index_place = index + 8
-    if (parts == 1) call store_as(b, type, y)
-    if (parts == 2) call write_complex(b, type, y)
+    do k = 0, at_once - 1
+      if (k > 0) call change_local(index + 8, t_i64, o_add, 1_int64)
+      if (parts == 1) call store_as(b, type, y + 8*k)
+      if (parts == 2) call write_complex(b, type, y)
+    end do
+    if (at_once > 1) call change_local(index + 8, t_i64, o_subtract, int(at_once - 1, int64))
     call open_loop(index, extent)
     index_place = index
     if (parts == 1) then
-      call store_as(a, type, x)
+      do k = 0, at_once - 1
+        if (k > 0) call change_local(index + 8, t_i64, o_add, 1_int64)
+        call store_as(a, type, x + 8*k)
+      end do
+      if (at_once > 1) call change_local(index + 8, t_i64, o_subtract, int(at_once - 1, int64))
     else
       call reserve_local(32_int64, 8, product)
       call write_complex(a, type, x)
@@ -9377,23 +9420,24 @@ contains
       call write_place_in(column, index, parts*step)
       call add_offset(i*step)
       call add_plain(o_load, type)
-      if (parts == 1) then
-        call load_local(x, type)
-        call load_local(y, type)
-        call add_plain(o_multiply, type)
-      else
-        call load_local(product + i*step, type)
-      end if
-      call add_plain(o_add, type)
+      do k = 0, at_once - 1
+        if (parts == 1) then
+          call load_local(x + 8*k, type)
+          call load_local(y + 8*k, type)
+          call add_plain(o_multiply, type)
+        else
+          call load_local(product + i*step, type)
+        end if
+        call add_plain(o_add, type)
+      end do
       call add_plain(o_store, type)
     end do
     call close_loop(index)
-    call close_loop(index + 8)
-    call add(o_local, t_none, 0, column)
-    call write_place_in(column, extent, parts*step)
-    call add_plain(o_store, t_u64)
-    call close_loop(index + 16)
-  end subroutine write_columns
+    call change_local(index + 8, t_i64, o_add, int(at_once, int64))
+    call branch(depth, .false.)
+    call close_block()
+    call close_block()
+  end subroutine add_columns
 
   subroutine write_place_in(column, count, bytes)    ! its address + count elements
     integer(int64), intent(in) :: column, count, bytes
@@ -10326,6 +10370,7 @@ contains
     integer(int64), intent(in) :: box
     integer, intent(in) :: field
     call load_local(box, t_u64)
+    call note_descriptor()
     call add_offset(int(field, int64))
   end subroutine open_box_field
 
