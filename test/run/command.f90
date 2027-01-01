@@ -1,58 +1,69 @@
 !> The command ffc and gfortran build the same program in the ways of the usual build tools. The programs
 !> have to print the same and end with the same status.
 program command
-  use test_tools, only: begin, program_of, step, status_of, folder => work
+  use test_tools, only: begin, begin_parts, is_mine, part, program_of, step, status_of, folder => work
   implicit none
   character(len=*), parameter :: objects = 'numbers.o spline_module.o spline_procedure.o field.o main.o'
   character(len=400) :: ffc, work, sources
+  integer :: checks = 0
   logical :: is_linux                                !! otherwise macOS, whose tools and C library lack some things
   call begin('command')
   is_linux = status_of('test $(uname) = Linux') == 0
   call get_environment_variable('PWD', sources)
-  call step('make_command', program_of('make_command')//' $work/ffc')
-  ffc = trim(sources)//'/'//folder//'/ffc/bin/gfortran'
+  ffc = trim(sources)//'/build/compiler/tests/command/0/ffc/bin/gfortran'
   work = trim(sources)//'/'//folder
   sources = trim(sources)//'/test/command'
-  call compare('objects', '$F -o main '//objects//' by_c.o')
-  call compare('archive', 'ar rc liball.a numbers.o spline_module.o spline_procedure.o field.o by_c.o && '// &
+  if (part == 0) then
+    call step('make_command', program_of('make_command')//' $work/ffc')
+    call begin_parts()
+    print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, types, procedures and data are the same '// &
+      'in all object files, -Wall warns about a missing value, '// &
+      'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &
+      'C calls procedures without bind(c), and shares variables, descriptors and callbacks with Fortran, '// &
+      'options for fixed form do what they do with gfortran, and -fopenmp gives threads with the results of gfortran'
+    stop
+  end if
+  if (is_next()) call compare('objects', '$F -o main '//objects//' by_c.o')
+  if (is_next()) call compare('archive', 'ar rc liball.a numbers.o spline_module.o spline_procedure.o field.o by_c.o && '// &
                '$F -o main main.o -L. -lall')
-  call compare('shared library', '$F -shared -o libnumbers.so numbers.o by_c.o && '// &
+  if (is_next()) call compare('shared library', '$F -shared -o libnumbers.so numbers.o by_c.o && '// &
                '$F -o main main.o spline_module.o spline_procedure.o field.o -L. -lnumbers -Wl,-rpath,.')
-  call check_separate_files()
-  call check_memory()
-  call check_warnings()
-  call check_errors()
-  call check_kinds()
-  call check_fixed_form()
-  call check_run_time_checks()
-  call check_preprocessor()
-  call check_processors()
-  call check_equal_operations()
-  call check_products()
-  call check_sums()
-  call check_older_standards()
-  call check_templates()
-  call check_functions()
-  call check_fused()
-  call check_calls_from_c()
-  call check_threads()
-  call check_files()
-  if (is_linux) call check_fortos()
-  call check_with_c('data_for_c')
-  call check_with_c('data_of_c')
-  call check_with_c('descriptors')
-  call check_with_c('callbacks')
-  call check_with_c('recursive_callbacks')
-  call check_with_c('any_arguments')
-  call check_with_c('long_numbers')
-  call check_with_c('registers')
-  print '(a)', 'command ffc: 3 ways to link give programs that run as with gfortran, types, procedures and data are the same '// &
-    'in all object files, -Wall warns about a missing value, '// &
-    'all mistakes of a file are shown, -fdefault-integer-8 and -fdefault-real-8 give the numbers of gfortran, '// &
-    'C calls procedures without bind(c), and shares variables, descriptors and callbacks with Fortran, '// &
-    'options for fixed form do what they do with gfortran, and -fopenmp gives threads with the results of gfortran'
+  if (is_next()) call check_separate_files()
+  if (is_next()) call check_memory()
+  if (is_next()) call check_warnings()
+  if (is_next()) call check_errors()
+  if (is_next()) call check_kinds()
+  if (is_next()) call check_fixed_form()
+  if (is_next()) call check_run_time_checks()
+  if (is_next()) call check_preprocessor()
+  if (is_next()) call check_processors()
+  if (is_next()) call check_equal_operations()
+  if (is_next()) call check_products()
+  if (is_next()) call check_sums()
+  if (is_next()) call check_older_standards()
+  if (is_next()) call check_templates()
+  if (is_next()) call check_functions()
+  if (is_next()) call check_fused()
+  if (is_next()) call check_calls_from_c()
+  if (is_next()) call check_threads()
+  if (is_next()) call check_files()
+  if (is_next() .and. is_linux) call check_fortos()
+  if (is_next()) call check_with_c('data_for_c')
+  if (is_next()) call check_with_c('data_of_c')
+  if (is_next()) call check_with_c('descriptors')
+  if (is_next()) call check_with_c('callbacks')
+  if (is_next()) call check_with_c('recursive_callbacks')
+  if (is_next()) call check_with_c('any_arguments')
+  if (is_next()) call check_with_c('long_numbers')
+  if (is_next()) call check_with_c('registers')
 
 contains
+
+  function is_next() result(answer)                  ! whether this process does the next check, in its own folder
+    logical :: answer
+    checks = checks + 1
+    answer = is_mine(checks)
+  end function is_next
 
   ! Tables of types, pointers to procedures, common blocks and calls without an interface have to agree between object files. In an
   ! archive in any order, and also if the linker gets no other object file that uses them
@@ -108,6 +119,9 @@ contains
     call run('errors: without the option, or not all', 'cd '//trim(work)//'/errors && ! '//trim(ffc)// &
              ' -c -fdec-structure '//trim(sources)//'/mistakes_with_option.f90 2> all && '// &
              'test "$(sed -n "s/.*option.f90:\([0-9]*\):.*error: .*/\1/p" all | tr "\n" " ")" = "11 10 14 "')
+    call run('errors: structures without names', 'cd '//trim(work)//'/errors && ! '//trim(ffc)// &
+             ' -c -fdec-structure '//trim(sources)//'/structures_without_names.f90 2> all && '// &
+             'test "$(sed -n "s/.*names.f90:\([0-9]*\):.*error: .*/\1/p" all | tr "\n" " ")" = "4 6 7 9 10 12 13 "')
     call run('errors: names without a type and -fimplicit-none', 'cd '//trim(work)//'/errors && '//trim(ffc)//' -c '// &
              trim(sources)//'/undeclared.f90 && ! '//trim(ffc)//' -c -fimplicit-none '//trim(sources)//'/undeclared.f90 2> all && '// &
              'grep -q "undeclared.f90:3:3: error: " all')
@@ -347,6 +361,8 @@ contains
              'test "$(./variants)" = right')
     call run('threads: own variables of a construct', start//trim(ffc)//' -w -fopenmp -o own $S/own_variables.f90 && '// &
              'test "$(./own)" = right')
+    call run('threads: pointer with the address of an array of its own', start//trim(ffc)// &
+             ' -w -fopenmp -fcray-pointer -o pointed $S/own_addresses.f90 && test "$(./pointed)" = right')
     call run('threads: without -fopenmp there is one', start//trim(ffc)//' -w -c $S/shared_state.f90 && printf ''%s\n'' '// &
              '"use shared_state" "!$omp parallel num_threads(3)" "!$omp critical" "print *, own" "!$omp end critical" '// &
              '"!$omp end parallel" end > one.f90 && '//trim(ffc)//' -o one one.f90 shared_state.o && test $(./one | wc -l) = 1')

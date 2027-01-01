@@ -11,7 +11,7 @@ module directive_output
   use intrinsics, only: i_lbound
   use rule_numbers, only: r_directive_clause, r_directive_construct, r_directive_private, r_block, r_do_construct, r_loop_control, &
                           r_concurrent_header
-  use symbols, only: symbol, types, scope, entry, b_integer, s_component
+  use symbols, only: symbol, symbols_used, is_class_type, types, scope, entry, b_integer, s_component
   use directive_constructs, only: clause_of, d_parallel, d_do, d_sections, d_simd, d_tile, d_loop, d_distribute, &
                                   k_schedule, k_collapse, k_ordered, k_copyprivate, k_linear, k_teams, k_limit, k_lastprivate
   use directive_meaning, only: f_private, f_copyin, f_copyprivate, f_first, f_last, f_linear, f_loop, f_reduction
@@ -190,11 +190,31 @@ contains
     end if
     if ((node(p)%type == f_reduction .or. iand(node(p)%type, f_private + f_last) > 0 .and. .not. has_first_value(p)) .and. &
         .not. is_section .and. &
-        .not. symbol(own)%is_pointer .and. .not. symbol(own)%is_procedure .and. .not. types(symbol(own)%type)%is_class) then
+        .not. symbol(own)%is_pointer .and. .not. symbol(own)%is_procedure .and. .not. is_class_type((symbol(own)%type))) then
       if (has_allocatable(symbol(own)%type)) call copy_allocations(own, outer)
     end if
+    if (symbol(own)%is_address) call open_pointees(own, s)
     call close_statement(around)
   end subroutine open_own
+
+  subroutine open_pointees(own, p)                   ! pointer (p, a): a with the bounds that it has outside, at the address in the own p
+    integer, intent(in) :: own, p
+    integer :: a, outside
+    do a = 1, symbols_used
+      if (symbol(a)%address /= own) cycle
+      do outside = 1, a - 1
+        if (symbol(outside)%address == p .and. symbol(outside)%name == symbol(a)%name) exit
+      end do
+      if (outside == a) cycle
+      call copy_length(a, outside)
+      if (.not. object(a)%is_box) cycle
+      object(a)%unit = this_unit
+      object(a)%home = h_local
+      object(a)%lower = -1
+      call reserve_local(variable_bytes(a), 8, object(a)%place)
+      call copy_outer_box(outside, object(a)%place, variable_bytes(a))
+    end do
+  end subroutine open_pointees
 
   ! What is allocated in the variable outside is allocated in this one too, its other components have their first values
   subroutine copy_allocations(own, outer)

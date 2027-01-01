@@ -4,7 +4,7 @@ module test_tools
   implicit none
   private
   public :: begin, begin_parts, build_hosts, program_of, step, status_of, content, save_text, first_line, first_difference, &
-    is_there, is_mine, fail, number_text
+    was_right, note_right, is_there, is_mine, fail, number_text
   character(len=:), allocatable, public, protected :: work     ! of this process, empty at the start
   integer, public, protected :: part = 0                       ! 0 in the process that starts the others
   integer :: parts = 1
@@ -155,6 +155,19 @@ contains
     message = 'line '//number_text(number)//': "'//line_a(:min(200, len(line_a)))//'" instead of "'// &
       line_b(:min(200, len(line_b)))//'"'
   end function first_difference
+
+  !> Whether the test was right when FILES, which has all that it runs, had the same content. It then needs no second run
+  function was_right(name, files) result(answer)
+    character(len=*), intent(in) :: name, files
+    logical :: answer
+    answer = status_of('{ cat '//files//' && gfortran --version; } > $work/judged && cksum < $work/judged > $work/sum && '// &
+                       'cmp -s $work/sum build/right/'//name) == 0
+  end function was_right
+
+  subroutine note_right(name)                        ! after was_right with the same name
+    character(len=*), intent(in) :: name
+    call step('mark', 'mkdir -p build/right/'//name(:index(name, '/'))//' && cp $work/sum build/right/'//name)
+  end subroutine note_right
 
   function is_there(path) result(answer)
     character(len=*), intent(in) :: path

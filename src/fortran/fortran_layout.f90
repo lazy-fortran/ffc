@@ -27,8 +27,8 @@ module fortran_layout
   use expressions, only: op_add, op_subtract, op_multiply, op_divide, op_power, op_join
   use rule_numbers, only: r_language_binding_spec, r_data_stmt_object
   use fortran_tokens, only: k_text, k_hollerith, k_boz, k_format
-  use symbols, only: global_scope, is_unsigned, symbol, symbols_used, types, scope, entry, specific, find_outward, b_integer, &
-               b_logical, &
+  use symbols, only: global_scope, is_unsigned, base_of, symbol, symbols_used, types, scope, entry, specific, find_outward, &
+               b_integer, b_logical, &
                b_character, &
                b_derived, b_real, b_typeless, &
                      b_complex, b_any, b_nothing, s_type, s_constant, s_variable, s_subroutine, s_function, s_module, &
@@ -1206,7 +1206,7 @@ contains
     logical :: answer
     integer :: e, s
     answer = .false.
-    if (types(type)%base /= b_derived) return
+    if (base_of(type) /= b_derived) return
     if (symbol(types(type)%symbol)%inner == 0) return
     e = scope(symbol(types(type)%symbol)%inner)%first
     do while (e /= 0)

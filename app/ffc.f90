@@ -781,6 +781,7 @@ contains
                quoted(message), ignored_status)
       call read_file(message, found, is_there)
       if (.not. is_there) found = ''
+      if (found == '') found = 'ffc: error: fortran_to_a2 ended without a message'//end_of_line
     end if
     write (error_unit, '(a)', advance='no') found
     stop 1, quiet=.true.
