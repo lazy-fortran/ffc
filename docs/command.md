@@ -147,4 +147,4 @@ ffc itself becomes such a program with
 fpm install --compiler build/ffc/bin/gfortran --profile release --flag --system=fortos --prefix FOLDER
 ```
 
-It expects `describe_file`, `fortran_to_a2`, `library.parts`, `libffc_fortos.a` and `target` in `/opt/fortos/lib/ffc`.
+It expects `describe_file`, `fortran_to_a2`, `library_fortos.parts`, `libffc_fortos.a` and `target` in `/opt/fortos/lib/ffc`.

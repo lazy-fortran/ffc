@@ -382,9 +382,9 @@ contains
              '$F -w -o on_linux main.o show.o types.o calls.o && '// &
              '$F -w --system=fortos -o on_fortos f_main.o liball.a && '// &
              './on_linux > linux.text && ./loader on_fortos > fortos.text && [ -s linux.text ] && cmp linux.text fortos.text && '// &
-             '$F -w -fopenmp --system=fortos -c -o numbers.o '//trim(sources)//'/fortos_numbers.f90 && '// &
+             '$F -w -O3 -fopenmp --system=fortos -c -o numbers.o '//trim(sources)//'/fortos_numbers.f90 && '// &
              '$F -w --system=fortos -o numbers numbers.o && ! nm numbers.o | grep -i threads && '// &
-             '{ ./loader numbers > numbers.text; [ $? = 3 ]; } && [ "$(cat numbers.text)" = "11 45 210.5 text 7" ]')
+             '{ ./loader numbers > numbers.text; [ $? = 3 ]; } && [ "$(cat numbers.text)" = "11 45 210.5 text 7 29" ]')
   end subroutine check_fortos
 
   subroutine check_with_c(name)                      ! both print, so the order of the lines depends on their buffers

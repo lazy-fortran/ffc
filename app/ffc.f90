@@ -626,9 +626,15 @@ contains
     character(len=:), allocatable :: parts, library
     logical :: is_there
     parts = ''
-    call read_file(home//'/library.parts', library, is_there)
+    call read_file(library_name(), library, is_there)
     if (is_there) parts = choose_library(library, source, .false.)
   end function own_library
+
+  function library_name() result(name)               ! small procedures of it become a part of the program, with their calls of the system
+    character(len=:), allocatable :: name
+    name = home//merge('/library_fortos.parts', '/library.parts       ', options%is_for_fortos)
+    name = trim(name)
+  end function library_name
 
   subroutine describe(source, facts, interfaces)     ! facts: a line for each unit and use statement
     character(len=*), intent(in) :: source
@@ -746,8 +752,8 @@ contains
     character(len=:), allocatable :: library, whole, messages
     logical :: is_there
     integer :: status, attempt
-    call read_file(home//'/library.parts', library, is_there)
-    if (.not. is_there) call stop_with(home//' has no library.parts')
+    call read_file(library_name(), library, is_there)
+    if (.not. is_there) call stop_with('cannot read '//library_name())
     do attempt = 1, 2                                ! at first with the modules of the library that the file seems to use
       whole = with_word(source, 'output(object)')//choose_library(library, source, attempt == 2)
       call pass(tool('fortran_to_a2'), status, whole, machine_code, messages)
