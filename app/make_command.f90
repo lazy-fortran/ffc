@@ -97,6 +97,7 @@ contains
     rename = ''
     if (for_x86_64) then                             ! see write_choice in c_calls.f90
       call choose_library('$fortrt/fortos/fortrt_system.f90', 'library_fortos')
+      call add('{ '//first_line('')//'cat $parts/library_fortos.f90; } | $programs/store_library > $parts/library_fortos')
       rename = ' | sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_plain_\1/g'''
       call add('{ '//first_line(' output(object) has(avx2) has(fma)')//'sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_fma_\1/g'' '// &
                '$parts/library.$processor.f90; } | $programs/store_library > $parts/members_fma')
@@ -112,6 +113,7 @@ contains
   !> The library as ffc reads it behind a program, and what a file needs of it: the interfaces of the modules that it uses
   subroutine make_library()
     call step('$programs/make_library_parts $folder/library.$processor $folder/library.parts')
+    if (for_x86_64) call step('$programs/make_library_parts $parts/library_fortos $folder/library_fortos.parts')
   end subroutine make_library
 
   !> In a program the library has other names than fortrt, which can also be a part of the program
@@ -159,6 +161,8 @@ contains
       call add('{ '//first_line(' output(object)')//'cat $parts/library_fortos.f90'// &
                ' | sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_plain_\1/g''; } | $programs/store_library | '// &
                'sed ''/^\.global ffc_rt_transfer\.begin$/r src/object_finish.a2'' > $parts/members_fortos')
+      call add('{ '//first_line(' links(c) output(functions)')//'cat $parts/library_fortos; } | $programs/fortran_to_a2 | '// &
+               'sed "s/ffc_memory/vector_known/g" > $parts/functions_fortos')
       pieces = pieces//' $parts/members_fma $parts/members_called $parts/lanes $parts/short_lanes'
     end if
     ! Procedures of the library that C and programs without its modules call. The library stands behind them, as behind a program
@@ -166,6 +170,8 @@ contains
               '$fortrt/src/fortrt_omp_external.f90 > $folder/descriptors.f90')
     call add('{ '//first_line(' links(c) output(object)')//'cat $folder/descriptors.f90 $folder/library.$processor; } | '// &
               '$programs/fortran_to_a2 > $parts/descriptors')
+    if (for_x86_64) call add('{ '//first_line(' links(c) output(object)')//'cat $folder/descriptors.f90 $parts/library_fortos; } | '// &
+                             '$programs/fortran_to_a2 > $parts/descriptors_fortos')
     if (for_macos) then
       call add('{ '//first_line(' links(c) output(object)')//'cat $fortrt/macos/fortrt_linux_calls.f90 '// &
                 '$folder/library.$processor; } | $programs/fortran_to_a2 > $parts/calls')
@@ -176,11 +182,10 @@ contains
     end if
     call do_together()
     if (for_x86_64) then                             ! see image_linker.f90
-      call step('sed "s/ffc_memory/vector_known/g" $parts/functions > $parts/functions_fortos && '// &
-                'cat src/object_start_fortos.a2 src/c_addresses.a2 $parts/stubs $library/memory.a2 '// &
+      call step('cat src/object_start_fortos.a2 src/c_addresses.a2 $parts/stubs $library/memory.a2 '// &
                 '$library/system_call_fortos.a2 $library/float_state_x86_64.a2 > $parts/start_fortos && '// &
                 '$programs/make_archive $folder/libffc_fortos.a -target=$target $parts/start_fortos $parts/functions_fortos '// &
-                '$parts/descriptors $parts/members_fortos $parts/members_fma $parts/members_called $parts/lanes $parts/short_lanes')
+                '$parts/descriptors_fortos $parts/members_fortos $parts/members_fma $parts/members_called $parts/lanes $parts/short_lanes')
     end if
     call step('$programs/make_archive $parts/all.a'//pieces)
     call step('ld -r $(for name in '//core//'; do echo "-u $name"; done) -o $parts/core.o $parts/all.a')

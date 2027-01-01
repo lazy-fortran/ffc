@@ -13,6 +13,14 @@ contains
     integer, intent(in) :: n(:)
     total = sum(n)
   end function total
+  integer(8) function now()                          ! the loader answers with the number of the call: 29
+    integer :: i
+    now = 0
+    do i = 1, 3                                      ! so that it becomes a part of this function
+      call system_clock(now)
+      if (now > 0) exit
+    end do
+  end function now
 end module given
 program numbers
   use given
@@ -23,6 +31,6 @@ program numbers
   many = [(i, i=0, 9)]
   word = 'text'
   own = own + 1
-  write (*, '(i0, 1x, i0, 1x, f0.1, 1x, a, 1x, i0)') total(list), total(many) + total(zeros), sum(part), word, third + own
+  write (*, '(i0, 1x, i0, 1x, f0.1, 1x, a, 2(1x, i0))') total(list), total(many) + total(zeros), sum(part), word, third + own, now()
   stop 3, quiet=.true.
 end program numbers
