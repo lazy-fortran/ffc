@@ -67,7 +67,7 @@ module fortran_values
   use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin, find_twin
   use fortran_layout, only: c_name, lower_is_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
-               is_box, box_bytes, cobound_place, &
+               is_box, is_short_box, box_bytes, cobound_place, &
                dimension_place, &
                             write_literal, write_long_pattern, is_long_pattern, is_text_pattern, is_kind_list, find_specific, &
                             write_message, constant_text, write_letter_set, &
@@ -98,7 +98,8 @@ module fortran_values
                call_final_of
   public :: open_values, statement_record, open_statement, close_statement, close_inside, begin_unit, this_unit, link_place
   public :: write_value, write_as, write_condition, write_address, write_text, write_text_address, write_character, write_length, &
-            fix_text, is_one_character, write_home, write_box, write_box_address, write_reference, write_call_of, write_closure, &
+            fix_text, is_one_character, write_home, write_box, write_box_address, widen_box, narrow_box, &
+            copy_outer_box, short_box_of, write_reference, write_call_of, write_closure, &
             write_box_element, write_presence, write_element_bytes, write_table, open_field, &
             write_dynamic_table, write_extension_test
   public :: store_text, store_own_text, store_value, store_start, store_allocatable, store_pointer, store_new_components, &
@@ -241,9 +242,11 @@ module fortran_values
   integer(int64) :: pack_box(pack_limit), pack_address(pack_limit)
   integer(int64) :: pack_chosen(pack_limit)          ! place of the number of the variable in (c ? x : y), 0: none
   integer :: pack_number(pack_limit)                 ! which one of them it is
-  integer :: pack_of(pack_limit)                     ! node of an array that can be absent, 0: another one, -1: a procedure pointer
+  integer :: pack_of(pack_limit)                     ! node of an array that can be absent, 0: another one, -1: a procedure pointer,
+                                                     ! -2: a box for a short one
 
   ! Procedures and data for a type, written at the end
+  integer, parameter :: short_place = 24, short_before = 32   ! in the box for a short one: where it stands, its address before
   integer, parameter :: r_table = 1, r_copy = 2, r_free = 3, r_template = 4, r_adapter = 5, r_entry = 12
   integer, parameter :: r_free_parts = 6             ! as r_free, without the final procedure of the type itself
   integer, parameter :: r_start = 7                  ! the first values that are no data
@@ -1919,6 +1922,15 @@ contains
     if (number /= 0) call add(o_object, t_none, int(bytes), int(number, int64))
   end subroutine note_object
 
+  function used_bytes(s) result(bytes)               ! of what the box points to, negative: once the program uses a part of it
+    integer, intent(in) :: s
+    integer(int64) :: bytes
+    bytes = 0
+    if (symbol(s)%rank /= 0 .or. symbol(s)%type == 0) return
+    if (types(symbol(s)%type)%is_class .or. types(symbol(s)%type)%base /= b_derived) return
+    bytes = -max(bytes_of(symbol(s)%type), 0_int64)
+  end function used_bytes
+
   subroutine note_box(s)
     integer, intent(in) :: s
     call note_object(box_number(s), existing_bytes(s))
@@ -1953,7 +1965,7 @@ contains
     if (node(array)%kind == e_name) call note_box((node(array)%symbol))
     if (node(array)%kind /= e_member) return
     bytes = 0
-    if (is_part_of_variable(node(array)%child)) bytes = box_bytes(symbol(node(array)%symbol)%rank, .false.)
+    if (is_part_of_variable(node(array)%child)) bytes = variable_bytes(node(array)%symbol)
     call note_object(object_of(node(array)%child), bytes)
   end subroutine write_box_place
 
@@ -2067,7 +2079,7 @@ contains
       call write_home(node(n)%symbol)
       if (object(node(n)%symbol)%is_box) then
         call load_box_field(d_address, t_u64)
-        call note_object(object_of(n), 0_int64)
+        call note_object(object_of(n), used_bytes(node(n)%symbol))
       end if
     case (e_member)
       if (node(n)%symbol == 0) then
@@ -2083,7 +2095,7 @@ contains
       call write_component_address(n)
       if (is_box(node(n)%symbol)) then
         call load_box_field(d_address, t_u64)
-        call note_object(object_of(n), 0_int64)
+        call note_object(object_of(n), used_bytes(node(n)%symbol))
       end if
     case (e_element)
       call write_element(node(n)%child, node(node(n)%child)%next)
@@ -2214,8 +2226,8 @@ contains
       a = node(a)%child
     end do
     answer = .false.
-    if (node(a)%kind == e_name) answer = object(node(a)%symbol)%is_box
-    if (node(a)%kind == e_member .and. node(a)%symbol > 0) answer = is_box(node(a)%symbol)
+    if (node(a)%kind == e_name) answer = object(node(a)%symbol)%is_box .and. .not. is_short_box(node(a)%symbol)
+    if (node(a)%kind == e_member .and. node(a)%symbol > 0) answer = is_box(node(a)%symbol) .and. .not. is_short_box(node(a)%symbol)
   end function has_box
 
   recursive subroutine write_array_start(array, box) ! the address of the first element
@@ -3018,6 +3030,103 @@ contains
     integer, intent(in) :: rank, t
     call store_field(box, d_version, ishft(int(type_for_c(t), int64), 48) + ishft(int(rank, int64), 32) + 1)
   end subroutine store_kind_of_box
+
+  ! place: of the address of a box. For a short one, which is only an address, that of a new box, with the old address behind it
+  subroutine widen_box(s, place)
+    integer, intent(in) :: s
+    integer(int64), intent(inout) :: place
+    integer(int64) :: box, new
+    if (.not. is_short_box(s)) return
+    call reserve_local(40_int64, 8, box)
+    if (symbol(s)%is_optional) then
+      call open_address(new)
+      call add(o_constant, t_u64, 0, 0_int64)
+      call add_plain(o_store, t_u64)
+      call begin_present((symbol(s)%is_optional), place)
+    end if
+    call copy_local(box + short_place, place, t_u64)
+    call add(o_local, t_none, 0, box)
+    call load_local(place, t_u64)
+    call add_plain(o_load, t_u64)
+    call add_plain(o_store, t_u64)
+    call copy_local(box + short_before, box, t_u64)
+    call store_field(box, d_length, bytes_of(symbol(s)%type))
+    call store_kind_of_box(box, 0, (symbol(s)%type))
+    if (symbol(s)%is_optional) then
+      call add(o_local, t_none, 0, new)
+    else
+      call open_address(new)
+    end if
+    call add(o_local, t_none, 0, box)
+    call add_plain(o_store, t_u64)
+    if (symbol(s)%is_optional) call close_block()
+    place = new
+  end subroutine widen_box
+
+  subroutine begin_present(is_optional, place)       ! an absent argument has the address 0 and stays absent
+    logical, intent(in) :: is_optional
+    integer(int64), intent(in) :: place
+    if (.not. is_optional) return
+    call load_local(place, t_u64)
+    call add_number(o_not_equal, t_u64, 0_int64)
+    call open_block(o_if)
+  end subroutine begin_present
+
+  subroutine narrow_box(s, place)                    ! the component gets the address that the box now has
+    integer, intent(in) :: s
+    integer(int64), intent(in) :: place
+    if (.not. is_short_box(s)) return
+    call begin_present((symbol(s)%is_optional), place)
+    call load_local(place, t_u64)
+    call load_box_field(short_place, t_u64)
+    call load_local(place, t_u64)
+    call load_box_field(d_address, t_u64)
+    call add_plain(o_store, t_u64)
+    if (symbol(s)%is_optional) call close_block()
+  end subroutine narrow_box
+
+  subroutine narrow_changed_box(place)               ! the procedure can also have changed the component itself
+    integer(int64), intent(in) :: place
+    call begin_present(.true., place)
+    call load_local(place, t_u64)
+    call load_box_field(d_address, t_u64)
+    call load_local(place, t_u64)
+    call load_box_field(short_before, t_u64)
+    call add_plain(o_not_equal, t_u64)
+    call open_block(o_if)
+    call load_local(place, t_u64)
+    call load_box_field(short_place, t_u64)
+    call load_local(place, t_u64)
+    call load_box_field(d_address, t_u64)
+    call add_plain(o_store, t_u64)
+    call close_block()
+    call close_block()
+  end subroutine narrow_changed_box
+
+  ! The box at this place becomes a copy of that of the variable s
+  subroutine copy_outer_box(s, place, bytes)
+    integer, intent(in) :: s
+    integer(int64), intent(in) :: place, bytes
+    call add(o_local, t_none, 0, place)
+    call write_home(s)
+    if (is_short_box(s)) then
+      call add_plain(o_load, t_u64)
+      call add_plain(o_store, t_u64)
+      call store_field(place, d_length, bytes_of(symbol(s)%type))
+      call store_kind_of_box(place, 0, (symbol(s)%type))
+    else
+      call add(o_constant, t_u64, 0, bytes)
+      call add_plain(o_copy_memory, t_none)
+    end if
+  end subroutine copy_outer_box
+
+  function short_box_of(n) result(s)                 ! p or a%p that is only an address, 0: something else
+    integer, intent(in) :: n
+    integer :: s
+    s = 0
+    if (node(n)%kind == e_member .or. node(n)%kind == e_name) s = node(n)%symbol
+    if (.not. is_short_box(s)) s = 0
+  end function short_box_of
 
   recursive subroutine write_box(n, as_class)        ! the address of the box of any value. as_class: with the table of its type
     integer, intent(in) :: n
@@ -5284,6 +5393,7 @@ contains
       call open_address(address)
       call add(o_local, t_none, 0, place + symbol(s)%place)
       call add_plain(o_store, t_u64)
+      call widen_box(s, address)
       if (symbol(s)%is_allocatable .and. may_be_empty(value, 0)) then         ! without a value the component has none
         call write_box_address(value)
         call load_box_field(d_address, t_u64)
@@ -5294,6 +5404,7 @@ contains
       else
         call store_start(s, address, value)
       end if
+      if (.not. is_null(value)) call narrow_box(s, address)
       a = node(a)%next
     end do
   end subroutine write_structure
@@ -5759,7 +5870,9 @@ contains
         call write_argument_presence(pack_of(packs), 0)
         call open_block(o_if)
       end if
-      if (pack_of(packs) < 0) then
+      if (pack_of(packs) == -2) then
+        call narrow_changed_box(pack_address(packs))
+      else if (pack_of(packs) < 0) then
         call pack_closure(pack_box(packs), pack_address(packs))
       else
         call load_local(pack_address(packs), t_u64)
@@ -6330,7 +6443,7 @@ contains
       if (symbol(d)%is_value .and. symbol(d)%rank == 0 .and. node(a)%rank == 0 .and. .not. is_null(a) .and. &
           (types(symbol(d)%type)%is_class .or. types(symbol(d)%type)%base == b_any)) then
         call write_class_copy(a)
-      else if (is_for_c(d)) then
+      else if (is_c_argument(d)) then
         call write_box_for_c(a, d)
       else
         call write_boxed(a, d)
@@ -6480,10 +6593,17 @@ contains
 
   recursive subroutine write_boxed(a, d)
     integer, intent(in) :: a, d
-    integer(int64) :: box
-    integer :: rank
+    integer(int64) :: box, copy
+    integer :: rank, s
     logical :: as_class
     as_class = types(symbol(d)%type)%is_class .or. types(symbol(d)%type)%base == b_any
+    s = 0
+    if (symbol(d)%is_pointer .or. symbol(d)%is_allocatable) s = short_box_of(a)
+    if (s > 0 .and. is_short_box(d)) then
+      call write_box_address(a)
+      return
+    end if
+    if (as_class .or. symbol(d)%intent == intent_in) s = 0
     if (is_null(a)) then
       rank = max(symbol(d)%rank, 0)
       if (symbol(d)%rank < 0) then                   ! that of the mold
@@ -6506,6 +6626,15 @@ contains
       call reserve_local(box_bytes(0, .true.), 8, box)
       call store_scalar_box(a, box, as_class)
       call add(o_local, t_none, 0, box)
+    else if (s > 0) then
+      call open_address(box)
+      call write_box_address(a)
+      call add_plain(o_store, t_u64)
+      copy = box
+      call widen_box(s, copy)
+      call note_pack(a, box, copy)
+      pack_of(packs) = -2
+      call load_local(copy, t_u64)
     else if (needs_no_gaps(d) .and. node(a)%rank > 0 .and. (is_designator(a) .or. gives_pointer_array(a)) .and. &
              .not. is_without_gaps(a) .and. .not. is_row(a) .and. .not. is_scattered(a)) then
       call write_gathered_box(a, as_class, symbol(d)%intent /= intent_in)
@@ -6529,7 +6658,7 @@ contains
     if (types(node(n)%type)%is_class) answer = symbol(node(n)%symbol)%is_pointer
   end function is_scalar_pointer
 
-  function is_for_c(d) result(answer)                ! a dummy argument of a procedure with bind(c)
+  function is_c_argument(d) result(answer)              ! a dummy argument of a procedure with bind(c)
     integer, intent(in) :: d
     logical :: answer
     integer :: owner
@@ -6540,7 +6669,7 @@ contains
     end if
     owner = scope(symbol(d)%scope)%owner
     if (owner > 0) answer = c_name(owner) /= 0
-  end function is_for_c
+  end function is_c_argument
 
   recursive subroutine write_box_for_c(a, d)
     integer, intent(in) :: a, d
@@ -9964,7 +10093,9 @@ contains
           call load_box_field(d_address, t_u64)
           call add_plain(o_store, t_u64)
         end if
+        call widen_box(s, to)
         call store_allocatable(to, s, b)
+        call narrow_box(s, to)
         if (is_placed(s)) then
           call load_local(old, t_i64)
           call load_local(to, t_u64)

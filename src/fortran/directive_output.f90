@@ -23,7 +23,8 @@ module directive_output
   use fortran_layout, only: object, h_local, h_indirect, h_none, h_data, variable_bytes, bytes_of, is_text, has_start, &
                             closure_bytes, new_name, write_spelling, dimension_place, d_address, d_length, d_lower, d_extent, &
                             d_stride, ir_type, has_allocatable
-  use fortran_values, only: this_unit, write_home, write_as, write_box, write_bound, open_bounds, write_symbol_length, &
+  use fortran_values, only: this_unit, write_home, write_as, write_box, copy_outer_box, write_bound, open_bounds, &
+                            write_symbol_length, &
                             open_address, clear, write_presence, convert, statement_record, open_statement, close_statement, &
                             close_inside, &
                             open_placement, take_placed, load_box_field, add_offset, request_type, r_copy, n_element, &
@@ -323,10 +324,7 @@ contains
     integer(int64), intent(in) :: box
     integer(int64) :: bounds
     integer :: k, subscript
-    call add(o_local, t_none, 0, box)
-    call write_home(s)
-    call add(o_constant, t_u64, 0, variable_bytes(own))
-    call add_plain(o_copy_memory, t_none)
+    call copy_outer_box(s, box, variable_bytes(own))
     if (symbol(own)%is_pointer) return
     if (types(symbol(own)%type)%is_class .and. has_first) then   ! allocated with this value
       call add(o_local, t_none, 0, box)
