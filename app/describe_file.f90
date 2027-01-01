@@ -113,7 +113,7 @@ contains
   recursive subroutine describe_bindings(n, unit, statement)
     integer, intent(in) :: n, unit, statement        ! unit: the procedure or interface around it, statement: its first one
     integer :: child, inner, first
-    if (node(n)%kind == r_language_binding_spec .and. unit > 0) then
+    if (node(n)%kind == r_language_binding_spec .and. unit > 0 .and. statement > 0) then    ! a variable with bind(c) has none
       if (node(unit)%kind == r_interface_body) then
         call put_text(output, 'wants ')
       else
