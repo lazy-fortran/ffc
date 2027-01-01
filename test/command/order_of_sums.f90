@@ -1,5 +1,5 @@
 ! 1e16 + 1 is 1e16, so the ones between 1e16 and -1e16 are lost. From the first element to the last, 15 remain. Four sums at once
-! keep more of them
+! keep all of them, which makes 24
 program order_of_sums
   implicit none
   integer, parameter :: dp = kind(1d0)

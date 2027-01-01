@@ -59,7 +59,7 @@ module fortran_values
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
-                o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, &
+                o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, o_distant, &
                 o_variable, o_shared
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        latest_variable, drop_variable, change_local, &
@@ -2405,6 +2405,7 @@ contains
     else
       call write_box_place(array, box)
       call load_box_field(dimension_place(k, field), t_i64)
+      if (field == d_stride .and. k > 1) call add_plain(o_distant, t_none)
     end if
   end subroutine write_array_field
 

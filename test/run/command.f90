@@ -238,7 +238,7 @@ contains
              '/order_of_sums.f90 && for o in "" "-O2" "-O3" "-Ofast -fno-associative-math" "-ffast-math -ffp-model=strict"; do '// &
              '$F -w $o -o sums $S && test "$(./sums)" = " 15 15 15 15 15 15" || exit 1; done; '// &
              'if grep -q "^flags.* avx2 " /proc/cpuinfo; then for o in "-Ofast" "-O2 -ffast-math" "-O2 -fassociative-math"; do '// &
-             '$F -w $o -o sums $S && test "$(./sums)" = " 25 25 25 25 25 25" || exit 1; done; fi')
+             '$F -w $o -o sums $S && test "$(./sums)" = " 24 24 24 24 24 24" || exit 1; done; fi')
   end subroutine check_sums
 
   subroutine check_older_standards()                 ! their rules have other names
@@ -279,6 +279,9 @@ contains
     call run('steps known at run time, and divisors', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/steps_in_lanes.f90 && for o in "-O0" "-O3" "-O3 -ffast-math" "-O3 -march=native" "-O3 -march=native -ffast-math"; do '// &
              '$F -w $o -o steps $S && test "$(./steps)" = "steps in lanes are right" || { echo "$o"; ./steps; exit 1; }; done')
+    call run('sums of each length', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/sums_in_lanes.f90 && for o in "-O0" "-O3" "-O3 -ffast-math" "-O3 -march=native" "-O3 -march=native -ffast-math"; do '// &
+             '$F -w $o -o sums $S && test "$(./sums)" = "sums are right" || { echo "$o"; ./sums; exit 1; }; done')
   end subroutine check_fused
 
   subroutine check_functions()                       ! a program has none of the C library
