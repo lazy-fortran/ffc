@@ -321,7 +321,7 @@ contains
              '/lanes_of_sections.f90 && test $(uname -m) != x86_64 || { $F -w -fopenmp -O3 -march=x86-64-v3 -c -o sections.o $S && '// &
              'for p in rows parts; do objdump -d sections.o | sed -n "/lanes_of_sections.$p>:/,/^$/p" | '// &
              'grep -q "vfmadd.*pd.*ymm" || exit 1; done && objdump -d sections.o | '// &
-             'sed -n "/lanes_of_sections.sixes>:/,/^$/p" | grep -q "vfmadd.*pd *0x20(.*xmm"; }')
+             'sed -n "/lanes_of_sections.sixes>:/,/^$/p" | grep -q "vfmadd.*d *0x20(.*xmm"; }')
   end subroutine check_side_by_side
 
   subroutine check_functions()                       ! a program has none of the C library

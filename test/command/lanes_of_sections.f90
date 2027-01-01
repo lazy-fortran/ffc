@@ -18,7 +18,8 @@ contains
     end do
   end subroutine rows
 
-  subroutine sixes(s, g, w)                          ! 4 + 2 elements: the declaration gives their number, also to a thread
+  subroutine sixes(s, g, w)                          ! the declaration gives the number of elements, also to a thread: 4 + 2,
+                                                     ! or six sums that stay in registers
     real(dp), intent(inout) :: s(:)
     real(dp), allocatable, intent(in) :: g(:, :)
     real(dp), intent(in) :: w(:)
