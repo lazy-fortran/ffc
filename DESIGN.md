@@ -155,6 +155,22 @@ So the gain of a factor of 4 comes from the register, and the copied body makes 
 - Equal versions exist once, under the hash of tree, facts and processor. A version is made only where the estimated gain in cycles exceeds a limit, and the
   size of all versions is limited, because every version costs time to translate and cache.
 
+### Copies across modules
+
+A call between modules costs more than the jump: the caller does not know constants, extents and layouts, and keeps its values in memory. Module files
+therefore carry the code of short procedures, and a caller in another file copies them.
+
+With fo and `--release` the limit on length falls, because the code of all modules is in the memory of one process:
+
+- Calls are counted over the whole program. A procedure with one call is copied there, and its own code is not written unless its address is taken or a foreign object needs it.
+- Constant arguments, extents and the layout of arrays are followed through calls into other files.
+- fo orders the modules by their `use` statements. The code of a module is ready before its callers are optimised, and independent modules are optimised in parallel.
+- fo stores with each object the hashes of the code it contains copies of. A changed body translates its own module and the objects with a copy of it. Other callers stay as they are as long as the interface does.
+- Counts over the whole program are part of that record: a second call of a procedure translates the object that held the only copy.
+
+Without `--release` a file depends only on the interfaces of others, so an edit translates one file. The command `ffc` on single files copies short procedures
+from module files as before. Both ways give the same results under the same rules for floating-point numbers.
+
 ### Translation while a program runs
 
 The same library, linked to a running program, translates to memory. The interpreter mode of ffc, FortShell, kernels of fortgen and reloaded procedures in fo use it.

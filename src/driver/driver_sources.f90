@@ -1,8 +1,8 @@
 ! From a file on disk to the text that the compiler reads: preprocessed, with its include files, and with the first line that names
 ! its form. Lines that say where a text comes from (# 12 "file") keep the places for messages.
 module driver_sources
-  use driver_system, only: own_system
-  use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, ending_of, stop_with, stop_at, &
+  use driver_system, only: own_system, own_folder
+  use driver_files, only: text, append, has, read_file, file_exists, folder_of, ending_of, stop_with, stop_at, &
                           next_line, number_text, lower
   use preprocessor, only: is_loose, preprocess_file
   implicit none
@@ -31,7 +31,6 @@ module driver_sources
     integer :: debug_lines = 0                       ! those with D in column 1. 1: comments, 2: statements
     integer :: free_width = 0                        ! in free form, 0: as long as it is
     integer :: width = 72                            ! of a line in fixed form, 0: as long as it is
-    character(len=:), allocatable :: work            ! folder for passing files
     logical :: is_for_fortos = .false.
   end type source_options
 
@@ -109,8 +108,7 @@ contains
       end do
     end if
     if (options%has_openmp .and. own_system /= 'fortos') then          ! #include "omp_lib.h"
-      call write_file(options%work//'/omp_lib.h', "      include 'omp_lib.h'"//new_line('a'))
-      call append(folders, options%work)
+      call append(folders, own_folder()//'/include')
     end if
     columns = -1
     if ((has_fixed_name(name) .or. options%is_fixed) .and. .not. options%is_free) columns = options%width

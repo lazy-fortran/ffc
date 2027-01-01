@@ -17,7 +17,8 @@ module c_calls
   use stored_library, only: forget_stored_unit
   use used_procedures, only: is_reachable, is_needed_by_start
   use ir, only: t_none, t_f32, t_f64, o_data, o_zeros, o_end_data, type_bytes, add_operation, code_list, operation, open_code, &
-                o_call, o_procedure, o_procedure_address, o_multiply, o_add, o_one_rounding
+                o_call, o_procedure, o_procedure_address, o_multiply, o_add, o_one_rounding, &
+                o_multiply_high
   use data_image, only: constants
   use fortran_layout, only: has_no_label, is_elsewhere
   use messages, only: makes_objects, is_linked, has_wide_functions, has_exact_functions, runs_on_fma
@@ -36,7 +37,8 @@ module c_calls
   public :: find_shape, find_twin, note_root, root, roots, write_object_calls, write_functions
   public :: open_c_calls, take_written_functions, note_shape, add_shape, name_shape, note_pointer, note_twin, note_export, &
       exported, &
-               exports, has_numbers_in_registers, find_wide_form, find_fast_form, is_fused_operation, call_fast_functions, &
+               exports, has_numbers_in_registers, find_wide_form, find_fast_form, is_fused_operation, &
+               is_high_product, call_fast_functions, &
                    is_called_by_c, &
             write_c_calls
   public :: wanted_name, wanted, given_name, given
@@ -78,7 +80,7 @@ module c_calls
   type(buffer) :: rows                               ! names for the object file
 
   ! The exact functions of the library that linked programs take from fortrt_fast and fortrt_special instead
-  integer, parameter :: functions = 33, real_functions = 31  ! the last two have an order in front of their number
+  integer, parameter :: functions = 34, real_functions = 31  ! then two with an order and a number, and one of complex numbers
   character(len=31), parameter :: library_function(functions) = [ &
     'ffc_rt_elementary.exp_r4       ', 'ffc_rt_elementary.log_r4       ', 'ffc_rt_elementary.sin_r4       ', &
     'ffc_rt_elementary.cos_r4       ', 'ffc_rt_elementary.power_r4_r4  ', 'ffc_rt_elementary.exp_r8       ', &
@@ -90,7 +92,8 @@ module c_calls
     'ffc_rt_mathematics.log10_r8    ', 'ffc_rt_mathematics.hypot_r8    ', 'ffc_rt_mathematics.gamma_r8    ', &
     'ffc_rt_mathematics.log_gamma_r8', 'ffc_rt_mathematics.erf_r8      ', 'ffc_rt_mathematics.erfc_r8     ', &
     'ffc_rt_mathematics.bessel_j0_r8', 'ffc_rt_mathematics.bessel_j1_r8', 'ffc_rt_mathematics.bessel_y0_r8', &
-    'ffc_rt_mathematics.bessel_y1_r8', 'ffc_rt_mathematics.bessel_jn_i8', 'ffc_rt_mathematics.bessel_yn_i8']
+    'ffc_rt_mathematics.bessel_y1_r8', 'ffc_rt_mathematics.bessel_jn_i8', 'ffc_rt_mathematics.bessel_yn_i8', &
+    'ffc_rt_complex.power_c8_c8     ']
   character(len=20), parameter :: single_label(real_functions) = [ &
     'fortrt.expf.single  ', 'fortrt.logf.single  ', 'fortrt.sinf.single  ', 'fortrt.cosf.single  ', 'fortrt.powf.single  ', &
     'fortrt.exp.single   ', 'fortrt.log.single   ', 'fortrt.sin.single   ', 'fortrt.cos.single   ', 'fortrt.pow.single   ', &
@@ -123,7 +126,7 @@ module c_calls
   integer, parameter :: rare_function(rare_functions) = [6, 7, 8, 9, 11, 15, 16, 17, 19, 20, 21, 22, 23, 10, &
     1, 2, 3, 4, 5, 27, 11, 22, 19, 20, 21, 15, 23]   ! in library_function, or the one for real64 there
   integer, parameter :: fast_function(functions) = [6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 10, &
-    1, 2, 3, 4, 5, 27, 24, 25, 28, 29, 30, 31, 32, 33]
+    1, 2, 3, 4, 5, 27, 24, 25, 28, 29, 30, 31, 32, 33, 34]
   character(len=27), parameter :: fast_label(functions) = [ &
     'ffc_rt_fast.exp_r8         ', 'ffc_rt_fast.log_r8         ', 'ffc_rt_fast.sin_r8         ', 'ffc_rt_fast.cos_r8         ', &
     'ffc_rt_fast.tan_r8         ', 'ffc_rt_fast.asin_r8        ', 'ffc_rt_fast.acos_r8        ', 'ffc_rt_fast.atan_r8        ', &
@@ -133,7 +136,17 @@ module c_calls
     'ffc_rt_fast.exp_r4         ', 'ffc_rt_fast.log_r4         ', 'ffc_rt_fast.sin_r4         ', 'ffc_rt_fast.cos_r4         ', &
     'ffc_rt_fast.power_r4_r4    ', 'ffc_rt_fast.erfc_r8        ', 'ffc_rt_special.gamma_r8    ', 'ffc_rt_special.log_gamma_r8', &
     'ffc_rt_special.bessel_j0_r8', 'ffc_rt_special.bessel_j1_r8', 'ffc_rt_special.bessel_y0_r8', 'ffc_rt_special.bessel_y1_r8', &
-    'ffc_rt_special.bessel_jn_i8', 'ffc_rt_special.bessel_yn_i8']
+    'ffc_rt_special.bessel_jn_i8', 'ffc_rt_special.bessel_yn_i8', &
+    'ffc_rt_quick.power_c8_c8   ']
+  ! Those of fortrt_complex. The archive has them twice, too, because they calculate with pairs of numbers
+  integer, parameter :: complex_functions = 22
+  character(len=26), parameter :: complex_label(complex_functions) = [ &
+    'ffc_rt_complex.abs_c8     ', 'ffc_rt_complex.exp_c8     ', 'ffc_rt_complex.log_c8     ', 'ffc_rt_complex.sqrt_c8    ', &
+    'ffc_rt_complex.sin_c8     ', 'ffc_rt_complex.cos_c8     ', 'ffc_rt_complex.tan_c8     ', 'ffc_rt_complex.sinh_c8    ', &
+    'ffc_rt_complex.cosh_c8    ', 'ffc_rt_complex.tanh_c8    ', 'ffc_rt_complex.asin_c8    ', 'ffc_rt_complex.acos_c8    ', &
+    'ffc_rt_complex.atan_c8    ', 'ffc_rt_complex.asinh_c8   ', 'ffc_rt_complex.acosh_c8   ', 'ffc_rt_complex.atanh_c8   ', &
+    'ffc_rt_complex.power_c8_i8', 'ffc_rt_complex.power_c8_c8', 'ffc_rt_complex.power_c4_c4', 'ffc_rt_complex.quotient_c8', &
+    'ffc_rt_complex.power_c4_i8', 'ffc_rt_complex.quotient_c4']
   integer, parameter :: short_functions = 4
   character(len=24), parameter :: short_label(short_functions) = [ &
     'ffc_rt_fast.short_exp_r4', 'ffc_rt_fast.short_log_r4', 'ffc_rt_fast.short_sin_r4', 'ffc_rt_fast.short_cos_r4']
@@ -170,7 +183,7 @@ module c_calls
   integer :: rare_name(rare_functions), stub_name(rare_functions)
   logical :: rare_is_used(rare_functions)
   type(code_list) :: copied
-  integer :: fused_r4 = 0, fused_r8 = 0
+  integer :: fused_r4 = 0, fused_r8 = 0, high_product = 0
   integer :: power_name(2)                           ! x**n for reals of 4 and 8 bytes
 
 contains
@@ -298,6 +311,16 @@ contains
     end do
   end function is_of_module
 
+  function calls_exact_functions(name) result(answer)            ! of a procedure of the library: for rare arguments or always
+    integer, intent(in) :: name
+    logical :: answer
+    answer = is_of_module(name, fast_module) .or. is_of_module(name, short_module) .or. &
+      is_of_module(name, 'ffc_rt_special.') .or. is_of_module(name, 'ffc_rt_quick.') .or. &
+      is_of_module(name, 'ffc_rt_mathematics.') .or. is_of_module(name, 'ffc_rt_elementary.') .or. &
+      is_of_module(name, 'ffc_rt_fma_') .and. .not. is_of_module(name, 'ffc_rt_fma_complex.') .or. &
+      is_of_module(name, 'ffc_rt_plain_') .and. .not. is_of_module(name, 'ffc_rt_plain_complex.')
+  end function calls_exact_functions
+
   ! In the archive with the library: the other modules call the functions of fortrt_fast too
   subroutine call_fast_functions(code)
     type(code_list), intent(inout) :: code
@@ -314,11 +337,7 @@ contains
     needs_exact = .false.
     do i = 1, copied%count
       op = copied%op(i)
-      if (op%code == o_procedure) needs_exact = is_of_module((op%a), fast_module) .or. &
-        is_of_module((op%a), 'ffc_rt_special.') .or. is_of_module((op%a), short_module) .or. is_of_module((op%a), &
-            'ffc_rt_fma_') .or. &
-        is_of_module((op%a), 'ffc_rt_plain_') .or. &
-        is_of_module((op%a), 'ffc_rt_mathematics.') .or. is_of_module((op%a), 'ffc_rt_elementary.')
+      if (op%code == o_procedure) needs_exact = calls_exact_functions((op%a))
       if (op%code == o_call .and. .not. needs_exact .or. op%code == o_procedure_address) then
         do k = 1, functions
           if (op%a == function_name(k)) op%a = linked_name(k)
@@ -331,11 +350,22 @@ contains
           op%code = o_add
           op%a = 0
           op%n = 0
+        else if (is_high_product((op%a))) then
+          op%code = o_multiply_high
+          op%a = 0
+          op%n = 0
         end if
       end if
       call add_operation(code, op%code, op%type, op%a, op%n)
     end do
   end subroutine call_fast_functions
+
+  function is_high_product(called) result(answer)    ! each processor has an instruction for it
+    integer, intent(in) :: called
+    logical :: answer
+    if (high_product == 0) call enter_text(spelling, 'ffc_rt_intrinsics.high_product_i8', high_product)
+    answer = called == high_product
+  end function is_high_product
 
   ! ieee_fma: a product and a sum with one rounding. The library has it for processors without this operation
   function is_fused_operation(called) result(answer)
@@ -508,6 +538,12 @@ contains
         call write_name(out, ':', name, '')
         call write_choice(out, name)
       end do
+      do i = 1, complex_functions
+        if (.not. has_all_functions) cycle
+        call enter_text(spelling, complex_label(i)(1:len_trim(complex_label(i))), name)
+        call write_name(out, ':', name, '')
+        call write_choice(out, name)
+      end do
     end if
     do i = 1, 2
       if (.not. has_all_functions) then
@@ -599,6 +635,10 @@ contains
       end do
       do i = 1, short_functions
         call enter_text(spelling, short_label(i)(1:len_trim(short_label(i))), name)
+        call declare_name('.global ', spelling, name)
+      end do
+      do i = 1, complex_functions
+        call enter_text(spelling, complex_label(i)(1:len_trim(complex_label(i))), name)
         call declare_name('.global ', spelling, name)
       end do
     end if

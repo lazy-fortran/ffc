@@ -60,7 +60,7 @@ module fortran_values
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
-                o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, o_distant, &
+                o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, o_distant, o_leading_zeros, o_duplicate, &
                 o_variable, o_shared
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        latest_variable, drop_variable, change_local, &
@@ -8103,12 +8103,24 @@ contains
         if (is_named(n, 'ble')) call add_plain(o_less_equal, t_u64)
         if (is_named(n, 'blt')) call add_plain(o_less, t_u64)
         call convert(t_i32, type)
-      else if (is_named(n, 'leadz')) then            ! the library knows numbers with 64 bits
-        call write_bit_function(n, a, type)
+      else if (is_named(n, 'leadz')) then
+        call write_bits(a)
+        call add_plain(o_leading_zeros, t_u64)
+        call convert(t_u64, type)
         call add_number(o_subtract, type, 64_int64 - 8*type_bytes(own))
-      else if (is_named(n, 'trailz')) then
+      else if (is_named(n, 'trailz')) then           ! those of 64 bits that are 1 in x - 1 and not in x
         call open_value(place, type)
-        call write_bit_function(n, a, type)
+        call add(o_constant, type, 0, 64_int64)
+        call write_bits(a)
+        call add_plain(o_duplicate, t_none)
+        call add_plain(o_duplicate, t_none)
+        call add(o_constant, t_u64, 0, -1_int64)
+        call add_plain(o_add, t_u64)
+        call add_plain(o_or, t_u64)
+        call add_plain(o_xor, t_u64)
+        call add_plain(o_leading_zeros, t_u64)
+        call convert(t_u64, type)
+        call add_plain(o_subtract, type)
         call add_plain(o_store, type)
         call load_smaller(place, type, 8_int64*type_bytes(own))
       else if (is_named(n, 'popcnt') .or. is_named(n, 'poppar')) then

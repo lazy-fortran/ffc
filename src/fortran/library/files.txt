@@ -27,6 +27,7 @@ fortrt_wide.f90
 fortrt_wide_functions.f90
 fortrt_wide_complex.f90
 fortrt_complex.f90
+fortrt_quick.f90
 fortrt_wide_bits.f90
 fortrt_wide_ieee.f90
 fortrt_edit.f90

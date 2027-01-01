@@ -317,6 +317,12 @@ contains
     call run('side by side: products of matrices', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/columns_at_once.f90 && for o in "-O0" "-O2" "-O3" "-O3 -march=native"; do $F -w $o -o columns $S && '// &
              'test "$(./columns)" = "columns at once are right" || exit 1; done')
+    call run('side by side: signs of products', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/signs_of_products.f90 && for o in "-O0" "-O3" "-O3 -march=native"; do $F -w $o -o signs $S && '// &
+             'test "$(./signs)" = "the signs of products are right" || exit 1; done')
+    call run('functions: zeros of bits', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/zeros_of_bits.f90 && for o in "-O0" "-O3" "-O3 -march=native"; do $F -w $o -o zeros $S && '// &
+             'test "$(./zeros)" = "the zeros are right" || exit 1; done')
     call run('side by side: lanes in the code', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/lanes_of_sections.f90 && test $(uname -m) != x86_64 || { $F -w -fopenmp -O3 -march=x86-64-v3 -c -o sections.o $S && '// &
              'for p in rows parts; do objdump -d sections.o | sed -n "/lanes_of_sections.$p>:/,/^$/p" | '// &

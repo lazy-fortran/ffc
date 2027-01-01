@@ -164,6 +164,19 @@ Runs in parallel with the other steps, because FortOS compiles and runs C and Fo
 
 RISC-V follows with the same steps.
 
+### 9. Speed of large programs
+
+In this order. MILCA is the measure: about 540 tests that take longer than 0.5 s, compared with gfortran `-O3`.
+
+- [ ] MILCA clearly faster than with gfortran, as geometric mean and as sum over all tests. In January 2027 the 174 tests that take gfortran 1 to 5 s took 1.16 times as long.
+- [ ] MILCA built in a small part of the time gfortran takes, measured with each step that makes its code faster.
+- [ ] `real(16)` arithmetic on 128 bits, products of small matrices without temporary arrays, memory for temporary arrays taken without a call.
+- [x] Short procedures of other files copied to the place of the call. Long ones with a single call, within a file.
+- [ ] The driver as a procedure: tables in, machine code out, messages as data, no process for each file.
+- [ ] fo keeps the code of all modules in memory and ffc copies procedures [across modules](DESIGN.md#copies-across-modules).
+- [ ] Private procedures whose calls are all copied are not written.
+- [ ] Translation to memory with the same interface.
+
 ## Tests
 
 - One edit and its tests take about 5 s.

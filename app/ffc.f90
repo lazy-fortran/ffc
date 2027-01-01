@@ -8,8 +8,8 @@ program ffc
   use, intrinsic :: iso_fortran_env, only: output_unit, error_unit
   use driver_files, only: text, append, has, read_file, write_file, file_exists, folder_of, base_of, ending_of, quoted, run, &
                           stop_with, stop_at, next_line, number_text, lower
-  use driver_system, only: own_folder, make_folder, remove_file, set_environment, start, pass, become, own_system, &
-                           passing_name
+  use driver_system, only: own_folder, remove_file, set_environment, start, pass, become, own_system, &
+                           passing_name, is_passing_name
   use driver_objects, only: sources_in
   use library_parts, only: choose_library
   use whole_program, only: add_units, add_unit, write_program, own_modules
@@ -38,6 +38,7 @@ program ffc
   home = own_folder()
   call find_machine()
   call clean_path()
+  call keep_system_calm()
   call find_linker()
   call read_environment('FFC_MODULES', modules)      ! libraries of others compiled by ffc: NAME.mod and library.a
   if (modules == '') modules = home//'/modules'
@@ -52,10 +53,6 @@ program ffc
   only_check = .false.
   is_shared = .false.
   call read_arguments()
-  call read_environment('TMPDIR', options%work)
-  if (options%work == '') options%work = '/tmp'
-  options%work = make_folder(options%work//'/ffc.')
-  if (options%work == '') call stop_with('cannot make a folder for passing files')
   if (linker /= '') then
     call read_link_options()
     call link()
@@ -100,6 +97,18 @@ contains
     allocate (character(len=length) :: value)
     if (length > 0) call get_environment_variable(name, value)
   end subroutine read_environment
+
+  ! For the programs that this one starts: memory from the system in large pieces that stay, and threads that sleep while they wait.
+  ! Small pieces that come and go cost more time than the translation when many files are translated at once
+  subroutine keep_system_calm()
+    character(len=:), allocatable :: value
+    call read_environment('MALLOC_TOP_PAD_', value)
+    if (value == '') call set_environment('MALLOC_TOP_PAD_', '33554432')
+    if (value == '') call set_environment('MALLOC_MMAP_THRESHOLD_', '1073741824')
+    if (value == '') call set_environment('MALLOC_TRIM_THRESHOLD_', '1073741824')
+    call read_environment('OMP_WAIT_POLICY', value)
+    if (value == '') call set_environment('OMP_WAIT_POLICY', 'passive')
+  end subroutine keep_system_calm
 
   subroutine clean_path()                            ! cc, gcc and so on are now those behind the folder of the command
     character(len=:), allocatable :: path, rest, folder, cleaned
@@ -1078,7 +1087,7 @@ contains
     do i = 1, size(for_linker)
       name = for_linker(i)%s
       if (name(1:1) /= '-') then
-        object = passing_name(options%work, without_ending(base_of(name))//number_text(i)//'.o')
+        object = passing_name(without_ending(base_of(name))//number_text(i)//'.o')
         if (is_fortran_name(name)) then
           call translate(name, source, facts)
           call write_machine_code(object, record(name, facts, source))
@@ -1106,7 +1115,7 @@ contains
     if (machine == 'aarch64-macos' .and. options%has_openmp .and. file_exists(gomp_of_macos)) call append(command, gomp_of_macos)
     call start(command, status)
     do i = 1, size(command)
-      if (index(command(i)%s, options%work) == 1) call remove_file(command(i)%s)
+      if (is_passing_name(command(i)%s)) call remove_file(command(i)%s)
     end do
     if (status /= 0) stop 1, quiet=.true.
   end subroutine link
@@ -1123,7 +1132,7 @@ contains
     end do
     call link_image(names, bytes, mistake)
     do i = 1, size(files)
-      if (index(files(i)%s, options%work) == 1) call remove_file(files(i)%s)
+      if (is_passing_name(files(i)%s)) call remove_file(files(i)%s)
     end do
     if (mistake /= '') call stop_with(mistake)
     call write_file(output, bytes)
@@ -1142,12 +1151,12 @@ contains
         call add_units(sources, .false.)
       else if (name(1:1) /= '-') then
         if (is_fortran_name(name) .or. is_source_of_c(name)) &
-          name = passing_name(options%work, without_ending(base_of(name))//number_text(i)//'.o')
+          name = passing_name(without_ending(base_of(name))//number_text(i)//'.o')
         call sources_in(name, sources, is_archive)
         call add_units(sources, .not. is_archive)
       end if
     end do
-    name = passing_name(options%work, 'program.f90')
+    name = passing_name('program.f90')
     call write_program(name)
     ! ffc has read the program, so what fortcheck cannot read needs an option that it does not know
     call append(command, home//'/fortcheck')
