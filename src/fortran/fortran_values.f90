@@ -195,7 +195,7 @@ module fortran_values
   logical :: is_masked                               ! an assignment in where
   integer(int64) :: mask_place = -1
   integer(int64), public :: needed_mask = -1         ! of the address of the box of its mask, and the same for the next
-  ! temporary array, which gets only the elements that are needed. -1: none
+                                                     ! temporary array, which gets only the elements that are needed. -1: none
   integer :: moved_node                              ! an array whose elements are read once: what their components have goes along
   integer :: gathered_node = 0                       ! the elemental call whose results get their end together
   logical :: temporary_is_own                        ! what the components of the last temporary array have belongs to nobody else
@@ -247,7 +247,7 @@ module fortran_values
   integer(int64) :: pack_chosen(pack_limit)          ! place of the number of the variable in (c ? x : y), 0: none
   integer :: pack_number(pack_limit)                 ! which one of them it is
   integer :: pack_of(pack_limit)                     ! node of an array that can be absent, 0: another one, -1: a procedure pointer,
-  ! -2: a box for a short one
+                                                     ! -2: a box for a short one
 
   ! Procedures and data for a type, written at the end
   integer, parameter :: short_place = 24, short_before = 32   ! in the box for a short one: where it stands, its address before
