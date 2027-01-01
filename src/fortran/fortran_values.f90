@@ -6634,7 +6634,13 @@ contains
     end if
     select case (form)
     case (f_value)
-      call write_as(a, ir_type(symbol(d)%type))
+      if (types(symbol(d)%type)%base == b_derived) then          ! c_ptr
+        call reserve_local(8_int64, 8, place)
+        call store_own_copy(a, node(a)%type, place)
+        call load_local(place, t_u64)
+      else
+        call write_as(a, ir_type(symbol(d)%type))
+      end if
     case (f_text)
       if (symbol(d)%is_value .or. node(a)%rank > 0 .and. is_text_copy(a)) then          ! a copy
         call open_address(place)
