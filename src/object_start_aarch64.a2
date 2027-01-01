@@ -305,13 +305,13 @@ c0 03 5f d6                             ! ret
 ! One thread at a time in statements for input and output. ffc_memory holds its address and how often it has locked
 :lock_library
 call thread_memory
-address t4 ffc_memory
+address t3 ffc_memory
 :try_to_lock
-load64 t1 t4 0
+load64 t1 t3 0
 jump_equal t1 t0 library_locked
-e9 fe 5f c8                             ! ldaxr x9, [x23]
+c9 fe 5f c8                             ! ldaxr x9, [x22]
 69 00 00 b5                             ! cbnz x9, #12
-f3 fe 09 c8                             ! stlxr w9, x19, [x23]
+d3 fe 09 c8                             ! stlxr w9, x19, [x22]
 29 ff ff 34                             ! cbz w9, #-28                           ! to try_to_lock
 5f 3f 03 d5                             ! clrex
 push t7
@@ -327,19 +327,19 @@ pop t5
 pop t7
 jump try_to_lock
 :library_locked
-load64 t1 t4 8
+load64 t1 t3 8
 add_number t1 1
-store64 t1 t4 8
+store64 t1 t3 8
 return
 :unlock_library
-address t4 ffc_memory
-load64 t1 t4 8
+address t3 ffc_memory
+load64 t1 t3 8
 add_number t1 ffffffff
-store64 t1 t4 8
+store64 t1 t3 8
 jump_is t1 0 library_free
 return
 :library_free
-ff fe 9f c8                             ! stlr xzr, [x23]
+df fe 9f c8                             ! stlr xzr, [x22]
 return
 
 ! A new thread that calls a procedure without arguments, whose address is the parameter. Result 0: it runs. It gets a stack of 64 MB

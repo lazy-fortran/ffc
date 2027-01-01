@@ -112,12 +112,14 @@ With fpm in place of fo: `fpm build --profile release && fpm run --profile relea
 
 ## Differences from gfortran
 
-- With `-fopenmp` a program has threads, but a task runs at once in the thread that meets it and `target` runs on the host. Without it a
+- With `-fopenmp` a program has as many threads as processors, or `OMP_NUM_THREADS`. A waiting thread looks for about 0.1 ms and then sleeps, with
+  `OMP_WAIT_POLICY=passive` or more threads than processors it sleeps at once.
+- A task runs at once in the thread that meets it and `target` runs on the host. Without `-fopenmp` a
   program runs in one thread. With `-fopenacc` the directives of OpenACC are checked and the program runs on the host without them.
 - The code is always optimised. `-O0` to `-O3` differ only in functions for several numbers at once and in the order of sums, see [processors](#processors).
 - Errors in the types of a file are found when it is compiled. Between files `-Wall` finds them at the link.
-- `sin`, `exp`, `x**n` and other elementary functions have the bits of gfortran, because they come from the C library, or multiply in
-  the same order. Without the command, ffc rounds these functions correctly instead.
+- `sin`, `exp`, `x**y` and other elementary functions have an error below one unit in the last place, so this digit can differ from that of
+  gfortran. Without the command, ffc rounds them correctly.
 - `-fdefault-integer-8`, `-fdefault-real-8`, `-freal-4-real-8` and the like hold for the whole program that is linked.
 - `-fno-automatic` keeps the variables of procedures that are not recursive, `-finit-local-zero`, `-finit-integer=n`,
   `-finit-real=zero|inf|-inf|nan|snan`, `-finit-logical=true|false`, `-finit-character=n` and `-finit-derived` give variables a value that

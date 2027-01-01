@@ -15,6 +15,8 @@ jump next_call
 set t0 ffffffffffffffda                 ! there is no such call
 return
 :known_call
+push t4                                 ! a call keeps both
+push t5
 push t1
 set t3 0
 :next_argument
@@ -51,7 +53,7 @@ jump_is_not t0 0 call_done
 add_number t1 fffffffc
 jump_outside_number t1 3 call_done
 stack_to t2                             ! stat, fstat and lstat: the parts between 10 and 30 in the order of x86-64
-load64 t2 t2 18
+load64 t2 t2 28
 load32 t1 t2 10                         ! mode
 load32 t3 t2 14                         ! number of names
 load64 t4 t2 18                         ! user and group
@@ -62,6 +64,8 @@ store64 t4 t2 1c
 store32 t0 t2 24
 store64 t5 t2 28
 :call_done
+pop t5
+pop t4
 return
 ! For each call its number on x86-64, its number here, and six arguments: 1 to 6 those of x86-64, 7 to b the constants below
 :linux_calls
