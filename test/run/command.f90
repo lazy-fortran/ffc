@@ -292,6 +292,9 @@ contains
     call run('select case with many cases', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/many_cases.f90 && for o in "-O0" "-O3"; do '// &
              '$F -w $o -o many $S && test "$(./many)" = "many cases are right" || { echo "$o"; ./many; exit 1; }; done')
+    call run('transposed matrices', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/transposed.f90 && for o in "-O0" "-O3" "-O3 -march=native" "-fcheck=all"; do '// &
+             '$F -w $o -o turned $S && test "$(./turned)" = "transposed matrices are right" || { echo "$o"; ./turned; exit 1; }; done')
   end subroutine check_fused
 
   subroutine check_side_by_side()                    ! elements side by side and columns of matrices, several at once

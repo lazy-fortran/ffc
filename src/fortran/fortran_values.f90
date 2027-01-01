@@ -9159,7 +9159,6 @@ contains
     integer, intent(in) :: n
     integer(int64), intent(in) :: box
     integer :: slot(12)
-    integer :: s, count, first
     call fill_intrinsic_slots(n, slot)
     if (checks_bounds) call check_arguments(n, slot)
     if (reduction_of(n) /= 0) then
@@ -9173,17 +9172,98 @@ contains
       call write_all_cobounds(n, slot(1), box)
     case (i_matmul)
       call write_matmul(n, slot(1), slot(2), box)
+    case (i_transpose)
+      if (transposed_by(n) > 0) then
+        call write_transposed(n, box)
+      else
+        call write_library_array(n, slot, box)
+      end if
     case (i_transfer)
       call write_transferred_array(slot, box)
     case (i_bessel)
       call write_orders(n, slot, box)
-    case default                                     ! a subroutine of the library, with the box of the result first
-      call find_library(n, slot(1), s)
-      count = 1
-      first = scope(symbol(s)%inner)%first
-      call write_result_call(s, entry(first)%next, symbol(s)%arguments - 1, slot, count, box)
+    case default
+      call write_library_array(n, slot, box)
     end select
   end subroutine write_array_intrinsic
+
+  recursive subroutine write_library_array(n, slot, box)         ! a subroutine of the library, with the box of the result first
+    integer, intent(in) :: n
+    integer, intent(inout) :: slot(:)
+    integer(int64), intent(in) :: box
+    integer :: s, count, first
+    call find_library(n, slot(1), s)
+    count = 1
+    first = scope(symbol(s)%inner)%first
+    call write_result_call(s, entry(first)%next, symbol(s)%arguments - 1, slot, count, box)
+  end subroutine write_library_array
+
+  function transposed_by(n) result(x)                ! the matrix in transpose(x) with numbers, 0: something else
+    integer, intent(in) :: n
+    integer :: x
+    x = 0
+    if (node(n)%kind /= e_intrinsic) return
+    if (intrinsic(node(n)%symbol)%rule /= i_transpose .or. types(node(n)%type)%is_class) return
+    if (types(node(n)%type)%base /= b_integer .and. types(node(n)%type)%base /= b_real .and. &
+        types(node(n)%type)%base /= b_logical .and. types(node(n)%type)%base /= b_complex) return
+    x = first_argument(n)
+  end function transposed_by
+
+  recursive subroutine view_transposed(n)            ! the matrix itself, with the dimensions exchanged
+    integer, intent(in) :: n
+    integer(int64) :: view, place, kept
+    integer :: field
+    call reserve_local(box_bytes(2, .true.), 8, view)
+    call reserve_local(8_int64, 8, kept)
+    call copy_box_of(transposed_by(n), view)
+    do field = 0, 2
+      call copy_local(kept, view + dimension_place(1, 8*field), t_i64)
+      call copy_local(view + dimension_place(1, 8*field), view + dimension_place(2, 8*field), t_i64)
+      call copy_local(view + dimension_place(2, 8*field), kept, t_i64)
+    end do
+    call open_address(place)
+    call add(o_local, t_none, 0, view)
+    call add_plain(o_store, t_u64)
+    call set_prepared(n, p_box, place)
+  end subroutine view_transposed
+
+  recursive subroutine write_transposed(n, box)      ! as a new array
+    integer, intent(in) :: n
+    integer(int64), intent(in) :: box
+    type(nest_record) :: nest
+    integer(int64) :: cursor
+    integer :: before
+    before = prepared_count
+    call view_transposed(n)
+    call open_extents(n, 2, nest)
+    call store_field(box, d_length, bytes_of(node(n)%type))
+    call take_box(box, 2, nest%extent)
+    call open_address(cursor)
+    call load_local(box + d_address, t_u64)
+    call add_plain(o_store, t_u64)
+    call open_loops(nest)
+    call store_value(cursor, node(n)%type, constant_length(node(n)%type), n, .true.)
+    call step_cursor(cursor, box)
+    call close_nest(nest)
+    call forget(before)
+  end subroutine write_transposed
+
+  ! a = transpose(x) reads x where it stands if the two have no element in common
+  recursive subroutine prepare_transposed(a, b)
+    integer, intent(in) :: a, b
+    integer :: x, v, w
+    if (a == 0 .or. is_prepared(b)) return
+    x = transposed_by(b)
+    if (x == 0) return
+    if (.not. is_designator(x) .or. is_prepared(x)) return
+    if (has_vector(x) .or. is_scattered(x) .or. is_behind_vector(x)) return
+    v = variable_of(a)
+    w = variable_of(x)
+    if (v == 0 .or. w == 0 .or. v == w) return
+    if (can_point(v) .and. can_point(w)) return
+    if (storage(v)%group > 0 .and. storage(v)%group == storage(w)%group) return
+    call view_transposed(b)
+  end subroutine prepare_transposed
 
   function is_one_order(n) result(answer)            ! bessel_jn(n, x), not (n1, n2, x)
     integer, intent(in) :: n
@@ -10809,6 +10889,11 @@ contains
       if (moved_node == b) moved_node = 0
       return
     end if
+    call prepare_transposed(a, b)
+    if (is_prepared(b)) then
+      moved_node = 0
+      return
+    end if
     call find_reference(b, a, is_changed)
     if (is_changed .and. node(b)%rank == 0) then     ! a text
       call reserve_local(32_int64, 8, box)
@@ -11214,6 +11299,7 @@ contains
     moved_node = 0
     if (has_own_memory(b)) moved_node = b
     call reserve_local(8_int64*node(b)%rank, 8, bounds)
+    call prepare_transposed(a, b)
     call open_bounds(b, source)
     do k = 1, node(b)%rank
       call add(o_local, t_none, 0, bounds + 8*(k - 1))
