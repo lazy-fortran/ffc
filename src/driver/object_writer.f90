@@ -375,6 +375,9 @@ contains
         bytes = bytes + 1
       else if (text(first:last) == '.again') then
         return
+      else if (text(first:last) == 'jump') then
+        call take_word(text, at, first, last)
+        bytes = bytes + 5
       else if (text(first:last) == 'address_in') then
         call take_word(text, at, first, last)
         call take_word(text, at, first, last)

@@ -8104,9 +8104,16 @@ contains
     wide = type
     if (type_bytes(type) < 4) wide = t_i32
     call find_value(b, value, is_known)
+    if (.not. is_known) value = 0
+    if (value > 0 .and. iand(value, value - 1) == 0) then          ! a power of 2: the lowest digits, also below 0
+      call write_as(a, wide)
+      call add_number(o_and, wide, value - 1)
+      call convert(wide, type)
+      return
+    end if
     call open_value(rest, wide)
     call write_as(a, wide)
-    if (is_known .and. value > 0) then
+    if (value > 0) then
       call add_number(o_remainder, wide, value)
       call add_plain(o_store, wide)
       call load_local(rest, wide)
