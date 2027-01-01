@@ -491,6 +491,7 @@ contains
     else if (symbol(s)%rank > 0 .and. is_plain .and. .not. types(symbol(s)%type)%is_class) then
       form = f_raw
       if (is_text(s)) form = f_raw_text
+      if (form == f_raw_text .and. is_like_c(s) .and. types(symbol(s)%type)%length >= 0) form = f_raw
       if (form == f_raw_text .and. symbol(s)%length == 0) then
         if (types(symbol(s)%type)%length < 0 .and. c_name(max(scope(symbol(s)%scope)%owner, 1)) /= 0) form = f_box ! 18.3.7
       end if
@@ -502,8 +503,30 @@ contains
       if (symbol(s)%is_value) form = f_value
       if (is_known .and. symbol(s)%intent == intent_in .and. .not. (symbol(s)%is_target .or. symbol(s)%has_any_type .or. &
           symbol(s)%has_any_kind .or. symbol(s)%has_any_rank)) form = f_value
+    else if (symbol(s)%is_value .and. .not. symbol(s)%is_optional .and. is_like_c(s) .and. is_c_pointer(symbol(s)%type)) then
+      form = f_value
     end if
   end function passing_of
+
+  ! C gets an array, a text and a pointer by value alike: one address. So the interface of a caller can have another one of these
+  ! than the procedure
+  function is_like_c(s) result(answer)               ! for a dummy argument
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: owner
+    answer = .false.
+    if (symbol(s)%scope <= 0) return
+    owner = scope(symbol(s)%scope)%owner
+    if (owner > 0) answer = is_for_c(owner)
+  end function is_like_c
+
+  function is_c_pointer(type) result(answer)         ! c_ptr or c_funptr
+    integer, intent(in) :: type
+    logical :: answer
+    answer = .false.
+    if (types(type)%base /= b_derived .or. types(type)%is_class) return
+    answer = symbol(types(type)%symbol)%token == 0
+  end function is_c_pointer
 
   function is_text(s) result(answer)
     integer, intent(in) :: s
