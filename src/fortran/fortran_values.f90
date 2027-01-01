@@ -11,7 +11,9 @@ module fortran_values
   use a2_lines, only: is_library
   use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
-  use messages, only: makes_objects, lacks_real_10, has_free_terms, has_free_products, has_free_quotients
+  use messages, only: has_wide_functions, runs_on_fma, runs_on_arm64
+  use messages, only: makes_objects, lacks_real_10, has_free_terms, has_free_products, has_free_quotients, &
+                      has_exact_functions
   use messages, only: reject, is_linked, is_extended, checks_bounds, checks_pointers, keeps_shapes, has_unsigned_zeros, &
                       rule_shapes, rule_bounds, rule_pointers
   use run_time_checks, only: is_checked_for, open_report, add_report, add_designator, add_marked_number, close_report, &
@@ -60,7 +62,7 @@ module fortran_values
                 o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, &
                 o_variable, o_shared
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
-                       change_local, &
+                       latest_variable, drop_variable, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
   use assembly_calls, only: note_call
   use c_calls, only: note_pointer, find_wide_form, find_fast_form, is_fused_operation
@@ -199,6 +201,7 @@ module fortran_values
   logical :: temporary_is_own                        ! what the components of the last temporary array have belongs to nobody else
   logical :: needs_same_lengths                      ! of the texts in an array constructor without a type
   integer(int64) :: index_place                      ! of the indices of the present loops, from 0
+  integer :: growing_sum = 0, growing_name           ! the operation that adds to s in s = s + x*y, and s. See keep_rounding
 
   type :: statement_record
     integer :: start                                 ! last operation in front of it
@@ -207,6 +210,7 @@ module fortran_values
     logical :: takes_elsewhere
     integer(int64) :: ends_place
     integer(int64) :: mark_place                     ! of the memory that it can give back, not used by the statements inside
+    integer :: mark_variable
   end type statement_record
   logical :: uses_temporary
   logical :: takes_elsewhere                         ! a procedure that is called takes such memory, not only this one
@@ -438,6 +442,7 @@ contains
     s%takes_elsewhere = takes_elsewhere
     s%ends_place = ends_place
     call reserve_local(8_int64, 8, s%mark_place)
+    s%mark_variable = latest_variable()
     uses_temporary = .false.
     takes_elsewhere = .false.
     ends_place = -1
@@ -461,6 +466,8 @@ contains
       call set_operation(s%start + 3, o_store, t_i64, 0, 0_int64)
       call load_local(s%mark_place, t_i64)
       call add(o_release, t_none, n_release, 0_int64)
+    else
+      call drop_variable(s%mark_variable)
     end if
     uses_temporary = s%uses_temporary
     takes_elsewhere = s%takes_elsewhere
@@ -1099,6 +1106,7 @@ contains
   recursive subroutine write_binary(n, type)
     integer, intent(in) :: n, type
     integer :: a, b, wide
+    logical :: is_sum
     a = node(n)%child
     b = node(a)%next
     select case (node(n)%symbol)
@@ -1116,8 +1124,15 @@ contains
       end if
       call add_plain(o_end, t_none)
     case (op_add, op_subtract, op_multiply, op_divide)
+      is_sum = n == growing_sum
+      if (is_sum) growing_sum = a                    ! s + x*y - z: its first operand is such a sum again
+      if (is_sum) then
+        if (is_same_name(growing_name, b)) growing_sum = 0                 ! x*y + s
+      end if
       call write_as(a, type)
+      if (is_sum .and. is_product(a)) call keep_rounding(type)
       call write_as(b, type)
+      if (is_sum .and. is_product(b)) call keep_rounding(type)
       if (has_free_terms .and. (type == t_f32 .or. type == t_f64)) then
         if (node(n)%symbol == op_add .or. node(n)%symbol == op_subtract) call add_plain(o_any_order, t_none)
       end if
@@ -1141,6 +1156,44 @@ contains
       call convert(t_i32, type)
     end select
   end subroutine write_binary
+
+  function is_product(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    answer = node(n)%kind == e_binary
+    if (answer) answer = node(n)%symbol == op_multiply
+  end function is_product
+
+  ! The product on the stack is a term of s = s + x*y. A sum waits for its last value, and a sum of its own takes three cycles where
+  ! one with the product takes four, on most processors. Sums in any order have several parts, which wait for each other less
+  subroutine keep_rounding(type)
+    integer, intent(in) :: type
+    if (is_linked .and. .not. has_free_terms .and. (type == t_f32 .or. type == t_f64)) call add_plain(o_rounded, t_none)
+  end subroutine keep_rounding
+
+  ! The sum b in s = b, if its first operand or its last one is s. 0: it is none
+  function growing_sum_of(a, b) result(n)
+    integer, intent(in) :: a, b
+    integer :: n, x
+    n = 0
+    if (node(a)%kind /= e_name) return
+    x = b
+    do while (node(x)%kind == e_binary)
+      if (node(x)%symbol /= op_add .and. node(x)%symbol /= op_subtract) return
+      if (node(x)%symbol == op_add .and. x == b) then
+        if (is_same_name(a, (node(node(x)%child)%next))) n = b
+      end if
+      x = node(x)%child
+    end do
+    if (x /= b .and. is_same_name(a, x)) n = b
+  end function growing_sum_of
+
+  function is_same_name(a, b) result(answer)
+    integer, intent(in) :: a, b
+    logical :: answer
+    answer = node(b)%kind == e_name
+    if (answer) answer = node(a)%symbol == node(b)%symbol
+  end function is_same_name
 
   function wider(a, b) result(type)                  ! the type of the output in which two numbers are compared
     integer, intent(in) :: a, b
@@ -1463,8 +1516,16 @@ contains
       call reserve_local(32_int64, 8, y)
       call write_complex(a, type, x)
       call write_complex(b, type, y)
+      if (only_part(a) + only_part(b) > 0) then
+        call write_mixed(node(n)%symbol, place, x, y, only_part(a), only_part(b), type)
+        return
+      end if
       if (node(n)%symbol == op_multiply) then
-        call write_product(place, x, y, type)
+        if (split_cost(b) < split_cost(a)) then
+          call write_product(place, y, x, type)
+        else
+          call write_product(place, x, y, type)
+        end if
         return
       end if
       operation = o_add
@@ -1581,6 +1642,108 @@ contains
     end do
   end subroutine write_quotient
 
+  ! 1: a number has only a real part, such as r in z*r, 2: only an imaginary one, such as (0, 1)*r, 0: both. The other part is an
+  ! exact zero, and no operation needs it. With exact functions, all products of the parts are calculated, as other compilers do
+  recursive function only_part(n) result(part)
+    integer, intent(in) :: n
+    integer :: part, other, kind
+    integer(int64) :: x, y
+    logical :: is_known
+    part = 0
+    if (has_exact_functions) return
+    if (types(node(n)%type)%base /= b_complex) then
+      part = 1
+      return
+    end if
+    select case (node(n)%kind)
+    case (e_parentheses, e_unary)
+      part = only_part(node(n)%child)
+    case (e_binary)
+      part = only_part(node(n)%child)
+      if (part == 0) return
+      other = only_part(node(node(n)%child)%next)
+      select case (node(n)%symbol)
+      case (op_add, op_subtract)
+        if (other /= part) part = 0
+      case (op_multiply)
+        if (other == 0) part = 0
+        if (other == 2) part = 3 - part
+      case (op_divide)
+        if (types(node(node(node(n)%child)%next)%type)%base == b_complex) part = 0
+      case default
+        part = 0
+      end select
+    case (e_complex, e_name)
+      kind = types(node(n)%type)%kind
+      if (node(n)%kind == e_name .and. .not. is_constant(n)) return
+      if (node(n)%rank > 0 .or. kind /= 4 .and. kind /= 8) return
+      call find_complex(n, kind, x, y, is_known)
+      if (.not. is_known) return
+      if (y == 0) part = 1
+      if (x == 0) part = 2
+    end select
+  end function only_part
+
+  ! x + y, x - y or x*y, where one of them or both have only one part. 0 - a instead of -a and 0 + a instead of a, because the
+  ! exact zero decides the sign of a zero. a - 0 is a
+  subroutine write_mixed(symbol, place, x, y, part_of_x, part_of_y, type)
+    integer, intent(in) :: symbol, part_of_x, part_of_y, type
+    integer(int64), intent(in) :: place, x, y
+    integer(int64) :: step
+    logical :: has_x(2), has_y(2)    ! real and imaginary part
+    integer :: i, k
+    step = type_bytes(type)
+    do i = 0, 1
+      has_x(i + 1) = part_of_x /= 2 - i
+      has_y(i + 1) = part_of_y /= 2 - i
+    end do
+    do i = 0, 1
+      call add(o_local, t_none, 0, place + i*step)
+      if (symbol == op_multiply) then                ! one of the two products at most
+        k = 2
+        if (has_x(1) .and. has_y(i + 1)) k = 0
+        if (has_x(2) .and. has_y(2 - i)) k = 1
+        if (k == 2 .or. k == 1 .and. i == 0) call write_zero(type)
+        if (k < 2) then
+          call load_local(x + k*step, type)
+          call load_local(y + abs(i - k)*step, type)
+          call add_plain(o_multiply, type)
+        end if
+        if (k == 1 .and. i == 0) call add_plain(o_subtract, type)
+      else
+        if (.not. has_x(i + 1) .and. (symbol == op_subtract .or. .not. has_y(i + 1))) call write_zero(type)
+        if (has_x(i + 1)) call load_local(x + i*step, type)
+        if (has_y(i + 1)) call load_local(y + i*step, type)
+        if (has_y(i + 1) .and. symbol == op_subtract) call add_plain(o_subtract, type)
+        if (symbol == op_add .and. (has_x(i + 1) .neqv. has_y(i + 1)) .and. .not. has_free_terms) then
+          call write_zero(type)
+          call add_plain(o_add, type)
+        end if
+        if (has_y(i + 1) .and. symbol == op_add .and. has_x(i + 1)) call add_plain(o_add, type)
+      end if
+      call add_plain(o_store, type)
+    end do
+  end subroutine write_mixed
+
+  subroutine write_zero(type)
+    integer, intent(in) :: type
+    call add(o_constant, t_i32, 0, 0_int64)
+    call convert(t_i32, type)
+  end subroutine write_zero
+
+  ! In a product of complex numbers, each part of one of them stands in all lanes, and the other one stays as it is. For a number
+  ! without an index these lanes stay the same in a loop, and from memory they come as fast as both parts
+  recursive function split_cost(n) result(cost)
+    integer, intent(in) :: n
+    integer :: cost
+    cost = 3
+    if (node(n)%kind == e_element .or. node(n)%kind == e_member .or. node(n)%kind == e_name) cost = 2
+    if (node(n)%kind == e_literal .or. node(n)%kind == e_name .and. node(n)%rank == 0) cost = 0
+    if (node(n)%kind == e_parentheses) cost = split_cost(node(n)%child)
+    if (node(n)%kind /= e_intrinsic) return
+    if (is_named(n, 'conjg')) cost = min(1, split_cost(node(n)%child))
+  end function split_cost
+
   subroutine write_product(place, x, y, type)        ! place is neither x nor y
     integer(int64), intent(in) :: place, x, y
     integer, intent(in) :: type
@@ -1590,16 +1753,21 @@ contains
     call write_products(place + step, x, y + step, x + step, y, o_add, type)
   end subroutine write_product
 
-  subroutine write_products(place, a, b, c, d, operation, type)  ! a*b + c*d or a*b - c*d
+  ! a*b + c*d or a*b - c*d. Only one product can share the rounding of the sum. Here it is always the same one, as the instructions
+  ! of the processor want it, so that the result does not depend on how the optimiser groups them: for complex numbers the products of
+  ! a stand together, and so do those of c
+  subroutine write_products(place, a, b, c, d, operation, type)
     integer(int64), intent(in) :: place, a, b, c, d
     integer, intent(in) :: operation, type
     call add(o_local, t_none, 0, place)
     call load_local(a, type)
     call load_local(b, type)
     call add_plain(o_multiply, type)
+    if (runs_on_arm64) call keep_rounding(type)
     call load_local(c, type)
     call load_local(d, type)
     call add_plain(o_multiply, type)
+    if (.not. runs_on_arm64) call keep_rounding(type)
     call add_plain(operation, type)
     call add_plain(o_store, type)
   end subroutine write_products
@@ -1943,7 +2111,12 @@ contains
     end select
     if (object(s)%home == h_value) return            ! nothing else has this value
     if (object(s)%is_box) call note_box(s)
-    if (.not. object(s)%is_box) call note_object(object_number(s), existing_bytes(s))
+    if (object(s)%is_box) return
+    if (object(s)%is_alias .and. object(s)%selector > 0) then
+      call note_object(object_of(object(s)%selector), 0_int64)
+    else
+      call note_object(object_number(s), existing_bytes(s))
+    end if
   end subroutine write_home
 
   ! The address on the stack belongs to this object, or to the box of a variable, which is an object of its own
@@ -1965,7 +2138,12 @@ contains
   subroutine note_box(s)
     integer, intent(in) :: s
     call note_object(box_number(s), existing_bytes(s))
+    if (box_number(s) == 0) call note_descriptor()
   end subroutine note_box
+
+  subroutine note_descriptor()                       ! at the address on the stack: no store of a real number changes it
+    call add(o_object, t_none, 0, 1_int64)
+  end subroutine note_descriptor
 
   recursive function object_of(n) result(number)     ! that has the memory of this variable or part
     integer, intent(in) :: n
@@ -1974,7 +2152,9 @@ contains
     s = node(n)%symbol
     select case (node(n)%kind)
     case (e_name)
-      if (.not. is_constant(n) .and. .not. is_procedure_value(n)) number = object_number(s)
+      if (is_constant(n) .or. is_procedure_value(n)) return
+      number = object_number(s)
+      if (object(s)%is_alias .and. object(s)%selector > 0) number = object_of(object(s)%selector)
     case (e_member)
       if (s == 0) then
         if (is_designator(n)) number = object_of(node(n)%child)
@@ -1998,6 +2178,7 @@ contains
     bytes = 0
     if (is_part_of_variable(node(array)%child)) bytes = variable_bytes(node(array)%symbol)
     call note_object(object_of(node(array)%child), bytes)
+    call note_descriptor()
   end subroutine write_box_place
 
   recursive function is_part_of_variable(n) result(answer)     ! whose memory is there without any condition
@@ -2071,6 +2252,7 @@ contains
     integer, intent(in) :: n
     call write_address(node(n)%child)
     call add_offset(symbol(node(n)%symbol)%place)
+    if (is_box(node(n)%symbol)) call note_descriptor()
   end subroutine write_component_address
 
   recursive subroutine write_box_address(n)          ! of a name or component that is a box
@@ -7390,6 +7572,7 @@ contains
       end if
       if (s > 0) return
       if (kind == 2) call find_procedure(name, '_r2', s)
+      if (kind == 4 .and. has_wide_functions .and. runs_on_fma .and. is_linked) call find_procedure(name, '_short_r4', s)
       if (s == 0 .and. kind <= 4) call find_procedure(name, '_r4', s)
       if (kind == 10) call find_procedure(name, '_r10', s)
       if (s == 0 .and. kind > 8) call find_procedure(name, '_r16', s)
@@ -9106,8 +9289,8 @@ contains
     call reserve_local(32_int64, 8, y)
     call reserve_local(32_int64, 8, product)
     outer = index_place
-    if (node(a)%rank == 2 .and. .not. is_complex .and. .not. is_logical .and. type_bytes(type) <= 8) then
-      call write_columns(a, b, type, index, extent, cursor, x, y)
+    if (node(a)%rank == 2 .and. .not. is_logical .and. type_bytes(type) <= 8) then
+      call write_columns(a, b, type, int(bytes_of(node(n)%type))/type_bytes(type), index, extent, cursor, x, y)
       index_place = outer
       return
     end if
@@ -9121,9 +9304,13 @@ contains
     if (is_complex) call write_complex(a, type, x)
     if (.not. is_complex) call store_as(a, type, x)
     index_place = index + 8
-    if (is_complex) call write_complex(b, type, y)
-    if (.not. is_complex) call store_as(b, type, y)
-    call add_product(acc, x, y, product, type, is_complex, is_logical)
+    if (is_complex) then
+      call write_complex(b, type, y)
+      call add_complex_product(acc, x, y, product, only_part(a), only_part(b), type)
+    else
+      call store_as(b, type, y)
+      call add_product(acc, x, y, type, is_logical)
+    end if
     call close_loop(index + 8)
     call load_local(cursor, t_u64)
     call add(o_local, t_none, 0, acc)
@@ -9136,43 +9323,63 @@ contains
   end subroutine write_matmul
 
   ! Each column of the result is a sum of columns of a, times the numbers in the column of b: all loops go along the memory
-  recursive subroutine write_columns(a, b, type, index, extent, column, x, y)
-    integer, intent(in) :: a, b, type
+  recursive subroutine write_columns(a, b, type, parts, index, extent, column, x, y)
+    integer, intent(in) :: a, b, type, parts         ! parts: 2 for complex numbers
     integer(int64), intent(in) :: index, extent, column, x, y
+    integer(int64) :: product, step
+    integer :: i
+    step = type_bytes(type)
     call open_loop(index + 16, extent + 16)
     call open_loop(index, extent)
-    call write_place_in(column, index, type)
-    call add(o_constant, type, 0, 0_int64)
-    call add_plain(o_store, type)
+    do i = 0, parts - 1
+      call write_place_in(column, index, parts*step)
+      call add_offset(i*step)
+      call add(o_constant, type, 0, 0_int64)
+      call add_plain(o_store, type)
+    end do
     call close_loop(index)
     call open_loop(index + 8, extent + 8)
     index_place = index + 8
-    call store_as(b, type, y)
+    if (parts == 1) call store_as(b, type, y)
+    if (parts == 2) call write_complex(b, type, y)
     call open_loop(index, extent)
     index_place = index
-    call store_as(a, type, x)
-    call write_place_in(column, index, type)
-    call write_place_in(column, index, type)
-    call add_plain(o_load, type)
-    call load_local(x, type)
-    call load_local(y, type)
-    call add_plain(o_multiply, type)
-    call add_plain(o_add, type)
-    call add_plain(o_store, type)
+    if (parts == 1) then
+      call store_as(a, type, x)
+    else
+      call reserve_local(32_int64, 8, product)
+      call write_complex(a, type, x)
+      call write_mixed_product(product, x, y, only_part(a), only_part(b), type)
+    end if
+    do i = 0, parts - 1
+      call write_place_in(column, index, parts*step)
+      call add_offset(i*step)
+      call write_place_in(column, index, parts*step)
+      call add_offset(i*step)
+      call add_plain(o_load, type)
+      if (parts == 1) then
+        call load_local(x, type)
+        call load_local(y, type)
+        call add_plain(o_multiply, type)
+      else
+        call load_local(product + i*step, type)
+      end if
+      call add_plain(o_add, type)
+      call add_plain(o_store, type)
+    end do
     call close_loop(index)
     call close_loop(index + 8)
     call add(o_local, t_none, 0, column)
-    call write_place_in(column, extent, type)
+    call write_place_in(column, extent, parts*step)
     call add_plain(o_store, t_u64)
     call close_loop(index + 16)
   end subroutine write_columns
 
-  subroutine write_place_in(column, count, type)     ! its address + count elements
-    integer(int64), intent(in) :: column, count
-    integer, intent(in) :: type
+  subroutine write_place_in(column, count, bytes)    ! its address + count elements
+    integer(int64), intent(in) :: column, count, bytes
     call load_local(column, t_u64)
     call load_local(count, t_i64)
-    call add(o_constant, t_i64, 0, int(type_bytes(type), int64))
+    call add(o_constant, t_i64, 0, bytes)
     call add_plain(o_multiply, t_i64)
     call add_plain(o_add, t_u64)
   end subroutine write_place_in
@@ -9185,27 +9392,39 @@ contains
     call add_plain(o_store, type)
   end subroutine store_as
 
-  subroutine add_product(acc, x, y, product, type, is_complex, is_logical)     ! acc = acc + x*y
+  subroutine add_complex_product(acc, x, y, product, part_of_x, part_of_y, type)
     integer(int64), intent(in) :: acc, x, y, product
-    integer, intent(in) :: type
-    logical, intent(in) :: is_complex, is_logical
-    integer(int64) :: step
-    if (is_complex) then
-      step = type_bytes(type)
-      call write_products(product, x, y, x + step, y + step, o_subtract, type)
-      call write_products(product + step, x, y + step, x + step, y, o_add, type)
-      call add_to_local(acc, product, type)
-      call add_to_local(acc + step, product + step, type)
-      return
+    integer, intent(in) :: part_of_x, part_of_y, type
+    call write_mixed_product(product, x, y, part_of_x, part_of_y, type)
+    call add_to_local(acc, product, type)
+    call add_to_local(acc + type_bytes(type), product + type_bytes(type), type)
+  end subroutine add_complex_product
+
+  subroutine write_mixed_product(product, x, y, part_of_x, part_of_y, type)
+    integer(int64), intent(in) :: product, x, y
+    integer, intent(in) :: part_of_x, part_of_y, type
+    if (part_of_x + part_of_y > 0) then
+      call write_mixed(op_multiply, product, x, y, part_of_x, part_of_y, type)
+    else
+      call write_product(product, x, y, type)
     end if
+  end subroutine write_mixed_product
+
+  subroutine add_product(acc, x, y, type, is_logical)            ! acc = acc + x*y
+    integer(int64), intent(in) :: acc, x, y
+    integer, intent(in) :: type
+    logical, intent(in) :: is_logical
     call add(o_local, t_none, 0, acc)
     call load_local(acc, type)
     call load_local(x, type)
     call load_local(y, type)
     if (is_logical) call add_plain(o_and, type)
     if (is_logical) call add_plain(o_or, type)
-    if (.not. is_logical) call add_plain(o_multiply, type)
-    if (.not. is_logical) call add_to_sum(type)
+    if (.not. is_logical) then
+      call add_plain(o_multiply, type)
+      call keep_rounding(type)
+      call add_to_sum(type)
+    end if
     call add_plain(o_store, type)
   end subroutine add_product
 
@@ -9957,15 +10176,16 @@ contains
           call add_plain(o_store, s%type)
         end if
         call write_complex(s%other, s%type, s%y)
-      else
-        call store_as(s%array, s%type, s%x)
-        call store_as(s%other, s%type, s%y)
+        call add_complex_product(s%acc, s%x, s%y, s%z, only_part(s%array), only_part(s%other), s%type)
+        return
       end if
-      call add_product(s%acc, s%x, s%y, s%z, s%type, s%is_complex, types(node(s%array)%type)%base == b_logical)
+      call store_as(s%array, s%type, s%x)
+      call store_as(s%other, s%type, s%y)
+      call add_product(s%acc, s%x, s%y, s%type, types(node(s%array)%type)%base == b_logical)
     case (u_norm)
       if (types(node(s%array)%type)%kind == 4) then
         call store_as(s%array, s%type, s%x)
-        call add_product(s%acc, s%x, s%x, s%z, s%type, .false., .false.)
+        call add_product(s%acc, s%x, s%x, s%type, .false.)
       else
         call add_square(s)
       end if
@@ -9993,6 +10213,7 @@ contains
       call add(o_local, t_none, 0, s%acc)
       call load_local(s%acc, s%type)
       call write_as(s%array, s%type)
+      if (operation == o_add .and. is_product(s%array)) call keep_rounding(s%type)
       if (operation == o_add) call add_to_sum(s%type)
       if (operation /= o_add) call add_plain(operation, s%type)
       call add_plain(o_store, s%type)
@@ -10158,7 +10379,10 @@ contains
     end if
     if (is_value_type(node(a)%type)) then
       call write_address(a)
+      growing_sum = growing_sum_of(a, b)
+      growing_name = a
       call write_as(b, ir_type(node(a)%type))
+      growing_sum = 0
       call add_plain(o_store, ir_type(node(a)%type))
       return
     end if

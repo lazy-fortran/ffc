@@ -297,14 +297,22 @@ contains
     type(name_table), intent(in) :: table
     integer, intent(in) :: name
     logical :: answer
-    character(len=12), parameter :: start = 'ffc_rt_fast.'
+    answer = starts_with(table, name, 'ffc_rt_fast.')
+    if (.not. answer) answer = starts_with(table, name, 'ffc_rt_short.')
+  end function is_always_inserted
+
+  function starts_with(table, name, start) result(answer)
+    type(name_table), intent(in) :: table
+    integer, intent(in) :: name
+    character(len=*), intent(in) :: start
+    logical :: answer
     integer :: i
     answer = table%first(name + 1) - table%first(name) > len(start)
     if (.not. answer) return
     do i = 1, len(start)
       if (table%text%c(table%first(name) + i - 1) /= start(i:i)) answer = .false.
     end do
-  end function is_always_inserted
+  end function starts_with
 
   !> Constants stand in it as numbers. is_fit: it names only procedures that it calls and constant arrays of modules
   subroutine copy_body(code, data, data_of, table, first, last, body, is_fit)

@@ -11,7 +11,7 @@ module ir_writer
   implicit none
   private
   public :: code, local_top, add, add_plain, add_number, open_procedure, vector_name, stands_elsewhere, close_procedure
-  public :: reserve_local, load_local
+  public :: reserve_local, latest_variable, drop_variable, load_local
   public :: depth, open_block, close_block, branch, set_local, change_local, open_counted_loop, close_counted_loop, make_room
 
   ! Names of the procedures for numbers with 16 bytes, see ffc_rt_wide
@@ -274,6 +274,15 @@ contains
   subroutine insert_variables()                      ! as operations at their places
     type(operation) :: moved
     integer :: i, k, from
+    k = 0                                            ! without the ones that no statement has needed
+    do i = 1, variables
+      if (variable_bytes(i) < 0) cycle
+      k = k + 1
+      variable_behind(k) = variable_behind(i)
+      variable_offset(k) = variable_offset(i)
+      variable_bytes(k) = variable_bytes(i)
+    end do
+    variables = k
     from = code%count
     do i = 1, variables
       call add_plain(o_variable, t_none)
@@ -295,6 +304,16 @@ contains
       i = i - 1
     end do
   end subroutine insert_variables
+
+  function latest_variable() result(i)
+    integer :: i
+    i = variables
+  end function latest_variable
+
+  subroutine drop_variable(i)                        ! no operation uses it
+    integer, intent(in) :: i
+    variable_bytes(i) = -1
+  end subroutine drop_variable
 
   subroutine note_variable(offset, bytes)
     integer(int64), intent(in) :: offset, bytes

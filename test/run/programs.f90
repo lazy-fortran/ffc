@@ -1,6 +1,7 @@
 !> The program collection of FortFront. Counts the programs that print the same and end with the same status as when gfortran translates
 !> them, and shows why ffc rejects the others. A program that ffc translates to something wrong is a failure, unless it is in UNDEFINED.
-!> The results of gfortran are kept in build/gfortran. All verdicts are in build/compiler/tests/programs/verdicts.
+!> The results of gfortran are kept in build/gfortran, and beside them the checksum of a program that was right, which does not run
+!> again. All verdicts are in build/compiler/tests/programs/verdicts.
 program test_programs
   use test_tools
   implicit none
@@ -72,6 +73,11 @@ contains
       call decide('rejected', name, without_place(why))
       return
     end if
+    if (status_of('test "$(cksum < $work/ours.a2)" = "$(cat '//folder//'/right 2> /dev/null)"') == 0) then
+      call decide('right', name, '')                 ! the same program as when it was right
+      return
+    end if
+    call step('mark', 'rm -f '//folder//'/right')
     if (status_of('cat $start $work/ours.a2 | timeout 20 $run $chain/a2 > $work/program 2> $work/messages') /= 0) then
       why = content(work//'/messages')
       call decide('rejected', name, 'a2: '//first_line(why))
@@ -81,6 +87,7 @@ contains
                        'timeout 20 $run ../program < /dev/null > ../got 2> ../got.messages')
     why = first_difference(work//'/got', folder//'/output')
     if (why == '' .and. status /= wanted) why = 'status '//number_text(status)//' instead of '//number_text(wanted)
+    if (why == '') call step('mark', 'cksum < $work/ours.a2 > '//folder//'/right')
     call decide(trim(merge('right', 'wrong', why == '')), name, why)
   end subroutine judge
 

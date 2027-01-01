@@ -36,15 +36,15 @@ module directive_output
   public :: open_threads, open_own, open_alias, call_threads, write_region_closure, loop_nest, find_loop, open_shares, &
             close_shares, set_loop_variables, set_last_variables, write_first_of_all, is_within, has_both, &
             write_iteration_of, begin_shares, schedule_kind, linear_limit, is_loop_variable
-  public :: n_barrier, n_begin_loop, n_end_loop, n_begin_iteration, n_end_iteration, n_begin_ordered, n_end_ordered, n_post, &
-            n_wait_for, n_begin_single, n_offer, n_offered, n_begin_critical, n_end_critical, n_begin_exclusive, &
+  public :: n_barrier, n_keep_order, n_begin_loop, n_end_loop, n_begin_iteration, n_end_iteration, n_begin_ordered, n_end_ordered, &
+            n_post, n_wait_for, n_begin_single, n_offer, n_offered, n_begin_critical, n_end_critical, n_begin_exclusive, &
             n_end_exclusive, n_run_team, n_thread_number, n_set_team, n_is_first_team, n_enter_task, n_leave_task, &
             n_report_error, n_share_task, begin_teams, last_part
 
-  integer :: n_barrier, n_begin_loop, n_next_part, n_end_loop, n_begin_iteration, n_end_iteration, n_begin_ordered, &
-             n_end_ordered, n_post, n_wait_for, n_begin_single, n_offer, n_offered, n_begin_critical, n_end_critical, &
-             n_begin_exclusive, n_end_exclusive, n_run_team, n_thread_number, n_begin_distribute, n_set_team, n_is_first_team, &
-                                     n_enter_task, n_leave_task, n_report_error, n_share_task
+  integer :: n_keep_order, n_barrier, n_begin_loop, n_next_part, n_end_loop, n_begin_iteration, n_end_iteration, &
+             n_begin_ordered, n_end_ordered, n_post, n_wait_for, n_begin_single, n_offer, n_offered, n_begin_critical, &
+             n_end_critical, n_begin_exclusive, n_end_exclusive, n_run_team, n_thread_number, n_begin_distribute, n_set_team, &
+             n_is_first_team, n_enter_task, n_leave_task, n_report_error, n_share_task
   integer :: w_static, w_dynamic, w_guided, w_auto, w_runtime
 
   ! Loops whose iterations are divided. The number of an iteration counts through all of them, the innermost one first
@@ -69,6 +69,7 @@ contains
   subroutine open_threads()                          ! before the tokens are read
     call enter_text(spelling, 'ffc_rt_threads.run_team', n_run_team)
     call enter_text(spelling, 'ffc_rt_threads.barrier', n_barrier)
+    call enter_text(spelling, 'ffc_rt_threads.keep_order', n_keep_order)
     call enter_text(spelling, 'ffc_rt_threads.thread_number', n_thread_number)
     call enter_text(spelling, 'ffc_rt_threads.begin_loop', n_begin_loop)
     call enter_text(spelling, 'ffc_rt_threads.next_part', n_next_part)
