@@ -15,6 +15,7 @@ module object_writer
   use object_parts
   use arm64_statements, only: take_arm64_instruction, begin_arm64_procedure, align_arm64_code, note_heads, has_places_for_missing
   use mach_o_writer, only: write_mach_o
+  use code_places, only: open_places, note_loop, note_procedure, settle_code
   implicit none
   private
   public :: assemble, defined_names, choose_target
@@ -40,6 +41,7 @@ contains
     integer :: at
     mistake = ''
     call open_all(len(text))
+    call open_places()
     loop_alignment = 16
     if (is_arm64) call note_heads(text)
     if (is_macos) call put(data, repeat(achar(0), 16))          ! ld joins no name with others that is the first one of a section
@@ -50,6 +52,7 @@ contains
       call take_statement(text, at, mistake)
       if (mistake /= '') return
     end do
+    if (.not. is_arm64) call settle_code()
     if (is_macos) then
       call write_mach_o(source, object, mistake)
     else
@@ -258,7 +261,11 @@ contains
       call put(data, repeat(achar(0), 8))
     case ('.loop')
       if (is_arm64) call align_arm64_code()
-      if (.not. is_arm64) call align_loop(text, at)
+      if (.not. is_arm64) then
+        a = bytes_of_loop(text, at)
+        if (a > 0) call note_loop(a)
+        if (a > 0) loop_alignment = 64               ! see gap_of_loop
+      end if
     case ('.again')                                  ! the end of the loop, for bytes_of_loop
     case ('.procedure')
       if (is_arm64) then
@@ -307,53 +314,6 @@ contains
       mistake = 'no instruction: '//text(max(1, first - 60):min(len(text), first + 20))
     end select
   end subroutine take_statement
-
-  ! A processor keeps decoded instructions by pieces of 64 bytes, those of Intel up to 2020 none of a piece of 32 bytes that a
-  ! jump touches the end of. So a short loop stands in as few pieces as possible, its last instructions within one of 32
-  subroutine align_loop(text, at)
-    character(len=*), intent(in) :: text
-    integer, intent(in) :: at
-    integer, parameter :: piece = 64, last_bytes = 9 ! a comparison and its jump
-    integer :: bytes, first, gap, skipped, least
-    bytes = bytes_of_loop(text, at)
-    if (bytes == 0) return
-    least = (bytes + piece - 1)/piece
-    gap = 0
-    do skipped = 0, piece - 1
-      first = mod(code%length + skipped, piece)
-      if ((first + bytes + piece - 1)/piece > least) cycle
-      if (gap == 0) gap = skipped + 1                ! the first one that stands in few pieces
-      if ((first + bytes)/32 == (first + bytes - last_bytes)/32) then
-        gap = skipped + 1
-        exit
-      end if
-    end do
-    skipped = gap - 1
-    loop_alignment = piece
-    do while (skipped > 0)
-      select case (min(skipped, 9))                  ! one instruction without effect
-      case (1)
-        call put_bytes(code, [144])
-      case (2)
-        call put_bytes(code, [102, 144])
-      case (3)
-        call put_bytes(code, [15, 31, 0])
-      case (4)
-        call put_bytes(code, [15, 31, 64, 0])
-      case (5)
-        call put_bytes(code, [15, 31, 68, 0, 0])
-      case (6)
-        call put_bytes(code, [102, 15, 31, 68, 0, 0])
-      case (7)
-        call put_bytes(code, [15, 31, 128, 0, 0, 0, 0])
-      case (8)
-        call put_bytes(code, [15, 31, 132, 0, 0, 0, 0, 0])
-      case default
-        call put_bytes(code, [102, 15, 31, 132, 0, 0, 0, 0, 0])
-      end select
-      skipped = skipped - min(skipped, 9)
-    end do
-  end subroutine align_loop
 
   integer function bytes_of_loop(text, start) result(bytes)    ! up to .again. 0: more than 256, or not only bytes and distances
     character(len=*), intent(in) :: text
@@ -459,7 +419,7 @@ contains
   subroutine begin_procedure(n)
     integer, intent(in) :: n
     integer(int64) :: entry
-    call put(code, repeat(char(204), int(modulo(-code%length - 8, 16))))
+    call note_procedure()                            ! its entry gets a multiple of 16
     entry = code%length + 8
     call add_fix(f_optional, s_text, entry - 8, number_of(spelling(n)//'.twin'), entry)
     call add_fix(f_optional, s_text, entry - 4, number_of(spelling(n)//'.place'), entry)
@@ -549,6 +509,8 @@ contains
           cycle
         end if
         select case (f%kind)
+        case (f_short)
+          code%c(f%place + 1:f%place + 1) = low_first(name(n)%place - f%place - 1, 1)
         case (f_near)
           call set_near(f, mistake)
         case (f_behind)

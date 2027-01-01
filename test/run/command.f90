@@ -48,6 +48,7 @@ program command
   if (is_next()) call check_threads()
   if (is_next()) call check_files()
   if (is_next() .and. is_linux) call check_fortos()
+  if (is_next() .and. is_linux) call check_jumps()
   if (is_next()) call check_with_c('data_for_c')
   if (is_next()) call check_with_c('data_of_c')
   if (is_next()) call check_with_c('descriptors')
@@ -316,6 +317,20 @@ contains
     call run('called by C: archive', start//'${F%gfortran}gcc -o from_c calls_fortran.o libcalled.a && ./from_c')
     call run('called by C: shared library', start//'cc -o from_c calls_fortran.o -L. -lcalled -Wl,-rpath,. && ./from_c')
   end subroutine check_calls_from_c
+
+  !> Branches and loops around 1 to 60 statements, so that their jumps are as long as one byte of distance allows, and longer
+  subroutine check_jumps()
+    call run('jumps: does not compile', 'cd '//trim(work)//' && { for n in $(seq 60); do echo "subroutine s$n(x, y)"; '// &
+      'echo "integer :: x, y, k"; echo "do k = 1, x"; echo "if (iand(k + y, 3) == 1) then"; '// &
+      'for i in $(seq $n); do echo "y = ieor(iand(y, 65535)*5, k + $i)"; done; echo "else if (y > 9) then"; echo "y = y - $n"; echo "end if"; '// &
+      'if [ $n -gt 9 ]; then echo "if (y == $n) exit"; fi; echo "end do"; echo "end"; done; '// &
+      'echo "integer :: y = 3"; for n in $(seq 60); do echo "call s$n($n + 20, y)"; echo "print *, y"; done; echo "end"; } > jumps.f90 && '// &
+      'gfortran -w -o jumps jumps.f90 && ./jumps > jumps.expected && for o in -O0 -O2 -O3; do '// &
+      trim(ffc)//' -w $o -o jumps jumps.f90 && ./jumps > jumps.output && diff jumps.expected jumps.output > /dev/null || exit 1; done')
+    call run('jumps: a near one is long', 'cd '//trim(work)//' && '//trim(ffc)//' -w -c -o jumps.o jumps.f90 && '// &
+      'objdump -d jumps.o > jumps.text && grep -q " 7[0-9a-f] .. .*j" jumps.text && '// &
+      '! grep -qE "(0f 8[0-9a-f]|e9) [0-6][0-9a-f] 00 00 00" jumps.text')
+  end subroutine check_jumps
 
   subroutine check_fortos()
     call run('FortOS runtime call links', 'cd '//trim(work)//' && '//trim(ffc)// &

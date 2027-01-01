@@ -26,7 +26,7 @@ module object_parts
 
   ! A place that gets a distance or an address
   integer, parameter :: f_distance = 1, f_address = 2, f_word = 3, f_optional = 4, f_got = 5, f_thread = 6, f_behind = 7, &
-                        f_near = 8
+                        f_near = 8, f_short = 9
   type, public :: fix_record
     integer :: kind, section, name
     integer(int64) :: place, number                  !! number: f_optional counts from the place number
