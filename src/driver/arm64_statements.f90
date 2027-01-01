@@ -10,7 +10,7 @@ module arm64_statements
   use object_parts
   implicit none
   private
-  public :: take_arm64_instruction, begin_arm64_procedure, note_heads, has_places_for_missing
+  public :: take_arm64_instruction, begin_arm64_procedure, align_arm64_code, note_heads, has_places_for_missing
 
   integer, parameter :: first_register = 19, free = 9, stack = 28
   integer, parameter :: equal = 0, not_equal = 1, low = 3, greater_equal = 10, less = 11, greater = 12, less_equal = 13
@@ -337,13 +337,17 @@ contains
     end do
   end subroutine note_heads
 
+  subroutine align_arm64_code()                      ! procedures and loops: the processor reads at least 16 bytes at once
+    do while (modulo(code%length, 16) /= 0)
+      call put_word(int(z'd503201f', int64))         ! nop
+    end do
+  end subroutine align_arm64_code
+
   !> A procedure with a twin or a place begins with a jump over the distances to both, by which c_address knows them
   subroutine begin_arm64_procedure(n)
     integer, intent(in) :: n
     integer(int64) :: entry
-    do while (modulo(code%length, 16) /= 0)
-      call put_word(int(z'd503201f', int64))         ! nop
-    end do
+    call align_arm64_code()
     entry = code%length
     call define(n, s_text, entry)
     name(n)%is_procedure = .true.

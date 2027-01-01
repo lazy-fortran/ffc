@@ -252,14 +252,17 @@ contains
              'test "$(./fused)" = "fused operations are right" || exit 1; done')
   end subroutine check_fused
 
-  subroutine check_functions()                       ! only -O3 takes the ones of libmvec, which are less exact
+  subroutine check_functions()                       ! only -O3 takes the ones of libmvec, with FMA only for real32
     call run('functions: in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/functions_in_lanes.f90 && for o in "-O2" "-O3" "-O3 -march=native"; do $F -w $o -o functions $S && '// &
              'test "$(./functions)" = "functions in lanes are right" || exit 1; done; '// &
-             'if test -e /usr/lib/libmvec.so.1; then nm -D functions | grep -q _ZGVdN4vv_pow; fi')
+             'if test -e /usr/lib/libmvec.so.1; then nm -D functions | grep -q _ZGVdN8vv_powf; fi')
     call run('functions: the same alone and in lanes', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/same_in_lanes.f90 && for o in "-O0" "-O2" "-O3 -march=native"; do $F -w $o -o same $S && '// &
              'test "$(./same)" = "alone and in lanes the same" || exit 1; done')
+    call run('functions: with 113 bits nearly the same', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/elementary_functions.f90 && for o in "-O0" "-O3" "-O3 -march=native"; do $F -w $o -o elementary $S && '// &
+             'test "$(./elementary)" = "elementary functions are right" || exit 1; done')
   end subroutine check_functions
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library

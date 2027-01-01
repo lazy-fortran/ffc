@@ -13,7 +13,7 @@
 module object_writer
   use, intrinsic :: iso_fortran_env, only: int64
   use object_parts
-  use arm64_statements, only: take_arm64_instruction, begin_arm64_procedure, note_heads, has_places_for_missing
+  use arm64_statements, only: take_arm64_instruction, begin_arm64_procedure, align_arm64_code, note_heads, has_places_for_missing
   use mach_o_writer, only: write_mach_o
   implicit none
   private
@@ -257,7 +257,8 @@ contains
       call add_fix(f_word, s_data, int(data%length, int64), a, n)
       call put(data, repeat(achar(0), 8))
     case ('.loop')
-      call align_loop(text, at)
+      if (is_arm64) call align_arm64_code()
+      if (.not. is_arm64) call align_loop(text, at)
     case ('.again')                                  ! the end of the loop, for bytes_of_loop
     case ('.procedure')
       if (is_arm64) then

@@ -15,8 +15,8 @@ program test_programs
     'pointers: pointer assignment if', &             ! asks for the state of a pointer without one
     'formats: e descriptor 3', &                     ! digits of the exponent for a width of 0, gfortran 14 and 16 differ
     'formats: io implied do print 5']                ! a format without a descriptor for the value: what is printed before the error
-  character(len=*), parameter :: inexact_on_macos(2) = [character(len=48) :: &   ! the last digit of tan and atan in its C library
-    'arrays: array elemental intrinsic print 2', 'real_numbers: libm extra']
+  character(len=*), parameter :: inexact = 'arrays: array elemental intrinsic print 2'      ! tan(4): below one unit, not below half of one
+  character(len=*), parameter :: inexact_on_macos = 'real_numbers: libm extra'             ! the last digit of atan in its C library
   character(len=*), parameter :: too_large(2) = [character(len=48) :: &
     'texts: huge intrinsic 2', &                     ! prints 2 GB
     'allocatable: integer character width']          ! a text of 4 GB, more memory than a CI machine has
@@ -131,7 +131,7 @@ contains
       line = line(len(kind) + 2:)
       name = line(:index(line, tab) - 1)
       if (kind == 'right') count = count + 1
-      if (is_macos .and. any(inexact_on_macos == name)) cycle
+      if (name == inexact .or. is_macos .and. name == inexact_on_macos) cycle
       if (kind == 'wrong' .and. .not. any(undefined == name)) wrong = wrong//newline//line
     end do
     if (wrong /= '' .or. count == 0) call fail('programs:'//wrong)

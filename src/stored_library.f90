@@ -32,6 +32,7 @@ module stored_library
   integer, allocatable :: first_use(:), used_name(:)           ! those of unit i begin at first_use(i) and end before that of i + 1
   logical, allocatable :: is_needed(:)               ! for each unit: the program uses it
   integer, allocatable :: unit_of(:), body_of(:)     ! for each name, 0: none
+  integer(int64), parameter :: never_changes = 3     ! number of the object, see docs/ir.md of fortback
   integer, parameter :: longest_body = 200           ! instructions, as in values.f90 of fortback
 
 contains
@@ -154,10 +155,11 @@ contains
     if (unit_of(name) > 0) answer = unit_kind(unit_of(name)) == ichar('l')
   end function is_left_out
 
-  subroutine forget_stored_unit(name)                ! because the program gets it from elsewhere
+  subroutine forget_stored_unit(name, keeps_body)    ! because the program gets it from elsewhere. The body can still stand for calls
     integer, intent(in) :: name
+    logical, intent(in) :: keeps_body
     if (is_stored(name)) unit_of(name) = 0
-    if (name <= size(body_of)) body_of(name) = 0
+    if (.not. keeps_body .and. name <= size(body_of)) body_of(name) = 0
   end subroutine forget_stored_unit
 
   subroutine add_stored_body(code, name)             ! of a short procedure, the first time that the program calls it
@@ -279,7 +281,7 @@ contains
     first = 1
     do i = 1, code%count
       if (code%op(i)%code /= o_end_procedure) cycle
-      call copy_body(code, data, data_of, first, i, short_code, is_fit)
+      call copy_body(code, data, data_of, table, first, i, short_code, is_fit)
       if (is_fit) then
         call number_names(short_code, 1, short_code%count, number)
         stored%length = 0
@@ -291,16 +293,36 @@ contains
     end do
   end subroutine write_bodies
 
-  !> Constants stand in it as numbers. is_fit: apart from procedures that it calls it names nothing
-  subroutine copy_body(code, data, data_of, first, last, body, is_fit)
+  function is_always_inserted(table, name) result(answer)        ! the functions that c_calls.f90 marks so
+    type(name_table), intent(in) :: table
+    integer, intent(in) :: name
+    logical :: answer
+    character(len=12), parameter :: start = 'ffc_rt_fast.'
+    integer :: i
+    answer = table%first(name + 1) - table%first(name) > len(start)
+    if (.not. answer) return
+    do i = 1, len(start)
+      if (table%text%c(table%first(name) + i - 1) /= start(i:i)) answer = .false.
+    end do
+  end function is_always_inserted
+
+  !> Constants stand in it as numbers. is_fit: it names only procedures that it calls and constant arrays of modules
+  subroutine copy_body(code, data, data_of, table, first, last, body, is_fit)
     type(code_list), intent(in) :: code, data
     integer, intent(in) :: data_of(:), first, last
+    type(name_table), intent(in) :: table
     type(code_list), intent(inout) :: body
     logical, intent(out) :: is_fit
     type(operation) :: op
     integer(int64) :: n
-    integer :: i, count
+    integer :: i, count, longest, places_known
     body%count = 0
+    longest = longest_body
+    places_known = 0
+    if (is_always_inserted(table, code%op(first)%a)) then
+      longest = 3*longest_body
+      places_known = 1                               ! these procedures only calculate places inside their tables
+    end if
     is_fit = .false.
     count = 0
     i = first
@@ -309,7 +331,14 @@ contains
       select case (op%code)
       case (o_address)
         op = code%op(i + 1)
-        if (op%code /= o_load) return
+        if (op%code /= o_load) then                  ! of a constant array of a module
+          if (.not. is_named(table, (code%op(i)%a)) .or. data_of(code%op(i)%a) == 0) return
+          if (data%op(data_of(code%op(i)%a) + 1)%code /= o_fixed) return
+          call add_operation(body, o_address, code%op(i)%type, code%op(i)%a, code%op(i)%n)
+          call add_operation(body, o_object, t_none, places_known, never_changes)
+          i = i + 1
+          cycle
+        end if
         call find_number(data, data_of(code%op(i)%a), code%op(i)%n, op%type, n, is_fit)
         if (.not. is_fit) return
         is_fit = .false.
@@ -328,13 +357,20 @@ contains
       end select
       if (op%code >= o_load .and. op%code /= o_variable .and. op%code /= o_object .and. op%code /= o_block .and. &
           op%code /= o_end .and. op%code /= o_convert) count = count + 1
-      if (count > longest_body) return
+      if (count > longest) return
       call add_operation(body, op%code, op%type, op%a, op%n)
       if (i == first) call add_operation(body, o_elsewhere, t_none, 0, 0_int64)
       i = i + 1
     end do
     is_fit = .true.
   end subroutine copy_body
+
+  function is_named(table, name) result(answer)      ! in the source. The others begin with a point
+    type(name_table), intent(in) :: table
+    integer, intent(in) :: name
+    logical :: answer
+    answer = table%text%c(table%first(name)) /= '.'
+  end function is_named
 
   !> What a load of this type finds in data that no program changes
   subroutine find_number(data, start, place, type, n, is_known)
