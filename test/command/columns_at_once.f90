@@ -26,6 +26,9 @@ contains
     do j = 1, k
       if (any(matmul(a, b(:, j)) /= c(:, j))) error stop 'other product with a vector'
     end do
+    do i = 1, n
+      if (any(matmul(a(i, :), b) /= c(i, :)) .or. any(matmul(real(a(i, :)), real(b)) /= short(i, :))) error stop 'other rows'
+    end do
     big = transpose(a)
     if (any(matmul(transpose(big) + 1, b) /= c + spread(sum(b, 1), 1, n))) error stop 'other product of an expression'
   end subroutine compare
@@ -61,7 +64,7 @@ contains
   subroutine check_order(m, k)                       ! a sum loses 1 beside 2**54, so another order gives another result
     integer, intent(in) :: m, k
     real(dp), parameter :: numbers(5) = [1.0_dp, 2.0_dp**54, 1.0_dp, -2.0_dp**54, 3.0_dp]
-    real(dp) :: a(9, m), b(m, k), c(9, k)
+    real(dp) :: a(9, m), b(m, k), c(9, k), v(k)
     real(dp), volatile :: ordered
     integer :: i, j, l
     do l = 1, m
@@ -76,6 +79,8 @@ contains
           ordered = ordered + a(i, l)*b(l, j)
         end do
         if (c(i, j) /= ordered) error stop 'other order'
+        v = matmul(a(i, :), b)
+        if (v(j) /= ordered) error stop 'other order of a row'
       end do
     end do
   end subroutine check_order
