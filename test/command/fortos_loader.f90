@@ -1,5 +1,6 @@
 ! Runs a program for FortOS on Linux: fortos_loader PROGRAM. Code and memory get the addresses that they have there, and the five operations of
 ! its system (read a byte, write one, write one as a message, more memory, stop) become calls of Linux. The registers t0 to t7 are r8 to r15.
+! Every other call of the system (int 30) answers with its own number.
 program fortos_loader
   use, intrinsic :: iso_fortran_env, only: int8, int64
   use, intrinsic :: iso_c_binding, only: c_int, c_ptr, c_size_t, c_intptr_t, c_funptr, c_f_pointer, c_f_procpointer, c_associated, c_loc
@@ -32,6 +33,9 @@ program fortos_loader
   call get_memory(memory_place, 268435456_int64, calls)
   call get_memory(0_int64, 4096_int64, calls)
   read (unit) code
+  do i = 1, size(code) - 3                           ! int 30. pop r14
+    if (all(code(i:i + 3) == int([-51, 48, 65, 94], int8))) code(i:i + 1) = int(-112, int8)
+  end do
   at = 0
   table(1) = here()
   call put([73, 199, 192, 255, 255, 255, 255, 195])            ! mov r8, -1. ret
