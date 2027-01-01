@@ -2328,6 +2328,7 @@ contains
 
   subroutine load_box_field(field, type)             ! the address of the box stands on the stack
     integer, intent(in) :: field, type
+    call note_descriptor()
     call add_offset(int(field, int64))
     call add_plain(o_load, type)
   end subroutine load_box_field
@@ -5667,7 +5668,7 @@ contains
     else if (symbol(s)%is_optional) then
       call store_automatic(address, s, value)
     else if (symbol(s)%is_allocatable) then
-      call store_allocatable(address, s, value)
+      call store_allocatable(address, s, 0, value)
     else if (symbol(s)%rank == 0) then
       call store_value(address, symbol(s)%type, constant_length(symbol(s)%type), value, .true.)
     else
@@ -10326,6 +10327,7 @@ contains
     integer(int64), intent(in) :: box
     integer, intent(in) :: field
     call load_local(box, t_u64)
+    call note_descriptor()
     call add_offset(int(field, int64))
   end subroutine open_box_field
 
@@ -10375,7 +10377,7 @@ contains
           call add_plain(o_store, t_u64)
         end if
         call widen_box(s, to)
-        call store_allocatable(to, s, b)
+        call store_allocatable(to, s, a, b)
         call narrow_box(s, to)
         if (is_placed(s)) then
           call load_local(old, t_i64)
@@ -10872,6 +10874,8 @@ contains
       return
     end if
     if (is_designator(n)) then
+      call find_in_subscripts(n, a, answer)
+      if (answer) return
       call compare_parts(n, a, is_same)
       if (.not. is_same) call compare_sections(n, a, is_same)
       if (is_same) return
@@ -10904,6 +10908,23 @@ contains
     end do
     if (node(n)%kind == e_call .and. .not. answer) answer = can_be_read_by(variable_of(a), interface_or(node(n)%symbol))
   end subroutine find_reference
+
+  recursive subroutine find_in_subscripts(n, a, answer)          ! the same for arrays as subscripts, as in a = b(a(3:1:-1))
+    integer, intent(in) :: n, a
+    logical, intent(out) :: answer
+    integer :: x
+    answer = .false.
+    select case (node(n)%kind)
+    case (e_member, e_element, e_part, e_substring, e_images)
+      call find_in_subscripts(node(n)%child, a, answer)
+      if (answer .or. node(n)%kind /= e_part) return
+      x = node(node(n)%child)%next
+      do while (x > 0 .and. .not. answer)
+        if (node(x)%kind /= e_section .and. node(x)%rank > 0) call find_reference(x, a, answer)
+        x = node(x)%next
+      end do
+    end select
+  end subroutine find_in_subscripts
 
   function can_be_read_by(v, p) result(answer)       ! a procedure uses a variable of its module or of the procedure around it
     integer, intent(in) :: v, p
@@ -11047,11 +11068,11 @@ contains
     answer = x == 0 .and. y == 0
   end subroutine compare_parts
 
-  ! ------ Memory of allocatable variables. to: place of the address of the box
+  ! ------ Memory of allocatable variables. to: place of the address of the box. a: the variable, 0: a component of a new object
 
-  recursive subroutine store_allocatable(to, s, b)   ! an assignment gives it the shape and the length of the value
+  recursive subroutine store_allocatable(to, s, a, b)            ! an assignment gives it the shape and the length of the value
     integer(int64), intent(in) :: to
-    integer, intent(in) :: s, b
+    integer, intent(in) :: s, a, b
     type(nest_record) :: nest
     integer(int64) :: cursor, length, bytes, bounds, source
     integer :: type, before, k, name
@@ -11146,7 +11167,7 @@ contains
       call write_bound(b, source, k, i_lbound)
       call add_plain(o_store, t_i64)
     end do
-    call prepare_allocated_source(s, b)
+    call prepare_allocated_source(s, a, b)
     call open_extents(b, node(b)%rank, nest)
     call open_address(bytes)
     if (types(type)%length >= 0 .or. types(type)%base /= b_character) then
@@ -11220,8 +11241,8 @@ contains
     call forget(before)
   end subroutine store_fixed_text
 
-  recursive subroutine prepare_allocated_source(s, b)            ! a = a + 1 can work in place, a = a(2:) cannot
-    integer, intent(in) :: s, b
+  recursive subroutine prepare_allocated_source(s, a, b)         ! a = a + 1 can work in place, a = a(2:) cannot
+    integer, intent(in) :: s, a, b
     integer(int64) :: box, place
     logical :: has_new_length
     if (node(b)%rank == 0) then
@@ -11229,7 +11250,7 @@ contains
       return
     end if
     has_new_length = types(node(b)%type)%base == b_character .and. types(node(b)%type)%length < 0 .and. .not. is_designator(b)
-    if (.not. uses_part_of(b, s) .and. .not. needs_free(symbol(s)%type) .and. .not. has_new_length) then
+    if (.not. uses_part_of(b, a) .and. .not. needs_free(symbol(s)%type) .and. .not. has_new_length) then
       call prepare(b)
       return
     end if
@@ -11242,21 +11263,22 @@ contains
     call set_prepared(b, p_box, place)
   end subroutine prepare_allocated_source
 
-  recursive function uses_part_of(n, s) result(answer)           ! refers for a whole variable or component
-    integer, intent(in) :: n, s
+  ! The value n needs what the new memory or the new elements of the allocatable variable a have replaced. Two such variables are
+  ! the same one or have nothing in common, also as targets and components
+  recursive function uses_part_of(n, a) result(answer)
+    integer, intent(in) :: n, a
     logical :: answer
     integer :: child
     answer = .false.
+    if (a == 0) return
     if (node(n)%kind == e_constructor) return
     if (node(n)%rank == 0) then                      ! a text is read where it stands, another value is saved
       if (types(node(n)%type)%base /= b_character) return
-      if (is_designator(n)) answer = variable_of(n) == s
+      if (is_designator(n)) answer = variable_of(n) == variable_of(a)
       return
     end if
     if (is_designator(n)) then
-      if (node(n)%kind == e_name .and. node(n)%symbol == s) return
-      answer = symbol(s)%kind == s_component .or. symbol(s)%is_target
-      if (.not. answer) answer = variable_of(n) == s
+      if (.not. is_whole_allocatable(n)) call find_reference(n, a, answer)   ! also for its subscripts
       return
     end if
     if (node(n)%kind == e_call) then
@@ -11267,11 +11289,21 @@ contains
     child = node(n)%child
     if (node(n)%kind == e_call .or. node(n)%kind == e_intrinsic) child = node(child)%next
     do while (child > 0 .and. .not. answer)
-      if (node(child)%kind == e_named) answer = uses_part_of(node(child)%child, s)
-      if (node(child)%kind /= e_named .and. node(child)%kind /= e_section) answer = uses_part_of(child, s)
+      if (node(child)%kind == e_named) answer = uses_part_of(node(child)%child, a)
+      if (node(child)%kind /= e_named .and. node(child)%kind /= e_section) answer = uses_part_of(child, a)
       child = node(child)%next
     end do
   end function uses_part_of
+
+  function is_whole_allocatable(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: s
+    answer = .false.
+    if (node(n)%kind /= e_name .and. node(n)%kind /= e_member) return
+    s = node(n)%symbol
+    if (s > 0) answer = symbol(s)%is_allocatable .and. symbol(s)%rank > 0
+  end function is_whole_allocatable
 
   subroutine store_new_components(to, type)          ! initial values of one new object behind a box
     integer(int64), intent(in) :: to
