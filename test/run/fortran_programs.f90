@@ -2,7 +2,8 @@
 !> its .expected, which is for what gfortran cannot translate. The compiler built with F1 and the one built with gfortran write the same
 !> text. The quick test takes the prepared library, and with qemu-aarch64 the
 !> programs do the same on ARM64. The slow one translates the library with each program, and the programs of ffc by
-!> ffc, which includes the Fortran mode itself.
+!> ffc, which includes the Fortran mode itself. A program of test/fortran that was right does not run again until it, or what is made of it,
+!> changes. build/right has the checksums.
 module fortran_programs
   use test_tools
   use random_text, only: random_program
@@ -50,6 +51,8 @@ contains
       call build_hosts('fortran_to_a2 store_library')
       call step('library', 'text $library_source > $work/library.f90; $build/host-store_library < $work/library.f90 | '// &
                 'cmp - $stored_library')
+      call step('library with lanes', '{ echo ''!$fo language(2023) output(object) has(avx2) has(fma)''; cat $work/library.f90; } | '// &
+                '$build/host-store_library > /dev/null')
       call translate('fortran_to_a2', '$build/fortran_to_a2.f90', '$stored_library', shared//'/fortran_to_a2')
       call begin_parts()
       print '(a,i0,a)', 'Fortran: ', count, ' programs with the whole library, ffc translates itself to equal bytes'
@@ -75,16 +78,26 @@ contains
               '$run $build/store_library > '//arm64//'/library')
   end subroutine prepare_arm64
 
-  !> The same status and output as on x86-64. The first line of a program can be about its language
-  subroutine compare_with_arm64(name, path, status)
-    character(len=*), intent(in) :: name, path
-    integer, intent(in) :: status
+  function runs_on_arm64(name) result(answer)
+    character(len=*), intent(in) :: name
+    logical :: answer
     character(len=*), parameter :: ask_for_halting(2) = ['exception_lists.f90', 'ieee_modules.f90   ']  ! x86-64 halts, ARM64 not
-    integer :: status_on_arm64
-    if (.not. is_there(arm64//'/library') .or. any(ask_for_halting == name)) return
+    answer = is_there(arm64//'/library') .and. .not. any(ask_for_halting == name)
+  end function runs_on_arm64
+
+  !> The first line of a program can be about its language
+  subroutine translate_for_arm64(name, path)
+    character(len=*), intent(in) :: name, path
     call step(name//' for ARM64', '{ if head -n 1 '//path//' | grep -q ''^!$fo''; then sed ''1s/$/ processor(aarch64)/'' '//path// &
               '; else echo ''!$fo language(2023) processor(aarch64)''; cat '//path//'; fi; cat '//arm64//'/library; } | '// &
               '$build/host-fortran_to_a2 > $work/arm64.a2')
+  end subroutine translate_for_arm64
+
+  !> The same status and output as on x86-64
+  subroutine compare_with_arm64(name, status)
+    character(len=*), intent(in) :: name
+    integer, intent(in) :: status
+    integer :: status_on_arm64
     call step(name//' in a2 for ARM64', 'cat '//arm64//'/start.a2 $work/arm64.a2 | '// &
               '$run '//arm64//'/a2 > $work/program.arm64')
     status_on_arm64 = status_of('timeout 300 $(cat $fortseed/build/aarch64/run) $work/program.arm64 < /dev/null '// &
@@ -126,12 +139,22 @@ contains
 
   subroutine translate(name, source, library, program)
     character(len=*), intent(in) :: name, source, library, program
+    call write_text(name, source, library)
+    call assemble(name, program)
+  end subroutine translate
+
+  subroutine write_text(name, source, library)
+    character(len=*), intent(in) :: name, source, library
     call step(name, 'text '//source//' '//library//' > $work/in.f90 && '// &
               '$run $build/fortran_to_a2 < $work/in.f90 > $work/ours.a2')
     call step(name//' by the compiler of gfortran', '$build/host-fortran_to_a2 < $work/in.f90 > $work/host.a2')
     call step(name//': the compilers built with F1 and gfortran write different texts', 'cmp $work/ours.a2 $work/host.a2')
+  end subroutine write_text
+
+  subroutine assemble(name, program)
+    character(len=*), intent(in) :: name, program
     call step(name//' in a2', 'cat $start $work/ours.a2 | $run $chain/a2 > '//program)
-  end subroutine translate
+  end subroutine assemble
 
   subroutine translate_again(name, translated)
     character(len=*), intent(in) :: name, translated  ! ffc, translated by ffc
@@ -142,13 +165,26 @@ contains
 
   subroutine compare(path, library)
     character(len=*), intent(in) :: path, library
-    character(len=:), allocatable :: name, source, options, wanted
+    character(len=:), allocatable :: name, source, options, wanted, files, mark
     integer :: status, wanted_status, status_of_gfortran
+    logical :: needs_arm64
     name = path(index(path, '/', back=.true.) + 1:)
     source = content(path)
-    call translate(name, path, library, '$work/program')
-    status = status_of('timeout 300 $run $work/program < /dev/null > $work/got 2> $work/got.messages')
     wanted = path(:len(path) - 4)//'.expected'
+    files = path//' $work/ours.a2 $start $chain/a2 $fortseed/tests/bytes.f90'
+    if (is_there(wanted)) files = files//' '//wanted
+    call write_text(name, path, library)
+    needs_arm64 = .false.
+    if (library == '$stored_library') needs_arm64 = runs_on_arm64(name)
+    if (needs_arm64) then
+      call translate_for_arm64(name, path)
+      files = files//' $work/arm64.a2 '//arm64//'/start.a2 '//arm64//'/a2'
+    end if
+    mark = merge('fortran     ', 'fortran_slow', library == '$stored_library')
+    mark = trim(mark)//'/'//name
+    if (was_right(mark, files)) return
+    call assemble(name, '$work/program')
+    status = status_of('timeout 300 $run $work/program < /dev/null > $work/got 2> $work/got.messages')
     wanted_status = 0
     if (.not. is_there(wanted)) then
       wanted = work//'/wanted'
@@ -171,7 +207,8 @@ contains
     end if
     if (first_difference(work//'/got', wanted) /= '') call fail(name//': '//first_difference(work//'/got', wanted))
     if (status /= wanted_status) call fail(name//': status '//number_text(status)//' instead of '//number_text(wanted_status))
-    if (library == '$stored_library') call compare_with_arm64(name, path, status)
+    if (needs_arm64) call compare_with_arm64(name, status)
+    call note_right(mark)
   end subroutine compare
 
   subroutine test_random_program(seed)
@@ -188,7 +225,9 @@ contains
     if (first_difference(work//'/got', work//'/wanted') /= '') &
       call fail(name//': '//first_difference(work//'/got', work//'/wanted'))
     if (status /= 0) call fail(name//': status '//number_text(status))
-    call compare_with_arm64(name, work//'/random.f90', status)
+    if (.not. runs_on_arm64(name)) return
+    call translate_for_arm64(name, work//'/random.f90')
+    call compare_with_arm64(name, status)
   end subroutine test_random_program
 
 end module fortran_programs

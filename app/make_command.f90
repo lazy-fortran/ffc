@@ -10,10 +10,11 @@ program make_command
     'ffc_rt_transfer.set_number ffc_rt_transfer.set_internal ffc_rt_transfer.get_number ffc_rt_transfer.second_letter '// &
     'ffc_rt_transfer.finish ffc_rt_transfer.finish_program ffc_rt_boxes.refit ffc_rt_boxes.gather ffc_rt_boxes.scatter '// &
     'ffc_rt_boxes.new_array ffc_rt_boxes.copy_elements ffc_rt_boxes.has_no_gaps'
-  character(len=:), allocatable :: programs, folder, places, words
+  character(len=:), allocatable :: programs, folder, places, words, together
   logical :: for_x86_64, for_macos
 
   places = ''
+  together = ''
   programs = argument(0)
   programs = programs(:index(programs, '/', back=.true.))
   folder = argument(1)
@@ -28,6 +29,7 @@ program make_command
   call step('for name in ffc gfortran cc gcc c++ g++; do ln -sf ../ffc $folder/bin/$name; done')
   if (for_x86_64) call step('for name in a2 starter; do cp $chain/$name $folder/$name.new && '// &
                             'mv $folder/$name.new $folder/$name || exit 1; done')
+  call translate_library()
   call make_library()
   call make_archive()
   call make_fortcheck()
@@ -43,6 +45,17 @@ contains
     write (error_unit, '(a, i0, a)') 'make_command: status ', status, ' of '//places//command
     stop 1
   end subroutine step
+
+  !> A command that needs nothing of the others up to the next do_together
+  subroutine add(command)
+    character(len=*), intent(in) :: command
+    together = together//'{ '//command//'; } & all="$all $!"; '
+  end subroutine add
+
+  subroutine do_together()
+    call step('all=; '//together//'bad=0; for job in $all; do wait $job || bad=1; done; exit $bad')
+    together = ''
+  end subroutine do_together
 
   function argument(number) result(word)
     integer, intent(in) :: number
@@ -75,12 +88,31 @@ contains
     if (for_macos) words = words//' system(macos)'
   end subroutine find_target
 
+  !> These translations take nearly all the time
+  subroutine translate_library()
+    character(len=:), allocatable :: rename, others
+    call write_library('$fortrt/src/fortrt_system.f90', 'library.$processor')
+    others = ''
+    if (.not. for_x86_64) others = '_$processor'
+    rename = ''
+    if (for_x86_64) then                             ! see write_choice in c_calls.f90
+      call write_library('$fortrt/fortos/fortrt_system.f90', 'library_fortos.x86_64')
+      rename = ' | sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_plain_\1/g'''
+      call add('{ '//first_line(' output(object) has(avx2) has(fma)')//'sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_fma_\1/g'' '// &
+               '$parts/library.$processor.f90; } | $programs/store_library > $parts/members_fma')
+      call add('{ '//first_line(' output(object) has(avx2) has(fma)')//'cat $parts/library.$processor.f90; } | '// &
+               '$programs/store_library > $parts/members_called')
+    end if
+    call add('{ '//first_line(' output(object)')//'cat $parts/library.$processor.f90'//rename// &
+             '; } | $programs/store_library > $parts/members.new')
+    call do_together()
+    call step('sed ''/^\.global ffc_rt_transfer\.begin$/r src/object_finish'//others//'.a2'' $parts/members.new > $parts/members')
+  end subroutine translate_library
+
   !> The library as ffc reads it behind a program, and what a file needs of it: the interfaces of the modules that it uses
   subroutine make_library()
-    call write_library('$fortrt/src/fortrt_system.f90', 'library.$processor')
     call step('$programs/make_library_parts $folder/library.$processor $folder/library.parts')
     if (.not. for_x86_64) return
-    call write_library('$fortrt/fortos/fortrt_system.f90', 'library_fortos.x86_64')
     call step('cat src/program_start.a2 $library/memory.a2 $library/system_call_fortos.a2 '// &
               '$library/float_state_x86_64.a2 $library/vector_state_x86_64.a2 > $folder/fortos_start.a2')
   end subroutine make_library
@@ -91,8 +123,8 @@ contains
     character(len=*), intent(in) :: system, name
     call step('for part in $(cat $library/files.txt); do if [ $part = fortrt_system.f90 ]; then cat '//system// &
               '; else cat $fortrt/src/$part; fi || exit 1; done | sed ''s/fortrt_/ffc_rt_/g; s/selected_real_kind(18)/10/'' > $parts/'//name//'.f90')
-    call step('{ '//first_line('')//'cat $parts/'//name//'.f90; } > $parts/library.new')
-    call step('$programs/store_library < $parts/library.new > $folder/'//name)
+    call step('{ '//first_line('')//'cat $parts/'//name//'.f90; } > $parts/'//name//'.new')
+    call add('$programs/store_library < $parts/'//name//'.new > $folder/'//name)
   end subroutine write_library
 
   function first_line(more) result(command)          ! for a text of the library
@@ -103,11 +135,9 @@ contains
 
   !> The library as an archive for object files of their own
   subroutine make_archive()
-    character(len=:), allocatable :: pieces, others, rename
+    character(len=:), allocatable :: pieces
     pieces = ' -target=$target $parts/functions $parts/descriptors $parts/start $parts/members'
-    others = ''
-    if (.not. for_x86_64) others = '_$processor'
-    call step('{ '//first_line(' links(c) output(functions)')//'cat $folder/library.$processor; } | $programs/fortran_to_a2 '// &
+    call add('{ '//first_line(' links(c) output(functions)')//'cat $folder/library.$processor; } | $programs/fortran_to_a2 '// &
               '> $parts/functions')
     if (for_x86_64) call step('{ cat src/closure_stubs.a2; echo :stubs; i=16; while [ $i -le 4096 ]; do '// &
         'printf ''41 bb %02x %02x 00 00 e9 >enter_closure 0f 1f 44 00 00\n'' $((i % 256)) $((i / 256)); i=$((i + 16)); done; } '// &
@@ -124,36 +154,29 @@ contains
       call step('cat src/object_start_aarch64.a2 $parts/stubs src/object_system_aarch64.a2 $library/system_call_aarch64.a2 '// &
                 '$library/atomic_aarch64.a2 $library/float_state_aarch64.a2 > $parts/start')
     end if
-    rename = ''
-    if (for_x86_64) then                             ! see write_choice in c_calls.f90
-      rename = ' | sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_plain_\1/g'''
-      call step('{ '//first_line(' output(object) has(avx2) has(fma)')//'sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_fma_\1/g'' '// &
-                '$parts/library.$processor.f90; } | $programs/store_library > $parts/members_fma')
-      call step('{ '//first_line(' output(object) has(avx2) has(fma)')//'cat $parts/library.$processor.f90; } | '// &
-                '$programs/store_library > $parts/members_called')
+    if (for_x86_64) then
       ! Programs of their own, so that their loops work with lanes. The second one for -O3
-      call step('{ '//first_line(' links(c) output(object) has(avx2) has(fma)')//'sed "s/fortrt_/ffc_rt_/" '// &
+      call add('{ '//first_line(' links(c) output(object) has(avx2) has(fma)')//'sed "s/fortrt_/ffc_rt_/" '// &
                 '$library/lanes.f90; cat $folder/library.$processor; } | $programs/fortran_to_a2 > $parts/lanes')
-      call step('{ '//first_line(' links(c) output(object) has(avx2) has(fma) functions(lanes)')// &
+      call add('{ '//first_line(' links(c) output(object) has(avx2) has(fma) functions(lanes)')// &
                 'sed "s/fortrt_/ffc_rt_short_/" $library/lanes.f90; cat $folder/library.$processor; } | '// &
                 '$programs/fortran_to_a2 > $parts/short_lanes')
       pieces = pieces//' $parts/members_fma $parts/members_called $parts/lanes $parts/short_lanes'
     end if
-    call step('{ '//first_line(' output(object)')//'cat $parts/library.$processor.f90'//rename// &
-              '; } | $programs/store_library | '// &
-              'sed ''/^\.global ffc_rt_transfer\.begin$/r src/object_finish'//others//'.a2'' > $parts/members')
     ! Procedures of the library that C and programs without its modules call. The library stands behind them, as behind a program
     call step('sed "s/use.* fortrt_omp_lib/use omp_lib/; s/fortrt_/ffc_rt_/g" $fortrt/src/fortrt_descriptors.f90 '// &
               '$fortrt/src/fortrt_omp_external.f90 > $folder/descriptors.f90')
-    call step('{ '//first_line(' links(c) output(object)')//'cat $folder/descriptors.f90 $folder/library.$processor; } | '// &
+    call add('{ '//first_line(' links(c) output(object)')//'cat $folder/descriptors.f90 $folder/library.$processor; } | '// &
               '$programs/fortran_to_a2 > $parts/descriptors')
     if (for_macos) then
-      call step('{ '//first_line(' links(c) output(object)')//'cat $fortrt/macos/fortrt_linux_calls.f90 '// &
+      call add('{ '//first_line(' links(c) output(object)')//'cat $fortrt/macos/fortrt_linux_calls.f90 '// &
                 '$folder/library.$processor; } | $programs/fortran_to_a2 > $parts/calls')
+      call do_together()
       call step('$programs/make_archive $folder/libffc.new'//pieces//' $parts/calls && ranlib $folder/libffc.new && '// &
                 'mv $folder/libffc.new $folder/libffc.a')
       return
     end if
+    call do_together()
     call step('$programs/make_archive $parts/all.a'//pieces)
     call step('ld -r $(for name in '//core//'; do echo "-u $name"; done) -o $parts/core.o $parts/all.a')
     call step('nm --defined-only $parts/core.o | sed "s/.* //" > $parts/core_names')
