@@ -60,7 +60,7 @@ module fortran_values
                 o_remainder, o_and, o_or, o_xor, o_shift_left, o_shift_right, o_negate, o_equal, o_not_equal, o_less, &
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
-                o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, o_distant, o_leading_zeros, o_duplicate, &
+                o_nest, o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, o_distant, o_leading_zeros, o_duplicate, &
                 o_variable, o_shared
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        latest_variable, drop_variable, change_local, &
@@ -1512,6 +1512,12 @@ contains
       call write_quotient(a, b, type, place)         ! z*r becomes z*(r, 0): the sign of a zero is that of the full product
       return
     end if
+    if (node(n)%symbol == op_divide .and. step <= 8) then
+      if (only_part(b) > 0) then
+        call write_mixed_quotient(a, b, type, place)
+        return
+      end if
+    end if
     select case (node(n)%symbol)
     case (op_add, op_subtract, op_multiply)
       call reserve_local(32_int64, 8, x)
@@ -1644,11 +1650,41 @@ contains
     end do
   end subroutine write_quotient
 
+  ! (x, y)/(r, 0) is (x/r, y/r), (x, y)/(0, r) is (y/r, -x/r), with zeros as in write_mixed
+  recursive subroutine write_mixed_quotient(a, b, type, place)
+    integer, intent(in) :: a, b, type
+    integer(int64), intent(in) :: place
+    integer(int64) :: x, y, step
+    integer :: part, i, from
+    part = only_part(b)
+    step = type_bytes(type)
+    call reserve_local(32_int64, 8, x)
+    call reserve_local(32_int64, 8, y)
+    call write_complex(a, type, x)
+    call write_complex(b, type, y)
+    do i = 0, 1
+      from = i
+      if (part == 2) from = 1 - i
+      call add(o_local, t_none, 0, place + i*step)
+      if (part == 2 .and. i == 1) call write_zero(type)
+      call load_local(x + from*step, type)
+      call load_local(y + (part - 1)*step, type)
+      call add_plain(o_divide, type)
+      if (part == 2 .and. i == 1) call add_plain(o_subtract, type)
+      if (.not. has_free_terms .and. part == 2 .and. i == 0) then
+        call write_zero(type)
+        call add_plain(o_add, type)
+      end if
+      call add_plain(o_store, type)
+    end do
+  end subroutine write_mixed_quotient
+
   ! 1: a number has only a real part, such as r in z*r, 2: only an imaginary one, such as (0, 1)*r, 0: both. The other part is an
   ! exact zero, and no operation needs it. With exact functions, all products of the parts are calculated, as other compilers do
   recursive function only_part(n) result(part)
     integer, intent(in) :: n
     integer :: part, other, kind
+    integer :: slot(12)
     integer(int64) :: x, y
     logical :: is_known
     part = 0
@@ -1675,6 +1711,16 @@ contains
       case default
         part = 0
       end select
+    case (e_intrinsic)
+      if (.not. is_named(n, 'cmplx') .or. node(n)%rank > 0) return
+      call fill_intrinsic_slots(n, slot)
+      if (slot(2) == 0) then
+        part = only_part(slot(1))
+      else if (is_exact_zero(slot(2))) then
+        part = 1
+      else if (is_exact_zero(slot(1))) then
+        part = 2
+      end if
     case (e_complex, e_name)
       kind = types(node(n)%type)%kind
       if (node(n)%kind == e_name .and. .not. is_constant(n)) return
@@ -1685,6 +1731,15 @@ contains
       if (x == 0) part = 2
     end select
   end function only_part
+
+  function is_exact_zero(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    integer(int64) :: bits
+    call find_plain_real(n, answer)
+    if (answer) call find_real(n, 8, bits)
+    if (answer) answer = bits == 0
+  end function is_exact_zero
 
   ! x + y, x - y or x*y, where one of them or both have only one part. 0 - a instead of -a and 0 + a instead of a, because the
   ! exact zero decides the sign of a zero. a - 0 is a
@@ -2078,7 +2133,19 @@ contains
     integer, intent(in) :: outer
     outer_unit(this_unit) = outer
     unit_link(this_unit) = link_place
+    call add(o_nest, t_none, 0, int(nest_of(this_unit), int64))
   end subroutine set_link
+
+  function nest_of(unit) result(nest)                ! the number of units around it
+    integer, intent(in) :: unit
+    integer :: nest, at
+    nest = 0
+    at = outer_unit(unit)
+    do while (at > 0)
+      nest = nest + 1
+      at = outer_unit(at)
+    end do
+  end function nest_of
 
   recursive subroutine write_home(s)                           ! the address of the object, or of its box
     integer, intent(in) :: s
@@ -2128,8 +2195,20 @@ contains
   subroutine note_object(number, bytes)
     integer, intent(in) :: number
     integer(int64), intent(in) :: bytes
-    if (number /= 0) call add(o_object, t_none, int(bytes), int(number, int64))
+    integer :: unit
+    if (number == 0) return
+    unit = unit_of_object(number/4)
+    if (unit > 0 .and. unit /= this_unit) call add(o_nest, t_none, 0, int(nest_of(unit), int64))
+    call add(o_object, t_none, int(bytes), int(number, int64))
   end subroutine note_object
+
+  function unit_of_object(s) result(unit)            ! in whose local memory the variable or its address stands, 0: in no one's
+    integer, intent(in) :: s                         ! above symbols_used: the address itself, which its own procedure still writes
+    integer :: unit
+    unit = 0
+    if (s <= 0 .or. s > symbols_used) return
+    if (object(s)%home == h_local .or. object(s)%home == h_indirect) unit = object(s)%unit
+  end function unit_of_object
 
   function used_bytes(s) result(bytes)               ! of what the box points to, negative: once the program uses a part of it
     integer, intent(in) :: s
@@ -9302,7 +9381,7 @@ contains
     integer, intent(in) :: slot(:)
     integer(int64), intent(in) :: box
     integer(int64) :: order, extent, index, cursor
-    integer :: s, x, type
+    integer :: s, x, type, called, form, meaning
     type = ir_type(node(n)%type)
     x = slot(3)
     call save_value(x)
@@ -9323,6 +9402,16 @@ contains
     call close_block()
     call store_field(box, d_length, bytes_of(node(n)%type))
     call take_box(box, 1, extent)
+    if (type == t_f64) then
+      call find_procedure(intrinsic_name(n), '_ns', s)
+      call find_fast_form(int(symbol(s)%place), called, form, meaning)
+      call load_local(box + d_address, t_u64)
+      call write_as(x, t_f64)
+      call load_local(order, t_i64)
+      call load_local(extent, t_i64)
+      call add(o_call, t_none, called, 4_int64)
+      return
+    end if
     call open_address(cursor)
     call load_local(box + d_address, t_u64)
     call add_plain(o_store, t_u64)

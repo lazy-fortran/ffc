@@ -80,7 +80,7 @@ module c_calls
   type(buffer) :: rows                               ! names for the object file
 
   ! The exact functions of the library that linked programs take from fortrt_fast and fortrt_special instead
-  integer, parameter :: functions = 34, real_functions = 31  ! then two with an order and a number, and one of complex numbers
+  integer, parameter :: functions = 36, real_functions = 31  ! then two with an order, one of complex numbers, two with many orders
   character(len=31), parameter :: library_function(functions) = [ &
     'ffc_rt_elementary.exp_r4       ', 'ffc_rt_elementary.log_r4       ', 'ffc_rt_elementary.sin_r4       ', &
     'ffc_rt_elementary.cos_r4       ', 'ffc_rt_elementary.power_r4_r4  ', 'ffc_rt_elementary.exp_r8       ', &
@@ -93,7 +93,7 @@ module c_calls
     'ffc_rt_mathematics.log_gamma_r8', 'ffc_rt_mathematics.erf_r8      ', 'ffc_rt_mathematics.erfc_r8     ', &
     'ffc_rt_mathematics.bessel_j0_r8', 'ffc_rt_mathematics.bessel_j1_r8', 'ffc_rt_mathematics.bessel_y0_r8', &
     'ffc_rt_mathematics.bessel_y1_r8', 'ffc_rt_mathematics.bessel_jn_i8', 'ffc_rt_mathematics.bessel_yn_i8', &
-    'ffc_rt_complex.power_c8_c8     ']
+    'ffc_rt_complex.power_c8_c8     ', 'ffc_rt_mathematics.bessel_jn_ns', 'ffc_rt_mathematics.bessel_yn_ns']
   character(len=20), parameter :: single_label(real_functions) = [ &
     'fortrt.expf.single  ', 'fortrt.logf.single  ', 'fortrt.sinf.single  ', 'fortrt.cosf.single  ', 'fortrt.powf.single  ', &
     'fortrt.exp.single   ', 'fortrt.log.single   ', 'fortrt.sin.single   ', 'fortrt.cos.single   ', 'fortrt.pow.single   ', &
@@ -126,7 +126,7 @@ module c_calls
   integer, parameter :: rare_function(rare_functions) = [6, 7, 8, 9, 11, 15, 16, 17, 19, 20, 21, 22, 23, 10, &
     1, 2, 3, 4, 5, 27, 11, 22, 19, 20, 21, 15, 23]   ! in library_function, or the one for real64 there
   integer, parameter :: fast_function(functions) = [6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 10, &
-    1, 2, 3, 4, 5, 27, 24, 25, 28, 29, 30, 31, 32, 33, 34]
+    1, 2, 3, 4, 5, 27, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36]
   character(len=27), parameter :: fast_label(functions) = [ &
     'ffc_rt_fast.exp_r8         ', 'ffc_rt_fast.log_r8         ', 'ffc_rt_fast.sin_r8         ', 'ffc_rt_fast.cos_r8         ', &
     'ffc_rt_fast.tan_r8         ', 'ffc_rt_fast.asin_r8        ', 'ffc_rt_fast.acos_r8        ', 'ffc_rt_fast.atan_r8        ', &
@@ -137,7 +137,7 @@ module c_calls
     'ffc_rt_fast.power_r4_r4    ', 'ffc_rt_fast.erfc_r8        ', 'ffc_rt_special.gamma_r8    ', 'ffc_rt_special.log_gamma_r8', &
     'ffc_rt_special.bessel_j0_r8', 'ffc_rt_special.bessel_j1_r8', 'ffc_rt_special.bessel_y0_r8', 'ffc_rt_special.bessel_y1_r8', &
     'ffc_rt_special.bessel_jn_i8', 'ffc_rt_special.bessel_yn_i8', &
-    'ffc_rt_quick.power_c8_c8   ']
+    'ffc_rt_quick.power_c8_c8   ', 'ffc_rt_special.bessel_jn_ns', 'ffc_rt_special.bessel_yn_ns']
   ! Those of fortrt_complex. The archive has them twice, too, because they calculate with pairs of numbers
   integer, parameter :: complex_functions = 22
   character(len=26), parameter :: complex_label(complex_functions) = [ &
@@ -234,6 +234,25 @@ contains
     call forget_stored_unit(power_name(2), .false.)
   end subroutine take_written_functions
 
+  subroutine enter_all_names()
+    integer :: i
+    if (has_names) return
+    has_names = .true.
+    call enter_function_names()
+    do i = 1, real_functions
+      call enter_text(spelling, single_label(i)(1:len_trim(single_label(i))), single_name(i))
+      single_is_used(i) = .false.
+      if (i > wide_functions) cycle
+      call enter_text(spelling, wide_label(i)(1:len_trim(wide_label(i))), wide_name(i))
+      wide_is_used(i) = .false.
+    end do
+    do i = 1, rare_functions
+      call enter_text(spelling, rare_label(i)(1:len_trim(rare_label(i))), rare_name(i))
+      call enter_text(spelling, rare_stub(i)(1:len_trim(rare_stub(i))), stub_name(i))
+      rare_is_used(i) = .false.
+    end do
+  end subroutine enter_all_names
+
   ! single: the function with its numbers in registers. No elementary function: 0. name: the form for so many lanes, 0: none
   subroutine find_wide_form(called, single, name, lanes)
     integer, intent(in) :: called
@@ -243,22 +262,7 @@ contains
     name = 0
     lanes = 0
     if (.not. is_linked .or. has_exact_functions) return
-    if (.not. has_names) then
-      has_names = .true.
-      call enter_function_names()
-      do i = 1, real_functions
-        call enter_text(spelling, single_label(i)(1:len_trim(single_label(i))), single_name(i))
-        single_is_used(i) = .false.
-        if (i > wide_functions) cycle
-        call enter_text(spelling, wide_label(i)(1:len_trim(wide_label(i))), wide_name(i))
-        wide_is_used(i) = .false.
-      end do
-      do i = 1, rare_functions
-        call enter_text(spelling, rare_label(i)(1:len_trim(rare_label(i))), rare_name(i))
-        call enter_text(spelling, rare_stub(i)(1:len_trim(rare_stub(i))), stub_name(i))
-        rare_is_used(i) = .false.
-      end do
-    end if
+    call enter_all_names()
     do i = 1, real_functions
       if (function_name(i) /= called) cycle
       if (runs_on_fma) return        ! see find_fast_form
@@ -273,7 +277,7 @@ contains
     end do
   end subroutine find_wide_form
 
-  ! After find_wide_form. new: the function to call, form and meaning: what o_pure says of it, 0: nothing
+  ! new: the function to call, form and meaning: what o_pure says of it, 0: nothing
   subroutine find_fast_form(called, new, form, meaning)
     integer, intent(in) :: called
     integer, intent(out) :: new, form, meaning
@@ -282,6 +286,7 @@ contains
     form = 0
     meaning = 0
     if (.not. is_linked .or. has_exact_functions) return
+    call enter_all_names()
     do i = 1, functions
       if (called == function_name(i)) new = linked_name(i)
     end do
