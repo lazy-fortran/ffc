@@ -77,46 +77,6 @@ address t0 ffc_memory
 pop t0
 return
 
-:c_address                              ! for C, of a procedure as a value, whose place is the parameter. In front of the procedure stand
-stack_to t0                             ! the distances from it to its twin, and to the word that leads to a function of C
-load64 t0 t0 8
-jump_is t0 0 c_address_known
-load64 t1 t0 0
-jump_is t1 0 c_address_missing
-load32 t2 t1 fffffff8
-jump_is t2 0 no_twin
-add t2 t1
-load64 t3 t0 8
-jump_is t3 0 twin_known
-push t3
-push t2
-call closure_stub
-drop 10
-return
-:twin_known
-copy t0 t2
-return
-:enter_closure                          ! r11: place of the data of the stub. r10: the memory for the twin
-address t2 stub_data
-add t3 t2
-load64 t2 t3 8
-load64 t3 t3 0
-jump_address t3
-:no_twin
-load32 t2 t1 fffffffc
-jump_is t2 0 no_function
-add t2 t1
-load32 t3 t2 0
-add t3 t2
-load64 t0 t3 4
-return
-:no_function                            ! the address stands behind the one of the procedure
-load64 t0 t0 8
-return
-:c_address_missing
-set t0 0
-:c_address_known
-return
 :stop_program                           ! by the function exit of C, which ends the libraries
 stack_to t7
 load64 t0 t7 8

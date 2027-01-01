@@ -1,0 +1,158 @@
+! What the system has to do for object files on FortOS, see image_linker.f90, which gives the names with image. their addresses. The
+! code and the data stand where the linker puts them, so t6 is 0. library/memory.a2 has the memory and what belongs to threads.
+.global start_program
+.global stop_program
+.global get_memory
+.global get_environment
+.global get_arguments
+.global read_byte
+.global write_error_byte
+.global write_byte
+.global c_address
+.global allocate_memory
+.global allocate_aligned
+.global free_memory
+.global thread_memory
+.global lock_library
+.global unlock_library
+.global start_thread
+.global linux
+.global give_back
+.global exchange_if
+.global add_to
+.global get_float_state
+.global set_float_state
+.global ffc_memory
+.global vector_state
+.global vector_known
+.global save_place
+.global restore_place
+.data ffc_memory 10                     ! see library/memory.a2
+zeros 500
+.end
+.data system_operations 10              ! address of their table, and 1 when the program ends already
+zeros 10
+.end
+.data vector_known 10                   ! +18: what vector_state has found, 0: nobody has asked. The library looks at it itself
+zeros 20
+.end
+
+! Called by the system, t0 = table of its operations. The data are the first thing in the memory, so they stand where the code expects
+! them, unless the input takes the place. The registers of copying are those of rep movsq
+:start_program
+copy t5 t0
+set t6 0
+address t4 image.data_place
+address t0 image.memory_end
+subtract t0 t4
+load64 t1 t5 18
+call_address t1
+jump_equal t0 t4 place_is_free
+address t4 no_place
+address t2 no_place_end
+:next_letter                            ! the operations keep t1 to t7
+load8 t0 t4 0
+load64 t1 t5 10
+call_address t1
+add_number t4 1
+jump_not_equal t4 t2 next_letter
+set t0 3
+load64 t1 t5 20
+jump_address t1
+:no_place
+"the input leaves no room for the data of the program, which can open it as a file" 0a
+:no_place_end
+:place_is_free
+address t1 image.data
+address t2 image.data_end
+4c 89 ce                                ! mov rsi, t1
+4c 89 e7                                ! mov rdi, t4
+4c 89 d1                                ! mov rcx, t2
+4c 29 e1                                ! sub rcx, t4
+48 c1 e9 03                             ! shr rcx, 3
+f3 48 a5                                ! rep movsq
+address t0 system_operations
+store64 t5 t0 0
+48 83 e4 f0                             ! and rsp, -16
+address t4 image.start_list
+address t5 image.finish_list
+call call_list
+call program
+set t0 0
+push t0
+call stop_program
+
+:call_list                              ! the procedures whose addresses stand from t4 to t5
+jump_equal t4 t5 list_called
+load64 t0 t4 0
+call_address t0
+add_number t4 8
+jump call_list
+:list_called
+return
+
+:stop_program                           ! status. The output is finished first, which can end the program again
+stack_to t7
+load64 t4 t7 8
+address t0 system_operations
+load64 t1 t0 8
+jump_is_not t1 0 stop_now
+set t1 1
+store64 t1 t0 8
+push t4
+48 83 e4 f0                             ! and rsp, -16
+push t4
+push t4
+address t4 image.finish_list
+address t5 image.lists_end
+call call_list
+pop t4
+:stop_now
+address t0 system_operations
+load64 t0 t0 0
+load64 t1 t0 20
+copy t0 t4
+jump_address t1
+
+:read_byte
+address t0 system_operations
+load64 t0 t0 0
+load64 t1 t0 0
+jump_address t1
+:write_byte
+set t2 8
+:with_parameter                         ! the operation at t2 of the table
+address t0 system_operations
+load64 t0 t0 0
+add t0 t2
+load64 t1 t0 0
+stack_to t0
+load64 t0 t0 8
+jump_address t1
+:write_error_byte
+set t2 10
+jump with_parameter
+:get_memory
+set t2 18
+jump with_parameter
+:get_environment                        ! not for programs of FortOS
+:get_arguments
+set t0 0
+return
+
+! 2 in rax: loops can use AVX2 and FMA, see find_vector_state. It is asked once. All other registers stay as they are
+:vector_state
+push t0
+address t0 vector_known
+41 8b 80 18 00 00 00                    ! mov eax, [t0 + 18]
+pop t0
+85 c0                                   ! test eax, eax
+0f 84 >ask_vector_state                 ! je
+return
+:ask_vector_state
+call find_vector_state
+push t0
+address t0 vector_known
+41 89 80 18 00 00 00                    ! mov [t0 + 18], eax
+pop t0
+return
