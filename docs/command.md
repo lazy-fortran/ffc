@@ -4,7 +4,7 @@
 archives, shared libraries and programs that link with C and C++.
 
 ```sh
-fo build --release && fo run --release make_command     # writes build/ffc/bin with ffc, gfortran, cc, gcc, c++ and g++
+fo build --release     # writes build/ffc/bin with ffc, gfortran, cc, gcc, c++ and g++
 fpm test --compiler $PWD/build/ffc/bin/gfortran
 cmake -B build -DCMAKE_Fortran_COMPILER=$PWD/build/ffc/bin/gfortran
 ```
