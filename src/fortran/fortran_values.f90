@@ -7046,8 +7046,21 @@ contains
       call expect_taken()
       call open_address(address)
       call load_local(box, t_u64)
+      if (node(a)%rank == 1) then                    ! the usual case needs no call
+        call load_box_field(d_address, t_u64)
+        call add_plain(o_store, t_u64)
+        call load_local(box, t_u64)
+        call load_box_field(dimension_place(1, d_stride), t_i64)
+        call load_local(box, t_u64)
+        call load_box_field(d_length, t_i64)
+        call add_plain(o_not_equal, t_i64)
+        call open_block(o_if)
+        call add(o_local, t_none, 0, address)
+        call load_local(box, t_u64)
+      end if
       call add(o_call, t_i64, n_gather, 1_int64)
       call add_plain(o_store, t_i64)
+      if (node(a)%rank == 1) call close_block()
       call load_local(address, t_u64)
       if (is_changed) call note_pack(a, box, address)
     end if

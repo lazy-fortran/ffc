@@ -38,7 +38,7 @@ module fortran_variables
   public :: free_privates, start_by_table, start_class, gather_arguments, scatter_arguments
   public :: is_result_of_entry, find_entry_results, load_parameter, open_arguments, open_needed, open_raw_array, &
             open_variables, open_new_box, free_variables, open_first_element, group_unit, this_procedure, entry_result, &
-            entry_results, is_far, open_variable, write_variable_bytes
+            entry_results, is_far, open_variable, write_variable_bytes, open_local, free_variable
 
   integer :: group_unit(group_limit)                 ! the procedure that has reserved the memory of the group
   integer :: this_procedure                          ! 0: the main program
@@ -676,11 +676,15 @@ contains
 
   recursive subroutine free_entries(place, e)        ! the last one first
     integer, intent(in) :: place, e
-    integer(int64) :: address, box
-    integer :: s, name
     if (e == 0) return
     call free_entries(place, entry(e)%next)
-    s = entry(e)%symbol
+    call free_variable(place, entry(e)%symbol)
+  end subroutine free_entries
+
+  subroutine free_variable(place, s)
+    integer, intent(in) :: place, s
+    integer(int64) :: address, box
+    integer :: name
     if (symbol(s)%argument > 0 .and. symbol(s)%is_value) call free_value(s)
       if (symbol(s)%scope == place .and. is_local(s) .and. object(s)%home /= h_none .and. .not. symbol(s)%is_procedure .and. &
           symbol(s)%address == 0) then
@@ -718,7 +722,7 @@ contains
           end if
         end if
       end if
-  end subroutine free_entries
+  end subroutine free_variable
 
   subroutine free_value(s)                           ! what the components of a dummy argument with value have, without final
     integer, intent(in) :: s

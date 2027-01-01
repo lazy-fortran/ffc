@@ -1,12 +1,12 @@
 ! From the tree of a Fortran program with all names and types to the intermediate representation: procedures and statements.
 module fortran_output
   use, intrinsic :: iso_fortran_env, only: int64
-  use fortran_tokens, only: spelling, token, statement, statement_of, k_integer
+  use fortran_tokens, only: spelling, token, statement, statement_of, k_integer, k_name
   use names, only: enter_text
   use expressions, only: is_symbol
   use messages, only: accepts_all, default_integer, default_real, default_double, makes_objects, rule_elsewhere
   use fortran_layout, only: object_record, f_box
-  use fortran_layout, only: is_fixed_result
+  use fortran_layout, only: is_fixed_result, has_final, needs_free, storage
   use fortran_layout, only: group_limit, is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, put_owner_name, &
                             is_shared_adapter
   use c_calls, only: has_numbers_in_registers, find_wide_form, find_fast_form, is_fused_operation, note_root, root, roots, &
@@ -75,7 +75,8 @@ module fortran_output
                           parameter_count, passing_of, result_form, is_internal, has_start, write_start, put_variable, &
                           storage, group, groups, box_bytes, dimension_place, cobound_place, is_text, closure_bytes, d_address, &
                           d_version, d_rank, &
-                          has_allocatable, d_length, d_lower, d_extent, d_stride, object, h_data, h_local, h_value, h_parameter, &
+                          has_allocatable, d_length, d_lower, d_extent, d_stride, object, h_none, &
+                          h_data, h_local, h_value, h_parameter, &
                           h_indirect, f_none, f_value, f_address, f_text, f_raw, f_raw_text
   use fortran_values, only: statement_record, open_statement, close_statement, close_inside, begin_unit, this_unit, &
                           open_box_field, add_box_end, &
@@ -114,7 +115,8 @@ module fortran_output
   use fortran_variables, only: entry_result
   use fortran_variables, only: gather_arguments, scatter_arguments
   use fortran_variables, only: is_result_of_entry, find_entry_results, load_parameter, open_arguments, open_needed, &
-                          open_raw_array, open_variables, open_new_box, free_variables, free_privates, open_first_element, &
+                          open_raw_array, open_variables, open_local, free_variable, &
+                          open_new_box, free_variables, free_privates, open_first_element, &
                             group_unit, &
                           this_procedure, entry_results
   use directive_constructs, only: clause_of, d_parallel, d_do, d_sections, d_section, d_single, d_master, d_critical, &
@@ -195,6 +197,9 @@ module fortran_output
     integer :: before                                ! how many values are prepared in front of the loops
   end type forall_record
 
+  integer, parameter :: most_late = 4
+  integer :: late_count, late_object(most_late), late_node(most_late)         ! see find_late
+  integer :: return_depth                            ! the block that return leaves
   integer :: first_entry, entry_label                ! where the procedure begins, 0: at its beginning
 
   integer, allocatable :: running(:)                 ! by procedure: data that are 1 while it runs, 0: none
@@ -1015,6 +1020,8 @@ contains
     if (program == 0) call gather_arguments(s, before)
     if (form /= f_none) call open_result(s, symbol(s)%result, form, has_inner)
     if (program == 0) call open_arguments(s)
+    late_count = 0
+    if (program == 0 .and. entry_node == 0 .and. entry_results == 0 .and. .not. has_inner) call find_late(n)
     call open_variables(symbol(base)%inner)
     if (entry_results > 0) call share_results(base, s)
     is_checked = checks_recursion .and. program == 0
@@ -1022,11 +1029,13 @@ contains
     if (is_checked) call begin_run(base, n)
     call open_modes(n, program > 0)
     call open_block(o_block)
+    return_depth = depth
     if (entry_node > 0) call add(o_jump, t_none, entry_label, 0_int64)
     child = node(n)%child
     do while (child > 0)
       if (node(child)%kind == r_specification_part) call place_entry(child)
-      if (node(child)%kind == r_execution_part) call write_statements(child)
+      if (node(child)%kind == r_execution_part .and. late_count == 0) call write_statements(child)
+      if (node(child)%kind == r_execution_part .and. late_count > 0) call write_with_late(child, symbol(base)%inner)
       child = node(child)%next
     end do
     call write_label(node(n)%last)
@@ -1048,6 +1057,113 @@ contains
     call close_procedure()
     call write_regions()
   end subroutine write_procedure
+
+  ! A local variable of a structure with initial values or allocatable components begins in front of the first statement with its name
+  ! and ends there for each return in front of it. So a procedure that often returns early does nothing for it. Labels could
+  ! lead around this place, and internal procedures could use the variable
+  subroutine find_late(n)
+    integer, intent(in) :: n
+    integer :: part, child, last, e, s, i, number
+    logical :: has_return
+    part = child_of_kind(n, r_execution_part)
+    if (part == 0 .or. node(n)%last == 0) return
+    last = node(node(n)%last)%token
+    do i = statement_of(node(part)%token), statement_of(last)
+      if (statement(i)%label /= 0) return
+    end do
+    child = node(part)%child
+    do while (child > 0)
+      if (node(child)%kind == r_entry_stmt) return
+      child = node(child)%next
+    end do
+    has_return = .false.
+    child = node(part)%child
+    do while (child > 0)
+      i = last
+      if (node(child)%next > 0) i = node(node(child)%next)%token
+      e = 0
+      if (has_return) e = scope(symbol(node(n)%symbol)%inner)%first
+      do while (e > 0)
+        s = entry(e)%symbol
+        e = entry(e)%next
+        if (late_count == most_late) return
+        if (.not. can_be_late(s, scope(symbol(node(n)%symbol)%inner)%owner)) cycle
+        number = times_named(s, node(n)%token, node(part)%token)
+        if (number /= 1 .or. times_named(s, node(part)%token, node(child)%token) > 0) cycle
+        if (times_named(s, node(child)%token, i) == 0) cycle
+        late_count = late_count + 1
+        late_object(late_count) = s
+        late_node(late_count) = child
+        object(s)%is_open = .true.                   ! so that open_variables leaves it out
+        object(s)%home = h_none
+      end do
+      if (.not. has_return) has_return = holds_return(child)
+      child = node(child)%next
+    end do
+  end subroutine find_late
+
+  function can_be_late(s, owner) result(answer)
+    integer, intent(in) :: s, owner
+    logical :: answer
+    integer :: type
+    answer = .false.
+    if (symbol(s)%kind /= s_variable .or. symbol(s)%rank /= 0 .or. symbol(s)%argument > 0) return
+    if (symbol(s)%is_saved .or. symbol(s)%is_allocatable .or. symbol(s)%is_pointer .or. symbol(s)%is_procedure) return
+    if (symbol(s)%address > 0 .or. storage(s)%group > 0 .or. symbol(s)%alignment > 0 .or. symbol(s)%allocator > 0) return
+    if (scope(symbol(s)%scope)%owner /= owner .or. owner == 0) return
+    if (symbol(owner)%result == s) return
+    type = symbol(s)%type
+    if (type == 0) return
+    if (types(type)%base /= b_derived .or. types(type)%is_class) return
+    if (has_final(type)) return                      ! its procedure would run for each return
+    answer = needs_free(type) .or. has_start(type)
+  end function can_be_late
+
+  function times_named(s, from, behind) result(number)         ! the name of s in the tokens from ... behind - 1
+    integer, intent(in) :: s, from, behind
+    integer :: number, i
+    number = 0
+    do i = from, behind - 1
+      if (token(i)%kind == k_name .and. token(i)%value == symbol(s)%name) number = number + 1
+    end do
+  end function times_named
+
+  recursive function holds_return(n) result(answer)
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: child
+    answer = node(n)%kind == r_return_stmt
+    child = node(n)%child
+    do while (child > 0 .and. .not. answer)
+      answer = holds_return(child)
+      child = node(child)%next
+    end do
+  end function holds_return
+
+  ! The statements, and a block for each late variable from its first statement to the end: return leaves the innermost one
+  subroutine write_with_late(part, place)
+    integer, intent(in) :: part, place
+    integer :: child, i
+    child = node(part)%child
+    i = 1
+    do while (child > 0)
+      do while (i <= late_count)
+        if (late_node(i) /= child) exit
+        object(late_object(i))%is_open = .false.
+        call open_local(late_object(i))
+        call open_block(o_block)
+        return_depth = depth
+        i = i + 1
+      end do
+      call write_statement(child)
+      child = node(child)%next
+    end do
+    do i = late_count, 1, -1
+      call close_block()
+      call free_variable(place, late_object(i))
+      object(late_object(i))%home = h_none           ! free_variables leaves it out
+    end do
+  end subroutine write_with_late
 
   ! ------ Arguments. If internal procedures can use them, they are copied from the parameters into the local memory
 
@@ -1652,7 +1768,7 @@ contains
     case (r_return_stmt)
       if (node(n)%child > 0) call store_alternate(node(n)%child)
       call free_blocks(0)
-      call branch(1, .false.)
+      call branch(return_depth, .false.)
     case (r_goto_stmt)
       call write_jump(node(n)%child)
     case default
