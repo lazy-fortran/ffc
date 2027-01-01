@@ -13,7 +13,7 @@ program kinds                                        ! with -fdefault-integer-8 
   r = 1.0/3
   d = 1.0d0/3
   z = (1.0, 2.0)*r
-  print *, i, is_large, r, d, z, sqrt(2.0), nint(4.0e9), dble(r), abs(z)
+  print *, i, is_large, r, d, z, sqrt(2.0), nint(4.0e9), dble(r), abs(cmplx(3*nint(3*r), 4))
   print *, kind(i), kind(is_large), kind(r), kind(d), kind(z), kind(1), kind(1.0), kind(1d0), kind(values > 1)
   print *, shape(values), size(values), maxloc(values), sum(values), index(s, '0'), status, ishft(1, 40), storage_size(is_large)
   if (verify(s, ' 05', is_large) /= 0 .or. scan(s, '5', is_large) /= 1) print *, 'letters'
