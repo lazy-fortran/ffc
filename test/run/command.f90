@@ -416,6 +416,8 @@ contains
     call run('threads: other output than with gfortran', start//'diff expected output')
     call run('threads: first and last values of the same variable', start//trim(ffc)//' -w -fopenmp -o first_and_last '// &
              '$S/first_and_last.f90 && test "$(timeout 60 ./first_and_last | tr -d '' '')" = 0')
+    call run('threads: a counter of all in a loop', start//trim(ffc)//' -w -fopenmp -o counted $S/counted_together.f90 && '// &
+             'timeout 60 ./counted')
     call run('threads: last values while others copy what is allocated', start//trim(ffc)//' -w -fopenmp -o last_allocated '// &
              '$S/last_allocated.f90 && test "$(timeout 60 ./last_allocated | tr -d '' '')" = 0')
     call run('threads: allocators of uses_allocators', start//trim(ffc)//' -w -fopenmp -o own_allocators '// &

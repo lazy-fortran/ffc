@@ -7,7 +7,7 @@ representations, in their memory layout and in the absence of LLVM. Measurements
   with gfortran 4.0 s and 24.5 s, but ffc uses 8 cores for that.
 - **Speed of programs:** 1.22 times the cycles of gfortran `-O3` over 32 programs, between ifx (1.19) and Flang (1.26).
 - **Size:** 94,000 lines from source text to machine code, without the runtime library.
-- **Losses:** interpreters start a small program sooner. `-fsyntax-only` does not stop after the checks. On macOS 57 % of the processor time goes to finding the addresses of variables that each thread has for itself.
+- **Losses:** interpreters start a small program sooner. `-fsyntax-only` does not stop after the checks.
 
 ## Structure
 
@@ -21,7 +21,7 @@ typed tree
   | ffc          one procedure for each construct of the language
   v
 IR               about 60 operations on a stack
-  | fortback     SSA form -> passes -> registers -> machine code, in up to 8 threads
+  | fortback     SSA form -> passes -> registers -> machine code, in up to 8 processes
   v
 object file      linked with fortrt, the runtime library in Fortran
 ```
@@ -200,7 +200,6 @@ In the order of gain for the work:
 
 | Loss | Evidence | Step |
 |---|---|---|
-| variables of each thread on macOS | 57 % of the processor time finds their addresses | a record as argument instead of `threadprivate`. At most a factor of 2.3 |
 | `-fsyntax-only` also optimises | 0.30 s of the 0.44 s for an object file. fortcheck needs 0.23 s for more checks | stop behind FortFront |
 | all code gets all passes | 90 % of the time in the optimiser, TinyCC translates the same in C 17 times faster on the Ryzen | a fast mode for development, as TPDE [31]: one pass over the code that chooses registers while it writes the instructions |
 | linker | half of the 43 ms for a small program | write the executable directly, step L5 of the [plan](../PLAN.md) |

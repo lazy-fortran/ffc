@@ -73,7 +73,7 @@ joined() {
     NR == 1 { first = FILENAME }
     /^ *module +[a-z]/ && $2 != "procedure" && $2 != "subroutine" && $2 != "function" { home[$2] = FILENAME }
     /^ *use +[a-z]/ { name = $2; sub(/,.*/, "", name); uses[FILENAME] = uses[FILENAME] " " name }
-    END { visit(first) }' "$1" $b/wide_numbers.f90 $b/format_rules.f90 \
+    END { visit(first) }' "$1" $b/wide_numbers.f90 $b/format_rules.f90 chain/workers.f90 \
     $(find src "$fortfront/src" "$fortback/src" -name '*.f90' ! -path 'src/host/*') | xargs cat
 }
 all_right() { for job in "$@"; do wait "$job" || exit 1; done; }
