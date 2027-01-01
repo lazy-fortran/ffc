@@ -71,7 +71,7 @@ contains
     for_macos = target == 'aarch64-macos'
     places = places//'target='//trim(target)//'; '
     words = ''
-    if (.not. for_x86_64) words = ' processor(aarch64)'
+    if (.not. for_x86_64) words = ' processor(aarch64) has(fma)'
     if (for_macos) words = words//' system(macos)'
   end subroutine find_target
 
@@ -103,7 +103,7 @@ contains
 
   !> The library as an archive for object files of their own
   subroutine make_archive()
-    character(len=:), allocatable :: pieces, others
+    character(len=:), allocatable :: pieces, others, rename
     pieces = ' -target=$target $parts/functions $parts/descriptors $parts/start $parts/members'
     others = ''
     if (.not. for_x86_64) others = '_$processor'
@@ -124,7 +124,23 @@ contains
       call step('cat src/object_start_aarch64.a2 $parts/stubs src/object_system_aarch64.a2 $library/system_call_aarch64.a2 '// &
                 '$library/atomic_aarch64.a2 $library/float_state_aarch64.a2 > $parts/start')
     end if
-    call step('{ '//first_line(' output(object)')//'cat $parts/library.$processor.f90; } | $programs/store_library | '// &
+    rename = ''
+    if (for_x86_64) then                             ! see write_choice in c_calls.f90
+      rename = ' | sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_plain_\1/g'''
+      call step('{ '//first_line(' output(object) has(avx2) has(fma)')//'sed ''s/ffc_rt_\(fast\|special\)\b/ffc_rt_fma_\1/g'' '// &
+                '$parts/library.$processor.f90; } | $programs/store_library > $parts/members_fma')
+      call step('{ '//first_line(' output(object) has(avx2) has(fma)')//'cat $parts/library.$processor.f90; } | '// &
+                '$programs/store_library > $parts/members_called')
+      ! Programs of their own, so that their loops work with lanes. The second one for -O3
+      call step('{ '//first_line(' links(c) output(object) has(avx2) has(fma)')//'sed "s/fortrt_/ffc_rt_/" '// &
+                '$library/lanes.f90; cat $folder/library.$processor; } | $programs/fortran_to_a2 > $parts/lanes')
+      call step('{ '//first_line(' links(c) output(object) has(avx2) has(fma) functions(lanes)')// &
+                'sed "s/fortrt_/ffc_rt_short_/" $library/lanes.f90; cat $folder/library.$processor; } | '// &
+                '$programs/fortran_to_a2 > $parts/short_lanes')
+      pieces = pieces//' $parts/members_fma $parts/members_called $parts/lanes $parts/short_lanes'
+    end if
+    call step('{ '//first_line(' output(object)')//'cat $parts/library.$processor.f90'//rename// &
+              '; } | $programs/store_library | '// &
               'sed ''/^\.global ffc_rt_transfer\.begin$/r src/object_finish'//others//'.a2'' > $parts/members')
     ! Procedures of the library that C and programs without its modules call. The library stands behind them, as behind a program
     call step('sed "s/use.* fortrt_omp_lib/use omp_lib/; s/fortrt_/ffc_rt_/g" $fortrt/src/fortrt_descriptors.f90 '// &

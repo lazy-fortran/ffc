@@ -16,8 +16,8 @@ program fortran_to_a2
   use assigned_parts, only: open_assigned_parts
   use completed_meaning, only: choose_missing_arguments, find_external_procedures
   use messages, only: is_linked, is_repeated, makes_objects, makes_functions, runs_on_avx2, runs_on_fma, runs_on_arm64, &
-                      keeps_sums
-  use processor, only: keeps_distance, has_avx2, has_fma, has_free_sums, is_arm64
+                      keeps_sums, has_free_quotients, keeps_products
+  use processor, only: keeps_distance, has_avx2, has_fma, has_free_sums, rounds_products, inverts_divisors, is_arm64
   use assembly_calls, only: write_assembly_calls
   use c_calls, only: write_c_calls, write_functions
   use fortran_output, only: write_program, has_main
@@ -44,6 +44,8 @@ program fortran_to_a2
   has_fma = runs_on_fma
   is_arm64 = runs_on_arm64
   has_free_sums = .not. keeps_sums
+  inverts_divisors = has_free_quotients
+  rounds_products = keeps_products
   call open_a2()
   call write_program(1)
   if (makes_functions) then

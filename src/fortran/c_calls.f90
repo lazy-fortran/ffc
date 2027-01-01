@@ -20,7 +20,7 @@ module c_calls
                 o_call, o_procedure, o_procedure_address, o_multiply, o_add, o_one_rounding
   use data_image, only: constants
   use fortran_layout, only: has_no_label, is_elsewhere
-  use messages, only: makes_objects, is_linked, has_wide_functions, runs_on_fma
+  use messages, only: makes_objects, is_linked, has_wide_functions, has_exact_functions, runs_on_fma
   use a2_lines, only: a2_text
   use a2_output, only: declare_name
   use fortran_layout, only: bytes_of, c_name, box_bytes, passing_of, result_form, is_value_type, is_wide, is_box, is_internal, &
@@ -28,15 +28,16 @@ module c_calls
   use a2_lines, only: foreign_rows
   use c_data, only: write_commons, write_c_data, data_count
   use messages, only: runs_on_arm64, runs_on_macos, makes_functions
-  use arm64_calls, only: arm64_access, open_for_c, close_for_c, before_c, behind_c, write_arm64_power, write_arm64_function, &
-                         write_arm64_register_function, write_arm64_pair, write_arm64_rare, &
-                         write_arm64_complex_function, extend_from_c
+  use arm64_calls, only: arm64_access, open_for_c, close_for_c, before_c, behind_c, write_arm64_power, write_arm64_rare, &
+                         extend_from_c
   use assembly_calls, only: line, with_number, end_line, outside, calls, is_inside
   implicit none
   private
   public :: find_shape, find_twin, note_root, root, roots, write_object_calls, write_functions
-  public :: open_c_calls, take_functions_of_c, note_shape, add_shape, name_shape, note_pointer, note_twin, note_export, exported, &
-               exports, find_wide_form, find_pair, find_fast_form, is_fused_operation, call_fast_functions, is_called_by_c, &
+  public :: open_c_calls, take_written_functions, note_shape, add_shape, name_shape, note_pointer, note_twin, note_export, &
+      exported, &
+               exports, has_numbers_in_registers, find_wide_form, find_fast_form, is_fused_operation, call_fast_functions, &
+                   is_called_by_c, &
             write_c_calls
   public :: wanted_name, wanted, given_name, given
 
@@ -76,8 +77,7 @@ module c_calls
   type(buffer) :: long_name
   type(buffer) :: rows                               ! names for the object file
 
-  ! Functions of the library that a linked program takes from C, because these are faster and give the results of gfortran: the
-  ! module, the function, its name in C, and the number of its arguments
+  ! The exact functions of the library that linked programs take from fortrt_fast and fortrt_special instead
   integer, parameter :: functions = 33, real_functions = 31  ! the last two have an order in front of their number
   character(len=31), parameter :: library_function(functions) = [ &
     'ffc_rt_elementary.exp_r4       ', 'ffc_rt_elementary.log_r4       ', 'ffc_rt_elementary.sin_r4       ', &
@@ -91,10 +91,6 @@ module c_calls
     'ffc_rt_mathematics.log_gamma_r8', 'ffc_rt_mathematics.erf_r8      ', 'ffc_rt_mathematics.erfc_r8     ', &
     'ffc_rt_mathematics.bessel_j0_r8', 'ffc_rt_mathematics.bessel_j1_r8', 'ffc_rt_mathematics.bessel_y0_r8', &
     'ffc_rt_mathematics.bessel_y1_r8', 'ffc_rt_mathematics.bessel_jn_i8', 'ffc_rt_mathematics.bessel_yn_i8']
-  character(len=6), parameter :: c_function(functions) = ['expf  ', 'logf  ', 'sinf  ', 'cosf  ', 'powf  ', 'exp   ', 'log   ', &
-    'sin   ', 'cos   ', 'pow   ', 'tan   ', 'asin  ', 'acos  ', 'atan  ', 'atan2 ', 'sinh  ', 'cosh  ', 'tanh  ', 'asinh ', &
-    'acosh ', 'atanh ', 'log10 ', 'hypot ', 'tgamma', 'lgamma', 'erf   ', 'erfc  ', &
-    'j0    ', 'j1    ', 'y0    ', 'y1    ', 'jn    ', 'yn    ']
   character(len=20), parameter :: single_label(real_functions) = [ &
     'fortrt.expf.single  ', 'fortrt.logf.single  ', 'fortrt.sinf.single  ', 'fortrt.cosf.single  ', 'fortrt.powf.single  ', &
     'fortrt.exp.single   ', 'fortrt.log.single   ', 'fortrt.sin.single   ', 'fortrt.cos.single   ', 'fortrt.pow.single   ', &
@@ -104,62 +100,64 @@ module c_calls
     'fortrt.erf.single   ', 'fortrt.erfc.single  ', 'fortrt.j0.single    ', 'fortrt.j1.single    ', 'fortrt.y0.single    ', &
     'fortrt.y1.single    ']
   integer :: function_name(functions)
-  ! Those with short formulas from real functions stay with fortrt, since the optimiser calls the same real function only once
-  integer, parameter :: complex_functions = 9
-  character(len=27), parameter :: complex_label(complex_functions) = [ &
-    'ffc_rt_complex.log_c8      ', 'ffc_rt_complex.tan_c8      ', 'ffc_rt_complex.tanh_c8     ', 'ffc_rt_complex.asin_c8     ', &
-    'ffc_rt_complex.acos_c8     ', 'ffc_rt_complex.atan_c8     ', 'ffc_rt_complex.asinh_c8    ', 'ffc_rt_complex.acosh_c8    ', &
-    'ffc_rt_complex.atanh_c8    ']
-  character(len=6), parameter :: complex_in_c(complex_functions) = ['clog  ', 'ctan  ', 'ctanh ', 'casin ', 'cacos ', 'catan ', &
-    'casinh', 'cacosh', 'catanh']
-  integer :: complex_name(complex_functions)
-  character(len=19), parameter :: pair_label(2) = ['fortrt.sincosf.pair', 'fortrt.sincos.pair ']
-  integer :: pair_name(2)                            ! sine and cosine at once, for reals of 4 and 8 bytes
-  logical :: pair_is_used(2)
-  integer, parameter :: wide_functions = 10          ! the first ones have a form for 32 bytes of numbers in libmvec
+  integer, parameter :: wide_functions = 10          ! the first ones have a form for 32 bytes of numbers
   character(len=32), parameter :: wide_label(wide_functions) = [ &
     'ffc_rt_elementary.exp_r4.wide   ', 'ffc_rt_elementary.log_r4.wide   ', 'ffc_rt_elementary.sin_r4.wide   ', &
     'ffc_rt_elementary.cos_r4.wide   ', 'ffc_rt_elementary.power_r4.wide ', 'ffc_rt_elementary.exp_r8.wide   ', &
     'ffc_rt_elementary.log_r8.wide   ', 'ffc_rt_elementary.sin_r8.wide   ', 'ffc_rt_elementary.cos_r8.wide   ', &
     'ffc_rt_elementary.power_r8.wide ']
-  character(len=14), parameter :: wide_in_c(wide_functions) = ['_ZGVdN8v_expf ', '_ZGVdN8v_logf ', '_ZGVdN8v_sinf ', &
-    '_ZGVdN8v_cosf ', '_ZGVdN8vv_powf', '_ZGVdN4v_exp  ', '_ZGVdN4v_log  ', '_ZGVdN4v_sin  ', '_ZGVdN4v_cos  ', '_ZGVdN4vv_pow ']
-  character(len=14), parameter :: wide_on_macos(wide_functions) = ['_simd_exp_f4  ', '_simd_log_f4  ', '_simd_sin_f4  ', &
-    '_simd_cos_f4  ', '_simd_pow_f4  ', '_simd_exp_d2  ', '_simd_log_d2  ', '_simd_sin_d2  ', '_simd_cos_d2  ', '_simd_pow_d2  ']
-  character(len=14), parameter :: wide_on_arm64(wide_functions) = ['_ZGVnN4v_expf ', '_ZGVnN4v_logf ', '_ZGVnN4v_sinf ', &
-    '_ZGVnN4v_cosf ', '_ZGVnN4vv_powf', '_ZGVnN2v_exp  ', '_ZGVnN2v_log  ', '_ZGVnN2v_sin  ', '_ZGVnN2v_cos  ', '_ZGVnN2vv_pow ']
+  character(len=27), parameter :: lanes_label(wide_functions + 5) = [ & ! the last ones for -O3
+    'ffc_rt_lanes.exp_r4        ', 'ffc_rt_lanes.log_r4        ', 'ffc_rt_lanes.sin_r4        ', &
+    'ffc_rt_lanes.cos_r4        ', 'ffc_rt_lanes.power_r4      ', 'ffc_rt_lanes.exp_r8        ', &
+    'ffc_rt_lanes.log_r8        ', 'ffc_rt_lanes.sin_r8        ', 'ffc_rt_lanes.cos_r8        ', &
+    'ffc_rt_lanes.power_r8      ', 'ffc_rt_short_lanes.exp_r4  ', 'ffc_rt_short_lanes.log_r4  ', &
+    'ffc_rt_short_lanes.sin_r4  ', 'ffc_rt_short_lanes.cos_r4  ', 'ffc_rt_short_lanes.power_r4']
   integer :: wide_name(wide_functions), single_name(real_functions)
   logical :: single_is_used(real_functions)
   logical :: wide_is_used(wide_functions)
   logical :: has_names = .false.
-  ! Those of the module fortrt_fast. They stand in place of their calls if products and sums have one rounding, otherwise C has them.
+  ! Those of the modules fortrt_fast and fortrt_special. The ones of fortrt_fast stand in place of their calls if products
+  ! and sums have one rounding.
   ! Each that is listed here calls the exact function for rare arguments
-  integer, parameter :: rare_functions = 14
-  integer, parameter :: rare_function(rare_functions) = [6, 7, 8, 9, 11, 15, 16, 17, 19, 20, 21, 22, 23, 10]          ! in library_function
-  integer, parameter :: fast_functions = 19
-  integer, parameter :: fast_function(fast_functions) = [6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 10]
-  character(len=23), parameter :: fast_label(fast_functions) = [ &
-    'ffc_rt_fast.exp_r8     ', 'ffc_rt_fast.log_r8     ', 'ffc_rt_fast.sin_r8     ', 'ffc_rt_fast.cos_r8     ', &
-    'ffc_rt_fast.tan_r8     ', 'ffc_rt_fast.asin_r8    ', 'ffc_rt_fast.acos_r8    ', 'ffc_rt_fast.atan_r8    ', &
-    'ffc_rt_fast.atan2_r8   ', 'ffc_rt_fast.sinh_r8    ', 'ffc_rt_fast.cosh_r8    ', 'ffc_rt_fast.tanh_r8    ', &
-    'ffc_rt_fast.asinh_r8   ', 'ffc_rt_fast.acosh_r8   ', 'ffc_rt_fast.atanh_r8   ', 'ffc_rt_fast.log10_r8   ', &
-    'ffc_rt_fast.hypot_r8   ', 'ffc_rt_fast.erf_r8     ', 'ffc_rt_fast.power_r8_r8']
-  character(len=22), parameter :: rare_label(rare_functions) = [ &
-    'ffc_rt_fast.rare_exp  ', 'ffc_rt_fast.rare_log  ', 'ffc_rt_fast.rare_sin  ', 'ffc_rt_fast.rare_cos  ', &
-    'ffc_rt_fast.rare_tan  ', 'ffc_rt_fast.rare_atan2', 'ffc_rt_fast.rare_sinh ', 'ffc_rt_fast.rare_cosh ', &
-    'ffc_rt_fast.rare_asinh', 'ffc_rt_fast.rare_acosh', 'ffc_rt_fast.rare_atanh', 'ffc_rt_fast.rare_log10', &
-    'ffc_rt_fast.rare_hypot', 'ffc_rt_fast.rare_pow  ']
+  integer, parameter :: rare_functions = 20
+  integer, parameter :: rare_function(rare_functions) = [6, 7, 8, 9, 11, 15, 16, 17, 19, 20, 21, 22, 23, 10, &
+    1, 2, 3, 4, 5, 27]                               ! in library_function
+  integer, parameter :: fast_function(functions) = [6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 10, &
+    1, 2, 3, 4, 5, 27, 24, 25, 28, 29, 30, 31, 32, 33]
+  character(len=27), parameter :: fast_label(functions) = [ &
+    'ffc_rt_fast.exp_r8         ', 'ffc_rt_fast.log_r8         ', 'ffc_rt_fast.sin_r8         ', 'ffc_rt_fast.cos_r8         ', &
+    'ffc_rt_fast.tan_r8         ', 'ffc_rt_fast.asin_r8        ', 'ffc_rt_fast.acos_r8        ', 'ffc_rt_fast.atan_r8        ', &
+    'ffc_rt_fast.atan2_r8       ', 'ffc_rt_fast.sinh_r8        ', 'ffc_rt_fast.cosh_r8        ', 'ffc_rt_fast.tanh_r8        ', &
+    'ffc_rt_fast.asinh_r8       ', 'ffc_rt_fast.acosh_r8       ', 'ffc_rt_fast.atanh_r8       ', 'ffc_rt_fast.log10_r8       ', &
+    'ffc_rt_fast.hypot_r8       ', 'ffc_rt_fast.erf_r8         ', 'ffc_rt_fast.power_r8_r8    ', &
+    'ffc_rt_fast.exp_r4         ', 'ffc_rt_fast.log_r4         ', 'ffc_rt_fast.sin_r4         ', 'ffc_rt_fast.cos_r4         ', &
+    'ffc_rt_fast.power_r4_r4    ', 'ffc_rt_fast.erfc_r8        ', 'ffc_rt_special.gamma_r8    ', 'ffc_rt_special.log_gamma_r8', &
+    'ffc_rt_special.bessel_j0_r8', 'ffc_rt_special.bessel_j1_r8', 'ffc_rt_special.bessel_y0_r8', 'ffc_rt_special.bessel_y1_r8', &
+    'ffc_rt_special.bessel_jn_i8', 'ffc_rt_special.bessel_yn_i8']
+  integer, parameter :: short_functions = 4
+  character(len=24), parameter :: short_label(short_functions) = [ &
+    'ffc_rt_fast.short_exp_r4', 'ffc_rt_fast.short_log_r4', 'ffc_rt_fast.short_sin_r4', 'ffc_rt_fast.short_cos_r4']
+  character(len=23), parameter :: rare_label(rare_functions) = [ &
+    'ffc_rt_fast.rare_exp   ', 'ffc_rt_fast.rare_log   ', 'ffc_rt_fast.rare_sin   ', 'ffc_rt_fast.rare_cos   ', &
+    'ffc_rt_fast.rare_tan   ', 'ffc_rt_fast.rare_atan2 ', 'ffc_rt_fast.rare_sinh  ', 'ffc_rt_fast.rare_cosh  ', &
+    'ffc_rt_fast.rare_asinh ', 'ffc_rt_fast.rare_acosh ', 'ffc_rt_fast.rare_atanh ', 'ffc_rt_fast.rare_log10 ', &
+    'ffc_rt_fast.rare_hypot ', 'ffc_rt_fast.rare_pow   ', 'ffc_rt_fast.rare_exp_r4', 'ffc_rt_fast.rare_log_r4', &
+    'ffc_rt_fast.rare_sin_r4', 'ffc_rt_fast.rare_cos_r4', 'ffc_rt_fast.rare_pow_r4', 'ffc_rt_fast.rare_erfc  ']
   character(len=17), parameter :: rare_stub(rare_functions) = [ &
     'fortrt.exp.rare  ', 'fortrt.log.rare  ', 'fortrt.sin.rare  ', 'fortrt.cos.rare  ', 'fortrt.tan.rare  ', &
     'fortrt.atan2.rare', 'fortrt.sinh.rare ', 'fortrt.cosh.rare ', 'fortrt.asinh.rare', 'fortrt.acosh.rare', &
-    'fortrt.atanh.rare', 'fortrt.log10.rare', 'fortrt.hypot.rare', 'fortrt.pow.rare  ']
+    'fortrt.atanh.rare', 'fortrt.log10.rare', 'fortrt.hypot.rare', 'fortrt.pow.rare  ', 'fortrt.expf.rare ', &
+    'fortrt.logf.rare ', 'fortrt.sinf.rare ', 'fortrt.cosf.rare ', 'fortrt.powf.rare ', &
+    'fortrt.erfc.rare ']
   ! What the stubs call, mostly the exact function
   character(len=29), parameter :: rare_target(rare_functions) = [ &
     'ffc_rt_fast.outer_exp        ', 'ffc_rt_elementary.log_r8     ', 'ffc_rt_elementary.sin_r8     ', &
     'ffc_rt_elementary.cos_r8     ', 'ffc_rt_mathematics.tan_r8    ', 'ffc_rt_mathematics.atan2_r8  ', &
     'ffc_rt_mathematics.sinh_r8   ', 'ffc_rt_mathematics.cosh_r8   ', 'ffc_rt_mathematics.asinh_r8  ', &
     'ffc_rt_mathematics.acosh_r8  ', 'ffc_rt_mathematics.atanh_r8  ', 'ffc_rt_mathematics.log10_r8  ', &
-    'ffc_rt_mathematics.hypot_r8  ', 'ffc_rt_elementary.power_r8_r8']
+    'ffc_rt_mathematics.hypot_r8  ', 'ffc_rt_elementary.power_r8_r8', 'ffc_rt_elementary.exp_r4     ', &
+    'ffc_rt_elementary.log_r4     ', 'ffc_rt_elementary.sin_r4     ', 'ffc_rt_elementary.cos_r4     ', &
+    'ffc_rt_elementary.power_r4_r4', 'ffc_rt_special.outer_erfc    ']
   character(len=12), parameter :: fast_module = 'ffc_rt_fast.'
   integer :: linked_name(functions)                  ! the function that a linked program calls
   integer :: rare_name(rare_functions), stub_name(rare_functions)
@@ -175,39 +173,46 @@ contains
     place = result_area - 96
   end function upper_area
 
-  function is_fast(i) result(answer)                 ! the module fortrt_fast has it
+  function wide_form_of(i) result(k)                 ! in lanes_label
     integer, intent(in) :: i
+    integer :: k
+    k = i
+    if (has_wide_functions .and. i <= 5) k = i + wide_functions
+  end function wide_form_of
+
+  ! Of the modules for lanes.f90, see write_single
+  function has_numbers_in_registers(name) result(answer)
+    integer, intent(in) :: name
     logical :: answer
-    answer = i > 5 .and. i < 24 .or. i == 26
-  end function is_fast
+    answer = is_of_module(name, 'ffc_rt_lanes.single_') .or. is_of_module(name, 'ffc_rt_short_lanes.single_')
+  end function has_numbers_in_registers
 
   subroutine enter_function_names()
     integer :: i
     do i = 1, functions
       call enter_text(spelling, library_function(i)(1:len_trim(library_function(i))), function_name(i))
-      linked_name(i) = function_name(i)
-    end do
-    do i = 1, fast_functions
       call enter_text(spelling, fast_label(i)(1:len_trim(fast_label(i))), linked_name(fast_function(i)))
     end do
+    if (has_wide_functions) then                     ! with more lanes and less exact
+      do i = 1, short_functions
+        call enter_text(spelling, short_label(i)(1:len_trim(short_label(i))), linked_name(i))
+      end do
+    end if
   end subroutine enter_function_names
 
-  subroutine take_functions_of_c()                   ! before the unused procedures are left out
+  subroutine take_written_functions()                ! before the unused procedures are left out
     integer :: i
     call enter_function_names()
-    do i = 1, functions
-      if (is_fast(i) .and. runs_on_arm64) cycle
-      call forget_stored_unit(linked_name(i), runs_on_fma .and. is_fast(i))
-    end do
-    do i = 1, complex_functions
-      call enter_text(spelling, complex_label(i)(1:len_trim(complex_label(i))), complex_name(i))
-      call forget_stored_unit(complex_name(i), .false.)
-    end do
+    if (.not. runs_on_arm64) then
+      do i = 1, functions
+        call forget_stored_unit(linked_name(i), runs_on_fma)
+      end do
+    end if
     call enter_text(spelling, 'ffc_rt_elementary.power_r4_i8', power_name(1))
     call enter_text(spelling, 'ffc_rt_elementary.power_r8_i8', power_name(2))
     call forget_stored_unit(power_name(1), .false.)
     call forget_stored_unit(power_name(2), .false.)
-  end subroutine take_functions_of_c
+  end subroutine take_written_functions
 
   ! single: the function with its numbers in registers. No elementary function: 0. name: the form for so many lanes, 0: none
   subroutine find_wide_form(called, single, name, lanes)
@@ -217,7 +222,7 @@ contains
     single = 0
     name = 0
     lanes = 0
-    if (.not. is_linked) return
+    if (.not. is_linked .or. has_exact_functions) return
     if (.not. has_names) then
       has_names = .true.
       call enter_function_names()
@@ -228,10 +233,6 @@ contains
         call enter_text(spelling, wide_label(i)(1:len_trim(wide_label(i))), wide_name(i))
         wide_is_used(i) = .false.
       end do
-      do i = 1, 2
-        call enter_text(spelling, pair_label(i)(1:len_trim(pair_label(i))), pair_name(i))
-        pair_is_used(i) = .false.
-      end do
       do i = 1, rare_functions
         call enter_text(spelling, rare_label(i)(1:len_trim(rare_label(i))), rare_name(i))
         call enter_text(spelling, rare_stub(i)(1:len_trim(rare_stub(i))), stub_name(i))
@@ -240,14 +241,13 @@ contains
     end if
     do i = 1, real_functions
       if (function_name(i) /= called) cycle
-      if (runs_on_fma .and. is_fast(i)) return        ! see find_fast_form
+      if (runs_on_fma) return        ! see find_fast_form
       single = single_name(i)
       single_is_used(i) = .true.
-      if (i > wide_functions .or. .not. has_wide_functions) return
+      if (i > wide_functions .or. runs_on_arm64) return
       name = wide_name(i)
       lanes = 4
       if (i <= 5) lanes = 8
-      if (runs_on_arm64) lanes = lanes/2             ! 16 bytes
       wide_is_used(i) = .true.
       return
     end do
@@ -261,8 +261,8 @@ contains
     new = called
     form = 0
     meaning = 0
-    if (.not. is_linked) return
-    do i = 6, 26
+    if (.not. is_linked .or. has_exact_functions) return
+    do i = 1, functions
       if (called == function_name(i)) new = linked_name(i)
     end do
     if (.not. runs_on_fma) return
@@ -308,6 +308,8 @@ contains
     do i = 1, copied%count
       op = copied%op(i)
       if (op%code == o_procedure) needs_exact = is_of_module((op%a), fast_module) .or. &
+        is_of_module((op%a), 'ffc_rt_special.') .or. is_of_module((op%a), 'ffc_rt_fma_') .or. &
+        is_of_module((op%a), 'ffc_rt_plain_') .or. &
         is_of_module((op%a), 'ffc_rt_mathematics.') .or. is_of_module((op%a), 'ffc_rt_elementary.')
       if (op%code == o_call .and. .not. needs_exact .or. op%code == o_procedure_address) then
         do k = 1, functions
@@ -338,55 +340,12 @@ contains
     answer = runs_on_fma .and. (called == fused_r4 .or. called == fused_r8)
   end function is_fused_operation
 
-  subroutine find_pair(called, name, part)           ! name: sine and cosine at once, part: -1 for the sine, -2 for the cosine
-    integer, intent(in) :: called
-    integer, intent(out) :: name, part
-    integer :: i
-    name = 0
-    part = 0
-    do i = 1, 2
-      if (called == function_name(5*i - 2)) part = -1
-      if (called == function_name(5*i - 1)) part = -2
-      if (part == 0) cycle
-      name = pair_name(i)
-      pair_is_used(i) = .true.
-      return
-    end do
-  end subroutine find_pair
-
-  subroutine write_pairs(out)                        ! C stores both numbers in memory
-    type(buffer), intent(inout) :: out
-    integer :: i, name
-    do i = 1, 2
-      if (.not. pair_is_used(i)) cycle
-      call write_name(out, ':', pair_name(i), '')
-      call line(out, 'push t7')
-      call line(out, 'stack_to t7')
-      call line(out, '48 83 ec 10')                  ! sub rsp, 16
-      call line(out, '48 83 e4 f0')                  ! and rsp, -16
-      call line(out, '48 89 e7')                     ! rdi: place of the sine
-      call line(out, '48 8d 74 24 08')               ! rsi: place of the cosine
-      call line(out, 'ff 15')
-      call write_name(out, ':', pair_name(i), '.place')
-      call line(out, '00 00 00 00')
-      if (i == 1) call line(out, 'f3 0f 10 04 24 f3 0f 10 4c 24 08')
-      if (i == 2) call line(out, 'f2 0f 10 04 24 f2 0f 10 4c 24 08')
-      call line(out, 'stack_from t7')
-      call line(out, 'pop t7')
-      call line(out, 'return')
-      if (i == 1) call enter_text(spelling, 'sincosf', name)
-      if (i == 2) call enter_text(spelling, 'sincos', name)
-      call write_name(rows, '01 >', pair_name(i), '.place')
-      call write_row_name(name, '')
-    end do
-  end subroutine write_pairs
-
   ! For each of the lowest bits of eax the exact function of that lane of ymm0, and of ymm1 if it has two arguments. For the others
   ! the lane of ymm1. Everything else stays
-  subroutine write_rare(out, stub, name, has_two)
+  subroutine write_rare(out, stub, name, has_two, is_short)
     type(buffer), intent(inout) :: out
     integer, intent(in) :: stub, name
-    logical, intent(in) :: has_two
+    logical, intent(in) :: has_two, is_short         ! short: lanes of 4 bytes
     call write_name(out, ':', stub, '')
     call line(out, 'push t7')
     call line(out, 'stack_to t7')
@@ -402,18 +361,29 @@ contains
     call line(out, '4c 89 a4 24 50 02 00 00 4c 89 ac 24 58 02 00 00 4c 89 b4 24 60 02 00 00')              ! r12 to r14
     call line(out, 'c7 84 24 68 02 00 00 00 00 00 00 c5 f8 77')          ! the lane = 0. vzeroupper
     call line(out, 'd1 ac 24 00 02 00 00')           ! the next bit
-    if (has_two) call line(out, '73 24')             ! is not set: behind the call
-    if (.not. has_two) call line(out, '73 1f')
+    if (has_two .and. is_short) call line(out, '73 26')        ! is not set: behind the call
+    if (has_two .and. .not. is_short) call line(out, '73 24')
+    if (.not. has_two .and. is_short) call line(out, '73 20')
+    if (.not. has_two .and. .not. is_short) call line(out, '73 1f')
     call line(out, '8b 9c 24 68 02 00 00')           ! ebx = the lane
-    if (has_two) call line(out, 'ff 74 dc 20 ff 74 dc 08')               ! push the lanes of ymm1 and ymm0
-    if (.not. has_two) call line(out, 'ff 34 dc')
+    if (is_short) then                               ! push the lanes of ymm1 and ymm0
+      if (has_two) call line(out, '8b 44 9c 20 50 8b 44 9c 08 50')
+      if (.not. has_two) call line(out, '8b 04 9c 50')
+    else
+      if (has_two) call line(out, 'ff 74 dc 20 ff 74 dc 08')
+      if (.not. has_two) call line(out, 'ff 34 dc')
+    end if
     call write_name(out, 'call ', name, '')
     if (has_two) call line(out, '48 83 c4 10')
     if (.not. has_two) call line(out, '48 83 c4 08')
-    call line(out, '8b 9c 24 68 02 00 00 4c 89 44 dc 20')                ! t0 in place of ymm1
+    call line(out, '8b 9c 24 68 02 00 00')
+    if (is_short) call line(out, '44 89 44 9c 20')   ! t0 in place of ymm1
+    if (.not. is_short) call line(out, '4c 89 44 dc 20')
     call line(out, 'ff 84 24 68 02 00 00 83 bc 24 00 02 00 00 00')
-    if (has_two) call line(out, '75 c2')             ! as long as there are bits
-    if (.not. has_two) call line(out, '75 c7')
+    if (has_two .and. is_short) call line(out, '75 c0')        ! as long as there are bits
+    if (has_two .and. .not. is_short) call line(out, '75 c2')
+    if (.not. has_two .and. is_short) call line(out, '75 c6')
+    if (.not. has_two .and. .not. is_short) call line(out, '75 c7')
     call line(out, 'c5 fc 10 44 24 20 c5 fc 10 54 24 40 c5 fc 10 5c 24 60')
     call line(out, 'c5 fc 10 a4 24 80 00 00 00 c5 fc 10 ac 24 a0 00 00 00 c5 fc 10 b4 24 c0 00 00 00')
     call line(out, 'c5 fc 10 bc 24 e0 00 00 00 c5 7c 10 84 24 00 01 00 00 c5 7c 10 8c 24 20 01 00 00')
@@ -436,69 +406,68 @@ contains
       call write_arm64_wide_functions(out)
       return
     end if
-    call write_pairs(out)
     do i = 1, rare_functions
       if (.not. rare_is_used(i)) cycle
       call enter_text(spelling, rare_target(i)(1:len_trim(rare_target(i))), name)
-      call write_rare(out, stub_name(i), name, has_two_numbers(rare_function(i)))
+      call write_rare(out, stub_name(i), name, has_two_numbers(rare_function(i)), rare_function(i) <= 5)
     end do
     do i = 1, real_functions
       if (.not. single_is_used(i)) cycle
       call write_name(out, ':', single_name(i), '')
-      call line(out, 'push t7')
-      call line(out, 'stack_to t7')
-      call line(out, '48 83 e4 f0')                  ! and rsp, -16
-      call line(out, 'ff 15')
-      call write_name(out, ':', single_name(i), '.place')
-      call line(out, '00 00 00 00')
-      call line(out, 'stack_from t7')
-      call line(out, 'pop t7')
+      if (i < 24 .or. i == 26 .or. i == 27) then     ! lanes.f90 has it
+        call line(out, 'address t0 ffc_memory')
+        call line(out, '41 83 78 18 02 75 05')       ! cmp [t0 + 18], 2, see vector_state. jne
+        call write_single_jump(out, i)
+      end if
+      if (has_two_numbers(i)) call line(out, '48 83 ec 08 f2 0f 11 0c 24')         ! push xmm1 and xmm0
+      call line(out, '48 83 ec 08 f2 0f 11 04 24')
+      call write_name(out, 'call ', linked_name(i), '')
+      call line(out, '66 49 0f 6e c0')               ! xmm0 from t0
+      if (has_two_numbers(i)) call line(out, '48 83 c4 10')
+      if (.not. has_two_numbers(i)) call line(out, '48 83 c4 08')
       call line(out, 'return')
-      call enter_text(spelling, c_function(i)(1:len_trim(c_function(i))), name)
-      call write_name(rows, '01 >', single_name(i), '.place')
-      call write_row_name(name, '')
     end do
     do i = 1, wide_functions
       if (.not. wide_is_used(i)) cycle
       call write_name(out, ':', wide_name(i), '')
       call line(out, 'push t7')
       call line(out, 'stack_to t7')
-      call line(out, '48 83 e4 e0')                  ! and rsp, -32
-      call line(out, 'ff 15')
-      call write_name(out, ':', wide_name(i), '.place')
-      call line(out, '00 00 00 00')
+      call line(out, '48 83 ec 40 c4 c1 7c 11 47 c0')                ! sub rsp, 64. vmovups [r15 - 64], ymm0
+      if (has_two_numbers(i)) call line(out, 'c4 c1 7c 11 4f e0 49 8d 47 e0 50')   ! the same for ymm1, and its address for the stack
+      call line(out, '49 8d 47 c0 50')               ! the address of the first numbers
+      call put_text(out, 'call ')
+      call put_text(out, lanes_label(wide_form_of(i))(1:len_trim(lanes_label(wide_form_of(i)))))
+      call line(out, '')
+      call line(out, 'c4 c1 7c 10 47 c0')            ! vmovups ymm0, [r15 - 64]
       call line(out, 'stack_from t7')
       call line(out, 'pop t7')
       call line(out, 'return')
-      call enter_text(spelling, wide_in_c(i)(1:len_trim(wide_in_c(i))), name)
-      call write_name(rows, '01 >', wide_name(i), '.place')
-      call write_row_name(name, '')
     end do
   end subroutine write_wide_functions
+
+  subroutine write_single_jump(out, i)               ! to the function of lanes.f90: numbers and result stay in registers
+    type(buffer), intent(inout) :: out
+    integer, intent(in) :: i
+    integer :: k, first, last
+    call put_text(out, 'jump ffc_rt_')
+    if (has_wide_functions .and. i <= 5) call put_text(out, 'short_')
+    call put_text(out, 'lanes.single_')
+    first = index(library_function(i), '.') + 1
+    last = len_trim(library_function(i))
+    if (i == 5 .or. i == 10) last = last - 3         ! power_r8_r8 is power_r8 there
+    do k = first, last
+      call put_byte_to(out, ichar(library_function(i)(k:k)))
+    end do
+    call line(out, '')
+  end subroutine write_single_jump
 
   subroutine write_arm64_wide_functions(out)         ! numbers in d0, d1 or v0, v1, as in C
     type(buffer), intent(inout) :: out
     integer :: i
-    do i = 1, 2
-      if (.not. pair_is_used(i)) cycle
-      call write_name(out, ':', pair_name(i), '')
-      call write_arm64_pair(out, i == 1)
-    end do
     do i = 1, rare_functions
       if (.not. rare_is_used(i)) cycle
       call write_name(out, ':', stub_name(i), '')
-      call write_arm64_rare(out, rare_target(i)(1:len_trim(rare_target(i))))
-    end do
-    do i = 1, real_functions
-      if (.not. single_is_used(i)) cycle
-      call write_name(out, ':', single_name(i), '')
-      call write_arm64_register_function(out, c_function(i)(1:len_trim(c_function(i))))
-    end do
-    do i = 1, wide_functions
-      if (.not. wide_is_used(i)) cycle
-      call write_name(out, ':', wide_name(i), '')
-      if (runs_on_macos) call write_arm64_register_function(out, wide_on_macos(i)(1:len_trim(wide_on_macos(i))))
-      if (.not. runs_on_macos) call write_arm64_register_function(out, wide_on_arm64(i)(1:len_trim(wide_on_arm64(i))))
+      call write_arm64_rare(out, rare_target(i)(1:len_trim(rare_target(i))), rare_function(i) <= 5)
     end do
   end subroutine write_arm64_wide_functions
 
@@ -508,84 +477,57 @@ contains
     answer = i == 5 .or. i == 10 .or. i == 15 .or. i == 23
   end function has_two_numbers
 
-  subroutine write_functions_of_c(out)               ! their arguments are values on the stack, the first one at the top
+  subroutine write_chosen_functions(out)             ! their arguments are values on the stack, the first one at the top
     type(buffer), intent(inout) :: out
     integer :: i, name
-    logical :: is_short, has_two
-    do i = 1, functions
-      if (is_fast(i) .and. runs_on_arm64) cycle
-      if (.not. has_all_functions) then
-        if (.not. is_reachable(linked_name(i))) cycle
-      end if
-      is_short = i <= 5
-      has_two = has_two_numbers(i)
-      call write_name(out, ':', linked_name(i), '')
-      if (runs_on_arm64) then
-        call write_arm64_function(out, c_function(i)(1:len_trim(c_function(i))), i > real_functions)
-        cycle
-      end if
-      call line(out, 'push t7')
-      call line(out, 'stack_to t7')
-      call line(out, '48 83 e4 f0')                  ! and rsp, -16
-      if (i > real_functions) call line(out, '41 8b 7f 10')    ! edi from the memory behind t7
-      if (is_short) call put_text(out, 'f3 ')
-      if (.not. is_short) call put_text(out, 'f2 ')
-      if (i <= real_functions) call line(out, '41 0f 10 47 10')          ! xmm0
-      if (i > real_functions) call line(out, '41 0f 10 47 18')
-      if (has_two) then
-        if (is_short) call put_text(out, 'f3 ')
-        if (.not. is_short) call put_text(out, 'f2 ')
-        call line(out, '41 0f 10 4f 18')             ! xmm1
-      end if
-      call line(out, 'ff 15')
-      call write_name(out, ':', linked_name(i), '.place')
-      call line(out, '00 00 00 00')
-      if (is_short) call line(out, '66 41 0f 7e c0')
-      if (.not. is_short) call line(out, '66 49 0f 7e c0')     ! t0 from xmm0
-      call line(out, 'stack_from t7')
-      call line(out, 'pop t7')
-      call line(out, 'return')
-      call write_import(linked_name(i))
-      call enter_text(spelling, c_function(i)(1:len_trim(c_function(i))), name)
-      call write_row_name(name, '')
-    end do
-    call write_complex_functions(out)
+    if (.not. runs_on_arm64) then
+      do i = 1, functions
+        if (.not. has_all_functions) then
+          if (.not. is_reachable(linked_name(i))) cycle
+        end if
+        call write_name(out, ':', linked_name(i), '')
+        call write_choice(out, linked_name(i))
+      end do
+      do i = 1, short_functions
+        call enter_text(spelling, short_label(i)(1:len_trim(short_label(i))), name)
+        if (.not. has_all_functions) cycle
+        call write_name(out, ':', name, '')
+        call write_choice(out, name)
+      end do
+    end if
     do i = 1, 2
       if (.not. has_all_functions) then
         if (.not. is_reachable(power_name(i))) cycle
       end if
       call write_power(out, power_name(i), i == 1)
     end do
-  end subroutine write_functions_of_c
+  end subroutine write_chosen_functions
 
-  subroutine write_complex_functions(out)            ! on the stack: the address of the result, then those of the arguments
+  ! The archive has fortrt_fast and fortrt_special twice, for processors with FMA and without, see make_command.f90. Both give the same
+  ! bits. The arguments stay where they are
+  subroutine write_choice(out, name)
     type(buffer), intent(inout) :: out
-    integer :: i, name
-    do i = 1, complex_functions
-      if (.not. has_all_functions) then
-        if (.not. is_reachable(complex_name(i))) cycle
-      end if
-      call write_name(out, ':', complex_name(i), '')
-      if (runs_on_arm64) then
-        call write_arm64_complex_function(out, complex_in_c(i)(1:len_trim(complex_in_c(i))))
-        cycle
-      end if
-      call line(out, 'push t7')
-      call line(out, 'stack_to t7')
-      call line(out, '48 83 e4 f0')                  ! and rsp, -16
-      call line(out, '49 8b 47 18 f2 0f 10 00 f2 0f 10 48 08')           ! xmm0 and xmm1: the first number
-      call line(out, 'ff 15')
-      call write_name(out, ':', complex_name(i), '.place')
-      call line(out, '00 00 00 00')
-      call line(out, '49 8b 47 10 f2 0f 11 00 f2 0f 11 48 08')           ! the result
-      call line(out, 'stack_from t7')
-      call line(out, 'pop t7')
-      call line(out, 'return')
-      call write_import(complex_name(i))
-      call enter_text(spelling, complex_in_c(i)(1:len_trim(complex_in_c(i))), name)
-      call write_row_name(name, '')
+    integer, intent(in) :: name
+    call line(out, 'address t0 ffc_memory')
+    call line(out, '41 83 78 18 02 75 05')           ! cmp [t0 + 18], 2, see vector_state. jne
+    call write_jump(out, 'jump ffc_rt_fma_', name)
+    call line(out, 'call vector_state')
+    call line(out, '83 f8 02 75 05')                 ! cmp eax, 2. jne: behind the first jump
+    call write_jump(out, 'jump ffc_rt_fma_', name)
+    call write_jump(out, 'jump ffc_rt_plain_', name)
+  end subroutine write_choice
+
+  subroutine write_jump(out, start, name)            ! start: with another beginning than ffc_rt_
+    type(buffer), intent(inout) :: out
+    character(len=*), intent(in) :: start
+    integer, intent(in) :: name
+    integer :: i
+    call put_text(out, start)
+    do i = spelling%first(name) + 7, spelling%first(name + 1) - 1
+      call put_byte_to(out, ichar(spelling%text%c(i)))
     end do
-  end subroutine write_complex_functions
+    call line(out, '')
+  end subroutine write_jump
 
   ! x**n by squares, with the rounding of libgcc, which gfortran calls for it. The library rounds correctly, but takes 50 times as long
   subroutine write_power(out, name, is_short)
@@ -632,17 +574,20 @@ contains
 
   subroutine write_functions(out)                    ! all of them, for the archive with the library
     type(buffer), intent(inout) :: out
-    integer :: i
+    integer :: i, name
     has_all_functions = .true.
     call open_buffer(rows, 10000)
-    call take_functions_of_c()
-    call write_functions_of_c(out)
-    do i = 1, functions
-      if (.not. (is_fast(i) .and. runs_on_arm64)) call declare_name('.global ', spelling, linked_name(i))
-    end do
-    do i = 1, complex_functions
-      call declare_name('.global ', spelling, complex_name(i))
-    end do
+    call take_written_functions()
+    call write_chosen_functions(out)
+    if (.not. runs_on_arm64) then
+      do i = 1, functions
+        call declare_name('.global ', spelling, linked_name(i))
+      end do
+      do i = 1, short_functions
+        call enter_text(spelling, short_label(i)(1:len_trim(short_label(i))), name)
+        call declare_name('.global ', spelling, name)
+      end do
+    end if
     call declare_name('.global ', spelling, power_name(1))
     call declare_name('.global ', spelling, power_name(2))
     call line(out, ':c_names')
@@ -2242,7 +2187,7 @@ contains
     logical, intent(in) :: has_program               ! otherwise it is a library
     integer :: i, k
     call write_all_calls(out)
-    call write_functions_of_c(out)
+    call write_chosen_functions(out)
     call line(out, ':c_twins')                       ! distances to a procedure and its twin
     do i = 1, twins
       if (.not. is_reachable(twin_name(i))) cycle

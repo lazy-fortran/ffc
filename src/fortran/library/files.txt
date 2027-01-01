@@ -16,6 +16,8 @@ fortrt_pairs.f90
 fortrt_mathematics.f90
 fortrt_ieee.f90
 fortrt_fast_tables.f90
+fortrt_piece_tables.f90
+fortrt_special.f90
 fortrt_fast.f90
 fortrt_powers_of_ten.f90
 fortrt_number.f90

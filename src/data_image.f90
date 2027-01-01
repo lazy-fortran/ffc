@@ -20,6 +20,8 @@ module data_image
   integer :: addresses
   logical :: is_kept                                 ! no program changes the bytes of the image
 
+  integer(int64), parameter :: large = 256
+
 contains
 
   subroutine open_data()
@@ -106,7 +108,9 @@ contains
     integer(int64), intent(in) :: bytes
     integer :: at, next, i, zeros
     integer(int64) :: word
-    call add_operation(constants, o_data, t_none, name, int(alignment, int64))
+    word = alignment
+    if (bytes >= large) word = max(word, 64_int64)   ! no access of a loop then touches two lines of the cache
+    call add_operation(constants, o_data, t_none, name, word)
     if (is_kept .and. image%length > 0) call add_operation(constants, o_fixed, t_none, 0, 0_int64)
     at = 0
     next = 1

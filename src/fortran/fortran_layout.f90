@@ -1149,19 +1149,29 @@ contains
     if (is_left_out(int(long))) call reject(1, 'the whole runtime library is needed')         ! the command ffc gives it then
   end subroutine find_procedure
 
-  function is_in_library(s) result(answer)           ! in a module ffc_rt_...
+  function is_in_library(s) result(answer)           ! in a module ffc_rt_..., without the fast forms, see find_fast_form
     integer, intent(in) :: s
     logical :: answer
     character(len=7), parameter :: beginning = 'ffc_rt_'
-    integer :: owner, first, i
+    character(len=7), parameter :: others(2) = ['fast   ', 'special']
+    integer :: owner, first, i, k, length
+    logical :: is_other
     answer = .false.
     owner = scope(symbol(s)%scope)%owner
     if (owner == 0) return
     if (symbol(owner)%kind /= s_module) return
     first = spelling%first(symbol(owner)%name)
-    if (spelling%first(symbol(owner)%name + 1) - first < len(beginning)) return
+    length = spelling%first(symbol(owner)%name + 1) - first
+    if (length < len(beginning)) return
     do i = 1, len(beginning)
       if (spelling%text%c(first + i - 1) /= beginning(i:i)) return
+    end do
+    do k = 1, 2
+      is_other = .true.                              ! the last word, also of ffc_rt_fma_fast
+      do i = 1, len_trim(others(k))
+        if (spelling%text%c(first + length - len_trim(others(k)) + i - 1) /= others(k)(i:i)) is_other = .false.
+      end do
+      if (is_other) return
     end do
     answer = .true.
   end function is_in_library
