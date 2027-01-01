@@ -281,6 +281,10 @@ contains
     call run('functions: for real32', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/short_functions.f90 && for o in "-O0" "-O2" "-O3 -march=native"; do $F -w $o -o short $S && '// &
              'test "$(./short)" = "short functions are right" || exit 1; done')
+    call run('functions: behind the calls that give their operands', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='// &
+             trim(sources)//'/nested_short_loops.f90 && gfortran -w -o nested $S && ./nested > nested.expected && '// &
+             'for o in "-O0" "-O2" "-O3 -march=native"; do $F -w $o -o nested $S && ./nested > nested.output && '// &
+             'diff nested.expected nested.output || exit 1; done')
   end subroutine check_functions
 
   subroutine check_calls_from_c()                    ! main is in C. An object file, an archive and a shared library
