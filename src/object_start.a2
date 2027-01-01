@@ -200,12 +200,14 @@ return
 stack_to t0
 load64 t0 t0 8
 4c 89 c7                                ! mov rdi, t0
+push t4                                 ! a call keeps it
 stack_to t4
 48 83 e4 f0                             ! and rsp, -16
 ff 15                                   ! call [rip + n]
 :c_malloc.place
 00 00 00 00
 stack_from t4
+pop t4
 49 89 c0                                ! mov t0, rax
 return
 
@@ -215,12 +217,14 @@ load64 t1 t0 8
 load64 t0 t0 10
 4c 89 c7                                ! mov rdi, t0
 4c 89 ce                                ! mov rsi, t1
+push t4                                 ! a call keeps it
 stack_to t4
 48 83 e4 f0                             ! and rsp, -16
 ff 15                                   ! call [rip + n]
 :c_aligned_alloc.place
 00 00 00 00
 stack_from t4
+pop t4
 49 89 c0                                ! mov t0, rax
 return
 
@@ -228,12 +232,14 @@ return
 stack_to t0
 load64 t0 t0 8
 4c 89 c7
+push t4                                 ! a call keeps it
 stack_to t4
 48 83 e4 f0
 ff 15
 :c_free.place
 00 00 00 00
 stack_from t4
+pop t4
 return
 
 ! 768 bytes of each thread, zero at its start
@@ -247,32 +253,32 @@ return
 ! One thread at a time in statements for input and output. ffc_memory holds its address and how often it has locked
 :lock_library
 call thread_memory
-address t4 ffc_memory
 :try_to_lock
-load64 t1 t4 0
+address t3 ffc_memory                   ! the system changes it
+load64 t1 t3 0
 jump_equal t1 t0 library_locked
 31 c0                                   ! xor eax, eax
-f0 4d 0f b1 04 24                       ! lock cmpxchg [t4], t0
-load64 t1 t4 0
+f0 4d 0f b1 03                          ! lock cmpxchg [t3], t0
+load64 t1 t3 0
 jump_equal t1 t0 library_locked
 b8 18 00 00 00                          ! sched_yield
 0f 05
 jump try_to_lock
 :library_locked
-load64 t1 t4 8
+load64 t1 t3 8
 add_number t1 1
-store64 t1 t4 8
+store64 t1 t3 8
 return
 :unlock_library
-address t4 ffc_memory
-load64 t1 t4 8
+address t3 ffc_memory
+load64 t1 t3 8
 set t2 1
 subtract t1 t2
-store64 t1 t4 8
+store64 t1 t3 8
 jump_is t1 0 library_free
 return
 :library_free
-store64 t1 t4 0
+store64 t1 t3 0
 return
 
 ! A new thread that calls a procedure without arguments, whose address is the parameter. Result 0: it runs
@@ -283,6 +289,7 @@ load64 t0 t0 8
 address t1 c_thread_start
 4c 89 ca                                ! mov rdx, t1
 31 f6                                   ! xor esi, esi
+push t4                                 ! a call keeps it
 stack_to t4
 48 83 ec 10                             ! sub rsp, 16
 48 83 e4 f0                             ! and rsp, -16
@@ -291,6 +298,7 @@ ff 15                                   ! call [rip + n]
 :c_pthread_create.place
 00 00 00 00
 stack_from t4
+pop t4
 41 89 c0                                ! mov t0, eax
 return
 :c_thread_start                         ! called by C with the address in rdi

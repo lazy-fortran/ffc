@@ -1504,7 +1504,7 @@ contains
     integer, intent(in) :: interface_number, name    ! as in note_pointer
     logical, intent(in) :: is_pointer
     integer :: p, start
-    integer(int64) :: place
+    integer(int64) :: place, kept
     logical :: is_c
     p = abs(interface_number)
     is_c = .true.
@@ -1538,6 +1538,8 @@ contains
     call with_number(out, 'reserve', 8*((stacked + 7)/8) + 16 - extra)
     if (.not. runs_on_arm64) call line(out, '48 83 e4 f0')               ! and rsp, -16
     if (runs_on_arm64) call line(out, '9c ef 7c 92')
+    kept = extra - 8                                 ! nothing stands there
+    call with_number(out, 'store64 t5 t7', kept)
     call line(out, 'stack_to t5')
     call give_arguments(out, p, name, is_c, place)
     if (is_pointer) call with_number(out, 'load64 t3 t7', place)
@@ -1548,6 +1550,7 @@ contains
       if (.not. is_pointer) call write_c_name(out, 'call_c "', p)
       call behind_c(out)
       if (p > 0) call take_result(out, p)
+      call with_number(out, 'load64 t5 t7', kept)
       call line(out, 'stack_from t7')
       call line(out, 'pop t7')
       call line(out, 'return')
@@ -1569,6 +1572,7 @@ contains
       if (c_name(p) == 0) call write_row_name(symbol(p)%name, '_')
     end if
     if (p > 0) call take_result(out, p)
+    call with_number(out, 'load64 t5 t7', kept)
     call line(out, 'stack_from t7')
     call line(out, 'pop t7')
     call line(out, 'return')

@@ -18,11 +18,13 @@ return
 :allocate_memory                        ! bytes
 stack_to t0
 load64 t0 t0 8
+push t4                                 ! a call keeps it
 call block_size
 load64 t0 t4 0
 jump_is t0 0 no_free_block
 load64 t1 t0 0
 store64 t1 t4 0
+pop t4
 return
 :no_free_block
 address t4 ffc_memory
@@ -35,6 +37,7 @@ add t1 t3
 load64 t2 t4 8
 jump_less t2 t1 new_piece
 store64 t1 t4 0
+pop t4
 return
 :new_piece
 push t3
@@ -51,6 +54,7 @@ add_number t1 100000
 store64 t1 t4 8
 jump no_free_block
 :large_block
+pop t4
 push t3
 call get_memory
 drop 8
@@ -65,6 +69,7 @@ return
 stack_to t0
 load64 t2 t0 10
 load64 t0 t0 8
+push t4
 call block_size
 address t4 ffc_memory
 add t4 t6
@@ -82,6 +87,7 @@ load64 t2 t4 8
 jump_less t2 t1 aligned_piece
 drop 8
 store64 t1 t4 0
+pop t4
 return
 :aligned_piece
 push t3
@@ -99,6 +105,7 @@ add_number t1 100000
 store64 t1 t4 8
 jump place_in_piece
 :large_aligned                          ! bytes more than needed, of which some stay unused
+pop t4
 push t2
 add t3 t2
 push t3
@@ -121,10 +128,12 @@ stack_to t0
 load64 t1 t0 8
 jump_is t1 0 free_done
 load64 t0 t0 10
+push t4
 call block_size
 load64 t2 t4 0
 store64 t2 t1 0
 store64 t1 t4 0
+pop t4
 set t2 400000                           ! for less, the call would cost more than it saves
 jump_less t3 t2 free_done
 add_number t1 8                         ! the system may have all pages but the first one, which leads to the next free block

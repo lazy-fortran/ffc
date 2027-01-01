@@ -350,6 +350,8 @@ contains
              '$S/own_allocators.f90 && test "$(timeout 60 ./own_allocators)" = right')
     call run('threads: tasks of loops, procedures without the module', start//trim(ffc)//' -w -fopenmp -o task_loops '// &
              '$S/task_loops.f90 && test "$(OMP_NUM_THREADS=4 timeout 60 ./task_loops)" = right')
+    call run('threads: as many as processors, and waiting ones sleep', start//trim(ffc)//' -w -fopenmp -o waiting '// &
+             '$S/waiting_threads.f90 && test "$(unset OMP_NUM_THREADS; timeout 60 ./waiting)" = right')
     call run('threads: memory of the directives allocate, conditional last values', start//trim(ffc)//' -w -fopenmp -o placed '// &
              '$S/placed_memory.f90 && test "$(OMP_NUM_THREADS=4 timeout 60 ./placed)" = right')
     call run('threads: a tab behind the sentinel, #include "omp_lib.h"', start//trim(ffc)//' -w -fopenmp -o tabs '// &

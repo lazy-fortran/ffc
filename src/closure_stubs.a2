@@ -13,6 +13,7 @@ push t3
 call lock_library
 pop t3
 pop t2
+push t4                                 ! a call keeps it
 address t4 stub_data
 load64 t1 t4 0
 copy t0 t4
@@ -42,6 +43,7 @@ address t1 stubs
 add t0 t1
 set t1 10
 subtract t0 t1
+pop t4
 push t0
 call unlock_library
 pop t0
