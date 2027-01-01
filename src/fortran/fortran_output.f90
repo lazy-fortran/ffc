@@ -101,7 +101,7 @@ module fortran_output
                           copy_class_object, call_comparison, scale_length, character_type, n_assign, &
                           write_derived, n_form_team, n_change_team, n_end_team, n_team_status, n_number_status, &
                           write_text_address, write_length, n_stop, n_start, n_memory, n_new_memory, n_finish, n_end_text, &
-                          n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
+                          n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number, n_thread_memory
   use fortran_values, only: is_scattered, store_scattered, open_array, write_array_start, write_size, n_allocate
   use fortran_types, only: write_requests
   use fortran_values, only: request, requests, r_adapter, r_entry, write_symbol_length
@@ -1028,6 +1028,7 @@ contains
     if (is_checked) is_checked = is_checked_for(node(n)%token, rule_recursion) .and. .not. symbol(base)%is_recursive
     if (is_checked) call begin_run(base, n)
     call open_modes(n, program > 0)
+    if (program > 0) call keep_first_piece()
     call open_block(o_block)
     return_depth = depth
     if (entry_node > 0) call add(o_jump, t_none, entry_label, 0_int64)
@@ -1393,6 +1394,13 @@ contains
     end do
   end subroutine calculate_data
 
+  ! The first thread ends with the program, so fortrt_temporaries need not free its first piece of memory after each statement
+  subroutine keep_first_piece()
+    call add(o_call, t_i64, n_thread_memory, 0_int64)
+    call add(o_constant, t_i64, 0, 1_int64)
+    call add_plain(o_store, t_i64)
+  end subroutine keep_first_piece
+
   ! The procedure start without a main program. Its parameter is 0 when the library is loaded, before C uses it, and 1 at the end
   subroutine write_library_start(program)
     integer, intent(in) :: program
@@ -1406,6 +1414,7 @@ contains
     call calculate_data()
     call run_data_statements(program)
     writes_first_values = .false.
+    call keep_first_piece()
     call add_plain(o_return, t_none)
     call close_block()
     if (has_transfer) call add(o_call, t_none, n_finish, 0_int64)

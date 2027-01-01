@@ -138,7 +138,8 @@ module fortran_values
   public :: open_array, write_array_start, write_size
   public :: open_box_field
   public :: scale_length, character_type, call_comparison, n_assign, n_fail, n_allocate, n_free, n_stop, n_start, n_memory, &
-               n_new_memory, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number, n_pause_text, n_pause_number
+               n_new_memory, n_finish, n_end_text, n_make_result, n_announce_text, n_announce_number, n_pause_text, &
+               n_pause_number, n_thread_memory
 
   ! Procedures of fortrt, of library/memory.a2 and of program_start.a2
   integer :: n_pack_closure                          ! a procedure as a component has it
@@ -1851,6 +1852,7 @@ contains
       if (unit_link(at) < 0) exit
       call share_place(at, (unit_link(at)))
       call add_offset(unit_link(at))
+      call note_object(4*(2*symbols_used + at) + 3, 8_int64)
       call add_plain(o_load, t_u64)
       at = outer_unit(at)
     end do
@@ -2106,6 +2108,8 @@ contains
       call write_frame_place(object(s)%unit, object(s)%place)
     case (h_indirect)
       call write_frame_place(object(s)%unit, object(s)%place)
+      if (object(s)%unit /= this_unit .or. symbol(s)%argument > 0) &           ! it stays while this procedure runs
+        call note_object(4*(symbols_used + s) + 3, 8_int64)
       call add_plain(o_load, t_u64)
     case default
       call reject(symbol(s)%token, 'variable not supported here')
