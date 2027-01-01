@@ -187,7 +187,7 @@ contains
   subroutine check_run_time_checks()                 ! -fcheck=all finds each mistake with the same text and, if both give it, line
     call run('run-time checks: other output than with gfortran', 'cd '//trim(work)//' && mkdir -p checks && cd checks && '// &
              'cp '//trim(sources)//'/planted_mistakes.f90 . && gfortran -w -fcheck=all -o expected planted_mistakes.f90 && '// &
-             trim(ffc)//' -w -fcheck=all -o found planted_mistakes.f90 && for i in $(seq 0 25); do '// &
+             trim(ffc)//' -w -fcheck=all -o found planted_mistakes.f90 && for i in $(seq 0 26); do '// &
              'for p in expected found; do ./$p $i 2>&1 | sed -n ''/^At line/p;/^Fortran runtime/p;/^ /p'' > $p.$i; done; '// &
              'grep -q "^At" expected.$i || sed -i.old "/^At/d" found.$i; '// &       ! the library of gfortran gives no line
              'test -s expected.$i && cmp expected.$i found.$i || exit 1; done')
