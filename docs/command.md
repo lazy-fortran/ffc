@@ -49,16 +49,19 @@ On macOS ARM64, `-march=` and `-mcpu=` accept the names of gfortran and all give
 The mathematical functions come from fortrt. `ffc` links `libm` only if the program itself calls a function of C that is in it. The
 error of each real function is below one unit in the last place. Each processor gives the same bits, and so do a loop that takes several
 numbers at once and a single call. If the processor has AVX2 and FMA, loops take several numbers at once for `exp`, `log`, `sin`,
-`cos` and `**` also without `-march=`, and with it for all elementary functions. For `real32`, the results of `exp`, `log`, `sin`, `cos` and `**` are in practice the numbers next to the exact
-values. With `-O3`, the first four take up to twice as many numbers at once, with errors up to 0.91 units.
+`cos` and `**` also without `-march=`, and with it for all elementary functions. For
+`real32`, the results up to `-O2` are in practice the numbers next to the exact values. With `-O3`, most functions take up to twice as
+many numbers at once, with errors up to 0.98 units.
 
 ### Rounding
 
 | Level | Sums | `x*y + z` with FMA | Functions |
 | --- | --- | --- | --- |
 | `-ffp-model=strict` | in the order of the program | two roundings, the same bits on each processor | the number next to the exact value, slower |
-| default | in the order of the program | one rounding, but two for `(x*y) + z` | error below one unit in the last place |
+| default | in the order of the program | one rounding, but two for `(x*y) + z`, `s = s + x*y` and `dot_product` | error below one unit in the last place |
 | `-ffast-math`, `-Ofast` | in any order, several elements at once | one rounding | as with `-O3` |
+
+In a complex product, one of the two products in each part is rounded on its own. In `s = s + x*y`, the next sum waits for the last one, and processors add faster than they multiply and add, by a third on AMD Zen 3.
 
 The level `-O` does not change the results, except for the `real32` functions above. In the order of the program means that `sum`,
 `dot_product`, `matmul` and `norm2` add from the first element to the last. `-Ofast` is `-O3 -ffast-math`. Single options count more

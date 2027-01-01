@@ -213,10 +213,10 @@ contains
              '/rounding_of_products.f90 && m= && if test $(uname -m) = x86_64; then m=-march=x86-64-v3; '// &
              'grep -q "^flags.* fma .* avx2 " /proc/cpuinfo || exit 0; fi; '// &
              'while read expected o; do $F -w $m $o -o products $S && test "$(./products | tr -d " ")" = $expected || exit 1; done '// &
-             '<<E'//new_line('a')//'TFF'//new_line('a')//'TFF -O2'//new_line('a')//'TFF -O3'//new_line('a')// &
-             'TTT -Ofast'//new_line('a')//'TTT -O2 -ffast-math'//new_line('a')//'TTT -O2 -fno-protect-parens'//new_line('a')// &
-             'TFF -Ofast -fprotect-parens'//new_line('a')//'FFF -O2 -ffp-contract=off'//new_line('a')// &
-             'FFF -O3 -ffp-model=strict'//new_line('a')//'E')
+             '<<E'//new_line('a')//'TFFF'//new_line('a')//'TFFF -O2'//new_line('a')//'TFFF -O3'//new_line('a')// &
+             'TTTT -Ofast'//new_line('a')//'TTTT -O2 -ffast-math'//new_line('a')//'TTTF -O2 -fno-protect-parens'//new_line('a')// &
+             'TFFT -Ofast -fprotect-parens'//new_line('a')//'FFFF -O2 -ffp-contract=off'//new_line('a')// &
+             'FFFF -O3 -ffp-model=strict'//new_line('a')//'E')
   end subroutine check_products
 
   subroutine check_sums()                            ! from the first element to the last up to -O2 or if an option says so

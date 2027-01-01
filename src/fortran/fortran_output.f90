@@ -118,7 +118,7 @@ module fortran_output
                             group_unit, &
                           this_procedure, entry_results
   use directive_constructs, only: clause_of, d_parallel, d_do, d_sections, d_section, d_single, d_master, d_critical, &
-                          d_atomic, d_ordered, d_workshare, d_loop, d_scope, d_barrier, k_threads, k_if, k_ordered, &
+                          d_atomic, d_ordered, d_workshare, d_loop, d_scope, d_barrier, d_flush, k_threads, k_if, k_ordered, &
                           k_nowait, k_filter, k_depend, k_linear, k_grain, k_tasks, k_at, k_severity, k_message, &
                           d_error, d_task, d_taskloop, d_target, d_teams, d_distribute, k_final, k_limit, k_detach, &
                           d_other, k_placement, k_allocators
@@ -128,7 +128,7 @@ module fortran_output
                           n_set_team, n_is_first_team, n_enter_task, n_leave_task, n_report_error, n_share_task, &
                           begin_teams, last_part, &
                           has_both, write_iteration_of, begin_shares, schedule_kind, linear_limit, &
-                          is_loop_variable, n_barrier, n_end_loop, &
+                          is_loop_variable, n_barrier, n_keep_order, n_end_loop, &
                           n_begin_iteration, n_end_iteration, n_begin_ordered, n_end_ordered, n_post, n_wait_for, &
                           n_begin_single, n_offer, n_offered, n_begin_critical, n_end_critical, n_begin_exclusive, &
                           n_end_exclusive, n_run_team, n_thread_number
@@ -1007,6 +1007,7 @@ contains
     do while (child > 0)
       object(entry(child)%symbol)%is_open = .false.
       object(entry(child)%symbol)%length = -1        ! it can be the one behind another entry
+      if (storage(entry(child)%symbol)%group > 0) group_unit(storage(entry(child)%symbol)%group) = 0
       child = entry(child)%next
     end do
     if (program == 0) call place_arguments(s, form, has_inner)
@@ -4607,6 +4608,7 @@ contains
     type(statement_record) :: around
     integer :: c
     if (node(n)%type == d_barrier) call call_threads(n_barrier)
+    if (node(n)%type == d_flush) call call_threads(n_keep_order)
     if (node(n)%type == d_error) call write_error_directive(n)
     if (node(n)%type == d_other) then
       c = clause_of(n, k_placement)

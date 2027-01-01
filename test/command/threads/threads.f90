@@ -10,6 +10,7 @@ program threads
   call use_tasks()
   call use_teams_in_teams()
   call wait_for_each_other()
+  call wait_at_a_flush()
 
 contains
 
@@ -227,5 +228,32 @@ contains
     !$omp end parallel
     print *, n, s, held
   end subroutine wait_for_each_other
+
+  subroutine wait_at_a_flush()                       ! a loop without a call sees what another thread has stored
+    integer :: is_ready(0:3), me
+    real :: s, results(0:3)
+    is_ready = 0
+    results = 0
+    !$omp parallel num_threads(4) private(me, s)
+    me = omp_get_thread_num()
+    if (me == 0) then                                ! the others already wait for it
+      call random_number(s)
+      do while (s < 1e6)
+        s = s + 0.5
+      end do
+      results(0) = merge(1, 2, s >= 1e6)
+    else
+      do while (is_ready(me - 1) == 0)
+        !$omp flush(is_ready)
+      end do
+      !$omp flush
+      results(me) = results(me - 1) + 1
+    end if
+    !$omp flush
+    is_ready(me) = 1
+    !$omp flush(is_ready)
+    !$omp end parallel
+    print *, results
+  end subroutine wait_at_a_flush
 
 end program threads

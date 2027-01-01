@@ -119,9 +119,9 @@ module c_calls
   ! Those of the modules fortrt_fast and fortrt_special. The ones of fortrt_fast stand in place of their calls if products
   ! and sums have one rounding.
   ! Each that is listed here calls the exact function for rare arguments
-  integer, parameter :: rare_functions = 20
+  integer, parameter :: rare_functions = 27, rare_with_64_bits = 20            ! behind these those of fortrt_short
   integer, parameter :: rare_function(rare_functions) = [6, 7, 8, 9, 11, 15, 16, 17, 19, 20, 21, 22, 23, 10, &
-    1, 2, 3, 4, 5, 27]                               ! in library_function
+    1, 2, 3, 4, 5, 27, 11, 22, 19, 20, 21, 15, 23]   ! in library_function, or the one for real64 there
   integer, parameter :: fast_function(functions) = [6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26, 10, &
     1, 2, 3, 4, 5, 27, 24, 25, 28, 29, 30, 31, 32, 33]
   character(len=27), parameter :: fast_label(functions) = [ &
@@ -142,13 +142,16 @@ module c_calls
     'ffc_rt_fast.rare_tan   ', 'ffc_rt_fast.rare_atan2 ', 'ffc_rt_fast.rare_sinh  ', 'ffc_rt_fast.rare_cosh  ', &
     'ffc_rt_fast.rare_asinh ', 'ffc_rt_fast.rare_acosh ', 'ffc_rt_fast.rare_atanh ', 'ffc_rt_fast.rare_log10 ', &
     'ffc_rt_fast.rare_hypot ', 'ffc_rt_fast.rare_pow   ', 'ffc_rt_fast.rare_exp_r4', 'ffc_rt_fast.rare_log_r4', &
-    'ffc_rt_fast.rare_sin_r4', 'ffc_rt_fast.rare_cos_r4', 'ffc_rt_fast.rare_pow_r4', 'ffc_rt_fast.rare_erfc  ']
+    'ffc_rt_fast.rare_sin_r4', 'ffc_rt_fast.rare_cos_r4', 'ffc_rt_fast.rare_pow_r4', 'ffc_rt_fast.rare_erfc  ', &
+    'ffc_rt_short.rare_tan  ', 'ffc_rt_short.rare_log10', 'ffc_rt_short.rare_asinh', 'ffc_rt_short.rare_acosh', &
+    'ffc_rt_short.rare_atanh', 'ffc_rt_short.rare_atan2', 'ffc_rt_short.rare_hypot']
   character(len=17), parameter :: rare_stub(rare_functions) = [ &
     'fortrt.exp.rare  ', 'fortrt.log.rare  ', 'fortrt.sin.rare  ', 'fortrt.cos.rare  ', 'fortrt.tan.rare  ', &
     'fortrt.atan2.rare', 'fortrt.sinh.rare ', 'fortrt.cosh.rare ', 'fortrt.asinh.rare', 'fortrt.acosh.rare', &
     'fortrt.atanh.rare', 'fortrt.log10.rare', 'fortrt.hypot.rare', 'fortrt.pow.rare  ', 'fortrt.expf.rare ', &
     'fortrt.logf.rare ', 'fortrt.sinf.rare ', 'fortrt.cosf.rare ', 'fortrt.powf.rare ', &
-    'fortrt.erfc.rare ']
+    'fortrt.erfc.rare ', 'fortrt.tanf.rare ', 'fortrt.logtf.rare', 'fortrt.ashf.rare ', 'fortrt.achf.rare ', &
+    'fortrt.athf.rare ', 'fortrt.at2f.rare ', 'fortrt.hypf.rare ']
   ! What the stubs call, mostly the exact function
   character(len=29), parameter :: rare_target(rare_functions) = [ &
     'ffc_rt_fast.outer_exp        ', 'ffc_rt_elementary.log_r8     ', 'ffc_rt_elementary.sin_r8     ', &
@@ -157,8 +160,12 @@ module c_calls
     'ffc_rt_mathematics.acosh_r8  ', 'ffc_rt_mathematics.atanh_r8  ', 'ffc_rt_mathematics.log10_r8  ', &
     'ffc_rt_mathematics.hypot_r8  ', 'ffc_rt_elementary.power_r8_r8', 'ffc_rt_elementary.exp_r4     ', &
     'ffc_rt_elementary.log_r4     ', 'ffc_rt_elementary.sin_r4     ', 'ffc_rt_elementary.cos_r4     ', &
-    'ffc_rt_elementary.power_r4_r4', 'ffc_rt_special.outer_erfc    ']
+    'ffc_rt_elementary.power_r4_r4', 'ffc_rt_special.outer_erfc    ', &
+    'ffc_rt_short.outer_tan       ', 'ffc_rt_short.outer_log10     ', 'ffc_rt_short.outer_asinh     ', &
+    'ffc_rt_short.outer_acosh     ', 'ffc_rt_short.outer_atanh     ', 'ffc_rt_short.outer_atan2     ', &
+    'ffc_rt_short.outer_hypot     ']
   character(len=12), parameter :: fast_module = 'ffc_rt_fast.'
+  character(len=13), parameter :: short_module = 'ffc_rt_short.'
   integer :: linked_name(functions)                  ! the function that a linked program calls
   integer :: rare_name(rare_functions), stub_name(rare_functions)
   logical :: rare_is_used(rare_functions)
@@ -273,7 +280,7 @@ contains
       rare_is_used(i) = .true.
       return
     end do
-    if (.not. is_of_module(new, fast_module)) return
+    if (.not. (is_of_module(new, fast_module) .or. is_of_module(new, short_module))) return
     form = new
     meaning = -4
   end subroutine find_fast_form
@@ -308,7 +315,8 @@ contains
     do i = 1, copied%count
       op = copied%op(i)
       if (op%code == o_procedure) needs_exact = is_of_module((op%a), fast_module) .or. &
-        is_of_module((op%a), 'ffc_rt_special.') .or. is_of_module((op%a), 'ffc_rt_fma_') .or. &
+        is_of_module((op%a), 'ffc_rt_special.') .or. is_of_module((op%a), short_module) .or. is_of_module((op%a), &
+            'ffc_rt_fma_') .or. &
         is_of_module((op%a), 'ffc_rt_plain_') .or. &
         is_of_module((op%a), 'ffc_rt_mathematics.') .or. is_of_module((op%a), 'ffc_rt_elementary.')
       if (op%code == o_call .and. .not. needs_exact .or. op%code == o_procedure_address) then
@@ -409,7 +417,7 @@ contains
     do i = 1, rare_functions
       if (.not. rare_is_used(i)) cycle
       call enter_text(spelling, rare_target(i)(1:len_trim(rare_target(i))), name)
-      call write_rare(out, stub_name(i), name, has_two_numbers(rare_function(i)), rare_function(i) <= 5)
+      call write_rare(out, stub_name(i), name, has_two_numbers(rare_function(i)), is_for_short(i))
     end do
     do i = 1, real_functions
       if (.not. single_is_used(i)) cycle
@@ -467,9 +475,15 @@ contains
     do i = 1, rare_functions
       if (.not. rare_is_used(i)) cycle
       call write_name(out, ':', stub_name(i), '')
-      call write_arm64_rare(out, rare_target(i)(1:len_trim(rare_target(i))), rare_function(i) <= 5)
+      call write_arm64_rare(out, rare_target(i)(1:len_trim(rare_target(i))), is_for_short(i))
     end do
   end subroutine write_arm64_wide_functions
+
+  function is_for_short(i) result(answer)            ! rare function i has lanes of 4 bytes
+    integer, intent(in) :: i
+    logical :: answer
+    answer = rare_function(i) <= 5 .or. i > rare_with_64_bits
+  end function is_for_short
 
   function has_two_numbers(i) result(answer)
     integer, intent(in) :: i

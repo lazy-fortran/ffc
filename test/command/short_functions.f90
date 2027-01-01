@@ -1,9 +1,9 @@
-! exp, log, sin, cos and ** for real32 in loops that take several numbers at once, against those for real64. Every third number is one
+! The elementary functions for real32 in loops that take several numbers at once, against those for real64. Every third number is one
 ! for which the short formulas do not hold, such as infinity, a number below tiny, or an angle of 1e9
 module short_functions_of_many
   use, intrinsic :: iso_fortran_env, only: int32, real32, real64
   implicit none
-  integer, parameter :: many = 1221, functions = 5
+  integer, parameter :: many = 1221, functions = 20
 contains
   subroutine in_lanes(x, z, y)
     real(real32), intent(in) :: x(many), z(many)
@@ -24,6 +24,51 @@ contains
     do i = 1, many
       y(i, 5) = x(i)**z(i)
     end do
+    do i = 1, many
+      y(i, 6) = tan(x(i))
+    end do
+    do i = 1, many
+      y(i, 7) = atan(x(i))
+    end do
+    do i = 1, many
+      y(i, 8) = asin(x(i))
+    end do
+    do i = 1, many
+      y(i, 9) = acos(x(i))
+    end do
+    do i = 1, many
+      y(i, 10) = sinh(x(i))
+    end do
+    do i = 1, many
+      y(i, 11) = cosh(x(i))
+    end do
+    do i = 1, many
+      y(i, 12) = tanh(x(i))
+    end do
+    do i = 1, many
+      y(i, 13) = log10(x(i))
+    end do
+    do i = 1, many
+      y(i, 14) = asinh(x(i))
+    end do
+    do i = 1, many
+      y(i, 15) = acosh(x(i))
+    end do
+    do i = 1, many
+      y(i, 16) = atanh(x(i))
+    end do
+    do i = 1, many
+      y(i, 17) = erf(x(i))
+    end do
+    do i = 1, many
+      y(i, 18) = erfc(x(i))
+    end do
+    do i = 1, many
+      y(i, 19) = atan2(x(i), z(i))
+    end do
+    do i = 1, many
+      y(i, 20) = hypot(x(i), z(i))
+    end do
   end subroutine in_lanes
 
   subroutine with_more_digits(x, z, y)
@@ -36,6 +81,21 @@ contains
       y(i, 3) = sin(real(x(i), real64))
       y(i, 4) = cos(real(x(i), real64))
       y(i, 5) = real(x(i), real64)**real(z(i), real64)
+      y(i, 6) = tan(real(x(i), real64))
+      y(i, 7) = atan(real(x(i), real64))
+      y(i, 8) = asin(real(x(i), real64))
+      y(i, 9) = acos(real(x(i), real64))
+      y(i, 10) = sinh(real(x(i), real64))
+      y(i, 11) = cosh(real(x(i), real64))
+      y(i, 12) = tanh(real(x(i), real64))
+      y(i, 13) = log10(real(x(i), real64))
+      y(i, 14) = asinh(real(x(i), real64))
+      y(i, 15) = acosh(real(x(i), real64))
+      y(i, 16) = atanh(real(x(i), real64))
+      y(i, 17) = erf(real(x(i), real64))
+      y(i, 18) = erfc(real(x(i), real64))
+      y(i, 19) = atan2(real(x(i), real64), real(z(i), real64))
+      y(i, 20) = hypot(real(x(i), real64), real(z(i), real64))
     end do
   end subroutine with_more_digits
 end module short_functions_of_many
@@ -44,7 +104,7 @@ program short_functions
   use, intrinsic :: ieee_arithmetic
   use short_functions_of_many
   implicit none
-  real(real32), parameter :: scales(4) = [1.0e-3_real32, 1.0_real32, 30.0_real32, 1.0e5_real32]
+  real(real32), parameter :: scales(5) = [1.0e-3_real32, 0.9_real32, 4.0_real32, 30.0_real32, 1.0e5_real32]
   real(real32) :: x(many), z(many), y(many, functions), single, rare(10)
   real(real64) :: exact(many, functions), unit
   integer :: i, k, n, wrong
