@@ -14,7 +14,7 @@ implicit-external = true
 [dependencies]
 fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "b6d7256905b000edab43e7bc5b78c96854587671" }
 fortrt = { git = "https://github.com/lazy-fortran/fortrt", rev = "8750af89d303ac0437fb5053d433376ee9c86f9f" }
-fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "e75c0aa674a8d0abe6b5b79c4e25e5c956402207" }
+fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "36e1cc7246af0dd1e514cd562d4dcf59f97ea2af" }
 fortseed = { git = "https://github.com/lazy-fortran/fortseed", rev = "c14e2d6247e9232cabe8b3d5528f63fd6accf4cc" }
 
 # They build the chain from the seed with bootstrap.sh and compare it with gfortran and gcc, on Linux x86-64

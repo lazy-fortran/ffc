@@ -16,7 +16,7 @@ module directive_output
                                   k_schedule, k_collapse, k_ordered, k_copyprivate, k_linear, k_teams, k_limit, k_lastprivate
   use directive_meaning, only: f_private, f_copyin, f_copyprivate, f_first, f_last, f_linear, f_loop, f_reduction
   use ir, only: t_none, t_i32, t_i64, t_u64, o_constant, o_local, o_load, o_store, o_add, o_subtract, o_multiply, &
-                o_divide, o_less, o_less_equal, o_greater, o_greater_equal, o_equal, o_not_equal, o_and, o_call, o_if, &
+                o_divide, o_less, o_less_equal, o_greater, o_greater_equal, o_equal, o_not_equal, o_and, o_larger, o_call, o_if, &
                 o_else, o_end, o_block, o_loop, o_copy_memory, o_procedure_address, o_address
   use ir_writer, only: add, add_plain, add_number, reserve_local, load_local, set_local, change_local, open_block, &
                        close_block, branch, depth, open_counted_loop, close_counted_loop
@@ -572,12 +572,8 @@ contains
       call add_plain(o_add, t_i64)
       call load_local(nest%step(k), t_i64)
       call add_plain(o_divide, t_i64)
+      call add_number(o_larger, t_i64, 0_int64)
       call add_plain(o_store, t_i64)
-      call load_local(nest%rounds(k), t_i64)
-      call add_number(o_less, t_i64, 0_int64)
-      call open_block(o_if)
-      call set_local(nest%rounds(k), t_i64, 0_int64)
-      call close_block()
     end do
     call open_address(nest%total)
     do k = 1, nest%count

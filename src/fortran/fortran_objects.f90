@@ -4,21 +4,21 @@ module fortran_objects
   use messages, only: reject
   use tree, only: node
   use symbols, only: symbol, types, scope, entry, b_character, s_component, l_assumed
-  use rule_numbers, only: r_explicit_shape_spec, r_lower_bound, r_assumed_implied_spec
+  use rule_numbers, only: r_explicit_shape_spec, r_assumed_implied_spec
   use ir, only: t_none, t_i32, t_i64, t_u64, o_constant, o_local, o_parameter, o_load, o_store, o_add, o_subtract, &
-                o_multiply, o_less, o_call, o_return, o_if, o_copy_memory
+                o_multiply, o_less, o_larger, o_call, o_return, o_if, o_copy_memory
   use ir_writer, only: add, add_plain, add_number, open_procedure, close_procedure, reserve_local, load_local, &
                        change_local, set_local, open_block, close_block, open_counted_loop, close_counted_loop
   use fortran_layout, only: bytes_of, needs_free, has_start, needs_start_code, has_simple_start, has_given_length, &
                             variable_bytes, dimension_place, is_text, d_address, d_length, d_lower, d_extent, d_stride, &
-                            object, h_parameter
+                            object, h_parameter, has_lower_bound
   use fortran_values, only: object_address, write_new_object, start_object, write_as, write_home, convert, prepared_count, &
                             forget, store_kind_of_box, open_address, load_box_field, add_offset, free_array, request_type, r_free, &
                             make_constant_box, store_start, write_box_count, n_allocate, n_element, &
                             statement_record, open_statement, close_statement, scale_length
   implicit none
   private
-  public :: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
+  public :: write_declared_length, store_declared_bounds, store_length, store_text_bytes, &
             write_bytes_of_box, renew_components, write_start_code
 
 contains
@@ -94,12 +94,8 @@ contains
         call load_local(box + dimension_place(k, d_lower), t_i64)
         call add_plain(o_subtract, t_i64)
         call add_number(o_add, t_i64, 1_int64)
+        call add_number(o_larger, t_i64, 0_int64)
         call add_plain(o_store, t_i64)
-        call load_local(box + dimension_place(k, d_extent), t_i64)
-        call add_number(o_less, t_i64, 0_int64)
-        call open_block(o_if)
-        call set_local(box + dimension_place(k, d_extent), t_i64, 0_int64)
-        call close_block()
       else                                           ! *
         call set_local(box + dimension_place(k, d_extent), t_i64, -1_int64)
       end if
@@ -107,20 +103,6 @@ contains
     end do
     call forget(before)
   end subroutine store_declared_bounds
-
-  function has_lower_bound(n) result(answer)         ! in a dimension
-    integer, intent(in) :: n
-    logical :: answer
-    integer :: bound
-    answer = .false.
-    bound = node(n)%child
-    if (bound == 0) return
-    if (node(n)%kind == r_explicit_shape_spec) then
-      answer = node(bound)%next > 0
-    else
-      answer = node(bound)%kind == r_lower_bound
-    end if
-  end function has_lower_bound
 
   subroutine store_length(s)                         ! of a text, if it is not constant
     integer, intent(in) :: s

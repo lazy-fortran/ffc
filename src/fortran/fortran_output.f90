@@ -18,7 +18,7 @@ module fortran_output
                       rule_recursion
   use run_time_checks, only: is_checked_for, open_report, add_report, add_name, add_designator, &
                              add_marked_number, stop_with_numbers, stop_without_numbers
-  use fortran_values, only: check_lengths, check_shapes, mark_shared_variables, divide_by_step
+  use fortran_values, only: check_lengths, check_shapes, mark_shared_variables, divide_by_step, cut_at_zero
   use ir, only: type_bytes, operation, code_list, open_code, o_pure
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_typed, &
@@ -60,7 +60,8 @@ module fortran_output
                 o_data, o_end_data, o_zeros, o_constant, &
                 o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, o_one_rounding, &
                 o_multiply_high, &
-                o_or, o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, &
+                o_or, o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_larger, o_call, &
+                o_call_address, &
                 o_return, o_block, o_loop, o_if, o_else, o_label, o_jump, o_switch, o_case, o_copy_memory, add_operation
   use ir_writer, only: stands_elsewhere, code, local_top, depth, add, add_plain, add_number, open_procedure, close_procedure, &
                        reserve_local, load_local, set_local, change_local, open_block, close_block, branch, &
@@ -2765,15 +2766,8 @@ contains
       call load_local(lower + 8*(k - 1), t_i64)
       call add_plain(o_subtract, t_i64)
       call add_number(o_add, t_i64, 1_int64)
+      call add_number(o_larger, t_i64, 0_int64)
       call add_plain(o_store, t_i64)
-      call load_local(to, t_u64)
-      call load_box_field(dimension_place(k, d_extent), t_i64)
-      call add_number(o_less, t_i64, 0_int64)
-      call open_block(o_if)
-      call open_box_field(to, dimension_place(k, d_extent))
-      call add(o_constant, t_i64, 0, 0_int64)
-      call add_plain(o_store, t_i64)
-      call close_block()
       call open_box_field(to, dimension_place(k, d_stride))
       call load_local(stride, t_i64)
       call add_plain(o_store, t_i64)
@@ -3095,11 +3089,7 @@ contains
     integer, intent(in) :: rank
     integer(int64) :: bytes
     integer :: k
-    call load_local(length, t_i64)
-    call add_number(o_less, t_i64, 0_int64)
-    call open_block(o_if)
-    call set_local(length, t_i64, 0_int64)
-    call close_block()
+    call cut_at_zero(length)
     call open_box_field(to, d_length)
     call load_local(length, t_i64)
     call add_plain(o_store, t_i64)
@@ -3194,12 +3184,8 @@ contains
     call load_local(lower, t_i64)
     call add_plain(o_subtract, t_i64)
     call add_number(o_add, t_i64, 1_int64)
+    call add_number(o_larger, t_i64, 0_int64)
     call add_plain(o_store, t_i64)
-    call load_local(extent, t_i64)
-    call add_number(o_less, t_i64, 0_int64)
-    call open_block(o_if)
-    call set_local(extent, t_i64, 0_int64)
-    call close_block()
   end subroutine store_size
 
   subroutine fill_from_source(to, type, length, source, nest, is_class)

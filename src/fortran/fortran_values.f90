@@ -69,7 +69,7 @@ module fortran_values
   use assembly_calls, only: note_call
   use c_calls, only: note_pointer, find_wide_form, find_fast_form, is_fused_operation
   use c_calls, only: find_shape, note_shape, add_shape, name_shape, note_twin, find_twin
-  use fortran_layout, only: c_name, lower_is_one
+  use fortran_layout, only: c_name, lower_is_one, starts_at_one
   use fortran_layout, only: takes_addresses, is_text, unsigned_of, signed_of, storage, bytes_of, ir_type, is_value_type, is_wide, &
                is_box, is_short_box, box_bytes, cobound_place, &
                dimension_place, &
@@ -88,7 +88,7 @@ module fortran_values
   use rule_numbers, only: r_do_construct
   implicit none
   private
-  public :: divide_by_step
+  public :: divide_by_step, cut_at_zero
   public :: check_lengths, check_argument_length, check_extent, check_shapes
   public :: object_address, write_new_object, start_object, has_vector, is_behind_vector
   public :: write_symbol_length, write_first_copy, writes_first_values, find_regions, set_link, has_region, write_frame_place
@@ -2472,7 +2472,8 @@ contains
     integer, intent(in) :: s
     integer(int64) :: bytes
     bytes = -1
-    if (.not. symbol(s)%is_allocatable .and. .not. symbol(s)%is_contiguous .and. symbol(s)%shape /= a_explicit) return
+    if (.not. symbol(s)%is_allocatable .and. .not. symbol(s)%is_contiguous .and. symbol(s)%shape /= a_explicit .and. &
+        symbol(s)%shape /= a_assumed_size) return
     if (symbol(s)%is_pointer .and. .not. symbol(s)%is_contiguous) return
     if (types(symbol(s)%type)%is_class) return
     bytes = bytes_of(symbol(s)%type)
@@ -2515,6 +2516,8 @@ contains
       end if
     else if (field == d_stride .and. k == 1 .and. known_distance(s) >= 0) then
       call add(o_constant, t_i64, 0, known_distance(s))
+    else if (field == d_lower .and. starts_at_one(s, k)) then
+      call add(o_constant, t_i64, 0, 1_int64)
     else
       call write_box_place(array, box)
       call load_box_field(dimension_place(k, field), t_i64)
@@ -3824,11 +3827,7 @@ contains
     call add_plain(o_add, t_i64)
     call add_plain(o_store, t_i64)
     if (.not. is_known .or. value /= 1) call divide_by_step(extent, step)
-    call load_local(extent, t_i64)
-    call add_number(o_less, t_i64, 0_int64)
-    call open_block(o_if)
-    call set_local(extent, t_i64, 0_int64)
-    call close_block()
+    call cut_at_zero(extent)
   end subroutine store_range
 
   subroutine write_last_index(array, from, k)
@@ -4618,17 +4617,16 @@ contains
     call add(o_local, t_none, 0, place)
     call write_as(n, t_i64)
     call scale_length(type, t_i64)
+    call add_number(o_larger, t_i64, 0_int64)
     call add_plain(o_store, t_i64)
-    call cut_at_zero(place)
   end subroutine store_length_at
 
   subroutine cut_at_zero(place)                      ! an i64 below 0 becomes 0
     integer(int64), intent(in) :: place
+    call add(o_local, t_none, 0, place)
     call load_local(place, t_i64)
-    call add_number(o_less, t_i64, 0_int64)
-    call open_block(o_if)
-    call set_local(place, t_i64, 0_int64)
-    call close_block()
+    call add_number(o_larger, t_i64, 0_int64)
+    call add_plain(o_store, t_i64)
   end subroutine cut_at_zero
 
   ! length: place for the length of the first text, -1 if nobody needs it
@@ -5131,7 +5129,6 @@ contains
   recursive subroutine write_length(n)               ! i32
     integer, intent(in) :: n
     integer :: first, last
-    integer(int64) :: place
     if (types(node(n)%type)%length >= 0) then
       call add(o_constant, t_i32, 0, bytes_of(node(n)%type))
       return
@@ -5173,7 +5170,6 @@ contains
     case (e_substring)
       first = part(node(node(n)%child)%next, 1)
       last = part(node(node(n)%child)%next, 2)
-      call open_address(place)
       if (node(last)%kind == e_empty) call write_character_count(node(n)%child)
       if (node(last)%kind == e_empty) call convert(t_i32, t_i64)
       if (node(last)%kind /= e_empty) call write_as(last, t_i64)
@@ -5183,14 +5179,8 @@ contains
         call add_number(o_add, t_i64, 1_int64)
       end if
       call scale_length(node(n)%type, t_i64)
-      call add_plain(o_store, t_i64)
-      call load_local(place, t_i64)
-      call add_number(o_less, t_i64, 0_int64)
-      call add_plain(o_if, t_i32)
-      call add(o_constant, t_i32, 0, 0_int64)
-      call add_plain(o_else, t_none)
-      call load_local(place, t_i32)
-      call add_plain(o_end, t_none)
+      call add_number(o_larger, t_i64, 0_int64)
+      call convert(t_i64, t_i32)
     case (e_constructor)
       call prepare(n)
       call write_length(n)
@@ -8509,22 +8499,14 @@ contains
     call open_value(best, type)
     call write_as(first, type)
     call add_plain(o_store, type)
-    call reserve_local(16_int64, 8, next)
     n = node(first)%next
     do while (n > 0)
       if (node(n)%kind == e_empty) then              ! an absent argument
         n = node(n)%next
         cycle
       end if
-      if (type == t_f32 .or. type == t_f64) then     ! the standard leaves it open which zero and what of NaN is the result
-        call add(o_local, t_none, 0, best)
-        call write_as(n, type)
-        call load_local(best, type)
-        call add_plain(o_any_order, t_none)
-        if (operation == o_less) call add_plain(o_smaller, type)
-        if (operation == o_greater) call add_plain(o_larger, type)
-        call add_plain(o_store, type)
-      else
+      if (type_bytes(type) > 8 .or. type == t_f16) then                ! calls compare these
+        call reserve_local(16_int64, 8, next)
         call add(o_local, t_none, 0, next)
         call write_as(n, type)
         call add_plain(o_store, type)
@@ -8534,6 +8516,14 @@ contains
         call open_block(o_if)
         call copy_local(best, next, type)
         call close_block()
+      else                                           ! the standard leaves it open which zero and what of NaN is the result
+        call add(o_local, t_none, 0, best)
+        call write_as(n, type)
+        call load_local(best, type)
+        if (type_is_real(type)) call add_plain(o_any_order, t_none)
+        if (operation == o_less) call add_plain(o_smaller, type)
+        if (operation == o_greater) call add_plain(o_larger, type)
+        call add_plain(o_store, type)
       end if
       n = node(n)%next
     end do
@@ -9477,12 +9467,8 @@ contains
         call write_as(a, t_i64)
         a = node(a)%next
       end if
+      call add_number(o_larger, t_i64, 0_int64)
       call add_plain(o_store, t_i64)
-      call load_local(extent, t_i64)
-      call add_number(o_less, t_i64, 0_int64)
-      call open_block(o_if)
-      call set_local(extent, t_i64, 0_int64)
-      call close_block()
       call add(o_local, t_none, 0, bytes)
       call load_local(bytes, t_i64)
       call load_local(extent, t_i64)
@@ -9616,12 +9602,8 @@ contains
     call load_local(order, t_i64)
     call add_plain(o_subtract, t_i64)
     call add_number(o_add, t_i64, 1_int64)
+    call add_number(o_larger, t_i64, 0_int64)
     call add_plain(o_store, t_i64)
-    call load_local(extent, t_i64)
-    call add_number(o_less, t_i64, 0_int64)
-    call open_block(o_if)
-    call set_local(extent, t_i64, 0_int64)
-    call close_block()
     call store_field(box, d_length, bytes_of(node(n)%type))
     call take_box(box, 1, extent)
     if (type == t_f64) then
