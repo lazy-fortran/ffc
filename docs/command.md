@@ -76,6 +76,9 @@ than the level if they stand behind it:
 | `-fno-protect-parens` | `(x*y) + z` gets one rounding |
 | `-ffp-contract=off` | `x*y + z` gets two roundings |
 
+Short procedures of modules in other files are put in place of their calls at each level. `-fno-lto` keeps those calls, so that a file only
+depends on its own procedures.
+
 `-fp-model=` of ifx and `-Kieee`, `-Mfma`, `-Mnofma` and `-Mfprelaxed` of nvfortran choose the same. `-ffinite-math-only` and
 `-fno-trapping-math` are accepted and change nothing.
 

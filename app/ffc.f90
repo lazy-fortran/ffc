@@ -394,6 +394,8 @@ contains
         call take_fast_math(index(arguments(i)%s, 'fast') == 1)
         options%keeps_products = arguments(i)%s == 'strict' .or. arguments(i)%s == 'consistent'
         options%has_exact_functions = options%keeps_products
+      case ('-flto', '-fno-lto')
+        options%keeps_file_calls = a == '-fno-lto'
       case ('-fassociative-math', '-fno-associative-math')
         options%keeps_sums = a == '-fno-associative-math'
       case ('-fsigned-zeros', '-fno-signed-zeros')
