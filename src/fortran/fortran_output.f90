@@ -18,7 +18,7 @@ module fortran_output
                       rule_recursion
   use run_time_checks, only: is_checked_for, open_report, add_report, add_name, add_designator, &
                              add_marked_number, stop_with_numbers, stop_without_numbers
-  use fortran_values, only: check_lengths, check_shapes, mark_shared_variables
+  use fortran_values, only: check_lengths, check_shapes, mark_shared_variables, divide_by_step
   use ir, only: type_bytes, operation, code_list, open_code, o_pure
   use fortran_values, only: n_rank_or_star, may_be_missing, may_be_empty, write_own_box, alternate_place
   use tree, only: node, nodes, e_named, e_name, e_literal, e_intrinsic, e_empty, e_section, e_implied_do, e_typed, &
@@ -3436,11 +3436,14 @@ contains
       else
         call load_local(change, number)
         call add_plain(o_add, number)
-        call load_local(change, number)
-        call add_plain(o_divide, number)
-        call convert(number, t_i64)
+        if (number /= t_i64) then
+          call load_local(change, number)
+          call add_plain(o_divide, number)
+          call convert(number, t_i64)
+        end if
       end if
       call add_plain(o_store, t_i64)
+      if (.not. is_known .and. type /= t_i64 .and. number == t_i64) call divide_by_step(rest, change)
       call write_address(variable)
       call load_local(begin, type)
       call add_plain(o_store, type)
