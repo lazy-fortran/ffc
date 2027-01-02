@@ -61,7 +61,7 @@ module fortran_values
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
                 o_nest, o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, o_distant, o_leading_zeros, o_duplicate, &
-                o_variable, o_shared, o_smaller, o_larger
+                o_variable, o_shared, o_smaller, o_larger, o_spares, o_changes
   use loops_on_threads, only: find_shared_loop
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        latest_variable, drop_variable, change_local, &
@@ -88,6 +88,7 @@ module fortran_values
   use rule_numbers, only: r_do_construct
   implicit none
   private
+  public :: divide_by_step
   public :: check_lengths, check_argument_length, check_extent, check_shapes
   public :: object_address, write_new_object, start_object, has_vector, is_behind_vector
   public :: write_symbol_length, write_first_copy, writes_first_values, find_regions, set_link, has_region, write_frame_place
@@ -2188,6 +2189,8 @@ contains
       call add_plain(o_load, t_u64)
     case (h_local)
       call write_frame_place(object(s)%unit, object(s)%place)
+      if (symbol(s)%is_target .or. symbol(s)%is_asynchronous .or. symbol(s)%is_volatile .or. symbol(s)%corank /= 0) &
+        call share_place((object(s)%unit), (object(s)%place))        ! a procedure can keep this address
     case (h_indirect)
       call write_frame_place(object(s)%unit, object(s)%place)
       if (object(s)%unit /= this_unit .or. symbol(s)%argument > 0) &           ! it stays while this procedure runs
@@ -3819,11 +3822,8 @@ contains
     call add_plain(o_subtract, t_i64)
     call load_local(step, t_i64)
     call add_plain(o_add, t_i64)
-    if (.not. is_known .or. value /= 1) then
-      call load_local(step, t_i64)
-      call add_plain(o_divide, t_i64)
-    end if
     call add_plain(o_store, t_i64)
+    if (.not. is_known .or. value /= 1) call divide_by_step(extent, step)
     call load_local(extent, t_i64)
     call add_number(o_less, t_i64, 0_int64)
     call open_block(o_if)
@@ -6130,11 +6130,13 @@ contains
     if (closure >= 0) then
       call load_local(closure, t_u64)
       call add_plain(o_load, t_u64)
+      call note_sparing(p, slot, packs > first_pack)
       call add(o_call_address, type, 0, int(count, int64))
     else if (table_number > 0) then
       call write_table(object)
       call note_object(3, 0_int64)
       call load_box_field(table_bytes + 8*(table_number - 1), t_u64)
+      call note_sparing(p, slot, packs > first_pack)
       call name_candidates(types(node(object)%type)%symbol, table_number, type, count)
       call add(o_call_address, type, 0, int(count, int64))
     else
@@ -6144,6 +6146,7 @@ contains
         if (is_linked) call name_shape(p, name)
       end if
       call note_call(p, count)
+      call note_sparing(p, slot, packs > first_pack)
       call add(o_call, type, name, int(count, int64))
     end if
     call copy_back(first_pack)
@@ -6165,6 +6168,57 @@ contains
     count = ir_type(node(n)%type)                    ! what the caller expects of an external function can differ
     if (count /= type) call convert(type, count)
   end subroutine write_call_of
+
+  ! What the call of p that follows leaves alone: variables of this procedure without the attribute target that it does not get, and
+  ! descriptors, if it is pure and gets none that it could change. A pure one then only changes the objects that it gets
+  subroutine note_sparing(p, slot, has_copies)
+    integer, intent(in) :: p, slot(:)
+    logical, intent(in) :: has_copies                ! of arguments
+    integer, parameter :: most = 12
+    integer :: e, d, k, form, a, objects, object(most)
+    logical :: is_clear, is_complete
+    if (is_library .or. symbol(p)%arguments < 0 .or. symbol(p)%is_bound .or. symbol(p)%is_external) return
+    form = result_form(p)
+    is_clear = symbol(p)%is_pure
+    if (is_clear .and. form > f_value) is_clear = form /= f_box .and. .not. is_open_type(p)
+    is_complete = is_clear .and. form <= f_value .and. .not. has_copies
+    objects = 0
+    e = 0
+    if (symbol(p)%arguments > 0) e = scope(symbol(p)%inner)%first
+    do k = 1, symbol(p)%arguments
+      d = entry(e)%symbol
+      e = entry(e)%next
+      if (symbol(d)%is_asynchronous .or. symbol(d)%is_volatile) return
+      if (symbol(d)%intent == intent_in .or. symbol(d)%is_value .or. symbol(d)%is_procedure) cycle
+      if (symbol(d)%is_allocatable .or. symbol(d)%is_pointer .or. is_open_type(d)) is_clear = .false.
+      a = slot(k)
+      if (a == 0 .or. .not. is_complete) cycle
+      if (node(a)%kind == e_named) a = node(a)%child
+      objects = min(objects + 1, most)
+      object(objects) = 0
+      if (is_designator(a)) object(objects) = object_of(a)
+      is_complete = object(objects) /= 0 .and. objects < most
+      if (is_complete) is_complete = unit_of_object(object(objects)/4) == 0 .or. unit_of_object(object(objects)/4) == this_unit
+    end do
+    if (.not. is_clear) then
+      call add(o_spares, t_none, 0, 0_int64)
+    else if (.not. is_complete) then
+      call add(o_spares, t_none, 0, 1_int64)
+    else
+      call add(o_spares, t_none, 0, 2_int64)
+      do k = 1, objects
+        call add(o_changes, t_none, 0, int(object(k), int64))
+      end do
+    end if
+  end subroutine note_sparing
+
+  function is_open_type(s) result(answer)            ! a value of s can have parts with a descriptor
+    integer, intent(in) :: s
+    logical :: answer
+    answer = symbol(s)%type <= 0
+    if (.not. answer) answer = has_pointer_part(symbol(s)%type) .or. has_allocatable(symbol(s)%type)
+    if (symbol(s)%is_procedure) answer = .false.
+  end function is_open_type
 
   subroutine describe_arguments(p, first)            ! for a library of which only the name is known. -s: for an argument s
     integer, intent(in) :: p, first
@@ -9797,9 +9851,13 @@ contains
   recursive subroutine add_columns(a, b, type, parts, index, extent, column, x, y, at_once)
     integer, intent(in) :: a, b, type, parts, at_once
     integer(int64), intent(in) :: index, extent, column, x, y
-    integer(int64) :: product, sums, step
+    integer(int64) :: product, sums, step, negative
     integer :: i, k
+    logical :: is_short
     step = type_bytes(type)
+    is_short = parts == 2 .and. step <= 8
+    if (is_short) is_short = only_part(a) + only_part(b) == 0
+    call reserve_local(8_int64*at_once, 8, negative)
     call reserve_local(32_int64, 8, product)
     call reserve_local(2*step, 8, sums)
     call open_block(o_block)
@@ -9814,6 +9872,12 @@ contains
       if (k > 0) call change_local(index + 8, t_i64, o_add, 1_int64)
       if (parts == 1) call store_as(b, type, y + 16*k)
       if (parts == 2) call write_complex(b, type, y + 16*k)
+      if (is_short) then
+        call add(o_local, t_none, 0, negative + 8*k)
+        call load_local(y + 16*k + step, type)
+        call add_plain(o_negate, type)
+        call add_plain(o_store, type)
+      end if
     end do
     if (at_once > 1) call change_local(index + 8, t_i64, o_subtract, int(at_once - 1, int64))
     call open_loop(index, extent)
@@ -9831,7 +9895,11 @@ contains
         call store_as(a, type, x)
       else
         call write_complex(a, type, x)
-        call write_mixed_product(product, x, y + 16*k, only_part(a), only_part(b), type)
+        if (is_short) then
+          call add_parts(sums, y + 16*k, negative + 8*k, x, type)
+          cycle
+        end if
+        call write_mixed_product(product, y + 16*k, x, only_part(b), only_part(a), type)
       end if
       do i = 0, parts - 1
         call add(o_local, t_none, 0, sums + i*step)
@@ -9877,6 +9945,44 @@ contains
     call write_as(n, type)
     call add_plain(o_store, type)
   end subroutine store_as
+
+  ! A complex product without a sum of its own: each of its four parts goes to the sum at once. y stays in the loop, and
+  ! negative is minus its imaginary part
+  subroutine add_parts(sums, y, negative, x, type)
+    integer(int64), intent(in) :: sums, y, negative, x
+    integer, intent(in) :: type
+    integer(int64) :: step
+    step = type_bytes(type)
+    call add_term(sums, y, x, type)
+    call add_term(sums + step, y, x + step, type)
+    call add_term(sums, negative, x + step, type)
+    call add_term(sums + step, y + step, x, type)
+  end subroutine add_parts
+
+  subroutine add_term(to, x, y, type)
+    integer(int64), intent(in) :: to, x, y
+    integer, intent(in) :: type
+    call add(o_local, t_none, 0, to)
+    call load_local(to, type)
+    call load_local(x, type)
+    call load_local(y, type)
+    call add_plain(o_multiply, type)
+    call add_plain(o_add, type)
+    call add_plain(o_store, type)
+  end subroutine add_term
+
+  subroutine divide_by_step(amount, step)            ! most steps that are not known turn out to be 1, and a division takes long
+    integer(int64), intent(in) :: amount, step
+    call load_local(step, t_i64)
+    call add_number(o_not_equal, t_i64, 1_int64)
+    call open_block(o_if)
+    call add(o_local, t_none, 0, amount)
+    call load_local(amount, t_i64)
+    call load_local(step, t_i64)
+    call add_plain(o_divide, t_i64)
+    call add_plain(o_store, t_i64)
+    call close_block()
+  end subroutine divide_by_step
 
   subroutine add_complex_product(acc, x, y, product, part_of_x, part_of_y, type)
     integer(int64), intent(in) :: acc, x, y, product
