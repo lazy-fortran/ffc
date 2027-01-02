@@ -27,10 +27,10 @@ module fortran_variables
                           table_free_array, make_constant_box, &
                           write_box_count, open_address, load_box_field, clear, fail_if, convert, store_kind_of_box, &
                           request_type, r_free, r_free_parts, add_box_end, n_element, n_free, open_placement, take_placed
-  use fortran_objects, only: write_declared_length, store_declared_bounds, has_lower_bound, store_length, store_text_bytes, &
+  use fortran_objects, only: write_declared_length, store_declared_bounds, store_length, store_text_bytes, &
                           write_bytes_of_box, renew_components
   use fortran_values, only: expect_taken, needs_no_gaps, n_gather, n_scatter, n_close_up
-  use fortran_layout, only: c_name, d_version
+  use fortran_layout, only: c_name, d_version, has_lower_bound
   use ir, only: o_copy_memory, o_call_address
   use fortran_values, only: table_start, table_template
   use rule_numbers, only: r_directive_private

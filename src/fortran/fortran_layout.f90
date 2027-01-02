@@ -25,7 +25,8 @@ module fortran_layout
   use array_sizes, only: part
   use intrinsics, only: i_achar, i_char, i_real, i_reshape
   use expressions, only: op_add, op_subtract, op_multiply, op_divide, op_power, op_join
-  use rule_numbers, only: r_language_binding_spec, r_data_stmt_object
+  use rule_numbers, only: r_language_binding_spec, r_data_stmt_object, r_explicit_shape_spec, r_lower_bound, &
+                          r_assumed_implied_spec
   use fortran_tokens, only: k_text, k_hollerith, k_boz, k_format
   use symbols, only: global_scope, is_unsigned, base_of, symbol, symbols_used, types, scope, entry, specific, find_outward, &
                b_integer, b_logical, &
@@ -68,7 +69,7 @@ module fortran_layout
             cobound_place, alignment_of
   public :: is_fixed_result, object_number, box_number, part_number, existing_bytes
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
-  public :: lower_is_one, c_name, has_no_label, find_label
+  public :: has_lower_bound, starts_at_one, lower_is_one, c_name, has_no_label, find_label
   public :: is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, name_of_type, put_owner_name
   public :: name_adapter, is_shared_adapter, first_element
   public :: is_null, put_variable, storage, group, groups, group_limit, open_storage, find_place, needs_adapter, &
@@ -2422,5 +2423,37 @@ contains
     if (found(form_dollar)) call need_extension(t, '$ in formats')
     if (found(form_hollerith)) call need_extension(t, 'h in formats, deleted in Fortran 95')
   end subroutine check_format_text
+
+  function has_lower_bound(n) result(answer)         ! in a dimension
+    integer, intent(in) :: n
+    logical :: answer
+    integer :: bound
+    answer = .false.
+    bound = node(n)%child
+    if (bound == 0) return
+    if (node(n)%kind == r_explicit_shape_spec) then
+      answer = node(bound)%next > 0
+    else
+      answer = node(bound)%kind == r_lower_bound
+    end if
+  end function has_lower_bound
+
+  function starts_at_one(s, k) result(answer)        ! dimension k of an array whose declaration says all but the end of the last one
+    integer, intent(in) :: s, k
+    logical :: answer
+    integer :: n, i
+    answer = .false.
+    if (symbol(s)%shape /= a_explicit .and. symbol(s)%shape /= a_assumed_size) return
+    if (symbol(s)%is_pointer .or. symbol(s)%is_allocatable .or. symbol(s)%bounds == 0) return
+    n = node(symbol(s)%bounds)%child
+    if (node(symbol(s)%bounds)%kind == r_assumed_implied_spec) n = symbol(s)%bounds            ! a(*), a(0:*)
+    i = 0
+    do while (n > 0)
+      if (node(n)%kind /= 0) i = i + 1
+      if (i == k .and. node(n)%kind /= 0) exit
+      n = node(n)%next
+    end do
+    if (n > 0) answer = .not. has_lower_bound(n)
+  end function starts_at_one
 
 end module fortran_layout

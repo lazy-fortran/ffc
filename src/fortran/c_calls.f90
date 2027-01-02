@@ -404,10 +404,10 @@ contains
     call line(out, '4c 89 a4 24 50 02 00 00 4c 89 ac 24 58 02 00 00 4c 89 b4 24 60 02 00 00')              ! r12 to r14
     call line(out, 'c7 84 24 68 02 00 00 00 00 00 00 c5 f8 77')          ! the lane = 0. vzeroupper
     call line(out, 'd1 ac 24 00 02 00 00')           ! the next bit
-    if (has_two .and. is_short) call line(out, '73 26')        ! is not set: behind the call
-    if (has_two .and. .not. is_short) call line(out, '73 24')
-    if (.not. has_two .and. is_short) call line(out, '73 20')
-    if (.not. has_two .and. .not. is_short) call line(out, '73 1f')
+    if (has_two .and. is_short) call line(out, '73 27')        ! is not set: behind the call
+    if (has_two .and. .not. is_short) call line(out, '73 25')
+    if (.not. has_two .and. is_short) call line(out, '73 21')
+    if (.not. has_two .and. .not. is_short) call line(out, '73 20')
     call line(out, '8b 9c 24 68 02 00 00')           ! ebx = the lane
     if (is_short) then                               ! push the lanes of ymm1 and ymm0
       if (has_two) call line(out, '8b 44 9c 20 50 8b 44 9c 08 50')
@@ -420,13 +420,13 @@ contains
     if (has_two) call line(out, '48 83 c4 10')
     if (.not. has_two) call line(out, '48 83 c4 08')
     call line(out, '8b 9c 24 68 02 00 00')
-    if (is_short) call line(out, '44 89 44 9c 20')   ! t0 in place of ymm1
-    if (.not. is_short) call line(out, '4c 89 44 dc 20')
+    if (is_short) call line(out, 'f3 0f 11 44 9c 20')          ! the result in place of ymm1
+    if (.not. is_short) call line(out, 'f2 0f 11 44 dc 20')
     call line(out, 'ff 84 24 68 02 00 00 83 bc 24 00 02 00 00 00')
-    if (has_two .and. is_short) call line(out, '75 c0')        ! as long as there are bits
-    if (has_two .and. .not. is_short) call line(out, '75 c2')
-    if (.not. has_two .and. is_short) call line(out, '75 c6')
-    if (.not. has_two .and. .not. is_short) call line(out, '75 c7')
+    if (has_two .and. is_short) call line(out, '75 bf')        ! as long as there are bits
+    if (has_two .and. .not. is_short) call line(out, '75 c1')
+    if (.not. has_two .and. is_short) call line(out, '75 c5')
+    if (.not. has_two .and. .not. is_short) call line(out, '75 c6')
     call line(out, 'c5 fc 10 44 24 20 c5 fc 10 54 24 40 c5 fc 10 5c 24 60')
     call line(out, 'c5 fc 10 a4 24 80 00 00 00 c5 fc 10 ac 24 a0 00 00 00 c5 fc 10 b4 24 c0 00 00 00')
     call line(out, 'c5 fc 10 bc 24 e0 00 00 00 c5 7c 10 84 24 00 01 00 00 c5 7c 10 8c 24 20 01 00 00')
@@ -465,7 +465,6 @@ contains
       if (has_two_numbers(i)) call line(out, '48 83 ec 08 f2 0f 11 0c 24')         ! push xmm1 and xmm0
       call line(out, '48 83 ec 08 f2 0f 11 04 24')
       call write_name(out, 'call ', linked_name(i), '')
-      call line(out, '66 49 0f 6e c0')               ! xmm0 from t0
       if (has_two_numbers(i)) call line(out, '48 83 c4 10')
       if (.not. has_two_numbers(i)) call line(out, '48 83 c4 08')
       call line(out, 'return')
@@ -617,13 +616,12 @@ contains
       call line(out, '79 2a 66 0f 6e c2 f3 0f 5e c1 0f 28 c8')
       call line(out, '66 0f 7e c0 01 c0 75 17')      ! 0, as abs(x)**abs(n) was too large: once more with xmm0 = 1/x
       call line(out, '66 0f 6e ca 0f 28 c1 f3 0f 5e 44 24 08 48 89 c8 48 f7 d8 31 c9 eb be')
-      call line(out, '66 41 0f 7e c8')               ! t0 = xmm1
     else
       call line(out, '79 30 66 48 0f 6e c2 f2 0f 5e c1 66 0f 28 c8')
       call line(out, '66 48 0f 7e c0 48 01 c0 75 19')
       call line(out, '66 48 0f 6e ca f2 0f 10 c1 f2 0f 5e 44 24 08 48 89 c8 48 f7 d8 31 c9 eb b8')
-      call line(out, '66 49 0f 7e c8')
     end if
+    call line(out, '0f 28 c1')                       ! xmm0 = xmm1
     call line(out, 'return')
   end subroutine write_power
 
@@ -1762,11 +1760,7 @@ contains
       return
     end if
     if (form == f_value) then
-      if (value_class(symbol(p)%type) == c_real) then
-        if (.not. runs_on_arm64) call line(out, '66 49 0f 7e c0')        ! movq r8, xmm0
-        if (runs_on_arm64) call line(out, '13 00 66 9e')
-        return
-      end if
+      if (value_class(symbol(p)%type) == c_real) return                  ! the same register
       if (runs_on_arm64) then
         call extend_from_c(out, type_bytes(ir_type(symbol(p)%type)), .true.)
         return
@@ -2109,12 +2103,9 @@ contains
     else if (is_c_long(s)) then
       if (types(symbol(s)%type)%base == b_complex) call with_bytes(out, '41 db af', result_area - 16)
       call with_bytes(out, '41 db af', result_area - 32)                                       ! fld tbyte [t7 + n]
-    else if (form == f_value .and. runs_on_arm64) then
-      call line(out, 'e0 03 13 aa')                  ! mov x0, t0
-      if (value_class(symbol(s)%type) == c_real) call line(out, '60 02 67 9e')                 ! fmov d0, t0
-    else if (form == f_value) then
-      call line(out, '4c 89 c0')                     ! mov rax, r8
-      if (value_class(symbol(s)%type) == c_real) call line(out, '66 49 0f 6e c0')              ! movq xmm0, r8
+    else if (form == f_value) then                   ! a real one stands in the same register
+      if (runs_on_arm64) call line(out, 'e0 03 13 aa')                   ! mov x0, t0
+      if (.not. runs_on_arm64) call line(out, '4c 89 c0')                ! mov rax, r8
     else if (form > f_value) then
       call give_result(out, symbol(s)%type)
     end if

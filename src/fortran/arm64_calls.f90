@@ -90,13 +90,13 @@ contains
     call line(out, '21 09 07 a9 2f 41 08 a9 31 4d 09 a9')    ! x1, x2, x15 to x17, x19
     call line(out, '34 55 0a a9 36 5d 0b a9 39 6d 0c a9 3d 69 00 f9')             ! x20 to x23, x25, x27, x29
     if (is_short) then
-      call write_lane(out, name, '20 01 00 36', '81 03 40 b9 82 13 40 b9', '93 13 00 b9')
-      call write_lane(out, name, '20 01 80 36', '81 07 40 b9 82 17 40 b9', '93 17 00 b9')
-      call write_lane(out, name, '20 01 00 b6', '81 0b 40 b9 82 1b 40 b9', '93 1b 00 b9')
-      call write_lane(out, name, '20 01 80 b6', '81 0f 40 b9 82 1f 40 b9', '93 1f 00 b9')
+      call write_lane(out, name, '20 01 00 36', '81 03 40 b9 82 13 40 b9', '80 13 00 bd')
+      call write_lane(out, name, '20 01 80 36', '81 07 40 b9 82 17 40 b9', '80 17 00 bd')
+      call write_lane(out, name, '20 01 00 b6', '81 0b 40 b9 82 1b 40 b9', '80 1b 00 bd')
+      call write_lane(out, name, '20 01 80 b6', '81 0f 40 b9 82 1f 40 b9', '80 1f 00 bd')
     else
-      call write_lane(out, name, '20 01 00 36', '81 03 40 f9 82 0b 40 f9', '93 0b 00 f9')
-      call write_lane(out, name, '20 01 00 b6', '81 07 40 f9 82 0f 40 f9', '93 0f 00 f9')
+      call write_lane(out, name, '20 01 00 36', '81 03 40 f9 82 0b 40 f9', '80 0b 00 fd')
+      call write_lane(out, name, '20 01 00 b6', '81 07 40 f9 82 0f 40 f9', '80 0f 00 fd')
     end if
     call line(out, '80 07 c0 3d 82 0f 41 ad 84 17 42 ad 86 1f 43 ad 88 27 44 ad 8a 2f 45 ad 8c 37 46 ad 8e 3f 47 ad')
     call line(out, '90 47 48 ad 92 4f 49 ad 94 57 4a ad 96 5f 4b ad 98 67 4c ad 9a 6f 4d ad 9c 77 4e ad 9e 7f 4f ad')
@@ -118,7 +118,7 @@ contains
     call put_text(out, name)
     call line(out, '')
     call line(out, '9c 43 00 91')
-    call line(out, store)                            ! t0 in place of the lane of v1
+    call line(out, store)                            ! the result in place of the lane of v1
   end subroutine write_lane
 
   subroutine close_function(out)
@@ -140,7 +140,7 @@ contains
       call line(out, '69 01 f8 b6 00 10 2e 1e 01 18 21 1e')              ! n < 0: s1 = 1/s1
       call line(out, '28 20 20 1e e1 00 00 54')      ! 0, as abs(x)**abs(n) was too large: once more with s0 = 1/x
       call line(out, '81 0b 40 bd 00 18 21 1e 01 10 2e 1e ea 03 09 cb 09 00 80 d2 f0 ff ff 17')
-      call line(out, '33 00 26 1e')                  ! fmov w19, s1
+      call line(out, '20 40 20 1e')                  ! fmov s0, s1
     else
       call line(out, '80 07 40 fd 89 0b 40 f9 01 10 6e 1e')
       call line(out, '3f 01 00 f1 2a a5 89 da')
@@ -149,7 +149,7 @@ contains
       call line(out, '69 01 f8 b6 00 10 6e 1e 01 18 61 1e')
       call line(out, '28 20 60 1e e1 00 00 54')
       call line(out, '81 07 40 fd 00 18 61 1e 01 10 6e 1e ea 03 09 cb 09 00 80 d2 f0 ff ff 17')
-      call line(out, '33 00 66 9e')
+      call line(out, '20 40 60 1e')
     end if
     call line(out, 'return')
   end subroutine write_arm64_power

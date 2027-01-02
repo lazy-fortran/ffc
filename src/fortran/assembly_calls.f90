@@ -8,7 +8,7 @@ module assembly_calls
   use names, only: put_name
   use fortran_tokens, only: spelling
   use messages, only: reject
-  use symbols, only: symbol, scope, entry, types, b_character, intent_in
+  use symbols, only: symbol, scope, entry, types, b_character, b_real, intent_in
   use fortran_layout, only: d_address, d_length, d_lower, d_extent, d_stride, dimension_place, bytes_of, c_name
   implicit none
   private
@@ -115,6 +115,8 @@ contains
         e = entry(e)%next
       end if
     end do
+    if (symbol(s)%result > 0 .and. types(symbol(s)%type)%base == b_real .and. types(symbol(s)%type)%kind <= 8) &
+      call line(out, '66 49 0f 6e c0')               ! movq xmm0, t0
     call register_back(out, '49 8b 9f', -16_int64*arguments - 16)      ! mov rbx, [t7 + n]. mov rbp, [t7 + n]
     call register_back(out, '49 8b af', -16_int64*arguments - 8)
     call line(out, 'stack_from t7')
