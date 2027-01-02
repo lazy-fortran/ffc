@@ -63,7 +63,8 @@ many numbers at once, with errors up to 0.98 units.
 
 In a complex product, one of the two products in each part is rounded on its own. In `s = s + x*y`, the next sum waits for the last one, and processors add faster than they multiply and add, by a third on AMD Zen 3.
 
-The level `-O` does not change the results, except for the `real32` functions above. In the order of the program means that `sum`,
+The level `-O` does not change the results, except for the `real32` functions above and for the sign of a zero that `max`, `min`, `maxval` or
+`minval` finds among zeros of both signs. In the order of the program means that `sum`,
 `dot_product`, `matmul` and `norm2` add from the first element to the last. `-Ofast` is `-O3 -ffast-math`. Single options count more
 than the level if they stand behind it:
 
