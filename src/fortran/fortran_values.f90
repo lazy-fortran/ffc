@@ -61,7 +61,7 @@ module fortran_values
                 o_less_equal, o_greater, o_greater_equal, o_convert, o_call, o_call_address, o_if, o_else, o_end, &
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
                 o_nest, o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, o_distant, o_leading_zeros, o_duplicate, &
-                o_variable, o_shared
+                o_variable, o_shared, o_smaller, o_larger
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        latest_variable, drop_variable, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
@@ -229,9 +229,12 @@ module fortran_values
     integer :: array, other, mask, back              ! arguments, 0: none. other of reduce: its identity
     integer :: call, element                         ! reduce: the call with acc and the element, the element
     integer :: rank, depth                           ! depth: block around the loops
+    logical :: is_quick                              ! right in most cases, which a look at acc tells
     logical :: is_complex, is_location, is_text      ! is_text: acc and x are address and length. is_complex: or of a derived type
     integer(int64) :: acc, x, y, z, position         ! places: the result so far, one element, its indices from 1
   end type sum_record
+  integer(int64), parameter :: least_norm = 2449958197289549824_int64       ! 2**(-479), the square is far above the tiny numbers
+  integer(int64), parameter :: most_norm = 6908521828386340864_int64        ! 2**511, the square is no infinity
   integer, parameter :: u_and = -1, u_or = -2, u_xor = -3, u_norm = -4       ! those without a number of their own
 
   ! The table of a type: bytes, table of the type that it extends, procedures that copy and free, initial value. Its procedures follow
@@ -9980,6 +9983,7 @@ contains
       s%type = t_i64
       if (is_value_type(node(array)%type)) s%type = ir_type(node(array)%type)
     end if
+    s%is_quick = is_quick_reduction(s)
     if (is_known) then
       call write_loops_of_reduction(n, s, int(value), box, place)
     else                                             ! one version for each dimension
@@ -10045,37 +10049,18 @@ contains
         if (k /= fixed) call open_loop(nest%index + 8*(k - 1), nest%extent + 8*(k - 1))
       end do
     end if
-    call start_reduction(s)
-    call open_block(o_block)
-    s%depth = depth
-    do k = s%rank, 1, -1
-      if (k == fixed .or. fixed == 0) call open_loop(nest%index + 8*(k - 1), nest%extent + 8*(k - 1))
-    end do
-    if (s%mask > 0) call write_condition(s%mask)
-    if (s%mask > 0) call open_block(o_if)
-    call add_element(s, fixed)
-    if (s%mask > 0) call close_block()
-    do k = 1, s%rank
-      if (k == fixed .or. fixed == 0) call close_loop(nest%index + 8*(k - 1))
-    end do
-    call close_block()
-    if ((r == i_maxval .or. r == i_minval) .and. is_real_type(s%type)) then
-      call finish_extreme(s)
+    call write_elements(s, nest, fixed)
+    if (can_be_wrong(s)) then
+      call write_doubt(s)
+      call open_block(o_if)
+      s%is_quick = .false.
+      call write_elements(s, nest, fixed)
+      call close_block()
     end if
-    if (r == i_reduce) call set_missing_result(s)
-    if (s%is_text .and. .not. s%is_location .and. r /= i_reduce) call fill_missing_text(s)
-    if (r == u_norm) then
+    if (r == u_norm .and. type /= s%type) then
       call add(o_local, t_none, 0, s%acc)
-      if (type /= s%type) then
-        call load_local(s%acc, s%type)
-        call add_plain(o_square_root, s%type)
-        call convert(s%type, type)
-      else
-        call load_local(s%acc, type)
-        call load_local(s%z, type)
-        call add_plain(o_square_root, type)
-        call add_plain(o_multiply, type)
-      end if
+      call load_local(s%acc, s%type)
+      call convert(s%type, type)
       call add_plain(o_store, type)
     end if
     if (box >= 0 .and. fixed == 0) then
@@ -10117,6 +10102,95 @@ contains
     end if
     index_place = nest%outer_index
   end subroutine write_loops_of_reduction
+
+  recursive subroutine write_elements(given, nest, fixed)        ! acc of all elements
+    type(sum_record), intent(in) :: given
+    type(nest_record), intent(in) :: nest
+    integer, intent(in) :: fixed
+    type(sum_record) :: s
+    integer :: k
+    s = given
+    call start_reduction(s)
+    call open_block(o_block)
+    s%depth = depth
+    do k = s%rank, 1, -1
+      if (k == fixed .or. fixed == 0) call open_loop(nest%index + 8*(k - 1), nest%extent + 8*(k - 1))
+    end do
+    if (s%mask > 0) call write_condition(s%mask)
+    if (s%mask > 0) call open_block(o_if)
+    call add_element(s, fixed)
+    if (s%mask > 0) call close_block()
+    do k = 1, s%rank
+      if (k == fixed .or. fixed == 0) call close_loop(nest%index + 8*(k - 1))
+    end do
+    call close_block()
+    if (s%r == u_norm) call finish_norm(s)
+    if (s%r == i_reduce) call set_missing_result(s)
+    if (s%is_text .and. .not. s%is_location .and. s%r /= i_reduce) call fill_missing_text(s)
+    if (s%is_quick) return
+    if ((s%r == i_maxval .or. s%r == i_minval) .and. is_real_type(s%type)) call finish_extreme(s)
+  end subroutine write_elements
+
+  ! One comparison or one square for each element, and a second pass only where that is not enough. None if a function could
+  ! do something twice
+  function is_quick_reduction(s) result(answer)
+    type(sum_record), intent(in) :: s
+    logical :: answer
+    answer = .false.
+    if (s%type /= t_f32 .and. s%type /= t_f64) return
+    if (s%r /= i_maxval .and. s%r /= i_minval .and. s%r /= u_norm) return
+    answer = .not. has_call(s%array)
+    if (answer .and. s%mask > 0) answer = .not. has_call(s%mask)
+  end function is_quick_reduction
+
+  function can_be_wrong(s) result(answer)            ! no square of kind 4 is too large or too small in kind 8
+    type(sum_record), intent(in) :: s
+    logical :: answer
+    answer = s%is_quick
+    if (s%r == u_norm .and. types(node(s%array)%type)%kind == 4) answer = .false.
+  end function can_be_wrong
+
+  function bits_of_infinity(type, is_negative) result(bits)          ! those of kind 8 for all longer ones
+    integer, intent(in) :: type
+    logical, intent(in) :: is_negative
+    integer(int64) :: bits
+    bits = 9218868437227405312_int64
+    if (is_negative) bits = ior(bits, ishft(1_int64, 63))
+    if (type == t_f32) bits = 2139095040
+    if (type == t_f32 .and. is_negative) bits = 4286578688_int64
+  end function bits_of_infinity
+
+  subroutine write_doubt(s)                          ! a condition
+    type(sum_record), intent(in) :: s
+    call load_local(s%acc, s%type)
+    if (s%r == u_norm) then                          ! a square was too large or too small, or an element is NaN
+      call add(o_constant, s%type, 0, least_norm)
+      call add_plain(o_greater, s%type)
+      call load_local(s%acc, s%type)
+      call add(o_constant, s%type, 0, most_norm)
+      call add_plain(o_less, s%type)
+      call add_plain(o_and, t_i32)
+      call add_number(o_xor, t_i32, 1_int64)
+    else                                             ! no element, only NaN or only the infinity
+      call add(o_constant, s%type, 0, bits_of_infinity(s%type, s%r == i_maxval))
+      call add_plain(o_equal, s%type)
+    end if
+  end subroutine write_doubt
+
+  subroutine finish_norm(s)
+    type(sum_record), intent(in) :: s
+    call add(o_local, t_none, 0, s%acc)
+    if (s%is_quick) then
+      call load_local(s%acc, s%type)
+      call add_plain(o_square_root, s%type)
+    else
+      call load_local(s%acc, s%type)
+      call load_local(s%z, s%type)
+      call add_plain(o_square_root, s%type)
+      call add_plain(o_multiply, s%type)
+    end if
+    call add_plain(o_store, s%type)
+  end subroutine finish_norm
 
   ! The operation of reduce as a call with two arguments: acc and an element, whose addresses are known in the loop
   subroutine open_operation(s, n, operation)
@@ -10268,16 +10342,6 @@ contains
     answer = type >= t_f32 .and. type <= t_x16
   end function is_real_type
 
-  function bits_of_infinity(type, is_negative) result(bits)          ! those of kind 8 for all longer ones
-    integer, intent(in) :: type
-    logical, intent(in) :: is_negative
-    integer(int64) :: bits
-    bits = 9218868437227405312_int64
-    if (is_negative) bits = ior(bits, ishft(1_int64, 63))
-    if (type == t_f32) bits = 2139095040
-    if (type == t_f32 .and. is_negative) bits = 4286578688_int64
-  end function bits_of_infinity
-
   recursive subroutine finish_extreme(s)             ! of an array of reals, if nothing was beyond the infinity at the start
     type(sum_record), intent(in) :: s
     call load_local(s%acc, s%type)
@@ -10341,7 +10405,7 @@ contains
     case (i_product)
       value = bits_of_one(s%type)
     case (u_norm)
-      call set_local(s%z, s%type, bits_of_one(s%type))
+      if (.not. s%is_quick) call set_local(s%z, s%type, bits_of_one(s%type))
     case (i_all)
       value = 1
     case (u_and)
@@ -10460,6 +10524,16 @@ contains
         return
       end if
       call store_as(s%array, s%type, s%x)
+      if (s%is_quick) then                           ! NaN never gets into acc
+        call add(o_local, t_none, 0, s%acc)
+        call load_local(s%x, s%type)
+        call load_local(s%acc, s%type)
+        call add_plain(o_any_order, t_none)
+        if (s%r == i_maxval) call add_plain(o_larger, s%type)
+        if (s%r == i_minval) call add_plain(o_smaller, s%type)
+        call add_plain(o_store, s%type)
+        return
+      end if
       call load_local(s%x, s%type)
       call load_local(s%acc, s%type)
       if (s%r == i_maxval) call add_plain(o_greater, s%type)
@@ -10496,7 +10570,7 @@ contains
       call store_as(s%other, s%type, s%y)
       call add_product(s%acc, s%x, s%y, s%type, types(node(s%array)%type)%base == b_logical)
     case (u_norm)
-      if (types(node(s%array)%type)%kind == 4) then
+      if (s%is_quick) then
         call store_as(s%array, s%type, s%x)
         call add_product(s%acc, s%x, s%x, s%type, .false.)
       else

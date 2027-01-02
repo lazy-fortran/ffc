@@ -23,6 +23,7 @@ module driver_sources
     logical :: has_wide_functions = .false.          ! of real32, more at once and less exact
     logical :: has_exact_functions = .false.
     logical :: keeps_sums = .true.                   ! in the order of the program
+    logical :: has_signed_zeros = .true.             ! +0 is another number than -0
     logical :: keeps_parentheses = .true., keeps_quotients = .true., keeps_products = .false.
     logical :: has_long_includes = .false.           ! include can go on in the next lines
     character(len=:), allocatable :: language        ! -std=, otherwise that of gfortran
@@ -165,6 +166,7 @@ contains
     if (options%has_exact_functions) header = header//' functions(exact)'
     if (options%keeps_sums) header = header//' sums(ordered)'
     if (.not. options%keeps_sums) header = header//' terms(free)'
+    if (.not. options%has_signed_zeros) header = header//' zeros(free)'
     if (.not. options%keeps_parentheses) header = header//' parentheses(free)'
     if (.not. options%keeps_quotients) header = header//' quotients(free)'
     if (options%keeps_products) header = header//' products(rounded)'

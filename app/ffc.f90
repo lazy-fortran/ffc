@@ -396,6 +396,8 @@ contains
         options%has_exact_functions = options%keeps_products
       case ('-fassociative-math', '-fno-associative-math')
         options%keeps_sums = a == '-fno-associative-math'
+      case ('-fsigned-zeros', '-fno-signed-zeros')
+        options%has_signed_zeros = a == '-fsigned-zeros'
       case ('-fprotect-parens', '-fno-protect-parens')
         options%keeps_parentheses = a == '-fprotect-parens'
       case ('-freciprocal-math', '-fno-reciprocal-math', '-fcx-limited-range', '-fno-cx-limited-range')
@@ -531,6 +533,7 @@ contains
   subroutine take_fast_math(is_fast)
     logical, intent(in) :: is_fast
     options%keeps_sums = .not. is_fast
+    options%has_signed_zeros = .not. is_fast
     options%keeps_parentheses = .not. is_fast
     options%keeps_quotients = .not. is_fast
     options%keeps_products = .false.

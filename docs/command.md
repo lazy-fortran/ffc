@@ -71,11 +71,12 @@ than the level if they stand behind it:
 | --- | --- |
 | `-fassociative-math` | the terms of sums over a loop and of `sum`, `dot_product`, `matmul` and `norm2` are added in any order |
 | `-freciprocal-math` | `x/y` becomes `x*(1/y)` where `1/y` is known or stays the same in a loop, and complex quotients have the short formula |
+| `-fno-signed-zeros` | the largest or smallest value of a loop with `if (x > m) m = x` is found with several elements at once |
 | `-fno-protect-parens` | `(x*y) + z` gets one rounding |
 | `-ffp-contract=off` | `x*y + z` gets two roundings |
 
-`-fp-model=` of ifx and `-Kieee`, `-Mfma`, `-Mnofma` and `-Mfprelaxed` of nvfortran choose the same. `-ffinite-math-only`,
-`-fno-signed-zeros` and `-fno-trapping-math` are accepted and change nothing.
+`-fp-model=` of ifx and `-Kieee`, `-Mfma`, `-Mnofma` and `-Mfprelaxed` of nvfortran choose the same. `-ffinite-math-only` and
+`-fno-trapping-math` are accepted and change nothing.
 
 ## Errors
 
