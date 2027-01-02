@@ -407,6 +407,9 @@ contains
     call enter_text(spelling, 'ffc_rt_wide.half_number', wide_name(20))
     call enter_text(spelling, 'ffc_rt_wide.rounded_to_half', wide_name(21))
     call enter_text(spelling, 'ffc_rt_wide.half_of_double', wide_name(22))
+    call enter_text(spelling, 'ffc_rt_wide.add_r16', wide_name(23))
+    call enter_text(spelling, 'ffc_rt_wide.multiply_r16', wide_name(24))
+    call enter_text(spelling, 'ffc_rt_wide.divide_r16', wide_name(25))
     requests = 0
   end subroutine open_values
 
@@ -8425,15 +8428,25 @@ contains
         n = node(n)%next
         cycle
       end if
-      call add(o_local, t_none, 0, next)
-      call write_as(n, type)
-      call add_plain(o_store, type)
-      call load_local(next, type)
-      call load_local(best, type)
-      call add_plain(operation, type)
-      call open_block(o_if)
-      call copy_local(best, next, type)
-      call close_block()
+      if (type == t_f32 .or. type == t_f64) then     ! the standard leaves it open which zero and what of NaN is the result
+        call add(o_local, t_none, 0, best)
+        call write_as(n, type)
+        call load_local(best, type)
+        call add_plain(o_any_order, t_none)
+        if (operation == o_less) call add_plain(o_smaller, type)
+        if (operation == o_greater) call add_plain(o_larger, type)
+        call add_plain(o_store, type)
+      else
+        call add(o_local, t_none, 0, next)
+        call write_as(n, type)
+        call add_plain(o_store, type)
+        call load_local(next, type)
+        call load_local(best, type)
+        call add_plain(operation, type)
+        call open_block(o_if)
+        call copy_local(best, next, type)
+        call close_block()
+      end if
       n = node(n)%next
     end do
     call load_local(best, type)

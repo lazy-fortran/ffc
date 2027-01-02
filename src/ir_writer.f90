@@ -3,7 +3,7 @@ module ir_writer
   use, intrinsic :: iso_fortran_env, only: int64
   use ir, only: code_list, operation, add_operation, o_constant, o_end_procedure, o_load, o_store, o_local, o_procedure, &
                 o_vectors, o_elsewhere, t_none, t_i64, o_end, o_variable, o_branch, o_branch_if, o_block, o_loop, &
-                o_less_equal, o_subtract, &
+                o_less_equal, o_add, o_subtract, o_multiply, &
                 o_negate, o_square_root, o_equal, o_greater_equal, o_convert, o_call, o_call_address, o_return, o_copy_memory, &
                 o_shift_left, &
                 o_shift_right, o_if, t_i32, t_u16, t_u64, t_f16, t_f32, t_f64, t_x10, t_x16, t_i128, t_u128
@@ -15,12 +15,13 @@ module ir_writer
   public :: depth, open_block, close_block, branch, set_local, change_local, open_counted_loop, close_counted_loop, make_room
 
   ! Names of the procedures for numbers with 16 bytes, see ffc_rt_wide
-  integer, parameter :: wide_names = 22
+  integer, parameter :: wide_names = 25
   integer, parameter :: w_operate = 1, w_compare = 2, w_negate = 3, w_root = 4, w_from_real = 5, w_to_real = 6, &
                         w_from_integer = 7, w_to_integer = 8, w_change_kind = 9, w_operate_long = 10, w_negate_long = 11, &
                         w_shift_long = 12, w_compare_long = 13, w_long_from_real = 14, w_long_to_real = 15, &
                         w_long_from_wide = 16, w_long_to_wide = 17, w_long_from_integer = 18, &
-                        w_half_bits = 19, w_half_number = 20, w_round_to_half = 21, w_half_of_double = 22
+                        w_half_bits = 19, w_half_number = 20, w_round_to_half = 21, w_half_of_double = 22, &
+                        w_add = 23, w_multiply = 24, w_divide = 25             ! of kind 16
   integer :: wide_name(wide_names)
   public :: wide_name
 
@@ -124,6 +125,14 @@ contains
       else if (operation == o_square_root) then
         call push_number(kind_of(type))
         call call_wide(w_root, t_none, 3)
+      else if (type == t_x16 .and. (operation == o_add .or. operation == o_subtract)) then
+        if (operation == o_add) call push_number(0)
+        if (operation == o_subtract) call push_number(1)
+        call call_wide(w_add, t_none, 4)
+      else if (type == t_x16 .and. operation == o_multiply) then
+        call call_wide(w_multiply, t_none, 3)
+      else if (type == t_x16) then
+        call call_wide(w_divide, t_none, 3)
       else if (type < t_i128) then
         call push_number(kind_of(type))
         call push_number(operation)
