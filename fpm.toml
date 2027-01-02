@@ -12,9 +12,9 @@ auto-examples = false
 implicit-external = true
 
 [dependencies]
-fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "b122caed8d178f8d1245b7125b64d348f75aa4ce" }
-fortrt = { git = "https://github.com/lazy-fortran/fortrt", rev = "43544f3616c6eb824ecc7f8a144a027041c9fe8e" }
-fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "b8c960b556a22aaba6bb2bb4c94dbaee09fccde7" }
+fortfront = { git = "https://github.com/lazy-fortran/fortfront", rev = "36be7f3efa43ab321942476bc69acc28bc442c4d" }
+fortrt = { git = "https://github.com/lazy-fortran/fortrt", rev = "5a4ba5c45081e15180e050cf07134901cd2581a8" }
+fortback = { git = "https://github.com/lazy-fortran/fortback", rev = "f989d0dfb67a6af7a4ad072c4df3de0ae504773a" }
 fortseed = { git = "https://github.com/lazy-fortran/fortseed", rev = "2ca309ebeeba155009046c670e1250a2ba8a67a1" }
 
 # They build the chain from the seed with bootstrap.sh and compare it with gfortran and gcc, on Linux x86-64

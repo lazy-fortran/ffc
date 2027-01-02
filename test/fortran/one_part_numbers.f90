@@ -23,4 +23,6 @@ program one_part_numbers
                   [(-0.5_dp, -0.75_dp), (0.75_dp, -0.5_dp), (1.0_dp, 1.5_dp), (-0.5_dp, -0.75_dp), (-2.0_dp, -3.0_dp), &
                    (8.0_dp, 12.0_dp), (3.0_dp, 2.0_dp), (12.0_dp, -8.0_dp), (0.75_dp, -0.5_dp), &
                    (0.0_dp, -1.0_dp)]) > 0)) error stop 1
+  e(1) = z/(0.0_dp, 0.0_dp)                          ! no part is the only one: not a number, as with a variable
+  if (real(e(1)) <= 0 .or. real(e(1)) >= 0 .or. aimag(e(1)) <= 0 .or. aimag(e(1)) >= 0) error stop 2
 end program one_part_numbers
