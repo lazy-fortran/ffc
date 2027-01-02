@@ -1732,7 +1732,7 @@ contains
       if (node(n)%kind == e_name .and. .not. is_constant(n)) return
       if (node(n)%rank > 0 .or. kind /= 4 .and. kind /= 8) return
       call find_complex(n, kind, x, y, is_known)
-      if (.not. is_known) return
+      if (.not. is_known .or. (x == 0 .and. y == 0)) return     ! a quotient by zero is not a number, with both parts
       if (y == 0) part = 1
       if (x == 0) part = 2
     end select
@@ -4174,8 +4174,31 @@ contains
       end if
     end if
     call write_elements_of_box(prepared_place(n), node(n)%rank, distance)
-    if (is_designator(n)) call note_object(object_of(n), 0_int64)
+    call note_object(object_of_elements(n), 0_int64)
   end subroutine write_present_element
+
+  ! Each temporary array is an object of its own, so that a loop can read variables and write it in any order
+  function object_of_elements(n) result(number)      ! 0: not known
+    integer, intent(in) :: n
+    integer :: number
+    integer, parameter :: above_all_symbols = 100000000
+    number = 0
+    if (is_designator(n)) then
+      number = object_of(n)
+    else if (viewed_by(n) > 0) then
+      if (is_designator(viewed_by(n))) number = object_of(viewed_by(n))
+    else if (is_new_array(n)) then
+      number = 4*(above_all_symbols + n)
+    end if
+  end function object_of_elements
+
+  function is_new_array(n) result(answer)            ! its elements are always calculated into new memory
+    integer, intent(in) :: n
+    logical :: answer
+    answer = node(n)%kind == e_unary .or. node(n)%kind == e_binary .or. node(n)%kind == e_constructor
+    if (node(n)%kind /= e_intrinsic) return
+    answer = intrinsic(node(n)%symbol)%class == c_elemental .or. intrinsic(node(n)%symbol)%rule == i_matmul
+  end function is_new_array
 
   subroutine write_box_element(place, rank)          ! the same for a box whose address is at this place
     integer(int64), intent(in) :: place
@@ -4441,6 +4464,7 @@ contains
     call store_length_of_box(n, box, length)
     call open_address(cursor)
     call load_local(box + d_address, t_u64)
+    if (is_new_array(n)) call note_object(object_of_elements(n), 0_int64)
     call add_plain(o_store, t_u64)
     if (mask < 0 .and. is_flat(n)) call join_dimensions(nest)
     call open_loops(nest)
@@ -9644,6 +9668,7 @@ contains
     call take_box(box, node(n)%rank, result)
     call open_address(cursor)
     call load_local(box + d_address, t_u64)
+    call note_object(object_of_elements(n), 0_int64)
     call add_plain(o_store, t_u64)
     call reserve_local(32_int64, 8, acc)
     call reserve_local(32_int64, 8, x)

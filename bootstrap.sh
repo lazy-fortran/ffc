@@ -60,7 +60,8 @@ run=$(cat "$seed/run")
 
 # In the text of a program its library has other names than fortrt, which can also be a part of the program
 own_names() { sed 's/fortrt_/ffc_rt_/g' "$@"; }
-# The text of a program: its file and behind each other the modules that it uses, each in front of those that use it
+# The text of a program: its file and behind each other the modules that it uses, each in front of those that use it. F1 has room for 4 MB,
+# which the blanks at the start of the lines need not fill. One stays: a line that starts with a comment can begin another file
 joined() {
   awk '
     function visit(file,   list, i, n) {
@@ -74,7 +75,7 @@ joined() {
     /^ *module +[a-z]/ && $2 != "procedure" && $2 != "subroutine" && $2 != "function" { home[$2] = FILENAME }
     /^ *use +[a-z]/ { name = $2; sub(/,.*/, "", name); uses[FILENAME] = uses[FILENAME] " " name }
     END { visit(first) }' "$1" $b/wide_numbers.f90 $b/format_rules.f90 chain/workers.f90 \
-    $(find src "$fortfront/src" "$fortback/src" -name '*.f90' ! -path 'src/host/*') | xargs cat
+    $(find src "$fortfront/src" "$fortback/src" -name '*.f90' ! -path 'src/host/*') | xargs cat | sed 's/^  */ /'
 }
 all_right() { for job in "$@"; do wait "$job" || exit 1; done; }
 
