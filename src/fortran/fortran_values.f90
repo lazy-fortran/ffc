@@ -6343,6 +6343,7 @@ contains
       call add_plain(o_store, t_i64)
     else if (name == w_thread_memory) then
       call write_address(a)
+      call add(o_pure, t_none, 0, 0_int64)
       call add(o_call, t_i64, n_thread_memory, 0_int64)
       call add_plain(o_store, t_i64)
     else if (name == w_give_memory) then             ! bytes, address

@@ -55,8 +55,8 @@ module fortran_output
                           r_read_stmt, r_open_stmt, r_close_stmt, r_inquire_stmt, r_backspace_stmt, r_endfile_stmt, &
                           r_rewind_stmt, r_flush_stmt, r_wait_stmt, r_entry_stmt, r_include_stmt, r_namelist_stmt, &
                           r_implicit_part, r_stmt_function_stmt, r_specification_part, r_equivalence_stmt
-  use ir, only: o_fence, o_end, o_procedure_address, t_none, t_i32, t_i64, t_i8, t_u64, t_f64, o_convert, o_data, o_end_data, &
-                o_zeros, o_constant, &
+  use ir, only: o_fence, o_mark, o_release, o_end, o_procedure_address, t_none, t_i32, t_i64, t_i8, t_u64, t_f64, o_convert, &
+                o_data, o_end_data, o_zeros, o_constant, &
                 o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, o_one_rounding, &
                 o_multiply_high, &
                 o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, &
@@ -636,7 +636,7 @@ contains
     i = 0
     do while (i < code%count)
       i = i + 1
-      if (code%op(i)%code /= o_call) cycle
+      if (code%op(i)%code /= o_call .and. (code%op(i)%code < o_mark .or. code%op(i)%code > o_release)) cycle
       first = code%count + 1
       call add_stored_body(code, code%op(i)%a)
       if (is_linked .and. code%count >= first) call mark_pure_functions(first)
