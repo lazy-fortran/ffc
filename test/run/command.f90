@@ -235,12 +235,14 @@ contains
              'FFFF -O3 -ffp-model=strict'//new_line('a')//'E')
   end subroutine check_products
 
-  subroutine check_sums()                            ! from the first element to the last up to -O2 or if an option says so
+  subroutine check_sums()        ! the first four come from sum, dot_product and matmul, whose order is free, the others from loops
     call run('sums: the order of the elements', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
-             '/order_of_sums.f90 && for o in "" "-O2" "-O3" "-Ofast -fno-associative-math" "-ffast-math -ffp-model=strict"; do '// &
+             '/order_of_sums.f90 && for o in "-O3 -fno-associative-math" "-O3 -ffp-model=strict" "-Ofast -fno-associative-math" '// &
+             '"-ffast-math -ffp-model=strict" "-O3 -fconventional"; do '// &
              '$F -w $o -o sums $S && test "$(./sums)" = " 15 15 15 15 15 15" || exit 1; done; '// &
              'if grep -q "^flags.* avx2 " /proc/cpuinfo; then for o in "-Ofast" "-O2 -ffast-math" "-O2 -fassociative-math"; do '// &
-             '$F -w $o -o sums $S && test "$(./sums)" = " 24 24 24 24 24 24" || exit 1; done; fi')
+             '$F -w $o -o sums $S && test "$(./sums)" = " 24 24 24 24 24 24" || exit 1; done; for o in "" "-O3"; do '// &
+             '$F -w $o -o sums $S && test "$(./sums)" = " 24 24 24 24 15 15" || exit 1; done; fi')
   end subroutine check_sums
 
   subroutine check_older_standards()                 ! their rules have other names
@@ -316,7 +318,8 @@ contains
              'test "$(./rows)" = "rows side by side are right" || exit 1; done')
     call run('side by side: products of matrices', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/columns_at_once.f90 && for o in "-O0" "-O2" "-O3" "-O3 -march=native"; do $F -w $o -o columns $S && '// &
-             'test "$(./columns)" = "columns at once are right" || exit 1; done')
+             'test "$(./columns)" = "columns at once are right" && $F -w $o -fconventional -o columns $S && '// &
+             'test "$(./columns ordered)" = "columns at once are right" || exit 1; done')
     call run('side by side: signs of products', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
              '/signs_of_products.f90 && for o in "-O0" "-O3" "-O3 -march=native"; do $F -w $o -o signs $S && '// &
              'test "$(./signs)" = "the signs of products are right" || exit 1; done')

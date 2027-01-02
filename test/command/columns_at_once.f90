@@ -95,9 +95,9 @@ program columns_at_once
       call compare(n, m, mod(n + m, 4) + 1)
       call compare_complex(n, m, mod(n + m, 4) + 1)
     end do
-    call check_order(m, 3)
+    if (command_argument_count() > 0) call check_order(m, 3)         ! the command says that the order is that of the elements
   end do
   call compare(70, 33, 5)
-  call check_order(35, 2)
+  if (command_argument_count() > 0) call check_order(35, 2)
   print '(a)', 'columns at once are right'
 end program columns_at_once
