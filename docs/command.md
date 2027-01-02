@@ -58,19 +58,20 @@ many numbers at once, with errors up to 0.98 units.
 | Level | Sums | `x*y + z` with FMA | Functions |
 | --- | --- | --- | --- |
 | `-ffp-model=strict` | in the order of the program | two roundings, the same bits on each processor | the number next to the exact value, slower |
-| default | in the order of the program | one rounding, but two for `(x*y) + z`, `s = s + x*y` and `dot_product` | error below one unit in the last place |
+| default | `sum`, `dot_product`, `matmul` and `norm2` add several elements at once, loops in the order of the program | one rounding, but two for `(x*y) + z` and `s = s + x*y` | error below one unit in the last place |
 | `-ffast-math`, `-Ofast` | in any order, several elements at once | one rounding | as with `-O3` |
 
 In a complex product, one of the two products in each part is rounded on its own. In `s = s + x*y`, the next sum waits for the last one, and processors add faster than they multiply and add, by a third on AMD Zen 3.
 
 The level `-O` does not change the results, except for the `real32` functions above and for the sign of a zero that `max`, `min`, `maxval` or
-`minval` finds among zeros of both signs. In the order of the program means that `sum`,
-`dot_product`, `matmul` and `norm2` add from the first element to the last. `-Ofast` is `-O3 -ffast-math`. Single options count more
+`minval` finds among zeros of both signs. The standard leaves the order of the additions in `sum`, `dot_product`, `matmul` and `norm2`
+to the compiler. A program gives the same bits in each run and on each processor, but `-march=` can change the last digit of such a sum.
+`-fno-associative-math` adds from the first element to the last. `-Ofast` is `-O3 -ffast-math`. Single options count more
 than the level if they stand behind it:
 
 | Option | Effect |
 | --- | --- |
-| `-fassociative-math` | the terms of sums over a loop and of `sum`, `dot_product`, `matmul` and `norm2` are added in any order |
+| `-fassociative-math` | the terms of sums over a loop are added in any order, too |
 | `-freciprocal-math` | `x/y` becomes `x*(1/y)` where `1/y` is known or stays the same in a loop, and complex quotients have the short formula |
 | `-fno-signed-zeros` | the largest or smallest value of a loop with `if (x > m) m = x` is found with several elements at once |
 | `-fno-protect-parens` | `(x*y) + z` gets one rounding |
@@ -78,6 +79,9 @@ than the level if they stand behind it:
 
 Short procedures of modules in other files are put in place of their calls at each level. `-fno-lto` keeps those calls, so that a file only
 depends on its own procedures.
+
+`-fconventional` is for fair comparisons with other compilers. At each level it leaves out what gfortran and Flang do only with further
+options: calls of procedures in other files stay, and `sum`, `dot_product`, `matmul` and `norm2` add in order.
 
 `-fp-model=` of ifx and `-Kieee`, `-Mfma`, `-Mnofma` and `-Mfprelaxed` of nvfortran choose the same. `-ffinite-math-only` and
 `-fno-trapping-math` are accepted and change nothing.
@@ -121,7 +125,7 @@ With fpm in place of fo: `fpm build --profile release && fpm run --profile relea
   `OMP_WAIT_POLICY=passive` or more threads than processors it sleeps at once.
 - A task runs at once in the thread that meets it and `target` runs on the host. Without `-fopenmp` a
   program runs in one thread. With `-fopenacc` the directives of OpenACC are checked and the program runs on the host without them.
-- The code is always optimised. `-O0` to `-O3` differ only in functions for several numbers at once and in the order of sums, see [processors](#processors).
+- The code is always optimised. `-O0` to `-O3` differ only in functions for several numbers at once, see [processors](#processors).
 - Errors in the types of a file are found when it is compiled. Between files `-Wall` finds them at the link.
 - `sin`, `exp`, `x**y` and other elementary functions have an error below one unit in the last place, so this digit can differ from that of
   gfortran. Without the command, ffc rounds them correctly.
