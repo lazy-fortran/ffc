@@ -14,6 +14,20 @@ bf 3b 03 d5                             ! dmb ish
 bf 3b 03 d5                             ! dmb ish
 33 7d 40 93                             ! sxtw x19, w9
 return
+:exchange_long_if                       ! the same for 8 bytes
+stack_to t0
+load64 t1 t0 8
+load64 t2 t0 10
+load64 t3 t0 18
+bf 3b 03 d5                             ! dmb ish
+89 7e 5f c8                             ! ldxr x9, [x20]
+3f 01 15 eb                             ! cmp x9, x21
+61 00 00 54                             ! b.ne #12
+96 7e 10 c8                             ! stxr w16, x22, [x20]
+90 ff ff 35                             ! cbnz w16, #-16
+bf 3b 03 d5                             ! dmb ish
+f3 03 09 aa                             ! mov x19, x9
+return
 :add_to                                 ! address, amount: 8 bytes
 stack_to t0
 load64 t1 t0 8

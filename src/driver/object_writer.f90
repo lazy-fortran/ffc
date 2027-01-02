@@ -8,6 +8,7 @@
 !>   .global NAME             other object files see it. .weak NAME: they may have it, too
 !>   .init NAME               the address of a procedure without arguments that C calls at the start
 !>   .fini NAME               the same for the end
+!>   .numbers BYTES           (hexadecimal) in front of real constants behind a procedure, the largest ones first
 !>   .loop                    in front of the first label of a loop that is worth a good place, .again: behind its last jump
 !> Behind the label c_names stands the table that c_calls describes. A name that is not defined is one of another object file.
 module object_writer
@@ -15,7 +16,7 @@ module object_writer
   use object_parts
   use arm64_statements, only: take_arm64_instruction, begin_arm64_procedure, align_arm64_code, note_heads, has_places_for_missing
   use mach_o_writer, only: write_mach_o
-  use code_places, only: open_places, note_loop, note_procedure, settle_code
+  use code_places, only: open_places, note_loop, note_procedure, note_numbers, settle_code
   implicit none
   private
   public :: assemble, defined_names, choose_target
@@ -265,6 +266,14 @@ contains
         a = bytes_of_loop(text, at)
         if (a > 0) call note_loop(a)
         if (a > 0) loop_alignment = 64               ! see gap_of_loop
+      end if
+    case ('.numbers')
+      a = next_number(text, at)
+      if (is_arm64) then
+        call align_arm64_code()
+      else
+        call note_numbers(a)
+        loop_alignment = max(loop_alignment, a)
       end if
     case ('.again')                                  ! the end of the loop, for bytes_of_loop
     case ('.procedure')

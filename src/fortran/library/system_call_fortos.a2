@@ -44,6 +44,15 @@ load32 t3 t0 18
 f0 45 0f b1 19                          ! lock cmpxchg [r9], r11d
 4c 63 c0                                ! movsxd r8, eax
 return
+:exchange_long_if                       ! the same for 8 bytes
+stack_to t0
+load64 t1 t0 8
+load64 t2 t0 10
+load64 t3 t0 18
+4c 89 d0                                ! mov rax, r10
+f0 4d 0f b1 19                          ! lock cmpxchg [r9], r11
+49 89 c0                                ! mov r8, rax
+return
 :add_to                                 ! address, amount: 8 bytes
 stack_to t0
 load64 t1 t0 8

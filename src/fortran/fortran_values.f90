@@ -89,7 +89,7 @@ module fortran_values
   public :: check_lengths, check_argument_length, check_extent, check_shapes
   public :: object_address, write_new_object, start_object, has_vector, is_behind_vector
   public :: write_symbol_length, write_first_copy, writes_first_values, find_regions, set_link, has_region, write_frame_place
-  public :: find_modes, open_modes, close_modes, open_kept, keeps_order
+  public :: find_modes, open_modes, close_modes, open_kept, keeps_order, n_exchange_if, n_exchange_long_if, has_free_sum
   public :: write_table_place, is_hollerith
   public :: may_be_missing, gives_pointer_array, may_be_empty, write_own_box, n_lock, n_unlock, alternate_place
   public :: n_rank_or_star
@@ -162,7 +162,7 @@ module fortran_values
   integer :: w_c_funptr, n_rank_or_star
   integer :: w_get_environment, n_get_environment, w_get_arguments, n_get_arguments
   integer :: w_thread_memory, w_lock, w_unlock, n_thread_memory, n_lock, n_unlock
-  integer :: w_start_thread, w_exchange_if, w_add_to, n_start_thread, n_exchange_if, n_add_to
+  integer :: w_start_thread, w_exchange_if, w_add_to, n_start_thread, n_exchange_if, n_exchange_long_if, n_add_to
   integer :: w_get_state, w_set_state, n_get_state, n_set_state, n_c_address
 
   integer :: this_unit                               ! scope of the procedure that is written
@@ -203,6 +203,7 @@ module fortran_values
   logical :: temporary_is_own                        ! what the components of the last temporary array have belongs to nobody else
   logical :: needs_same_lengths                      ! of the texts in an array constructor without a type
   integer(int64) :: index_place                      ! of the indices of the present loops, from 0
+  logical :: has_free_sum = .false.                  ! the next s = s + x may add its terms in any order
   integer :: growing_sum = 0, growing_name           ! the operation that adds to s in s = s + x*y, and s. See keep_rounding
 
   type :: statement_record
@@ -342,6 +343,7 @@ contains
     call enter_text(spelling, 'ffc_rt_add_to', w_add_to)
     call enter_text(spelling, 'start_thread', n_start_thread)
     call enter_text(spelling, 'exchange_if', n_exchange_if)
+    call enter_text(spelling, 'exchange_long_if', n_exchange_long_if)
     call enter_text(spelling, 'add_to', n_add_to)
     call enter_text(spelling, 'lock_library', n_lock)
     call enter_text(spelling, 'unlock_library', n_unlock)
@@ -1141,7 +1143,7 @@ contains
       if (is_sum .and. is_product(a)) call keep_rounding(type)
       call write_as(b, type)
       if (is_sum .and. is_product(b)) call keep_rounding(type)
-      if (has_free_terms .and. (type == t_f32 .or. type == t_f64)) then
+      if ((has_free_terms .or. is_sum .and. has_free_sum) .and. (type == t_f32 .or. type == t_f64)) then
         if (node(n)%symbol == op_add .or. node(n)%symbol == op_subtract) call add_plain(o_any_order, t_none)
       end if
       if (node(n)%symbol == op_add) call add_plain(o_add, type)
@@ -1176,6 +1178,7 @@ contains
   ! one with the product takes four, on most processors. Sums in any order have several parts, which wait for each other less
   subroutine keep_rounding(type)
     integer, intent(in) :: type
+    if (has_free_sum) return
     if (is_linked .and. .not. has_free_terms .and. (type == t_f32 .or. type == t_f64)) call add_plain(o_rounded, t_none)
   end subroutine keep_rounding
 
@@ -11016,6 +11019,20 @@ contains
     call assign_masked(a, b, -1_int64)
   end subroutine assign_array
 
+  subroutine take_known_extents(a, b, nest)          ! of b, where those of a are only known at run time
+    integer, intent(in) :: a, b
+    type(nest_record), intent(in) :: nest
+    integer :: k
+    integer(int64) :: count
+    if (may_be_missing(b) .or. may_be_empty(b, 0)) return
+    do k = 1, nest%rank
+      call count_dimension(a, k, count)
+      if (count >= 0) cycle
+      call count_dimension(b, k, count)
+      if (count >= 0) call set_local(nest%extent + 8*(k - 1), t_i64, count)
+    end do
+  end subroutine take_known_extents
+
   subroutine set_mask(mask)                          ! for the values prepared next, -1: none
     integer(int64), intent(in) :: mask
     is_masked = mask >= 0
@@ -11057,6 +11074,7 @@ contains
     call open_length(a, length)
     call open_extents(a, node(a)%rank, nest)
     if (checks_bounds) call check_shapes(b, a, nest)
+    if (.not. checks_bounds .and. node(b)%rank > 0) call take_known_extents(a, b, nest)
     if (mask < 0 .and. can_be_block(a, b)) then
       call copy_blocks(a, b, nest)
       moved_node = 0

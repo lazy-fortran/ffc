@@ -4,7 +4,7 @@ module fortran_output
   use fortran_tokens, only: spelling, token, statement, statement_of, k_integer, k_name
   use names, only: enter_text
   use expressions, only: is_symbol
-  use messages, only: accepts_all, default_integer, default_real, default_double, makes_objects, rule_elsewhere
+  use messages, only: keeps_file_calls, accepts_all, default_integer, default_real, default_double, makes_objects, rule_elsewhere
   use fortran_layout, only: object_record, f_box
   use fortran_layout, only: is_fixed_result, has_final, needs_free, storage
   use fortran_layout, only: group_limit, is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, put_owner_name, &
@@ -25,10 +25,10 @@ module fortran_output
                           e_parentheses, e_member, e_call, e_images, e_constructor, new_node, e_alternate, &
                           e_structure, e_binary, e_unary
   use symbols, only: intent_in, is_procedure_kind, symbol, symbols_used, types, scope, entry, find_outward, b_character, b_any, &
-                     l_deferred, b_integer, b_nothing, b_derived, s_variable, s_constant, a_assumed_size
+                     b_logical, b_real, l_deferred, b_integer, b_nothing, b_derived, s_variable, s_constant, a_assumed_size
   use intrinsics, only: i_lbound, i_move_alloc, intrinsic
   use constant_values, only: find_character, find_start, is_control, find_value, next_character, is_constant_expression
-  use array_sizes, only: part, count_elements
+  use array_sizes, only: part, count_elements, same_values
   use expression_types, only: fit_text
   use references, only: is_procedure_value, has_attribute
   use tree, only: child_of_kind
@@ -55,7 +55,8 @@ module fortran_output
                           r_read_stmt, r_open_stmt, r_close_stmt, r_inquire_stmt, r_backspace_stmt, r_endfile_stmt, &
                           r_rewind_stmt, r_flush_stmt, r_wait_stmt, r_entry_stmt, r_include_stmt, r_namelist_stmt, &
                           r_implicit_part, r_stmt_function_stmt, r_specification_part, r_equivalence_stmt
-  use ir, only: o_fence, o_mark, o_release, o_end, o_procedure_address, t_none, t_i32, t_i64, t_i8, t_u64, t_f64, o_convert, &
+  use ir, only: o_fence, o_mark, o_release, o_end, o_procedure_address, t_none, t_i32, t_i64, t_i8, t_u64, &
+                t_f32, t_f64, o_convert, &
                 o_data, o_end_data, o_zeros, o_constant, &
                 o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, o_one_rounding, &
                 o_multiply_high, &
@@ -94,7 +95,8 @@ module fortran_output
                           store_temporary, store_own_text, assign_masked, set_mask, &
                           open_address, open_value, load_box_field, add_offset, &
                           copy_local, clear, fail_if, take, convert, store_kind_of_box, prepare, prepare_all, forget, &
-                          set_prepared, prepared_count, p_address, p_box, p_text, p_vectors, index_place, nest_record, open_nest, &
+                          set_prepared, prepared_count, p_address, p_value, p_box, p_text, p_vectors, &
+                index_place, nest_record, open_nest, &
                           open_extents, &
                           open_loops, close_nest, constant_length, local_length, request_type, r_table, n_element, n_free, &
                           table_template, table_start, object_address, write_new_object, interface_or, &
@@ -125,7 +127,7 @@ module fortran_output
                           d_atomic, d_ordered, d_workshare, d_loop, d_scope, d_barrier, d_flush, k_threads, k_if, k_ordered, &
                           k_nowait, k_filter, k_depend, k_linear, k_grain, k_tasks, k_at, k_severity, k_message, &
                           d_error, d_task, d_taskloop, d_target, d_teams, d_distribute, k_final, k_limit, k_detach, &
-                          d_other, k_placement, k_allocators
+                          d_other, k_placement, k_allocators, d_simd, k_read, k_write, k_word
   use directive_meaning, only: f_copyin, f_copyprivate, f_first, f_last, f_reduction, f_linear
   use directive_output, only: open_threads, open_own, open_alias, call_threads, write_region_closure, loop_nest, find_loop, &
                           open_shares, close_shares, set_loop_variables, set_last_variables, write_first_of_all, is_within, &
@@ -136,7 +138,8 @@ module fortran_output
                           n_begin_iteration, n_end_iteration, n_begin_ordered, n_end_ordered, n_post, n_wait_for, &
                           n_begin_single, n_offer, n_offered, n_begin_critical, n_end_critical, n_begin_exclusive, &
                           n_end_exclusive, n_run_team, n_thread_number
-  use fortran_values, only: find_modes, open_modes, close_modes, open_kept, keeps_order
+  use fortran_values, only: find_modes, open_modes, close_modes, open_kept, keeps_order, n_exchange_if, n_exchange_long_if, &
+                            has_free_sum
   use fortran_values, only: write_first_copy, find_regions, set_link, has_region, write_as, writes_first_values
   use fortran_values, only: n_construct_allocator, n_end_allocator, note_placed
   use fortran_values, only: open_placement, n_place_box, save_subscripts, is_packed, store_packed, pack_closure, &
@@ -153,6 +156,7 @@ module fortran_output
 
   ! Open constructs that exit and cycle can leave. A block with variables gives back their memory
   integer, parameter :: loop_limit = 200
+  integer :: simd_directive = 0                      ! that the present statement is in, 0: none
   integer :: placements = 0, placement(20)           ! clauses of directives allocate that wait for their statement
   integer :: loops
   integer :: loop_name(loop_limit), loop_exit(loop_limit), &
@@ -256,7 +260,7 @@ contains
       call write_unit(n, program)
       n = node(n)%next
     end do
-    if (makes_objects) call write_called_elsewhere(program)
+    if (makes_objects .and. .not. keeps_file_calls) call write_called_elsewhere(program)
     if (.not. is_library) call add_called_bodies()
     do n = 1, image_statuses
       if (image_status(n) > 0) call reject(node(image_status(n))%token, 'stat of an image not supported here')
@@ -1881,7 +1885,9 @@ contains
       if (node(n)%symbol > 0) then
         call write_statement_call(n, node(n)%symbol, 0, child, -1_int64)
       else
+        if (simd_directive > 0 .and. node(child)%kind == e_name) has_free_sum = is_simd_sum(node(child)%symbol)
         call write_assignment(child, node(child)%next)
+        has_free_sum = .false.
       end if
     case (r_pointer_assignment_stmt)
       call write_pointer_assignment(child, (node(child)%next), -1_int64)
@@ -4747,7 +4753,7 @@ contains
   recursive subroutine write_directive(n)
     integer, intent(in) :: n
     type(statement_record) :: around
-    integer :: c
+    integer :: c, outer
     if (node(n)%type == d_barrier) call call_threads(n_barrier)
     if (node(n)%type == d_flush) call call_threads(n_keep_order)
     if (node(n)%type == d_error) call write_error_directive(n)
@@ -4813,7 +4819,10 @@ contains
         if (node(n)%type == d_scope) then
           if (has_both(n)) call call_threads(n_barrier)
         end if
+        outer = simd_directive
+        if (node(n)%type == d_simd) simd_directive = n
         call write_body(n)
+        simd_directive = outer
         call close_privates(n, -1_int64)
         if (node(n)%type == d_scope) call end_together(n)
       end select
@@ -5121,6 +5130,10 @@ contains
     integer :: name, t
     integer(int64) :: length
     if (node(n)%type == d_atomic) then
+      if (can_be_exchanged(atomic_variable(n))) then
+        call write_atomic(n, atomic_variable(n))
+        return
+      end if
       call call_threads(n_begin_exclusive)
       call write_body(n)
       call call_threads(n_end_exclusive)
@@ -5134,6 +5147,131 @@ contains
     call write_body(n)
     call call_critical(n_end_critical, name, length)
   end subroutine write_exclusive
+
+  ! The statements of atomic work with a copy of the variable x. It becomes the new value if x is still what it was, otherwise they
+  ! work once more. All variables of 4 or 8 bytes are changed in this way, others with a lock
+  recursive subroutine write_atomic(n, x)
+    integer, intent(in) :: n, x
+    integer(int64) :: place, old, copy
+    integer :: type, name, before
+    logical :: changes
+    type = t_i32
+    if (type_bytes(ir_type(node(x)%type)) == 8) type = t_i64
+    changes = clause_of(n, k_read) == 0 .and. clause_of(n, k_write) == 0
+    if (clause_of(n, k_word) > 0) call call_threads(n_keep_order)
+    call open_address(place)
+    call write_address(x)
+    call add_plain(o_store, t_u64)
+    call reserve_local(8_int64, 8, old)
+    call reserve_local(8_int64, 8, copy)
+    before = prepared_count
+    call use_copy((node(n)%child), x, copy)
+    call open_block(o_block)
+    call open_block(o_loop)
+    call add_plain(o_fence, t_none)
+    if (clause_of(n, k_write) == 0) then
+      call add(o_local, t_none, 0, old)
+      call load_local(place, t_u64)
+      call add_plain(o_load, type)
+      call add_plain(o_store, type)
+      call copy_local(copy, old, type)
+    end if
+    call write_body(n)
+    if (changes) then
+      call load_local(copy, type)
+      call load_local(old, type)
+      call load_local(place, t_i64)
+      name = n_exchange_if
+      if (type == t_i64) name = n_exchange_long_if
+      call add(o_call, type, name, 3_int64)
+      call load_local(old, type)
+      call add_plain(o_not_equal, type)
+      call branch(depth, .true.)
+    else if (clause_of(n, k_write) > 0) then
+      call load_local(place, t_u64)
+      call load_local(copy, type)
+      call add_plain(o_store, type)
+    end if
+    call close_block()
+    call close_block()
+    call forget(before)
+    call add_plain(o_fence, t_none)
+    if (clause_of(n, k_word) > 0) call call_threads(n_keep_order)
+  end subroutine write_atomic
+
+  recursive subroutine use_copy(first, x, copy)      ! instead of x, in this node and those behind it
+    integer, intent(in) :: first, x
+    integer(int64), intent(in) :: copy
+    integer :: n
+    n = first
+    do while (n > 0)
+      if (is_alike(n, x)) then
+        call set_prepared(n, p_value, copy)
+      else
+        call use_copy((node(n)%child), x, copy)
+      end if
+      n = node(n)%next
+    end do
+  end subroutine use_copy
+
+  recursive function is_alike(a, b) result(answer)   ! written in the same way, also with calls
+    integer, intent(in) :: a, b
+    logical :: answer
+    integer :: i, k
+    answer = same_values(a, b)
+    if (answer .or. node(a)%child == 0) return
+    if (node(a)%kind /= node(b)%kind .or. node(a)%symbol /= node(b)%symbol .or. node(a)%type /= node(b)%type) return
+    i = node(a)%child
+    k = node(b)%child
+    do while (i > 0 .and. k > 0)
+      if (.not. is_alike(i, k)) return
+      i = node(i)%next
+      k = node(k)%next
+    end do
+    answer = i == 0 .and. k == 0
+  end function is_alike
+
+  function can_be_exchanged(x) result(answer)
+    integer, intent(in) :: x
+    logical :: answer
+    integer :: base
+    answer = .false.
+    if (x == 0) return
+    base = types(node(x)%type)%base
+    if (base /= b_integer .and. base /= b_real .and. base /= b_logical) return
+    answer = ir_type(node(x)%type) == t_f32 .or. ir_type(node(x)%type) == t_f64
+    if (base /= b_real) answer = type_bytes(ir_type(node(x)%type)) == 4 .or. type_bytes(ir_type(node(x)%type)) == 8
+  end function can_be_exchanged
+
+  function atomic_variable(n) result(x)              ! that all threads use
+    integer, intent(in) :: n
+    integer :: x, s, second
+    x = 0
+    s = child_of_kind(n, r_block)
+    if (s > 0) s = node(s)%child
+    if (s == 0) return
+    if (node(s)%kind == r_block_construct) then
+      s = child_of_kind(s, r_block)
+      if (s > 0) s = node(s)%child
+      if (s == 0) return
+    end if
+    second = node(s)%next
+    if (second > 0) then
+      if (node(second)%kind /= r_assignment_stmt) s = second           ! v = x; if (x == e) x = d
+    end if
+    if (node(s)%kind == r_if_stmt) then
+      s = node(node(s)%child)%next
+    else if (node(s)%kind == r_if_construct) then
+      s = child_of_kind(s, r_block)
+      if (s > 0) s = node(s)%child
+      if (s == 0) return
+    else if (second > 0) then
+      if (is_alike(node(node(s)%child)%next, node(second)%child)) s = second           ! v = x; x = x + e
+    end if
+    if (node(s)%kind /= r_assignment_stmt) return
+    x = node(s)%child
+    if (clause_of(n, k_read) > 0) x = node(x)%next
+  end function atomic_variable
 
   function is_name_of_critical(n) result(answer)
     integer, intent(in) :: n
@@ -5324,9 +5462,9 @@ contains
       call close_block()
     end if
     if (has_reduction) then
-      call call_threads(n_begin_exclusive)
+      if (node(n)%type /= d_simd) call call_threads(n_begin_exclusive)
       call write_last_values(n, .true.)
-      call call_threads(n_end_exclusive)
+      if (node(n)%type /= d_simd) call call_threads(n_end_exclusive)
     end if
     call free_privates(node(n)%symbol)
   end subroutine close_privates
@@ -5348,6 +5486,19 @@ contains
       p = node(p)%next
     end do
   end subroutine find_last_values
+
+  function is_simd_sum(s) result(answer)             ! in a reduction of the simd around the statement
+    integer, intent(in) :: s
+    logical :: answer
+    integer :: p
+    answer = .false.
+    if (simd_directive == 0) return
+    p = node(simd_directive)%child
+    do while (p > 0 .and. .not. answer)
+      if (node(p)%kind == r_directive_private) answer = node(p)%type == f_reduction .and. node(p)%symbol == s
+      p = node(p)%next
+    end do
+  end function is_simd_sum
 
   recursive subroutine write_last_values(n, is_reduction)
     integer, intent(in) :: n

@@ -46,6 +46,7 @@ call stop_program
 .global start_thread
 .global linux
 .global exchange_if
+.global exchange_long_if
 .global add_to
 .global get_float_state
 .global set_float_state

@@ -7,12 +7,12 @@ module code_places
   use object_parts
   implicit none
   private
-  public :: open_places, note_loop, note_procedure, settle_code
+  public :: open_places, note_loop, note_procedure, note_numbers, settle_code
 
-  integer, parameter :: of_loop = 1, of_procedure = 2, of_jump = 3, of_condition = 4
+  integer, parameter :: of_loop = 1, of_procedure = 2, of_numbers = 3, of_jump = 4, of_condition = 5
   type :: event_record                               !! something in the code that changes its length
     integer :: kind, place, fix                      !! place: in the code as it was written
-    integer :: bytes                                 !! of the loop
+    integer :: bytes                                 !! of the loop, the largest number
     integer :: target                                !! of a jump: the last event in front of its label
     logical :: is_long
   end type event_record
@@ -35,6 +35,11 @@ contains
   subroutine note_procedure()
     call note(of_procedure, 0)
   end subroutine note_procedure
+
+  subroutine note_numbers(bytes)                     ! they begin here, none shall stand on both sides of a page or cache line
+    integer, intent(in) :: bytes
+    call note(of_numbers, bytes)
+  end subroutine note_numbers
 
   subroutine note(kind, bytes)
     integer, intent(in) :: kind, bytes
@@ -147,6 +152,8 @@ contains
         change(i) = change(i - 1) + gap_of_loop(event(i)%place + change(i - 1), event(i)%bytes - saved_bytes(i))
       case (of_procedure)
         change(i) = change(i - 1) + modulo(-(event(i)%place + change(i - 1)) - 8, 16)
+      case (of_numbers)
+        change(i) = change(i - 1) + modulo(-(event(i)%place + change(i - 1)), event(i)%bytes)
       case default
         change(i) = change(i - 1)
         if (.not. event(i)%is_long) change(i) = change(i) - merge(3, 4, event(i)%kind == of_jump)
@@ -200,7 +207,7 @@ contains
       select case (event(i)%kind)
       case (of_loop)
         call put_nothing(bytes)
-      case (of_procedure)
+      case (of_procedure, of_numbers)
         call put(code, repeat(achar(204), bytes))
       case default
         if (event(i)%is_long) cycle
