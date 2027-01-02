@@ -22,7 +22,9 @@ module driver_sources
     logical :: has_avx2 = .false., has_fma = .false.             ! the processor of the program
     logical :: has_wide_functions = .false.          ! of real32, more at once and less exact
     logical :: has_exact_functions = .false.
+    logical :: is_for_debugging = .false.            ! includes the next one, and do concurrent runs in one thread
     logical :: keeps_file_calls = .false.            ! no procedure of another file in place of its call
+    logical :: shares_no_loops = .false.             ! do concurrent runs in one thread
     logical :: keeps_sums = .false.                  ! sum, dot_product, matmul and norm2 add from the first element to the last
     logical :: has_free_terms = .false.              ! also s = s + x adds them in any order
     logical :: has_signed_zeros = .true.             ! +0 is another number than -0
@@ -166,7 +168,8 @@ contains
     if (options%has_fma) header = header//' has(fma)'
     if (options%has_wide_functions) header = header//' functions(lanes)'
     if (options%has_exact_functions) header = header//' functions(exact)'
-    if (options%keeps_file_calls) header = header//' calls(files)'
+    if (options%keeps_file_calls .or. options%is_for_debugging) header = header//' calls(files)'
+    if (options%shares_no_loops .or. options%is_for_debugging) header = header//' loops(one)'
     if (options%keeps_sums) header = header//' sums(ordered)'
     if (options%has_free_terms) header = header//' terms(free)'
     if (.not. options%has_signed_zeros) header = header//' zeros(free)'

@@ -60,7 +60,7 @@ module fortran_output
                 o_data, o_end_data, o_zeros, o_constant, &
                 o_address, o_local, o_parameter, o_load, o_store, o_add, o_subtract, o_multiply, o_divide, o_and, o_one_rounding, &
                 o_multiply_high, &
-                o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, &
+                o_or, o_xor, o_equal, o_not_equal, o_less, o_less_equal, o_greater, o_greater_equal, o_call, o_call_address, &
                 o_return, o_block, o_loop, o_if, o_else, o_label, o_jump, o_switch, o_case, o_copy_memory, add_operation
   use ir_writer, only: stands_elsewhere, code, local_top, depth, add, add_plain, add_number, open_procedure, close_procedure, &
                        reserve_local, load_local, set_local, change_local, open_block, close_block, branch, &
@@ -130,7 +130,9 @@ module fortran_output
                           d_other, k_placement, k_allocators, d_simd, k_read, k_write, k_word
   use directive_meaning, only: f_copyin, f_copyprivate, f_first, f_last, f_reduction, f_linear
   use directive_output, only: open_threads, open_own, open_alias, call_threads, write_region_closure, loop_nest, find_loop, &
-                          open_shares, close_shares, set_loop_variables, set_last_variables, write_first_of_all, is_within, &
+                          open_shares, close_shares, open_parts, open_iterations, close_iterations, close_parts, n_run_rounds, &
+                          n_begin_rounds, n_begin_turn, n_end_turn, set_loop_variables, set_last_variables, &
+                          write_first_of_all, is_within, &
                           n_set_team, n_is_first_team, n_enter_task, n_leave_task, n_report_error, n_share_task, &
                           begin_teams, last_part, &
                           has_both, write_iteration_of, begin_shares, schedule_kind, linear_limit, &
@@ -140,7 +142,8 @@ module fortran_output
                           n_end_exclusive, n_run_team, n_thread_number
   use fortran_values, only: find_modes, open_modes, close_modes, open_kept, keeps_order, n_exchange_if, n_exchange_long_if, &
                             has_free_sum
-  use fortran_values, only: write_first_copy, find_regions, set_link, has_region, write_as, writes_first_values
+  use loops_on_threads, only: find_shared_loop, own, owns, work
+  use fortran_values, only: write_frame_place, write_first_copy, find_regions, set_link, has_region, write_as, writes_first_values
   use fortran_values, only: n_construct_allocator, n_end_allocator, note_placed
   use fortran_values, only: open_placement, n_place_box, save_subscripts, is_packed, store_packed, pack_closure, &
     write_component_address
@@ -177,7 +180,7 @@ module fortran_output
 
   logical :: has_main                                ! otherwise it is a library for C
   logical :: has_transfer                            ! the program reads or writes
-  integer :: w_stat, w_team, w_team_number, w_source, w_mold, w_errmsg, w_class, w_local, w_local_init, w_default
+  integer :: w_stat, w_team, w_team_number, w_source, w_mold, w_errmsg, w_class, w_reduce, w_default
 
   integer :: image_status(1000), image_statuses = 0  ! variables in x[1, stat=s] whose statement has not been written
   integer :: image_team(1000)                        ! what stands behind team= or team_number= there, 0: nothing
@@ -187,6 +190,10 @@ module fortran_output
   integer, parameter :: region_limit = 1000
   integer :: written_part = 0                        ! the program unit or parallel construct whose procedure is written
   integer :: region_node(region_limit), region_name(region_limit), region_outer(region_limit), regions
+  integer :: region_shared(region_limit)             ! control of do concurrent that the threads share, 0: another construct
+  integer(int64) :: region_limits(region_limit), region_amount(region_limit)     ! places: limits of its loops, operations
+  logical :: is_in_rounds = .false.                  ! of a do concurrent around the statement, which has the threads
+  type(object_record) :: kept_object(100)            ! of scalars of which each thread has its own one
   type(loop_nest) :: ordered_nest                    ! of the present loop, for depend (sink)
 
   integer, parameter :: forall_limit = 700
@@ -224,8 +231,7 @@ contains
     call enter_text(spelling, 'mold', w_mold)
     call enter_text(spelling, 'errmsg', w_errmsg)
     call enter_text(spelling, 'class', w_class)
-    call enter_text(spelling, 'local', w_local)
-    call enter_text(spelling, 'local_init', w_local_init)
+    call enter_text(spelling, 'reduce', w_reduce)
     call enter_text(spelling, 'default', w_default)
     call refuse_unsupported()
     do n = 1, nodes
@@ -3581,110 +3587,307 @@ contains
     call close_block()
   end subroutine write_loop_body
 
-  ! do concurrent (i = 1:n, j = 1:m, mask). One round after the other
+  ! do concurrent (i = 1:n, j = 1:m, mask). Loops with much work are a region that threads share, all others run one round after the other
   recursive subroutine write_concurrent(first, control)
     integer, intent(in) :: first, control
-    integer(int64) :: rest(20), step(20)
-    integer :: header, mask, exit_depth
+    integer(int64) :: rest(20), step(20), limits, cursor, amount
+    integer :: header, mask, exit_depth, shared
     header = child_of_kind(control, r_concurrent_header)
+    shared = 0
+    if (.not. is_in_rounds) call find_shared_loop(first, shared)
+    call open_block(o_block)
     call open_block(o_block)
     exit_depth = depth
-    call open_header(header, rest, step, mask, -1_int64)
-    call open_localities(control)
+    cursor = -1
+    if (shared > 0) then
+      call keep_header(header, limits)
+      call reserve_local(8_int64, 8, amount)
+      call write_amount(header, limits, amount)
+      call open_block(o_if)
+      call start_rounds(first, shared, limits, amount)
+      call branch(depth - 2, .false.)
+      call close_block()
+      call open_address(cursor)
+      call add(o_local, t_none, 0, limits)
+      call add_plain(o_store, t_u64)
+    end if
+    is_in_rounds = is_in_rounds .or. shared > 0
+    call open_header(header, rest, step, mask, cursor, 0, control)
+    call write_round(first, control, mask, exit_depth)
+    call close_header(header, rest, step, 0)
+    call close_localities(control, .true.)
+    if (shared > 0) is_in_rounds = .false.
+    call close_block()
+    call close_block()
+  end subroutine write_concurrent
+
+  recursive subroutine write_round(first, control, mask, exit_depth)
+    integer, intent(in) :: first, control, mask, exit_depth
+    call open_localities(control, .false.)
     if (mask > 0) call write_condition(mask)
     if (mask > 0) call open_block(o_if)
     call write_loop_body(first, exit_depth)
     if (mask > 0) call close_block()
-    call close_localities(control)
-    call close_header(header, rest, step)
-    call close_block()
-  end subroutine write_concurrent
+    call close_localities(control, .false.)
+  end subroutine write_round
 
-  subroutine open_localities(control)                ! local (a) shared (b): names of the loop for variables around it
-    integer, intent(in) :: control
-    integer :: locality, child, s, outside
+  recursive subroutine keep_header(header, limits)   ! limits: place of the first value, the step and the count of each loop
+    integer, intent(in) :: header
+    integer(int64), intent(out) :: limits
+    integer(int64) :: first, step, count, place
+    integer :: n
+    type(statement_record) :: around
+    call reserve_local(24_int64*controls_of(header), 8, limits)
+    call open_statement(around)
+    place = limits
+    n = node(header)%child
+    do while (n > 0)
+      if (node(n)%kind == r_concurrent_control) then
+        call write_limits(n, first, step, count)
+        call copy_local(place, first, t_i64)
+        call copy_local(place + 8, step, t_i64)
+        call copy_local(place + 16, count, t_i64)
+        place = place + 24
+      end if
+      n = node(n)%next
+    end do
+    call close_inside(around)
+  end subroutine keep_header
+
+  function controls_of(header) result(count)
+    integer, intent(in) :: header
+    integer :: count, n
+    count = 0
+    n = node(header)%child
+    do while (n > 0)
+      if (node(n)%kind == r_concurrent_control) count = count + 1
+      n = node(n)%next
+    end do
+  end function controls_of
+
+  ! The operations of all rounds, by work of find_shared_loop. i32: they are worth a look at the clock
+  subroutine write_amount(header, limits, amount)
+    integer, intent(in) :: header
+    integer(int64), intent(in) :: limits, amount
+    integer(int64), parameter :: least = 100000
+    integer :: k
+    call add(o_local, t_none, 0, amount)
+    call add(o_constant, t_i64, 0, work)
+    do k = 1, controls_of(header)
+      call load_local(limits + 24*(k - 1) + 16, t_i64)
+      call add_plain(o_multiply, t_i64)
+    end do
+    call add_plain(o_store, t_i64)
+    call load_local(amount, t_i64)
+    call add_number(o_greater, t_i64, least)
+  end subroutine write_amount
+
+  subroutine start_rounds(first, shared, limits, amount)         ! the threads of a team run them
+    integer, intent(in) :: first, shared
+    integer(int64), intent(in) :: limits, amount
+    integer :: name
     integer(int64) :: place
+    call write_region_closure(name, place)
+    call add_region(first, name)
+    region_shared(regions) = shared
+    region_limits(regions) = limits
+    region_amount(regions) = amount
+    call add(o_local, t_none, 0, place)
+    call add(o_call, t_none, n_run_rounds, 1_int64)
+  end subroutine start_rounds
+
+  recursive subroutine write_shared_rounds(first, shared, outer, limits, amount)       ! what one thread does
+    integer, intent(in) :: first, shared, outer
+    integer(int64), intent(in) :: limits, amount
+    type(loop_nest) :: nest
+    integer(int64) :: rest(20), step(20), cursor, place, operations
+    integer :: control, header, mask, k, n
+    integer, allocatable :: list(:)
+    control = child_of_kind(first, r_loop_control)
+    header = child_of_kind(control, r_concurrent_header)
+    call find_shared_loop(first, n)                  ! finds the variables once more
+    allocate (list(3*owns + 1))
+    call open_own_scalars(list)
+    place = limits
+    n = node(header)%child
+    do while (n > 0)
+      if (n == shared) exit
+      if (node(n)%kind == r_concurrent_control) place = place + 24
+      n = node(n)%next
+    end do
+    nest%count = 1
+    nest%loop(1) = 0
+    nest%variable(1) = node(node(shared)%child)%symbol
+    call copy_from_outside(outer, place, nest%first(1))
+    call copy_from_outside(outer, place + 8, nest%step(1))
+    call set_known_step(shared, nest%step(1))
+    call copy_from_outside(outer, place + 16, nest%total)
+    nest%rounds(1) = nest%total
+    call place_index(nest%variable(1))
+    call copy_from_outside(outer, amount, operations)
+    k = 0
+    if (has_reduce(control)) k = 1
+    call add(o_constant, t_i32, 0, int(k, int64))
+    call load_local(operations, t_i64)
+    call load_local(nest%total, t_i64)
+    call add(o_call, t_none, n_begin_rounds, 3_int64)
+    call open_parts(nest)
+    call open_localities(control, .true.)
+    call open_iterations(nest)
+    call open_block(o_block)
+    k = depth
+    call set_loop_variables(nest)
+    call open_address(cursor)
+    call write_frame_place(outer, limits)
+    call add_plain(o_store, t_u64)
+    call open_header(header, rest, step, mask, cursor, shared, 0)
+    is_in_rounds = .true.
+    call write_round(first, control, mask, k)
+    is_in_rounds = .false.
+    call close_header(header, rest, step, shared)
+    call close_block()
+    call close_iterations(nest)
+    if (has_reduce(control)) then                    ! one piece after the other, so that the result is the same each time
+      call load_local(nest%share_first, t_i64)
+      call add(o_call, t_none, n_begin_turn, 1_int64)
+      call close_localities(control, .true.)
+      call load_local(nest%share_last, t_i64)
+      call add(o_call, t_none, n_end_turn, 1_int64)
+    end if
+    call close_parts(nest)
+    call call_threads(n_end_loop)
+    call close_own_scalars(list)
+  end subroutine write_shared_rounds
+
+  subroutine copy_from_outside(outer, place, copy)
+    integer, intent(in) :: outer
+    integer(int64), intent(in) :: place
+    integer(int64), intent(out) :: copy
+    call open_address(copy)
+    call write_frame_place(outer, place)
+    call add_plain(o_load, t_i64)
+    call add_plain(o_store, t_i64)
+  end subroutine copy_from_outside
+
+  ! Scalars without a locality. Each thread has its own ones. Behind the loop a variable keeps its value unless an iteration has given it
+  ! one. If several have, it has none (11.1.7.5), so the thread that is last can win. list: for each its symbol and two places
+  subroutine open_own_scalars(list)
+    integer, intent(inout) :: list(:)
+    integer :: i, s, type
+    integer(int64) :: before, place
+    list(1) = owns
+    do i = 1, owns
+      s = own(i)
+      type = bits_type(s)
+      call open_address(before)
+      call write_home(s)
+      call add_plain(o_load, type)
+      call add_plain(o_store, type)
+      call open_address(place)
+      call load_local(before, type)
+      call add_plain(o_store, type)
+      list(3*i - 1) = s
+      list(3*i) = int(before)
+      list(3*i + 1) = int(place)
+    end do
+    do i = 1, owns
+      s = own(i)
+      kept_object(i) = object(s)
+      object(s)%home = h_local
+      object(s)%unit = this_unit
+      object(s)%place = list(3*i + 1)
+    end do
+  end subroutine open_own_scalars
+
+  subroutine close_own_scalars(list)
+    integer, intent(in) :: list(:)
+    integer :: i, s, type
+    if (list(1) == 0) return
+    call call_threads(n_barrier)                     ! no thread reads the first values any more
+    do i = 1, list(1)
+      s = list(3*i - 1)
+      type = bits_type(s)
+      object(s) = kept_object(i)
+      call load_local(int(list(3*i + 1), int64), type)
+      call load_local(int(list(3*i), int64), type)
+      call add_plain(o_not_equal, type)
+      call open_block(o_if)
+      call write_home(s)
+      call load_local(int(list(3*i + 1), int64), type)
+      call add_plain(o_store, type)
+      call close_block()
+    end do
+  end subroutine close_own_scalars
+
+  function bits_type(s) result(type)
+    integer, intent(in) :: s
+    integer :: type
+    type = ir_type(symbol(s)%type)
+    if (type == t_f64) type = t_i64
+    if (type == t_f32) type = t_i32
+  end function bits_type
+
+  function has_reduce(control) result(answer)
+    integer, intent(in) :: control
+    logical :: answer
+    integer :: locality
+    answer = .false.
+    if (child_of_kind(control, r_concurrent_locality) == 0) return
+    locality = node(child_of_kind(control, r_concurrent_locality))%child
+    do while (locality > 0)
+      if (token(node(locality)%token)%value == w_reduce) answer = .true.
+      locality = node(locality)%next
+    end do
+  end function has_reduce
+
+  ! local (a) shared (b) reduce (+: c): variables of a round, or those of reduce, which belong to all rounds of a thread. shared only
+  ! gives a name
+  recursive subroutine open_localities(control, is_reduce)
+    integer, intent(in) :: control
+    logical, intent(in) :: is_reduce
+    integer :: locality, child, s, outside
     if (child_of_kind(control, r_concurrent_locality) == 0) return
     locality = node(child_of_kind(control, r_concurrent_locality))%child
     do while (locality > 0)
       child = node(locality)%child
       do while (child > 0)
-        s = node(child)%symbol
-        if (node(child)%kind == 0 .and. s > 0) then
+        s = 0
+        if (node(child)%kind == 0) s = node(child)%symbol
+        if (s > 0) then                              ! shared
           outside = find_outward(scope(symbol(s)%scope)%outer, symbol(s)%name)
           object(s) = object(outside)
           if (object(s)%same_as == 0) object(s)%same_as = outside
-          if (token(node(locality)%token)%value == w_local .or. token(node(locality)%token)%value == w_local_init) then
-            if (object(s)%is_box .and. .not. symbol(s)%is_pointer) then
-              if (token(node(locality)%token)%value == w_local_init .or. has_allocatable(symbol(s)%type)) &
-                call reject(node(child)%token, 'array not supported here')
-              call open_local_array(s, outside, node(child)%token)
-              child = node(child)%next
-              cycle
-            end if
-            call reserve_local(variable_bytes(s), 8, place)
-            if (object(s)%is_box .or. token(node(locality)%token)%value == w_local_init) then
-              call copy_outer_box(outside, place, variable_bytes(s))
-            end if
-            object(s)%home = h_local
-            object(s)%unit = this_unit
-            object(s)%place = place
-            object(s)%same_as = 0
-            if (token(node(locality)%token)%value == w_local .and. .not. object(s)%is_box) then
-              if (has_start(symbol(s)%type)) call renew_components(s)
-            end if
-          end if
         end if
         child = node(child)%next
       end do
+      if ((token(node(locality)%token)%value == w_reduce) .eqv. is_reduce) call open_privates(locality)
       locality = node(locality)%next
     end do
   end subroutine open_localities
 
-  subroutine open_local_array(s, outside, t)         ! whose size only the run knows
-    integer, intent(in) :: s, outside, t
-    integer :: private, name
-    call new_node(r_directive_private, t, private)
-    call new_node(e_name, t, name)
-    node(name)%symbol = outside
-    node(name)%type = symbol(outside)%type
-    node(name)%rank = symbol(outside)%rank
-    node(private)%symbol = s
-    node(private)%child = name
-    call open_own(private)
-  end subroutine open_local_array
-
-  subroutine close_localities(control)               ! what open_local_array took
+  recursive subroutine close_localities(control, is_reduce)
     integer, intent(in) :: control
-    integer :: locality, child, s
+    logical, intent(in) :: is_reduce
+    integer :: locality
     if (child_of_kind(control, r_concurrent_locality) == 0) return
     locality = node(child_of_kind(control, r_concurrent_locality))%child
     do while (locality > 0)
-      child = node(locality)%child
-      do while (child > 0 .and. token(node(locality)%token)%value == w_local)
-        s = 0
-        if (node(child)%kind == 0) s = node(child)%symbol
-        if (s > 0) then
-          if (object(s)%is_box .and. .not. symbol(s)%is_pointer) then
-            call write_bytes_of_box(object(s)%place, symbol(s)%rank)
-            call load_local(object(s)%place, t_u64)
-            call add(o_call, t_none, n_free, 2_int64)
-          end if
-        end if
-        child = node(child)%next
-      end do
+      if ((token(node(locality)%token)%value == w_reduce) .eqv. is_reduce) call close_privates(locality, -1_int64)
       locality = node(locality)%next
     end do
   end subroutine close_localities
 
   ! The loops of (i = 1:n, j = 1:m:2, mask). kept: place of the address of their limits, -1: they are calculated
-  subroutine open_header(header, rest, step, mask, kept)
-    integer, intent(in) :: header
+  ! apart: a loop that stands around them already, 0: none. control: of do concurrent, whose reduce begins in front of the loops, or 0.
+  ! The last loop is the outer one, as neighbours in memory differ in the first subscript
+  recursive subroutine open_header(header, rest, step, mask, kept, apart, control)
+    integer, intent(in) :: header, apart, control
     integer(int64), intent(in) :: kept
     integer(int64), intent(inout) :: rest(:), step(:)
     integer, intent(out) :: mask
     integer :: n, k, s, type
     integer(int64) :: first(20), count(20)
+    logical :: is_outer
     type(statement_record) :: around
     call open_statement(around)
     mask = 0
@@ -3696,38 +3899,83 @@ contains
         if (kept >= 0) then
           call load_limit(kept, first(k))
           call load_limit(kept, step(k))
+          call set_known_step(n, step(k))
           call load_limit(kept, count(k))
-          n = node(n)%next
-          cycle
+        else
+          call write_limits(n, first(k), step(k), count(k))
         end if
-        call write_limits(n, first(k), step(k), count(k))
       else if (node(n)%kind > 3000) then
         mask = n
       end if
       n = node(n)%next
     end do
     call close_inside(around)
-    k = 0
-    n = node(header)%child
-    do while (n > 0)
-      if (node(n)%kind == r_concurrent_control) then
-        k = k + 1
-        s = node(node(n)%child)%symbol
-        type = ir_type(symbol(s)%type)
-        object(s)%home = h_local
-        object(s)%unit = this_unit
-        call reserve_local(16_int64, 8, object(s)%place)
-        call reserve_local(8_int64, 8, rest(k))
-        call copy_local(rest(k), count(k), t_i64)
-        call write_home(s)
-        call load_local(first(k), t_i64)
-        call convert(t_i64, type)
-        call add_plain(o_store, type)
-        call open_counted_loop(rest(k))
-      end if
-      n = node(n)%next
+    if (control > 0) call open_localities(control, .true.)
+    is_outer = .true.
+    do k = controls_of(header), 1, -1
+      n = control_at(header, k)
+      if (n == apart) cycle
+      s = node(node(n)%child)%symbol
+      type = ir_type(symbol(s)%type)
+      call place_index(s)
+      call reserve_local(8_int64, 8, rest(k))
+      call copy_local(rest(k), count(k), t_i64)
+      if (is_outer) call stop_if_empty(rest(k), count, k - 1)
+      is_outer = .false.
+      call write_home(s)
+      call load_local(first(k), t_i64)
+      call convert(t_i64, type)
+      call add_plain(o_store, type)
+      call open_counted_loop(rest(k))
     end do
   end subroutine open_header
+
+  subroutine stop_if_empty(rest, count, loops_within)          ! no round if a loop within this one has none
+    integer(int64), intent(in) :: rest, count(:)
+    integer, intent(in) :: loops_within
+    integer :: k
+    if (loops_within < 1) return
+    do k = 1, loops_within
+      call load_local(count(k), t_i64)
+      call add_number(o_less_equal, t_i64, 0_int64)
+      if (k > 1) call add_plain(o_or, t_i32)
+    end do
+    call open_block(o_if)
+    call set_local(rest, t_i64, 0_int64)
+    call close_block()
+  end subroutine stop_if_empty
+
+  subroutine set_known_step(control, step)           ! that the optimiser sees it
+    integer, intent(in) :: control
+    integer(int64), intent(in) :: step
+    integer :: n
+    integer(int64) :: value
+    logical :: is_known
+    n = node(node(node(control)%child)%next)%next
+    is_known = node(n)%next == 0
+    value = 1
+    if (.not. is_known) call find_value((node(node(n)%next)%child), value, is_known)
+    if (is_known) call set_local(step, t_i64, value)
+  end subroutine set_known_step
+
+  subroutine place_index(s)
+    integer, intent(in) :: s
+    object(s)%home = h_local
+    object(s)%unit = this_unit
+    call reserve_local(16_int64, 8, object(s)%place)
+  end subroutine place_index
+
+  function control_at(header, k) result(n)
+    integer, intent(in) :: header, k
+    integer :: n, count
+    count = 0
+    n = node(header)%child
+    do while (n > 0)
+      if (node(n)%kind == r_concurrent_control) count = count + 1
+      if (count == k) return
+      n = node(n)%next
+    end do
+  end function control_at
 
   subroutine load_limit(cursor, place)               ! and goes on to the next one
     integer(int64), intent(in) :: cursor
@@ -3762,27 +4010,14 @@ contains
     call add_plain(o_store, t_i64)
   end subroutine write_limits
 
-  recursive subroutine close_header(header, rest, step)
-    integer, intent(in) :: header
+  subroutine close_header(header, rest, step, apart)
+    integer, intent(in) :: header, apart
     integer(int64), intent(in) :: rest(:), step(:)
-    integer :: n, k, s, type, count
-    count = 0
-    n = node(header)%child
-    do while (n > 0)
-      if (node(n)%kind == r_concurrent_control) count = count + 1
-      n = node(n)%next
-    end do
-    do k = count, 1, -1
-      n = node(header)%child
-      s = 0
-      type = 0
-      do while (n > 0)
-        if (node(n)%kind == r_concurrent_control) then
-          type = type + 1
-          if (type == k) s = node(node(n)%child)%symbol
-        end if
-        n = node(n)%next
-      end do
+    integer :: k, n, s, type
+    do k = 1, controls_of(header)
+      n = control_at(header, k)
+      if (n == apart) cycle
+      s = node(node(n)%child)%symbol
       type = ir_type(symbol(s)%type)
       call write_home(s)
       call write_home(s)
@@ -4086,7 +4321,7 @@ contains
     do k = 1, levels
       cursor = -1
       if (f%limits(k) >= 0) cursor = f%limits_cursor(k)
-      call open_header(f%header(k), rest, step, mask, cursor)
+      call open_header(f%header(k), rest, step, mask, cursor, 0, 0)
       do i = 1, 20
         f%rest(20*(k - 1) + i) = rest(i)
         f%step(20*(k - 1) + i) = step(i)
@@ -4116,7 +4351,7 @@ contains
         step(i) = f%step(20*(k - 1) + i)
       end do
       if (mask_of(f%header(k)) > 0 .and. (k < levels .or. has_masks)) call close_block()
-      call close_header(f%header(k), rest, step)
+      call close_header(f%header(k), rest, step, 0)
     end do
     call forget(f%before)                            ! those of the last round
   end subroutine close_indices
@@ -4713,18 +4948,19 @@ contains
     integer :: i
     i = 1
     do while (i <= regions)
-      call write_region(region_node(i), region_name(i), region_outer(i))
+      call write_region(region_node(i), region_name(i), region_outer(i), region_shared(i), i)
       i = i + 1
     end do
   end subroutine write_regions
 
-  recursive subroutine write_region(n, name, outer)
-    integer, intent(in) :: n, name, outer
+  recursive subroutine write_region(n, name, outer, shared, number)          ! shared: of do concurrent, 0: a directive
+    integer, intent(in) :: n, name, outer, shared, number
     logical :: is_ordered
     is_ordered = keeps_order
     written_part = n
     call open_procedure(name)
-    call begin_unit((node(n)%symbol))
+    if (shared == 0) call begin_unit((node(n)%symbol))
+    if (shared > 0) call begin_unit(symbol(node(node(shared)%child)%symbol)%scope)
     keeps_order = is_ordered
     units = units + 1
     loops = 0
@@ -4734,10 +4970,14 @@ contains
     call set_link(outer)
     call open_kept()
     call open_block(o_block)
-    call open_privates(n)
-    if (has_both(n)) call call_threads(n_barrier)
-    call write_body(n)
-    call close_privates(n, -1_int64)
+    if (shared > 0) then
+      call write_shared_rounds(n, shared, outer, region_limits(number), region_amount(number))
+    else
+      call open_privates(n)
+      if (has_both(n)) call call_threads(n_barrier)
+      call write_body(n)
+      call close_privates(n, -1_int64)
+    end if
     call close_block()
     call add_plain(o_return, t_none)
     call close_procedure()
@@ -4836,11 +5076,7 @@ contains
     integer :: c, name
     integer(int64) :: place
     call write_region_closure(name, place)
-    if (regions == region_limit) call reject(node(n)%token, 'too many parallel constructs in one procedure')
-    regions = regions + 1
-    region_node(regions) = n
-    region_name(regions) = name
-    region_outer(regions) = this_unit
+    call add_region(n, name)
     c = clause_of(n, k_if)
     if (c > 0) call write_condition(node(c)%child)
     if (c == 0) call add(o_constant, t_i32, 0, 1_int64)
@@ -4850,6 +5086,16 @@ contains
     call add(o_local, t_none, 0, place)
     call add(o_call, t_none, n_run_team, 3_int64)
   end subroutine write_team
+
+  subroutine add_region(n, name)
+    integer, intent(in) :: n, name
+    if (regions == region_limit) call reject(node(n)%token, 'too many parallel constructs in one procedure')
+    regions = regions + 1
+    region_node(regions) = n
+    region_name(regions) = name
+    region_outer(regions) = this_unit
+    region_shared(regions) = 0
+  end subroutine add_region
 
   recursive subroutine write_task(n)                 ! and target
     integer, intent(in) :: n
@@ -5452,7 +5698,7 @@ contains
   recursive subroutine close_privates(n, is_last)
     integer, intent(in) :: n
     integer(int64), intent(in) :: is_last
-    logical :: has_reduction, has_last
+    logical :: has_reduction, has_last, is_together
     call find_last_values(n, has_last, has_reduction)
     if (has_last) then
       if (is_last >= 0) call load_local(is_last, t_i32)
@@ -5462,11 +5708,12 @@ contains
       call close_block()
     end if
     if (has_reduction) then
-      if (node(n)%type /= d_simd) call call_threads(n_begin_exclusive)
+      is_together = node(n)%kind == r_directive_construct .and. node(n)%type /= d_simd
+      if (is_together) call call_threads(n_begin_exclusive)
       call write_last_values(n, .true.)
-      if (node(n)%type /= d_simd) call call_threads(n_end_exclusive)
+      if (is_together) call call_threads(n_end_exclusive)
     end if
-    call free_privates(node(n)%symbol)
+    call free_privates(n)
   end subroutine close_privates
 
   subroutine find_last_values(n, has_last, has_reduction)

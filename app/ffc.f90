@@ -376,9 +376,11 @@ contains
         if (options%has_fma) options%has_avx2 = .true.
       case ('-O3', '-Ofast')
         options%has_wide_functions = .true.
+        options%is_for_debugging = .false.
         if (a == '-Ofast') call take_fast_math(.true.)
       case ('-O', '-O0', '-O1', '-O2', '-Os', '-Og')
         options%has_wide_functions = .false.
+        options%is_for_debugging = a == '-O0'
       case ('-ffast-math', '-funsafe-math-optimizations', '-Mfprelaxed', '-fp-model=fast', '-fp-model=fast=1', '-fp-model=fast=2', &
             '-ffp-model=fast', '-ffp-model=aggressive')
         call take_fast_math(.true.)
@@ -401,6 +403,9 @@ contains
       case ('-fconventional')                        ! for comparisons: nothing that other compilers leave to further options
         options%keeps_file_calls = .true.
         options%keeps_sums = .true.
+        options%shares_no_loops = .true.
+      case ('-fdo-concurrent-to-openmp=none', '-fdo-concurrent-to-openmp=host', '-stdpar=multicore')         ! of Flang, of nvfortran
+        options%shares_no_loops = a == '-fdo-concurrent-to-openmp=none'
       case ('-fassociative-math', '-fno-associative-math')
         options%keeps_sums = a == '-fno-associative-math'
         options%has_free_terms = .not. options%keeps_sums

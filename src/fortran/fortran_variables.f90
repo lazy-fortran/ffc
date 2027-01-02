@@ -33,6 +33,8 @@ module fortran_variables
   use fortran_layout, only: c_name, d_version
   use ir, only: o_copy_memory, o_call_address
   use fortran_values, only: table_start, table_template
+  use rule_numbers, only: r_directive_private
+  use directive_meaning, only: f_copyin, f_copyprivate
   implicit none
   private
   public :: free_privates, start_by_table, start_class, gather_arguments, scatter_arguments
@@ -664,9 +666,15 @@ contains
     call store_kind_of_box(box, symbol(s)%rank, (symbol(s)%type))
   end subroutine open_new_box
 
-  subroutine free_privates(place)                    ! the variables a construct has for itself, with their final procedures (OpenMP 5.2, 5.3)
-    integer, intent(in) :: place
-    call free_entries(place, scope(place)%first)
+  subroutine free_privates(n)                        ! the variables a construct has for itself, with their final procedures (OpenMP 5.2, 5.3)
+    integer, intent(in) :: n
+    integer :: p
+    p = node(n)%child
+    do while (p > 0)
+      if (node(p)%kind == r_directive_private .and. node(p)%type /= f_copyin .and. node(p)%type /= f_copyprivate) &
+        call free_variable(symbol(node(p)%symbol)%scope, node(p)%symbol)
+      p = node(p)%next
+    end do
   end subroutine free_privates
 
   subroutine free_variables(place)                   ! what the variables of a scope have

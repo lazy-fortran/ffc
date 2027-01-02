@@ -3,6 +3,7 @@
 ! of one. Then follow the interfaces of its modules, each behind a line interface NAME.
 program describe_file
   use buffers, only: buffer, open_buffer, put_byte_to, put_text
+  use messages, only: keeps_file_calls
   use names, only: put_name, enter_text
   use fortran_tokens, only: spelling, token, k_name, k_text
   use front_end, only: open_front_end, read_program
@@ -32,7 +33,7 @@ program describe_file
     if (node(n)%kind == r_use_stmt) call describe_use(node(n)%token + 1)
   end do
   call describe_bindings(1, 0, 0)
-  call open_module_interfaces(.true.)
+  call open_module_interfaces(.not. keeps_file_calls)
   n = node(1)%child
   do while (n > 0)
     if (node(n)%kind == r_module) then

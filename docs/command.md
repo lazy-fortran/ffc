@@ -77,11 +77,13 @@ than the level if they stand behind it:
 | `-fno-protect-parens` | `(x*y) + z` gets one rounding |
 | `-ffp-contract=off` | `x*y + z` gets two roundings |
 
-Short procedures of modules in other files are put in place of their calls at each level. `-fno-lto` keeps those calls, so that a file only
-depends on its own procedures.
+Short procedures of modules in other files are put in place of their calls at each level, as `.mod` files hold their statements. So a build
+translates the files that use a module again if such a procedure changes. `-fno-lto` keeps the calls and the statements out of the `.mod` file,
+which then only changes with the interface. A `.mod` file that stays the same is not written again.
+`-O0` includes `-fno-lto` and runs `do concurrent` in one thread, as such a build is for the search for mistakes.
 
 `-fconventional` is for fair comparisons with other compilers. At each level it leaves out what gfortran and Flang do only with further
-options: calls of procedures in other files stay, and `sum`, `dot_product`, `matmul` and `norm2` add in order.
+options: calls of procedures in other files stay, `sum`, `dot_product`, `matmul` and `norm2` add in order, and `do concurrent` runs in one thread.
 
 `-fp-model=` of ifx and `-Kieee`, `-Mfma`, `-Mnofma` and `-Mfprelaxed` of nvfortran choose the same. `-ffinite-math-only` and
 `-fno-trapping-math` are accepted and change nothing.
@@ -123,9 +125,13 @@ With fpm in place of fo: `fpm build --profile release && fpm run --profile relea
 
 - With `-fopenmp` a program has as many threads as processors, or `OMP_NUM_THREADS`. A waiting thread looks for about 0.1 ms and then sleeps, with
   `OMP_WAIT_POLICY=passive` or more threads than processors it sleeps at once.
+- `do concurrent` runs on several threads, also without `-fopenmp`, if its work takes longer than they need to start. One thread begins and
+  measures this. `OMP_NUM_THREADS` holds here too, and `-fdo-concurrent-to-openmp=none` keeps one thread. `reduce` adds pieces of the loop in
+  a fixed order, so the result does not depend on the number of threads. A loop stays in one thread if it changes an array without the index
+  of the loop as a subscript, a pointer, or a scalar that it reads before, such as `s = s + x` without `reduce`.
 - A task runs at once in the thread that meets it and `target` runs on the host. Without `-fopenmp` a
   program runs in one thread. With `-fopenacc` the directives of OpenACC are checked and the program runs on the host without them.
-- The code is always optimised. `-O0` to `-O3` differ only in functions for several numbers at once, see [processors](#processors).
+- The code is always optimised. `-O1` to `-O3` differ only in functions for several numbers at once, see [processors](#processors).
 - Errors in the types of a file are found when it is compiled. Between files `-Wall` finds them at the link.
 - `sin`, `exp`, `x**y` and other elementary functions have an error below one unit in the last place, so this digit can differ from that of
   gfortran. Without the command, ffc rounds them correctly.
