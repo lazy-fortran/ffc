@@ -62,6 +62,7 @@ module fortran_values
                 o_block, o_loop, o_copy_memory, o_clear_memory, o_square_root, o_mark, o_take, o_release, o_fence, o_object, &
                 o_nest, o_any_order, o_pure, o_candidate, o_one_rounding, o_rounded, o_distant, o_leading_zeros, o_duplicate, &
                 o_variable, o_shared, o_smaller, o_larger
+  use loops_on_threads, only: find_shared_loop
   use ir_writer, only: vector_name, wide_name, code, add, add_plain, add_number, reserve_local, load_local, set_local, &
                        latest_variable, drop_variable, change_local, &
                        open_block, close_block, branch, depth, make_room, open_counted_loop, close_counted_loop
@@ -84,6 +85,7 @@ module fortran_values
                             f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure, closure_bytes, &
                             has_allocatable, has_assigned_part, has_pointer_part, &
                             needs_free, has_final, final_of, has_start, needs_start_code
+  use rule_numbers, only: r_do_construct
   implicit none
   private
   public :: check_lengths, check_argument_length, check_extent, check_shapes
@@ -2004,7 +2006,7 @@ contains
   end subroutine mark_shared_variables
 
   subroutine find_regions()                          ! procedures with a parallel construct, which becomes a procedure within them
-    integer :: i
+    integer :: i, control
     allocate (has_region(scopes + 1), outer_unit(scopes + 1), unit_link(scopes + 1))
     do i = 1, scopes + 1
       has_region(i) = .false.
@@ -2012,6 +2014,10 @@ contains
       unit_link(i) = -1
     end do
     do i = 1, nodes
+      if (node(i)%kind == r_do_construct) then
+        call find_shared_loop((node(i)%child), control)
+        if (control > 0) has_region(unit_scope(symbol(node(node(control)%child)%symbol)%scope)) = .true.
+      end if
       if (node(i)%kind /= r_directive_construct .or. node(i)%type /= d_parallel) cycle
       if (node(i)%symbol > 0) has_region(unit_scope((node(i)%symbol))) = .true.
     end do

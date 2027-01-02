@@ -40,6 +40,8 @@ program command
   if (is_next()) call check_equal_operations()
   if (is_next()) call check_products()
   if (is_next()) call check_sums()
+  if (is_next()) call check_rounds()
+  if (is_next()) call check_module_files()
   if (is_next()) call check_older_standards()
   if (is_next()) call check_templates()
   if (is_next()) call check_functions()
@@ -244,6 +246,20 @@ contains
              '$F -w $o -o sums $S && test "$(./sums)" = " 24 24 24 24 24 24" || exit 1; done; for o in "" "-O3"; do '// &
              '$F -w $o -o sums $S && test "$(./sums)" = " 24 24 24 24 15 15" || exit 1; done; fi')
   end subroutine check_sums
+
+  subroutine check_rounds()                          ! of do concurrent: who does them
+    call run('do concurrent: on several threads', 'cd '//trim(work)//' && F='//trim(ffc)//' && S='//trim(sources)// &
+             '/threads/concurrent_rounds.f90 && $F -w -o rounds $S && a=$(OMP_NUM_THREADS=1 ./rounds) && '// &
+             'b=$(OMP_NUM_THREADS=4 ./rounds) && test "${a% *}" = "${b% *}" && test "${a##* }" = F && test "${b##* }" = T && '// &
+             '$F -w -fconventional -o rounds $S && a=$(OMP_NUM_THREADS=4 ./rounds) && test "${a##* }" = F')
+  end subroutine check_rounds
+
+  subroutine check_module_files()                    ! they change with a short procedure only if others take it in place of the call
+    call run('module files: with and without bodies', 'cd '//trim(work)//' && F='//trim(ffc)//' && mkdir -p bodies && cd bodies && '// &
+             'for o in "-O0 -O2" "-fno-lto -O2"; do for n in 2 3; do '// &
+             'printf "module m\ncontains\nreal function f(x)\nf = x*$n\nend\nend\n" > m.f90 && $F -w $o -c m.f90 && '// &
+             'cp m.mod m$n.mod || exit 1; done; cmp -s m2.mod m3.mod; echo $?; done > answers && test "$(tr -d "\n" < answers)" = 10')
+  end subroutine check_module_files
 
   subroutine check_older_standards()                 ! their rules have other names
     call run('older standards: other output than with gfortran', 'cd '//trim(work)//' && S='//trim(sources)// &

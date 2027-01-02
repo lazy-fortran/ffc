@@ -34,17 +34,19 @@ module directive_output
   implicit none
   private
   public :: open_threads, open_own, open_alias, call_threads, write_region_closure, loop_nest, find_loop, open_shares, &
-            close_shares, set_loop_variables, set_last_variables, write_first_of_all, is_within, has_both, &
+            close_shares, open_parts, open_iterations, close_iterations, close_parts, set_loop_variables, set_last_variables, &
+            write_first_of_all, is_within, has_both, &
             write_iteration_of, begin_shares, schedule_kind, linear_limit, is_loop_variable
   public :: n_barrier, n_keep_order, n_begin_loop, n_end_loop, n_begin_iteration, n_end_iteration, n_begin_ordered, n_end_ordered, &
             n_post, n_wait_for, n_begin_single, n_offer, n_offered, n_begin_critical, n_end_critical, n_begin_exclusive, &
             n_end_exclusive, n_run_team, n_thread_number, n_set_team, n_is_first_team, n_enter_task, n_leave_task, &
-            n_report_error, n_share_task, begin_teams, last_part
+            n_report_error, n_share_task, n_run_rounds, n_begin_rounds, n_begin_turn, n_end_turn, begin_teams, last_part
 
   integer :: n_keep_order, n_barrier, n_begin_loop, n_next_part, n_end_loop, n_begin_iteration, n_end_iteration, &
              n_begin_ordered, n_end_ordered, n_post, n_wait_for, n_begin_single, n_offer, n_offered, n_begin_critical, &
              n_end_critical, n_begin_exclusive, n_end_exclusive, n_run_team, n_thread_number, n_begin_distribute, n_set_team, &
-             n_is_first_team, n_enter_task, n_leave_task, n_report_error, n_share_task
+             n_is_first_team, n_enter_task, n_leave_task, n_report_error, n_share_task, n_run_rounds, n_begin_rounds, &
+             n_begin_turn, n_end_turn
   integer :: w_static, w_dynamic, w_guided, w_auto, w_runtime
 
   ! Loops whose iterations are divided. The number of an iteration counts through all of them, the innermost one first
@@ -52,6 +54,7 @@ module directive_output
   type :: loop_nest
     integer :: count                                 ! 0: no loop that can be divided
     integer :: loop(nest_limit)                      ! nodes
+    integer :: variable(nest_limit)                  ! symbols
     integer(int64) :: first(nest_limit), step(nest_limit), rounds(nest_limit)        ! places of i64
     integer(int64) :: total
     integer(int64) :: linear_step(linear_limit)      ! of the variables with linear, in their order
@@ -68,6 +71,10 @@ contains
 
   subroutine open_threads()                          ! before the tokens are read
     call enter_text(spelling, 'ffc_rt_threads.run_team', n_run_team)
+    call enter_text(spelling, 'ffc_rt_threads.run_rounds', n_run_rounds)
+    call enter_text(spelling, 'ffc_rt_threads.begin_rounds', n_begin_rounds)
+    call enter_text(spelling, 'ffc_rt_threads.begin_turn', n_begin_turn)
+    call enter_text(spelling, 'ffc_rt_threads.end_turn', n_end_turn)
     call enter_text(spelling, 'ffc_rt_threads.barrier', n_barrier)
     call enter_text(spelling, 'ffc_rt_threads.keep_order', n_keep_order)
     call enter_text(spelling, 'ffc_rt_threads.thread_number', n_thread_number)
@@ -525,6 +532,7 @@ contains
     if (c > 0) wanted = min(node(c)%rank, nest_limit)
     nest%count = 1
     nest%loop(1) = loop
+    nest%variable(1) = node(node(control_of(loop))%child)%symbol
     do while (nest%count < wanted)
       inner = child_of_kind(nest%loop(nest%count), r_block)
       if (inner == 0) exit
@@ -534,11 +542,12 @@ contains
       if (control_of(next) == 0) exit
       is_same = .false.
       do k = 1, nest%count
-        if (uses_symbol(control_of(next), node(node(control_of(nest%loop(k)))%child)%symbol)) is_same = .true.
+        if (uses_symbol(control_of(next), nest%variable(k))) is_same = .true.
       end do
       if (is_same) exit
       nest%count = nest%count + 1
       nest%loop(nest%count) = next
+      nest%variable(nest%count) = node(node(control_of(next))%child)%symbol
     end do
     call open_statement(around)
     do k = 1, nest%count
@@ -586,7 +595,7 @@ contains
     integer :: k
     answer = .false.
     do k = 1, nest%count
-      if (node(node(control_of(nest%loop(k)))%child)%symbol == s) answer = .true.
+      if (nest%variable(k) == s) answer = .true.
     end do
   end function is_loop_variable
 
@@ -671,6 +680,12 @@ contains
 
   subroutine open_rounds(nest)
     type(loop_nest), intent(inout) :: nest
+    call open_parts(nest)
+    call open_iterations(nest)
+  end subroutine open_rounds
+
+  subroutine open_parts(nest)                        ! the loop over the shares of this thread
+    type(loop_nest), intent(inout) :: nest
     call reserve_local(8_int64, 8, nest%is_last)
     call set_local(nest%is_last, t_i32, 0_int64)
     call reserve_local(8_int64, 8, nest%share_first)
@@ -685,14 +700,24 @@ contains
     call load_local(nest%share_last, t_i64)
     call add_plain(o_greater, t_i64)
     call branch(depth - 1, .true.)
+  end subroutine open_parts
+
+  subroutine open_iterations(nest)                   ! of the present share
+    type(loop_nest), intent(in) :: nest
     call add(o_local, t_none, 0, nest%at)
     call load_local(nest%share_first, t_i64)
     call add_plain(o_store, t_i64)
     call open_block(o_block)
     call open_block(o_loop)
-  end subroutine open_rounds
+  end subroutine open_iterations
 
   subroutine close_shares(nest)
+    type(loop_nest), intent(in) :: nest
+    call close_iterations(nest)
+    call close_parts(nest)
+  end subroutine close_shares
+
+  subroutine close_iterations(nest)
     type(loop_nest), intent(in) :: nest
     call change_local(nest%at, t_i64, o_add, 1_int64)
     call load_local(nest%at, t_i64)
@@ -701,6 +726,10 @@ contains
     call branch(depth, .true.)
     call close_block()
     call close_block()
+  end subroutine close_iterations
+
+  subroutine close_parts(nest)
+    type(loop_nest), intent(in) :: nest
     call load_local(nest%share_last, t_i64)
     call add_number(o_add, t_i64, 1_int64)
     call load_local(nest%total, t_i64)
@@ -711,14 +740,14 @@ contains
     call branch(depth, .false.)
     call close_block()
     call close_block()
-  end subroutine close_shares
+  end subroutine close_parts
 
   subroutine set_variable(nest, k, round)            ! of the loop k. round: place of the number of its round
     type(loop_nest), intent(in) :: nest
     integer, intent(in) :: k
     integer(int64), intent(in) :: round
     integer :: s, type
-    s = node(node(control_of(nest%loop(k)))%child)%symbol
+    s = nest%variable(k)
     type = ir_type(symbol(s)%type)
     call write_home(s)
     call load_local(nest%first(k), t_i64)
