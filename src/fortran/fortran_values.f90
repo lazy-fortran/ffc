@@ -10,7 +10,7 @@ module fortran_values
   use names, only: enter_text
   use a2_lines, only: is_library
   use processor, only: has_free_sums
-  use fortran_layout, only: is_fixed_result, object_number, box_number, part_number, existing_bytes
+  use fortran_layout, only: first_element, is_fixed_result, object_number, box_number, part_number, existing_bytes
   use fortran_layout, only: is_same_everywhere, name_of_type, is_elsewhere, name_adapter
   use messages, only: has_wide_functions, runs_on_fma, runs_on_arm64, has_one_thread
   use messages, only: makes_objects, lacks_real_10, has_free_terms, has_free_products, has_free_quotients, &
@@ -9289,8 +9289,14 @@ contains
     case (i_matmul)
       call write_matmul(n, slot(1), slot(2), box)
     case (i_transpose)
-      if (transposed_by(n) > 0) then
+      if (viewed_by(n) > 0) then
         call write_transposed(n, box)
+      else
+        call write_library_array(n, slot, box)
+      end if
+    case (i_reshape)
+      if (gives_new_array(viewed_by(n))) then
+        call view_reshaped(n, box)
       else
         call write_library_array(n, slot, box)
       end if
@@ -9314,34 +9320,110 @@ contains
     call write_result_call(s, entry(first)%next, symbol(s)%arguments - 1, slot, count, box)
   end subroutine write_library_array
 
-  function transposed_by(n) result(x)                ! the matrix in transpose(x) with numbers, 0: something else
+  function viewed_by(n) result(x)                    ! x in transpose(x) or reshape(x, shape) with numbers, 0: something else
     integer, intent(in) :: n
     integer :: x
+    integer :: slot(12), base, rule
     x = 0
     if (node(n)%kind /= e_intrinsic) return
-    if (intrinsic(node(n)%symbol)%rule /= i_transpose .or. types(node(n)%type)%is_class) return
-    if (types(node(n)%type)%base /= b_integer .and. types(node(n)%type)%base /= b_real .and. &
-        types(node(n)%type)%base /= b_logical .and. types(node(n)%type)%base /= b_complex) return
-    x = first_argument(n)
-  end function transposed_by
+    rule = intrinsic(node(n)%symbol)%rule
+    if (rule /= i_transpose .and. rule /= i_reshape .or. types(node(n)%type)%is_class) return
+    base = types(node(n)%type)%base
+    if (base /= b_integer .and. base /= b_real .and. base /= b_logical .and. base /= b_complex) return
+    call fill_intrinsic_slots(n, slot)
+    if (rule == i_reshape) then
+      if (slot(3) > 0 .or. slot(4) > 0) return
+      if (.not. tells_shape(slot(2), node(n)%rank)) return
+    end if
+    x = slot(1)
+  end function viewed_by
 
-  recursive subroutine view_transposed(n)            ! the matrix itself, with the dimensions exchanged
+  function tells_shape(n, rank) result(answer)       ! [a, b] or shape(a), whose numbers need no array
+    integer, intent(in) :: n, rank
+    logical :: answer
+    integer :: a, count
+    answer = .false.
+    if (node(n)%kind == e_intrinsic) then
+      if (intrinsic(node(n)%symbol)%rule == i_shape) answer = node(first_argument(n))%rank == rank
+      return
+    end if
+    if (node(n)%kind /= e_constructor) return
+    count = 0
+    a = first_element(n)
+    do while (a > 0)
+      if (node(a)%rank /= 0 .or. node(a)%kind == e_implied_do) return
+      count = count + 1
+      a = node(a)%next
+    end do
+    answer = count == rank
+  end function tells_shape
+
+  recursive subroutine view_reshaped(n, box)         ! the elements of the source, if necessary of a copy without gaps
+    integer, intent(in) :: n
+    integer(int64), intent(in) :: box
+    integer(int64) :: own, extent, bytes
+    integer :: slot(12), a, k
+    call fill_intrinsic_slots(n, slot)
+    call open_field(box, d_address)
+    call write_raw(slot(1), .false.)
+    call add_plain(o_store, t_u64)
+    call store_field(box, d_length, bytes_of(node(n)%type))
+    call store_kind_of_box(box, node(n)%rank, (node(n)%type))
+    call open_value(bytes, t_i64)
+    call add(o_constant, t_i64, 0, bytes_of(node(n)%type))
+    call add_plain(o_store, t_i64)
+    own = -1
+    a = first_element(slot(2))
+    if (node(slot(2))%kind == e_intrinsic) then
+      a = first_argument(slot(2))
+      call open_bounds(a, own)
+    end if
+    do k = 1, node(n)%rank
+      extent = box + dimension_place(k, d_extent)
+      call store_field(box, dimension_place(k, d_lower), 1_int64)
+      call copy_local(box + dimension_place(k, d_stride), bytes, t_i64)
+      call add(o_local, t_none, 0, extent)
+      if (node(slot(2))%kind == e_intrinsic) then
+        call write_bound(a, own, k, i_size)
+      else
+        call write_as(a, t_i64)
+        a = node(a)%next
+      end if
+      call add_plain(o_store, t_i64)
+      call load_local(extent, t_i64)
+      call add_number(o_less, t_i64, 0_int64)
+      call open_block(o_if)
+      call set_local(extent, t_i64, 0_int64)
+      call close_block()
+      call add(o_local, t_none, 0, bytes)
+      call load_local(bytes, t_i64)
+      call load_local(extent, t_i64)
+      call add_plain(o_multiply, t_i64)
+      call add_plain(o_store, t_i64)
+    end do
+  end subroutine view_reshaped
+
+  recursive subroutine view_array(n)                 ! transpose: the matrix itself, with the dimensions exchanged
     integer, intent(in) :: n
     integer(int64) :: view, place, kept
     integer :: field
-    call reserve_local(box_bytes(2, .true.), 8, view)
-    call reserve_local(8_int64, 8, kept)
-    call copy_box_of(transposed_by(n), view)
-    do field = 0, 2
-      call copy_local(kept, view + dimension_place(1, 8*field), t_i64)
-      call copy_local(view + dimension_place(1, 8*field), view + dimension_place(2, 8*field), t_i64)
-      call copy_local(view + dimension_place(2, 8*field), kept, t_i64)
-    end do
+    call reserve_local(box_bytes(node(n)%rank, .true.), 8, view)
+    if (intrinsic(node(n)%symbol)%rule == i_reshape) then
+      call view_reshaped(n, view)
+    else
+      call reserve_local(8_int64, 8, kept)
+      call copy_box_of(viewed_by(n), view)
+      do field = 0, 2
+        call copy_local(kept, view + dimension_place(1, 8*field), t_i64)
+        call copy_local(view + dimension_place(1, 8*field), view + dimension_place(2, 8*field), t_i64)
+        call copy_local(view + dimension_place(2, 8*field), kept, t_i64)
+      end do
+    end if
     call open_address(place)
     call add(o_local, t_none, 0, view)
     call add_plain(o_store, t_u64)
     call set_prepared(n, p_box, place)
-  end subroutine view_transposed
+  end subroutine view_array
 
   recursive subroutine write_transposed(n, box)      ! as a new array
     integer, intent(in) :: n
@@ -9350,7 +9432,7 @@ contains
     integer(int64) :: cursor
     integer :: before
     before = prepared_count
-    call view_transposed(n)
+    call view_array(n)
     call open_extents(n, 2, nest)
     call store_field(box, d_length, bytes_of(node(n)%type))
     call take_box(box, 2, nest%extent)
@@ -9364,22 +9446,58 @@ contains
     call forget(before)
   end subroutine write_transposed
 
-  ! a = transpose(x) reads x where it stands if the two have no element in common
-  recursive subroutine prepare_transposed(a, b)
+  function gives_new_array(n) result(answer)         ! a value that only this statement knows
+    integer, intent(in) :: n
+    logical :: answer
+    answer = .false.
+    if (n == 0) return
+    answer = .not. is_designator(n) .and. .not. gives_pointer_array(n) .and. node(n)%kind /= e_choice
+  end function gives_new_array
+
+  ! a = b + transpose(x) reads x where it stands if the two have no element in common. a = 0: what is made of b is a new value
+  recursive subroutine prepare_views(a, b)
     integer, intent(in) :: a, b
-    integer :: x, v, w
-    if (a == 0 .or. is_prepared(b)) return
-    x = transposed_by(b)
-    if (x == 0) return
+    integer :: x
+    if (is_prepared(b) .or. node(b)%rank == 0) return
+    x = viewed_by(b)
+    if (x > 0) then
+      if (can_be_viewed(a, x)) call view_array(b)
+      return
+    end if
+    select case (node(b)%kind)
+    case (e_unary, e_binary, e_parentheses)
+      x = node(b)%child
+    case (e_intrinsic)
+      if (intrinsic(node(b)%symbol)%class /= c_elemental) return
+      x = node(node(b)%child)%next
+    case default
+      return
+    end select
+    do while (x > 0)
+      if (node(x)%kind == e_named) then
+        call prepare_views(a, node(x)%child)
+      else
+        call prepare_views(a, x)
+      end if
+      x = node(x)%next
+    end do
+  end subroutine prepare_views
+
+  function can_be_viewed(a, x) result(answer)
+    integer, intent(in) :: a, x
+    logical :: answer
+    integer :: v, w
+    answer = .false.
     if (.not. is_designator(x) .or. is_prepared(x)) return
     if (has_vector(x) .or. is_scattered(x) .or. is_behind_vector(x)) return
+    answer = a == 0
+    if (answer) return
     v = variable_of(a)
     w = variable_of(x)
     if (v == 0 .or. w == 0 .or. v == w) return
     if (can_point(v) .and. can_point(w)) return
-    if (storage(v)%group > 0 .and. storage(v)%group == storage(w)%group) return
-    call view_transposed(b)
-  end subroutine prepare_transposed
+    answer = storage(v)%group == 0 .or. storage(v)%group /= storage(w)%group
+  end function can_be_viewed
 
   function is_one_order(n) result(answer)            ! bessel_jn(n, x), not (n1, n2, x)
     integer, intent(in) :: n
@@ -9493,6 +9611,10 @@ contains
     integer(int64) :: index, extent, result, acc, cursor, x, y, product, outer
     integer :: type
     logical :: is_complex, is_logical
+    if (node(a)%kind == e_intrinsic .and. viewed_by(a) > 0) then   ! the columns of transpose(x) would have gaps
+      if (intrinsic(node(a)%symbol)%rule == i_reshape) call prepare_views(0, a)
+    end if
+    call prepare_views(0, b)
     call prepare(a)
     call prepare(b)
     is_complex = types(node(n)%type)%base == b_complex
@@ -9969,6 +10091,8 @@ contains
     if (dim > 0 .and. node(array)%rank > 1) call find_value(dim, value, is_known)
     before = prepared_count
     if (.not. is_known) call save_value(dim)
+    call prepare_views(0, array)
+    if (s%other > 0 .and. r /= i_reduce) call prepare_views(0, s%other)
     call prepare(array)
     if (s%other > 0 .and. r /= i_reduce) call prepare(s%other)
     if (s%other > 0 .and. r == i_reduce) call save_value(s%other)
@@ -11135,7 +11259,7 @@ contains
       if (moved_node == b) moved_node = 0
       return
     end if
-    call prepare_transposed(a, b)
+    call prepare_views(a, b)
     if (is_prepared(b)) then
       moved_node = 0
       return
@@ -11545,7 +11669,7 @@ contains
     moved_node = 0
     if (has_own_memory(b)) moved_node = b
     call reserve_local(8_int64*node(b)%rank, 8, bounds)
-    call prepare_transposed(a, b)
+    call prepare_views(a, b)
     call open_bounds(b, source)
     do k = 1, node(b)%rank
       call add(o_local, t_none, 0, bounds + 8*(k - 1))

@@ -70,7 +70,7 @@ module fortran_layout
   public :: f_none, f_value, f_address, f_box, f_text, f_raw, f_raw_text, f_closure
   public :: lower_is_one, c_name, has_no_label, find_label
   public :: is_elsewhere, is_in_instance, is_in_module, is_same_everywhere, name_of_type, put_owner_name
-  public :: name_adapter, is_shared_adapter
+  public :: name_adapter, is_shared_adapter, first_element
   public :: is_null, put_variable, storage, group, groups, group_limit, open_storage, find_place, needs_adapter, &
                takes_addresses, wanted, &
                wanted_name, &
